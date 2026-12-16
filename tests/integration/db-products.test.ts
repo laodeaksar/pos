@@ -1,0 +1,149 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createCategory, listActiveCategories, softDeleteCategory } from '@/lib/db/categories.repo';
+import {
+  DEFAULT_ADMIN_PIN_FOR_MVP_DEV,
+  createPosDatabase,
+  ensureInitialLocalData,
+  type PosDatabase,
+} from '@/lib/db/database';
+import { verifyAdminPin } from '@/lib/db/pin.repo';
+import {
+  adjustProductStock,
+  createProduct,
+  listProducts,
+  listStockMovementsByProduct,
+  softDeleteProduct,
+  updateProduct,
+} from '@/lib/db/products.repo';
+import { generateId } from '@/lib/ids';
+
+describe('IndexedDB products, categories, stock ledger, and PIN security', () => {
+  let db: PosDatabase;
+  let dbName: string;
+
+  beforeEach(async () => {
+    dbName = `pos_test_products_${generateId()}`;
+    db = createPosDatabase(dbName);
+    await ensureInitialLocalData(db);
+  });
+
+  afterEach(async () => {
+    await db.delete();
+  });
+
+  it('menyimpan produk baru, stok awal sebagai stock_movements, dan antrean outbox', async () => {
+    const category = await createCategory('Bumbu Dapur', db);
+    const product = await createProduct(
+      {
+        sku: 'BMB-001',
+        barcode: '8999990001',
+        name: 'Kecap Manis 275 ml',
+        category_id: category.id,
+        price: 14500,
+        initial_stock: 10,
+        low_stock_threshold: 5,
+      },
+      db,
+    );
+
+    const movements = await listStockMovementsByProduct(product.id, db);
+    expect(movements).toHaveLength(1);
+    expect(movements[0]?.reason).toBe('initial');
+    expect(movements[0]?.delta).toBe(10);
+    expect(movements[0]?.balance_after).toBe(10);
+
+    const pendingOutbox = await db.outbox.where('status').equals('pending').toArray();
+    expect(pendingOutbox.some((o) => o.entity_type === 'product' && o.entity_id === product.id)).toBe(
+      true,
+    );
+    expect(pendingOutbox.some((o) => o.entity_type === 'stock_movement')).toBe(true);
+  });
+
+  it('mencatat penyesuaian stok manual ke stock_movements & audit_logs dan mencegah stok negatif', async () => {
+    const products = await listProducts({ includeInactive: true }, db);
+    const target = products.find((p) => p.sku === 'SMB-001')!;
+    const beforeStock = target.stock_on_hand;
+
+    const added = await adjustProductStock(
+      { product_id: target.id, delta: 6, note: 'Barang masuk dari kulakan pagi' },
+      db,
+    );
+    expect(added.product.stock_on_hand).toBe(beforeStock + 6);
+    expect(added.movement.reason).toBe('adjustment');
+    expect(added.movement.balance_after).toBe(beforeStock + 6);
+
+    const audits = await db.audit_logs.where('entity_id').equals(target.id).toArray();
+    expect(audits.some((a) => a.action === 'manual_stock_adjustment')).toBe(true);
+
+    await expect(
+      adjustProductStock(
+        { product_id: target.id, delta: -(beforeStock + 20), note: 'Pengurangan berlebih' },
+        db,
+      ),
+    ).rejects.toThrow(/negatif/i);
+  });
+
+  it('memakai soft delete untuk produk & kategori tanpa menghapus catatan lama', async () => {
+    const cat = await createCategory('Kategori Sementara', db);
+    const prod = await createProduct(
+      {
+        sku: 'TMP-001',
+        name: 'Barang Sementara',
+        category_id: cat.id,
+        price: 5000,
+        initial_stock: 2,
+        low_stock_threshold: 5,
+      },
+      db,
+    );
+
+    await updateProduct(
+      prod.id,
+      {
+        sku: prod.sku,
+        name: 'Barang Diubah',
+        category_id: cat.id,
+        price: 6000,
+        low_stock_threshold: 5,
+        is_active: true,
+      },
+      db,
+    );
+
+    await softDeleteProduct(prod.id, db);
+    await softDeleteCategory(cat.id, db);
+
+    const activeProducts = await listProducts({ includeInactive: true }, db);
+    expect(activeProducts.some((p) => p.id === prod.id)).toBe(false);
+
+    const rawProduct = await db.products.get(prod.id);
+    expect(rawProduct?.deleted_at).not.toBeNull();
+
+    const activeCategories = await listActiveCategories(db);
+    expect(activeCategories.some((c) => c.id === cat.id)).toBe(false);
+  });
+
+  it('tidak menyimpan PIN Admin sebagai teks biasa dan mengunci setelah 5 kali gagal', async () => {
+    const session = await db.session_meta.get('current');
+    expect(session).toBeDefined();
+    expect(session?.admin_pin_hash).not.toBe(DEFAULT_ADMIN_PIN_FOR_MVP_DEV);
+    expect(session?.admin_pin_hash.includes(DEFAULT_ADMIN_PIN_FOR_MVP_DEV)).toBe(false);
+
+    const ok = await verifyAdminPin(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, db);
+    expect(ok.valid).toBe(true);
+
+    for (let i = 0; i < 4; i += 1) {
+      const fail = await verifyAdminPin('000000', db);
+      expect(fail.valid).toBe(false);
+    }
+    const fifth = await verifyAdminPin('000000', db);
+    expect(fifth.valid).toBe(false);
+    expect(fifth.lockedUntil).toBeTruthy();
+
+    // Meski PIN benar, tetap terkunci sampai masa kunci selesai
+    const lockedAttempt = await verifyAdminPin(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, db);
+    expect(lockedAttempt.valid).toBe(false);
+    expect(lockedAttempt.message).toMatch(/coba lagi/i);
+  });
+});

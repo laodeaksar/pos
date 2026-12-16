@@ -1,0 +1,477 @@
+# ARCHITECTURE.md — POS Kasir Offline
+
+> Arsitektur teknis untuk MVP POS Kasir Offline.
+> Sumber keputusan produk: `PRD.md` (keputusan awal terkunci 16 Desember 2026).
+> Jika dokumen ini bertentangan dengan PRD, PRD yang menang dan konfliknya harus dilaporkan ke Project Owner.
+
+## 1. Ringkasan Arsitektur
+
+Aplikasi adalah **PWA offline-first** berbasis **TanStack Start** (`@tanstack/react-start`).
+
+Prinsip utama:
+
+1. **Perangkat kasir adalah sumber kebenaran untuk transaksi yang sedang berjalan.** Transaksi disimpan ke IndexedDB terlebih dahulu, tanpa menunggu server.
+2. **Server adalah alat sinkronisasi, cadangan, dan laporan online**, bukan syarat menyelesaikan transaksi.
+3. **Semua perubahan penting dicatat sebagai riwayat** (terutama stok dan transaksi), bukan hanya angka akhir yang ditimpa.
+4. **Pengiriman ulang harus aman.** Transaksi yang sama tidak boleh tercatat dua kali di server.
+5. **MVP tetap sederhana:** 1 toko, 1 perangkat kasir utama, layanan gratis (Rp0).
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ Perangkat Kasir (Browser / PWA terpasang)                    │
+│                                                              │
+│  TanStack Start + React UI                                   │
+│  ├─ Layar Kasir / Produk / Riwayat / Laporan                 │
+│  ├─ Service Worker (cache tampilan aplikasi)                 │
+│  └─ IndexedDB via Dexie.js                                   │
+│     ├─ products, categories, stock_movements                 │
+│     ├─ transactions, transaction_items                       │
+│     ├─ outbox (antrean sinkronisasi)                         │
+│     └─ settings, session_meta, sync_state                    │
+└──────────────────────────┬───────────────────────────────────┘
+                           │ hanya saat online
+                           ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Cloudflare Workers (hosting TanStack Start)                  │
+│  └─ Server functions: validasi, otorisasi, sinkronisasi     │
+└──────────────────────────┬───────────────────────────────────┘
+                           ▼
+┌──────────────────────────────────────────────────────────────┐
+│ Supabase Free Tier                                           │
+│  ├─ Auth (login Admin/Kasir)                                 │
+│  └─ Postgres (data online, RLS aktif)                        │
+└──────────────────────────────────────────────────────────────┘
+```
+
+## 2. Tech Stack
+
+| Bagian | Pilihan | Alasan |
+|---|---|---|
+| Framework | TanStack Start (`@tanstack/react-start`) | Diminta Project Owner; full-stack React |
+| Routing | TanStack Router (file-based, `src/routes/`) | Bawaan ekosistem TanStack Start |
+| Build tool | Vite | Jalur resmi TanStack Start dan Cloudflare |
+| Bahasa | TypeScript mode strict | Mengurangi kesalahan data uang/stok |
+| UI / styling | Tailwind CSS + daisyUI | Utility layout dari Tailwind, komponen siap pakai dari daisyUI, tema konsisten |
+| Komponen | Komponen React reusable di `src/components/ui/` | Satu pola untuk tombol, input, modal, tabel, dan status di seluruh aplikasi |
+| Database lokal | IndexedDB via Dexie.js | Tetap bekerja offline, transaksi besar, query terindeks |
+| Cache aplikasi | PWA manifest + service worker manual | Aplikasi dapat dipasang dan dibuka offline |
+| Data online di UI | TanStack Query | Hanya untuk status online/sinkronisasi, bukan penyimpan transaksi |
+| Database online | Supabase Postgres free tier | Cadangan dan sinkronisasi |
+| Login online | Supabase Auth | Admin/Kasir, tanpa membuat sistem kata sandi sendiri |
+| Hosting | Cloudflare Workers free tier | Hosting resmi yang didukung TanStack Start |
+| Validasi | Zod | Validasi input di klien dan server |
+| Uji unit/integrasi | Vitest + fake-indexeddb | Menguji uang, keranjang, stok, dan database lokal |
+| Uji end-to-end | Playwright | Menguji alur kasir termasuk mode offline |
+
+Jangan menambah layanan berbayar, server khusus, atau penyedia pembayaran pada MVP.
+
+## 3. Batas Server dan Klien
+
+TanStack Start bersifat full-stack dan sebagian kode dapat berjalan di server maupun browser. Untuk POS offline, batas berikut wajib dijaga:
+
+### Harus berjalan lokal di perangkat
+
+- Pencarian produk dan barcode.
+- Keranjang, diskon, pajak, total, pembayaran, dan kembalian.
+- Penyimpanan transaksi dan pengurangan stok.
+- Riwayat transaksi lokal dan laporan harian lokal.
+- Struk layar, PDF, dan cetak 58 mm.
+- Antrean sinkronisasi.
+
+Halaman kasir **tidak boleh** bergantung pada server function, route loader server, atau API online untuk tugas di atas.
+
+### Hanya berjalan di server saat online
+
+- Login dan pemeriksaan sesi online.
+- Menerima antrean sinkronisasi dari perangkat.
+- Mengirim perubahan produk/pengaturan dari server ke perangkat.
+- Pemeriksaan peran Admin/Kasir untuk tindakan online.
+- Laporan online lintas perangkat (bila nanti dibutuhkan).
+
+Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online harus berada di server function dan tidak boleh ikut terkirim ke browser.
+
+## 4. Struktur Folder
+
+```text
+.
+├── AGENTS.md
+├── ARCHITECTURE.md
+├── PRD.md
+├── public/
+│   ├── manifest.webmanifest
+│   ├── sw.js                  # service worker manual
+│   └── icons/
+├── src/
+│   ├── routes/
+│   │   ├── __root.tsx
+│   │   ├── index.tsx          # arahkan ke kasir / login
+│   │   ├── kasir.tsx
+│   │   ├── produk.tsx
+│   │   ├── riwayat.tsx
+│   │   ├── laporan.tsx
+│   │   ├── pengaturan.tsx
+│   │   └── login.tsx
+│   ├── features/
+│   │   ├── pos/               # keranjang, pembayaran, struk
+│   │   ├── products/          # produk, kategori, stok
+│   │   ├── transactions/      # riwayat, refund
+│   │   ├── reports/           # laporan harian, ekspor
+│   │   ├── auth/              # sesi, PIN, peran
+│   │   └── sync/              # outbox, push, pull, status
+│   ├── lib/
+│   │   ├── db/                # skema Dexie, migrasi, repository lokal
+│   │   ├── money.ts           # uang Rupiah sebagai bilangan bulat
+│   │   ├── ids.ts             # UUID dan device ID
+│   │   └── format.ts          # format angka/tanggal Indonesia
+│   ├── server/
+│   │   ├── auth.ts            # pemeriksaan sesi dan peran di server
+│   │   ├── sync.functions.ts  # server functions sinkronisasi
+│   │   └── supabase.server.ts # klien server Supabase
+│   ├── components/
+│   │   ├── ui/                # komponen reusable: Button, Input, Modal, Table, Badge, Toast
+│   │   └── layout/            # AppShell, header, navigasi, indikator online/offline
+│   ├── router.tsx
+│   ├── routeTree.gen.ts       # dihasilkan otomatis, jangan diedit manual
+│   ├── styles.css
+│   └── styles/
+│       └── theme.css          # tema daisyUI pos + pos-dark
+├── supabase/
+│   └── migrations/            # migrasi Postgres dan RLS
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+├── package.json
+├── tsconfig.json
+├── vite.config.ts
+└── wrangler.jsonc
+```
+
+Nama file boleh menyesuaikan konvensi TanStack Start versi yang dipakai, tetapi pemisahan `features/`, `lib/db/`, dan `server/` harus dipertahankan.
+
+## 5. Model Data Lokal (IndexedDB)
+
+Semua ID adalah UUID yang dibuat di perangkat. Semua waktu disimpan sebagai ISO 8601 UTC dan ditampilkan dalam zona waktu perangkat. Semua uang disimpan sebagai **bilangan bulat Rupiah**; jangan memakai bilangan desimal untuk uang.
+
+### 5.1 `categories`
+
+- `id`, `name`, `is_active`, `version`, `created_at`, `updated_at`, `deleted_at`
+
+### 5.2 `products`
+
+- `id`, `sku` (unik), `barcode` (unik bila terisi), `name`, `category_id`
+- `price` (Rupiah bulat, tidak boleh negatif)
+- `stock_on_hand` (hasil akhir untuk tampilan cepat)
+- `low_stock_threshold` (bawaan 5)
+- `is_active`, `version`, `created_at`, `updated_at`, `deleted_at`
+
+`stock_on_hand` adalah ringkasan. Riwayat resmi perubahan stok tetap berada di `stock_movements`.
+
+### 5.3 `stock_movements`
+
+- `id`, `product_id`, `delta` (positif/negatif), `balance_after`
+- `reason`: `initial`, `sale`, `refund`, `adjustment`, `override_sale`
+- `transaction_id` (bila terkait), `actor_id`, `note`, `created_at`
+- `sync_status`: `pending`, `synced`, `failed`
+
+Perubahan stok tidak boleh diedit atau dihapus. Koreksi dibuat sebagai movement baru.
+
+### 5.4 `transactions`
+
+- `id` (UUID dari perangkat, juga kunci anti-duplikat)
+- `receipt_number` (nomor struk yang mudah dibaca manusia, unik per perangkat)
+- `cashier_id`, `device_id`, `status`: `completed`, `refunded`, `partially_refunded`
+- `subtotal`, `discount_total`, `tax_total`, `grand_total`
+- `payment_method`: `cash`, `bank_transfer_manual`, `qris_manual`
+- `amount_received`, `change_amount`
+- `sync_status`: `pending`, `synced`, `failed`
+- `created_at`, `synced_at`
+
+Transaksi selesai tidak boleh diedit atau dihapus.
+
+### 5.5 `transaction_items`
+
+- `id`, `transaction_id`, `product_id`
+- `product_name_snapshot`, `sku_snapshot`, `unit_price_snapshot`
+- `quantity`, `discount_amount`, `line_total`
+
+Nama dan harga disalin saat penjualan agar perubahan produk tidak mengubah riwayat lama.
+
+### 5.6 `refunds`
+
+- `id`, `transaction_id`, `admin_id`, `reason`, `refund_total`, `created_at`, `sync_status`
+- Item refund mencatat produk dan jumlah yang dikembalikan; stok bertambah melalui `stock_movements` baru.
+
+### 5.7 `outbox`
+
+Antrean sinkronisasi keluar:
+
+- `id`, `entity_type`, `entity_id`, `operation`
+- `payload` (isi perubahan yang sudah divalidasi)
+- `idempotency_key` (unik; untuk transaksi memakai ID transaksi)
+- `attempt_count`, `last_error`, `next_retry_at`
+- `created_at`, `status`: `pending`, `sending`, `failed`, `done`
+
+Outbox ditulis dalam transaksi database lokal yang sama dengan perubahan datanya.
+
+### 5.8 Tabel pendukung
+
+- `settings`: nama toko, pajak aktif/persen, ukuran struk, dan pengaturan Admin lain.
+- `users_cache`: ID, nama, peran, status aktif. **Jangan simpan kata sandi.**
+- `session_meta`: pengguna terakhir, waktu login online terakhir, batas sesi offline 7 hari, pemeriksa PIN yang sudah di-hash dengan salt.
+- `sync_state`: waktu sinkronisasi terakhir, kursor unduhan server, jumlah antrean, kesalahan terakhir.
+- `audit_logs`: tindakan sensitif Admin, pelaku, waktu, dan alasan.
+- `cart_draft`: keranjang yang belum selesai agar tidak hilang saat browser tertutup.
+
+### 5.9 Migrasi lokal
+
+- Setiap perubahan skema IndexedDB menaikkan versi Dexie dan menyediakan migrasi.
+- Migrasi tidak boleh menghapus transaksi atau outbox yang belum tersinkron.
+- Uji migrasi dari versi sebelumnya sebelum rilis.
+
+## 6. Model Data Online (Supabase Postgres)
+
+Tabel online mencerminkan data lokal, ditambah `store_id` agar siap berkembang, walaupun MVP hanya 1 toko:
+
+- `stores`, `profiles` (terhubung ke Supabase Auth, peran `admin`/`cashier`)
+- `categories`, `products`, `stock_movements`
+- `transactions`, `transaction_items`, `refunds`
+- `audit_logs`, `sync_receipts`
+
+Aturan wajib:
+
+- Row Level Security (RLS) aktif di semua tabel.
+- Pengguna hanya dapat mengakses data `store_id` miliknya.
+- Kasir tidak dapat mengubah harga, stok manual, atau menghapus transaksi melalui API online.
+- `transactions.id` unik. Pengiriman ulang ID yang sama harus berhasil tanpa membuat baris kedua.
+- `stock_movements.id` unik dan bersifat append-only.
+- `products.version` bertambah setiap perubahan untuk mendeteksi konflik.
+- Kunci `service_role` Supabase hanya boleh ada di server, tidak pernah di browser.
+
+## 7. Alur Transaksi Offline
+
+```text
+Kasir menekan "Selesaikan Transaksi"
+  → validasi keranjang, stok, pembayaran, diskon, pajak
+  → satu transaksi IndexedDB:
+      simpan transactions
+      simpan transaction_items
+      kurangi products.stock_on_hand
+      simpan stock_movements (reason = sale)
+      simpan outbox
+      kosongkan cart_draft
+  → tampilkan struk
+  → status: Menunggu Sinkronisasi
+```
+
+Jika satu langkah gagal, seluruh transaksi lokal dibatalkan. Aplikasi tidak boleh menampilkan transaksi berhasil bila penyimpanan lokal gagal.
+
+Aturan stok:
+
+- Kasir tidak dapat menjual melebihi `stock_on_hand`.
+- Pengecualian hanya oleh Admin/PIN Admin, wajib alasan, dan dicatat sebagai `override_sale` serta audit log.
+- Diskon hanya oleh Admin/PIN Admin.
+- Pajak bawaan 0% dan hanya diubah Admin.
+
+## 8. Sinkronisasi
+
+### 8.1 Push (perangkat ke server)
+
+1. Ambil outbox `pending` dari yang paling lama.
+2. Kirim dalam kelompok kecil ke server function.
+3. Server memvalidasi sesi, peran, bentuk data, total uang, dan kepemilikan toko.
+4. Server menulis data dengan kunci anti-duplikat.
+5. Server mengembalikan daftar ID yang diterima.
+6. Perangkat menandai data dan outbox sebagai `synced`/`done` hanya setelah konfirmasi server.
+
+Kegagalan jaringan tidak menghapus data lokal. Percobaan ulang memakai jeda bertahap dan tombol **Coba Sinkron Lagi**.
+
+### 8.2 Pull (server ke perangkat)
+
+1. Setelah push selesai, perangkat meminta perubahan sejak kursor terakhir.
+2. Perubahan produk, kategori, pengaturan, dan pengguna diterapkan ke IndexedDB.
+3. Kursor hanya maju setelah perubahan berhasil disimpan lokal.
+4. Jika produk lokal yang sama juga berubah dan belum tersinkron, tampilkan konflik untuk dipilih Admin.
+
+### 8.3 Konflik
+
+- **Transaksi dan refund:** tidak saling menimpa; setiap catatan mempunyai UUID sendiri.
+- **Stok:** movement dari semua perangkat dijumlahkan. Jangan menimpa stok hanya dengan angka akhir dari satu perangkat.
+- **Produk/kategori/pengaturan:** gunakan `version`. Bila versi server dan lokal sama-sama berubah dari versi dasar yang sama, minta Admin memilih. Jangan menimpa diam-diam.
+- **Penghapusan produk:** gunakan `deleted_at` (soft delete) agar riwayat transaksi tetap utuh.
+
+## 9. PWA dan Service Worker
+
+- Sediakan `manifest.webmanifest`, ikon, nama aplikasi, dan mode tampilan standalone.
+- Service worker manual di `public/sw.js` dengan versi cache yang jelas.
+- Saat online, halaman memakai strategi network-first agar pengguna mendapat versi terbaru.
+- Saat offline, tampilkan app shell dan aset yang sudah di-cache.
+- Aset hasil build dengan nama ber-hash boleh memakai cache-first.
+- **Jangan cache** respons login, server function sinkronisasi, atau data pribadi.
+- Pembaruan aplikasi tidak boleh memaksa reload di tengah transaksi. Tampilkan pemberitahuan **Versi baru tersedia** dan terapkan saat kasir siap.
+- Setelah persiapan pertama, aplikasi harus dapat dibuka dan menyelesaikan transaksi dalam mode offline.
+
+Karena TanStack Start memakai SSR (halaman awal dibuat server), halaman kasir harus dirancang agar setelah app shell termuat, data kasir dibaca dari IndexedDB di browser. Jangan menganggap halaman SSR yang ter-cache sebagai sumber data transaksi.
+
+## 10. Login, PIN, dan Peran
+
+- Login pertama dan login ulang dilakukan online melalui Supabase Auth.
+- Setelah login, sesi offline berlaku paling lama 7 hari.
+- Membuka kembali aplikasi dilindungi PIN pengguna.
+- PIN tidak disimpan sebagai teks biasa. Simpan pemeriksa PIN yang di-hash dengan salt memakai Web Crypto, batasi percobaan salah, dan kunci sementara setelah percobaan berulang.
+- Peran:
+  - **Kasir:** transaksi, lihat produk/stok, riwayat, laporan harian lokal.
+  - **Admin:** semua hak Kasir, ditambah produk, harga, stok manual, diskon, refund, pengguna, pengaturan, cadangan, dan penyelesaian konflik.
+- Pemeriksaan peran dilakukan di UI untuk kemudahan dan di server untuk keamanan online. Menyembunyikan tombol saja tidak cukup.
+
+## 11. Komponen UI Reusable dan Modal
+
+- Gunakan **Tailwind CSS** untuk layout, jarak, dan responsivitas. Gunakan **daisyUI** untuk komponen dasar seperti button, input, select, badge, alert, table, card, dan modal.
+- Semua pola UI yang dipakai lebih dari sekali wajib menjadi komponen reusable di `src/components/ui/`, bukan disalin antar-halaman.
+- Komponen reusable minimum untuk MVP:
+  - `Button`, `IconButton`
+  - `TextInput`, `NumberInput`, `Select`, `SearchInput`
+  - `Modal`, `ConfirmModal`, `FormModal`
+  - `Card`, `Badge`, `Alert`, `Toast`
+  - `DataTable`, `EmptyState`, `LoadingState`
+  - `MoneyText`, `StockBadge`, `SyncStatusBadge`
+  - `PageHeader`, `AppShell`
+- Komponen fitur seperti `ProductCard`, `CartItem`, dan `ReceiptPreview` tinggal di folder fiturnya, tetapi harus memakai komponen `ui/` di dalamnya.
+- Komponen reusable menerima data dan aksi melalui props yang jelas. Komponen `ui/` tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
+- Gunakan tema daisyUI resmi proyek dari `src/styles/theme.css`:
+  - `pos` — tema terang bawaan (`default: true`, `color-scheme: light`).
+  - `pos-dark` — tema gelap (`prefersdark: true`, `color-scheme: dark`).
+- **Dark mode wajib didukung** dengan tiga pilihan pengguna: **Sistem**, **Terang**, dan **Gelap**.
+  - Pilihan Sistem mengikuti `prefers-color-scheme` perangkat, sehingga `pos-dark` aktif otomatis saat perangkat dalam mode gelap.
+  - Pilihan Terang memasang `data-theme="pos"` pada elemen `<html>`.
+  - Pilihan Gelap memasang `data-theme="pos-dark"` pada elemen `<html>`.
+  - Pilihan pengguna disimpan lokal di perangkat dan diterapkan sebelum halaman pertama digambar, agar tidak ada kedipan tema yang salah.
+  - Sediakan komponen reusable `ThemeToggle` di header/pengaturan.
+- Komponen harus memakai warna semantik daisyUI (`base-100`, `base-200`, `base-content`, `primary`, `success`, `warning`, `error`, dan seterusnya). Jangan mengunci warna putih/hitam/abu secara langsung di komponen, karena akan rusak di dark mode.
+- Bila memakai varian Tailwind `dark:`, arahkan varian itu ke tema `pos-dark`, bukan hanya ke pengaturan sistem, agar pilihan manual Gelap/Terang tetap benar.
+- Warna status harus tetap sama maknanya di kedua tema: sukses, peringatan stok, offline, dan kesalahan. Jangan membuat warna acak per halaman.
+- Struk cetak dan PDF selalu memakai tampilan terang agar hasil cetak jelas, walaupun aplikasi sedang dalam dark mode.
+- Uji layar kasir, modal, tabel, dan struk layar dalam tema terang dan gelap.
+
+### Aturan modal responsif
+
+Semua modal memakai satu komponen reusable `Modal` berbasis elemen `<dialog>` dan kelas daisyUI:
+
+- **HP / layar kecil:** modal muncul dari bawah (*bottom sheet*) dengan `modal-bottom`.
+- **PC / layar `sm` ke atas:** modal muncul di tengah dengan `sm:modal-middle`.
+- Pola kelas dasarnya: `modal modal-bottom sm:modal-middle`.
+- Isi modal memakai `modal-box`; tombol aksi memakai `modal-action`.
+- Modal harus dapat ditutup dengan tombol tutup, tombol Batal, klik backdrop, dan tombol Esc, kecuali modal yang memang wajib diselesaikan.
+- Fokus keyboard harus masuk ke modal saat dibuka dan kembali ke tombol pembuka saat ditutup.
+- Di HP, **tombol aksi modal wajib selalu berada di atas keyboard layar** dan tetap terlihat saat pengguna mengetik. Tombol tidak boleh tertutup keyboard, hilang ke bawah layar, atau mengharuskan pengguna menutup keyboard dulu untuk menekan Simpan/Bayar/Batal.
+- Untuk menjamin itu, komponen reusable `Modal` harus:
+  - Memakai struktur kolom: judul tetap di atas, isi modal dapat digulir, dan `modal-action` menempel (*sticky*) di bagian bawah modal.
+  - Membatasi tinggi modal mengikuti area yang benar-benar terlihat, memakai satuan `dvh` dan bukan `vh` biasa.
+  - Memakai viewport meta `interactive-widget=resizes-content` agar di Android area halaman menyusut saat keyboard muncul dan tombol naik ke atas keyboard.
+  - Memakai `window.visualViewport` sebagai cadangan di browser yang tidak menghormati `interactive-widget` (terutama iOS Safari), dengan menghitung tinggi keyboard dan menggeser/mengecilkan modal sesuai area terlihat.
+  - Menambah ruang aman bawah (`safe-area-inset-bottom`) agar tombol tidak menempel ke tepi atau tertutup bilah gestur.
+  - Menggulir input yang sedang fokus ke area terlihat, tanpa mendorong tombol aksi keluar layar.
+- Uji modal berisi input (pembayaran, produk, PIN, diskon, refund) di HP Android dan, bila tersedia, iPhone: buka keyboard, pastikan tombol aksi tetap terlihat di atas keyboard dan dapat ditekan.
+- Jangan membuat modal khusus per halaman dengan pola berbeda. Perbedaan isi dilakukan melalui props dan children pada komponen `Modal` yang sama.
+
+Contoh pemakaian modal: pembayaran, tambah/ubah produk, diskon Admin, PIN Admin, refund, konflik sinkronisasi, dan konfirmasi hapus.
+
+## 12. Struk, Barcode, dan Ekspor
+
+- Struk 58 mm memakai CSS cetak khusus; juga dapat ditampilkan di layar dan disimpan sebagai PDF.
+- Printer adalah printer yang terdaftar di perangkat dan dipilih melalui dialog cetak browser. Tidak ada integrasi printer khusus pada MVP.
+- Barcode scanner USB/Bluetooth diperlakukan sebagai keyboard (keyboard wedge): hasil pindai mengisi pencarian dan memilih produk yang cocok.
+- Pemindaian kamera adalah tambahan bila browser mendukung; kegagalannya tidak boleh mengganggu kasir manual.
+- Laporan harian diekspor ke CSV dan PDF dari data lokal, sehingga tetap bisa dibuat offline.
+
+## 13. Cadangan dan Pemulihan
+
+- Admin dapat mengunduh cadangan JSON berisi skema versi, produk, kategori, stok, transaksi, item, refund, movement, pengaturan, dan outbox yang belum tersinkron.
+- File cadangan berisi data usaha. Tampilkan peringatan agar disimpan di tempat aman.
+- Pemulihan memvalidasi versi skema dan isi file sebelum menulis.
+- Pemulihan tidak boleh menimpa data yang ada tanpa konfirmasi Admin yang jelas.
+- Setelah pemulihan, tampilkan ringkasan jumlah data dan status sinkronisasi.
+
+## 14. Penanganan Kesalahan
+
+- Kesalahan penyimpanan lokal: hentikan transaksi baru, tampilkan pesan sederhana, dan arahkan Admin membuat cadangan.
+- Kesalahan sinkronisasi: data tetap lokal, tampilkan jumlah antrean dan alasan sederhana, sediakan tombol coba lagi.
+- Sesi offline kedaluwarsa: transaksi lama tetap aman; minta login ulang saat online sebelum transaksi baru, sesuai aturan PRD.
+- Konflik produk: tampilkan kedua versi untuk dipilih Admin.
+- Jangan menampilkan pesan kesalahan teknis mentah, token, atau kunci rahasia ke pengguna.
+
+Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisasi, dan waktu sinkronisasi terakhir.
+
+## 15. Keamanan dan Konfigurasi
+
+- Rahasia hanya melalui environment variable server. Jangan commit file `.env`.
+- Variabel yang boleh diketahui browser harus dibedakan secara eksplisit dari rahasia server.
+- Validasi semua input di klien dan ulangi validasi penting di server.
+- Server menghitung ulang total transaksi dari item, diskon, dan pajak; jangan percaya total dari klien begitu saja.
+- Catat audit log untuk diskon, override stok, refund, perubahan harga/stok manual, pemulihan cadangan, dan penyelesaian konflik.
+- Jangan menyimpan kata sandi, token mentah, atau kunci layanan di IndexedDB, log, atau file cadangan.
+
+## 16. Pengujian Wajib
+
+### Unit
+
+- Perhitungan uang, diskon, pajak, total, dan kembalian.
+- Aturan stok cukup/tidak cukup dan override Admin.
+- Format Rupiah dan tanggal Indonesia.
+
+### Integrasi lokal
+
+- Transaksi tersimpan bersama item, movement stok, dan outbox dalam satu proses.
+- Kegagalan di tengah proses membatalkan seluruh transaksi lokal.
+- Data tetap ada setelah database lokal ditutup dan dibuka kembali.
+- Migrasi skema IndexedDB tidak menghapus antrean belum tersinkron.
+
+### Sinkronisasi
+
+- Push berhasil menandai data sebagai tersinkron.
+- Push gagal tidak menghapus data lokal.
+- Pengiriman ulang transaksi yang sama tidak membuat duplikat di server.
+- Konflik produk terdeteksi dan tidak menimpa diam-diam.
+- Movement stok dari dua perangkat dijumlahkan dengan benar.
+
+### End-to-end
+
+- Persiapan online, pasang PWA, matikan jaringan, buka ulang aplikasi.
+- Selesaikan transaksi tunai, transfer manual, dan QRIS manual saat offline.
+- Tutup dan buka kembali browser; transaksi dan stok tetap benar.
+- Nyalakan jaringan; antrean tersinkron otomatis.
+- Kasir tidak dapat mengubah harga, memberi diskon, refund, atau mengubah stok manual.
+- Laporan harian sama dengan total transaksi selesai.
+
+## 17. Deployment
+
+- Aplikasi di-deploy ke Cloudflare Workers free tier.
+- Database dan Auth memakai Supabase free tier.
+- Migrasi Supabase dijalankan sebelum aplikasi versi baru menerima sinkronisasi.
+- Setiap rilis mencatat versi aplikasi dan versi cache service worker.
+- Periksa batas free tier sebelum rilis. Jika batas terlampaui, laporkan ke Project Owner; jangan mengaktifkan layanan berbayar sendiri.
+- Sediakan halaman atau indikator versi aplikasi agar masalah di perangkat kasir mudah ditelusuri.
+
+## 18. Keputusan Arsitektur (ADR Ringkas)
+
+1. **IndexedDB adalah database utama kasir** karena transaksi tidak boleh bergantung pada internet.
+2. **Outbox pattern** dipakai agar perubahan lokal dan antrean sinkronisasi selalu konsisten.
+3. **UUID dari perangkat** dipakai sebagai kunci anti-duplikat transaksi.
+4. **Stok memakai ledger movement** agar penjualan offline dari perangkat berbeda dapat dijumlahkan dan diaudit.
+5. **Uang memakai bilangan bulat Rupiah** untuk menghindari selisih desimal.
+6. **Service worker manual** dipakai agar perilaku cache PWA jelas dan tidak bertabrakan dengan build SSR TanStack Start.
+7. **QRIS/transfer manual** dipakai pada MVP untuk menghindari biaya dan integrasi penyedia pembayaran.
+8. **Tailwind CSS + daisyUI dengan komponen reusable** dipakai agar UI cepat dibangun dan konsisten. Semua modal memakai pola HP dari bawah dan PC di tengah.
+9. **Satu toko pada MVP**, tetapi `store_id` disiapkan di server agar pengembangan berikutnya tidak mengharuskan perubahan total.
+
+## 19. Di Luar MVP
+
+Jangan bangun pada versi pertama:
+
+- Banyak cabang dan perpindahan stok antar-cabang.
+- Loyalitas, poin, dan member.
+- Integrasi penyedia pembayaran QRIS/kartu.
+- Pembelian supplier dan utang-piutang supplier.
+- Akuntansi lengkap.
+- Toko online atau aplikasi pelanggan.
+- Prediksi stok dan laporan lanjutan.

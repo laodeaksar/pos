@@ -1,0 +1,390 @@
+import { generateId, nowUtcIso } from '@/lib/ids';
+import { assertNonNegativeRupiah } from '@/lib/money';
+import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
+import type { ProductRecord, StockMovementRecord } from './schema';
+
+export interface CreateProductInput {
+  sku: string;
+  barcode?: string | null;
+  name: string;
+  category_id: string | null;
+  price: number;
+  initial_stock: number;
+  low_stock_threshold: number;
+  is_active?: boolean;
+  actor_id?: string;
+}
+
+export interface UpdateProductInput {
+  sku: string;
+  barcode?: string | null;
+  name: string;
+  category_id: string | null;
+  price: number;
+  low_stock_threshold: number;
+  is_active: boolean;
+  actor_id?: string;
+}
+
+export interface AdjustStockInput {
+  product_id: string;
+  delta: number;
+  note: string;
+  actor_id?: string;
+}
+
+export async function listProducts(
+  options?: { includeInactive?: boolean },
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord[]> {
+  const all = await database.products.toArray();
+  return all
+    .filter((p) => p.deleted_at === null && (options?.includeInactive ? true : p.is_active))
+    .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+}
+
+export async function findProductByCode(
+  code: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord | undefined> {
+  const normalized = code.trim().toLowerCase();
+  if (!normalized) return undefined;
+  const all = await listProducts({ includeInactive: false }, database);
+  return all.find(
+    (p) =>
+      p.sku.toLowerCase() === normalized ||
+      (p.barcode !== null && p.barcode.toLowerCase() === normalized),
+  );
+}
+
+export async function createProduct(
+  input: CreateProductInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const sku = input.sku.trim().toUpperCase();
+  const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
+  const name = input.name.trim();
+
+  if (!sku) throw new Error('Kode produk (SKU) wajib diisi.');
+  if (!name) throw new Error('Nama produk wajib diisi.');
+  assertNonNegativeRupiah(input.price, 'Harga jual');
+
+  if (!Number.isSafeInteger(input.initial_stock) || input.initial_stock < 0) {
+    throw new Error('Stok awal harus bilangan bulat 0 atau lebih.');
+  }
+  if (!Number.isSafeInteger(input.low_stock_threshold) || input.low_stock_threshold < 0) {
+    throw new Error('Batas stok menipis harus bilangan bulat 0 atau lebih.');
+  }
+
+  const now = nowUtcIso();
+  const id = generateId();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+
+  const product: ProductRecord = {
+    id,
+    sku,
+    barcode,
+    name,
+    category_id: input.category_id,
+    price: input.price,
+    stock_on_hand: input.initial_stock,
+    low_stock_threshold: input.low_stock_threshold,
+    is_active: input.is_active ?? true,
+    version: 1,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  };
+
+  await database.transaction(
+    'rw',
+    [database.products, database.stock_movements, database.outbox, database.sync_state],
+    async () => {
+      const existing = await database.products.toArray();
+      if (existing.some((p) => p.sku.toLowerCase() === sku.toLowerCase())) {
+        throw new Error(`Kode SKU "${sku}" sudah digunakan produk lain.`);
+      }
+      if (barcode && existing.some((p) => p.deleted_at === null && p.barcode === barcode)) {
+        throw new Error(`Barcode "${barcode}" sudah digunakan produk lain.`);
+      }
+
+      await database.products.add(product);
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'product',
+        entity_id: id,
+        operation: 'create',
+        payload: { ...product },
+        idempotency_key: `product:create:${id}:v1`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      if (input.initial_stock > 0) {
+        const movementId = generateId();
+        const movement: StockMovementRecord = {
+          id: movementId,
+          product_id: id,
+          delta: input.initial_stock,
+          balance_after: input.initial_stock,
+          reason: 'initial',
+          transaction_id: null,
+          actor_id: actorId,
+          note: 'Stok awal produk baru',
+          created_at: now,
+          sync_status: 'pending',
+        };
+        await database.stock_movements.add(movement);
+        await database.outbox.add({
+          id: generateId(),
+          entity_type: 'stock_movement',
+          entity_id: movementId,
+          operation: 'create',
+          payload: { ...movement },
+          idempotency_key: movementId,
+          attempt_count: 0,
+          last_error: null,
+          next_retry_at: null,
+          created_at: now,
+          status: 'pending',
+        });
+      }
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return product;
+}
+
+export async function updateProduct(
+  id: string,
+  input: UpdateProductInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const sku = input.sku.trim().toUpperCase();
+  const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
+  const name = input.name.trim();
+
+  if (!sku) throw new Error('Kode produk (SKU) wajib diisi.');
+  if (!name) throw new Error('Nama produk wajib diisi.');
+  assertNonNegativeRupiah(input.price, 'Harga jual');
+  if (!Number.isSafeInteger(input.low_stock_threshold) || input.low_stock_threshold < 0) {
+    throw new Error('Batas stok menipis harus bilangan bulat 0 atau lebih.');
+  }
+
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+
+      const existing = await database.products.toArray();
+      if (existing.some((p) => p.id !== id && p.sku.toLowerCase() === sku.toLowerCase())) {
+        throw new Error(`Kode SKU "${sku}" sudah digunakan produk lain.`);
+      }
+      if (barcode && existing.some((p) => p.id !== id && p.deleted_at === null && p.barcode === barcode)) {
+        throw new Error(`Barcode "${barcode}" sudah digunakan produk lain.`);
+      }
+
+      updated = {
+        ...current,
+        sku,
+        barcode,
+        name,
+        category_id: input.category_id,
+        price: input.price,
+        low_stock_threshold: input.low_stock_threshold,
+        is_active: input.is_active,
+        version: current.version + 1,
+        updated_at: now,
+      };
+
+      await database.products.put(updated);
+
+      if (current.price !== updated.price) {
+        await database.audit_logs.add({
+          id: generateId(),
+          action: 'price_changed',
+          actor_id: actorId,
+          entity_type: 'product',
+          entity_id: id,
+          reason: `Harga diubah dari Rp${current.price} menjadi Rp${updated.price}`,
+          metadata: { previous_price: current.price, next_price: updated.price },
+          created_at: now,
+        });
+      }
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'product',
+        entity_id: id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: `product:update:${id}:v${updated.version}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
+export async function softDeleteProduct(
+  id: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<void> {
+  const now = nowUtcIso();
+
+  await database.transaction('rw', [database.products, database.outbox, database.sync_state], async () => {
+    const current = await database.products.get(id);
+    if (!current || current.deleted_at !== null) {
+      throw new Error('Produk tidak ditemukan.');
+    }
+
+    const next: ProductRecord = {
+      ...current,
+      is_active: false,
+      version: current.version + 1,
+      updated_at: now,
+      deleted_at: now,
+    };
+
+    await database.products.put(next);
+    await database.outbox.add({
+      id: generateId(),
+      entity_type: 'product',
+      entity_id: id,
+      operation: 'delete',
+      payload: { ...next },
+      idempotency_key: `product:delete:${id}:v${next.version}`,
+      attempt_count: 0,
+      last_error: null,
+      next_retry_at: null,
+      created_at: now,
+      status: 'pending',
+    });
+
+    const pendingCount = await database.outbox.where('status').equals('pending').count();
+    await database.sync_state.update('current', { pending_count: pendingCount });
+  });
+}
+
+export async function adjustProductStock(
+  input: AdjustStockInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<{ product: ProductRecord; movement: StockMovementRecord }> {
+  if (!Number.isSafeInteger(input.delta) || input.delta === 0) {
+    throw new Error('Perubahan stok harus bilangan bulat dan tidak boleh 0.');
+  }
+  const note = input.note.trim();
+  if (!note) {
+    throw new Error('Alasan penyesuaian stok wajib diisi.');
+  }
+
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updatedProduct!: ProductRecord;
+  let movement!: StockMovementRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.stock_movements, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+
+      const nextBalance = current.stock_on_hand + input.delta;
+      if (nextBalance < 0) {
+        throw new Error(
+          `Stok tidak boleh menjadi negatif. Stok saat ini ${current.stock_on_hand}, pengurangan diminta ${Math.abs(input.delta)}.`,
+        );
+      }
+
+      updatedProduct = {
+        ...current,
+        stock_on_hand: nextBalance,
+        updated_at: now,
+      };
+      await database.products.put(updatedProduct);
+
+      const movementId = generateId();
+      movement = {
+        id: movementId,
+        product_id: current.id,
+        delta: input.delta,
+        balance_after: nextBalance,
+        reason: 'adjustment',
+        transaction_id: null,
+        actor_id: actorId,
+        note,
+        created_at: now,
+        sync_status: 'pending',
+      };
+      await database.stock_movements.add(movement);
+
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'manual_stock_adjustment',
+        actor_id: actorId,
+        entity_type: 'product',
+        entity_id: current.id,
+        reason: note,
+        metadata: {
+          delta: input.delta,
+          previous_stock: current.stock_on_hand,
+          balance_after: nextBalance,
+        },
+        created_at: now,
+      });
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'stock_movement',
+        entity_id: movementId,
+        operation: 'create',
+        payload: { ...movement },
+        idempotency_key: movementId,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return { product: updatedProduct, movement };
+}
+
+export async function listStockMovementsByProduct(
+  productId: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<StockMovementRecord[]> {
+  const rows = await database.stock_movements.where('product_id').equals(productId).toArray();
+  return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+}

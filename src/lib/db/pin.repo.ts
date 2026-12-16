@@ -1,0 +1,74 @@
+import { getPosDatabase, hashPinWithSalt, type PosDatabase } from './database';
+
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 2 * 60 * 1000; // 2 menit
+
+export interface PinVerificationResult {
+  valid: boolean;
+  message?: string;
+  remainingAttempts?: number;
+  lockedUntil?: string | null;
+}
+
+export async function verifyAdminPin(
+  pin: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<PinVerificationResult> {
+  const cleanPin = pin.trim();
+  if (!/^\d{4,8}$/.test(cleanPin)) {
+    return { valid: false, message: 'PIN Admin harus berupa 4 sampai 8 digit angka.' };
+  }
+
+  const session = await database.session_meta.get('current');
+  if (!session) {
+    return { valid: false, message: 'Pengaturan PIN Admin belum tersedia di perangkat ini.' };
+  }
+
+  const nowMs = Date.now();
+  if (session.pin_locked_until) {
+    const lockedMs = new Date(session.pin_locked_until).getTime();
+    if (lockedMs > nowMs) {
+      const waitSeconds = Math.ceil((lockedMs - nowMs) / 1000);
+      return {
+        valid: false,
+        message: `Terlalu banyak percobaan salah. Coba lagi dalam ${waitSeconds} detik.`,
+        lockedUntil: session.pin_locked_until,
+      };
+    }
+  }
+
+  const computedHash = await hashPinWithSalt(cleanPin, session.admin_pin_salt);
+  if (computedHash === session.admin_pin_hash) {
+    await database.session_meta.update('current', {
+      pin_failed_attempts: 0,
+      pin_locked_until: null,
+    });
+    return { valid: true };
+  }
+
+  const nextAttempts = (session.pin_failed_attempts ?? 0) + 1;
+  if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
+    const lockedUntil = new Date(nowMs + LOCK_DURATION_MS).toISOString();
+    await database.session_meta.update('current', {
+      pin_failed_attempts: 0,
+      pin_locked_until: lockedUntil,
+    });
+    return {
+      valid: false,
+      message: 'PIN salah 5 kali berturut-turut. Verifikasi PIN dikunci sementara selama 2 menit.',
+      remainingAttempts: 0,
+      lockedUntil,
+    };
+  }
+
+  await database.session_meta.update('current', {
+    pin_failed_attempts: nextAttempts,
+  });
+
+  const remaining = MAX_FAILED_ATTEMPTS - nextAttempts;
+  return {
+    valid: false,
+    message: `PIN Admin salah. Sisa percobaan: ${remaining} kali.`,
+    remainingAttempts: remaining,
+  };
+}

@@ -1,0 +1,234 @@
+# PRD: POS Offline dengan TanStack Start
+
+> Dokumen ini untuk AI Coding Builder (Cursor, Bolt, Lovable, dan sejenisnya).
+> Baca seluruh dokumen sebelum mulai. Jangan menulis fitur di luar MVP pada versi pertama.
+> **Status: keputusan awal MVP terkunci** atas persetujuan Project Owner pada 16 Desember 2026. AI Builder harus mengikuti keputusan di bawah. Jika ada kebutuhan yang bertentangan, tanyakan kepada Project Owner sebelum mengubahnya. Buat nilai yang memang berupa pengaturan toko agar mudah diubah Admin, bukan nilai yang terkunci di dalam kode.
+
+## Keputusan Awal untuk MVP (Terkunci)
+
+Keputusan berikut sudah disetujui Project Owner pada 16 Desember 2026 agar MVP sederhana, gratis, dan cepat diuji:
+
+- **Nama aplikasi:** POS Kasir Offline.
+- **Jenis usaha:** toko retail kecil, termasuk toko sembako.
+- **Target pengguna utama:** pemilik toko dan kasir yang tidak harus paham teknologi.
+- **Jumlah toko/cabang:** 1 toko, tanpa cabang pada MVP.
+- **Jumlah perangkat kasir:** 1 perangkat utama. Data tetap dirancang agar dapat disinkronkan bila nanti ada perangkat tambahan.
+- **Perangkat utama:** laptop atau tablet melalui browser. Tampilan harus tetap dapat digunakan di HP Android.
+- **Metode pembayaran:** tunai, transfer bank manual, dan QRIS manual. Pada pembayaran manual, kasir memeriksa bukti pembayaran lalu menandai transaksi sebagai lunas; aplikasi tidak terhubung ke penyedia pembayaran.
+- **Printer struk:** struk ukuran 58 mm melalui dialog cetak browser, untuk printer yang sudah terdaftar di perangkat. Printer tidak wajib; struk juga dapat ditampilkan di layar atau disimpan sebagai PDF.
+- **Barcode scanner:** opsional. Dukung scanner USB/Bluetooth yang bekerja seperti keyboard, serta pemindaian memakai kamera perangkat bila browser mengizinkan.
+- **Pajak:** nonaktif secara bawaan (0%). Admin dapat mengaktifkan dan mengubah persentasenya di pengaturan.
+- **Diskon:** diskon per item dan per transaksi dalam persen atau nominal rupiah. Diskon hanya dapat diberikan Admin atau dengan PIN Admin.
+- **Stok tidak cukup:** kasir tidak dapat menjual melebihi stok yang tercatat. Admin dapat memberi pengecualian dengan PIN dan wajib mengisi alasan.
+- **Batas stok menipis:** 5 satuan secara bawaan, dapat diubah per produk oleh Admin.
+- **Sesi offline:** pengguna yang sudah login dapat bekerja offline paling lama 7 hari. Setelah itu, aplikasi meminta login ulang saat internet tersedia. Membuka aplikasi kembali dilindungi PIN pengguna.
+- **Refund/pembatalan transaksi selesai:** hanya Admin, wajib mengisi alasan, stok item yang dikembalikan bertambah kembali, dan riwayat transaksi asli tidak dihapus.
+- **Penyelesaian konflik data:** transaksi tidak saling menimpa karena setiap transaksi mempunyai kode unik. Perubahan stok dijumlahkan dari riwayat perubahan. Jika data produk yang sama diubah dari dua perangkat, tampilkan kedua versi dan minta Admin memilih.
+- **Format ekspor laporan:** CSV (file tabel sederhana yang dapat dibuka di spreadsheet) dan PDF untuk laporan harian.
+- **Bahasa dan mata uang:** Bahasa Indonesia dan Rupiah, dengan format angka Indonesia.
+- **Hosting:** Cloudflare Workers free tier untuk aplikasi, Supabase free tier untuk database online dan login.
+- **Tampilan:** Tailwind CSS + daisyUI, dengan komponen reusable. Semua modal di HP muncul dari bawah dan di PC muncul di tengah. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
+
+## 1. Ringkasan Produk
+
+Aplikasi ini adalah **POS** (*Point of Sale*, aplikasi kasir untuk mencatat penjualan) yang tetap dapat digunakan saat internet mati.
+
+Masalah yang ingin diselesaikan adalah kasir tidak boleh berhenti melayani pembeli hanya karena koneksi internet terputus. Produk, harga, stok, dan transaksi harus tersimpan terlebih dahulu di perangkat kasir. Ketika internet kembali, data dikirim ke server untuk cadangan dan laporan.
+
+Prinsip utamanya: **offline-first** (mengutamakan penyimpanan lokal). Internet adalah alat sinkronisasi, bukan syarat untuk menyelesaikan transaksi.
+
+## 2. Target Pengguna
+
+- Pengguna utama: pemilik toko retail kecil dan kasirnya.
+- Peran yang diusulkan untuk MVP:
+  - **Kasir:** membuka aplikasi, memilih produk, menerima pembayaran, dan mencetak atau menampilkan struk.
+  - **Pemilik/Admin:** mengelola produk, harga, stok, pengguna, dan melihat laporan.
+- Perangkat utama: laptop atau tablet melalui browser; tampilan juga harus dapat digunakan di HP Android.
+
+## 3. User Flow
+
+### 3.1 Persiapan pertama kali (butuh internet)
+
+1. Admin membuka aplikasi dan login.
+2. Admin mengisi atau mengimpor data produk, harga, dan stok awal.
+3. Aplikasi mengunduh data tersebut ke penyimpanan lokal perangkat.
+4. Aplikasi dipasang sebagai **PWA** (*Progressive Web App*, aplikasi web yang bisa dipasang seperti aplikasi di perangkat).
+5. Admin melakukan satu transaksi percobaan, lalu menguji aplikasi dalam keadaan offline.
+
+### 3.2 Transaksi saat offline
+
+1. Kasir membuka aplikasi tanpa internet.
+2. Kasir mencari produk berdasarkan nama atau kode, atau memilih dari daftar produk.
+3. Kasir menambahkan produk ke keranjang dan mengatur jumlahnya.
+4. Aplikasi menghitung subtotal, diskon bila diberikan Admin, pajak bila diaktifkan Admin (bawaan 0%), dan total.
+5. Kasir memilih metode pembayaran dan memasukkan jumlah uang yang diterima.
+6. Aplikasi menghitung kembalian.
+7. Kasir menekan tombol **Selesaikan Transaksi**.
+8. Transaksi langsung tersimpan di perangkat, stok lokal berkurang, dan struk dapat ditampilkan atau dicetak.
+9. Transaksi diberi status **Menunggu Sinkronisasi**.
+
+### 3.3 Sinkronisasi saat internet kembali
+
+1. Aplikasi mendeteksi koneksi internet kembali.
+2. Aplikasi mengirim transaksi yang menunggu secara berurutan.
+3. Server memeriksa apakah transaksi yang sama sudah pernah diterima, agar tidak tercatat dua kali.
+4. Jika berhasil, status transaksi berubah menjadi **Tersinkron**.
+5. Jika gagal, transaksi tetap tersimpan lokal, aplikasi menampilkan alasan sederhana, dan kasir dapat menekan **Coba Sinkron Lagi**.
+6. Aplikasi mengunduh perubahan produk, harga, dan stok terbaru dari server.
+
+### 3.4 Pengelolaan produk dan stok
+
+1. Admin menambah atau mengubah produk, kategori, harga jual, dan stok.
+2. Perubahan tersimpan lokal terlebih dahulu.
+3. Saat online, perubahan dikirim ke server.
+4. Jika data produk yang sama diubah dari dua perangkat, aplikasi tidak boleh menimpa data secara diam-diam. Tampilkan kedua versi untuk dipilih Admin. Perubahan stok tidak dipilih salah satu, tetapi dijumlahkan dari riwayat perubahan stok.
+
+## 4. Fitur MVP
+
+Fitur berikut wajib ada pada versi rilis pertama:
+
+### Kasir
+- Daftar produk dengan pencarian nama dan kode produk.
+- Keranjang belanja: tambah, kurangi, ubah jumlah, dan hapus item.
+- Perhitungan subtotal, total, uang diterima, dan kembalian.
+- Pembayaran tunai.
+- Pembayaran transfer bank manual dan QRIS manual, dengan kasir memeriksa bukti pembayaran sebelum menandai transaksi lunas. Tidak ada integrasi penyedia pembayaran pada MVP.
+- Struk ukuran 58 mm yang dapat ditampilkan di layar, disimpan sebagai PDF, atau dicetak melalui dialog cetak browser ke printer yang terdaftar di perangkat.
+- Pembatalan transaksi yang belum selesai.
+- Transaksi tetap dapat diselesaikan tanpa internet.
+
+### Produk dan stok
+- **CRUD produk** (CRUD = tambah, lihat, ubah, dan hapus data).
+- Kategori produk.
+- Harga jual dan stok saat ini.
+- Peringatan stok menipis dengan batas yang dapat diatur Admin.
+- Stok berkurang otomatis setelah transaksi selesai.
+- Riwayat perubahan stok, agar selisih stok dapat ditelusuri.
+
+### Riwayat dan laporan
+- Riwayat transaksi per hari.
+- Detail transaksi dan status sinkronisasinya.
+- Laporan penjualan harian: jumlah transaksi, total penjualan, dan total per metode pembayaran.
+- Ekspor laporan ke CSV dan PDF.
+
+### Offline dan sinkronisasi
+- Aplikasi dapat dibuka kembali setelah browser ditutup, tanpa internet.
+- Data produk, stok, transaksi, dan antrean sinkronisasi tersimpan di perangkat.
+- Indikator yang jelas: **Online**, **Offline**, jumlah transaksi menunggu, dan waktu sinkronisasi terakhir.
+- Sinkronisasi otomatis saat internet kembali, plus tombol sinkronisasi manual.
+- Transaksi yang sama tidak boleh tercatat dua kali di server.
+- Cadangan data lokal yang dapat diunduh Admin, dan pemulihan dari file cadangan.
+
+### Pengguna dan keamanan dasar
+- Login Admin dan Kasir saat pertama kali dan saat online.
+- Sesi kasir yang sudah login tetap dapat bekerja offline paling lama 7 hari, dan membuka aplikasi kembali dilindungi PIN pengguna.
+- Kasir tidak dapat mengubah harga, menghapus transaksi selesai, atau mengubah stok manual.
+- Tindakan sensitif oleh Admin dicatat dalam riwayat aktivitas.
+
+## Fitur Masa Depan
+
+Jangan kerjakan pada MVP:
+
+- Banyak cabang dan perpindahan stok antar-cabang.
+- Program loyalitas, poin, dan member.
+- Pembayaran QRIS atau kartu yang terhubung langsung ke penyedia pembayaran. Pada MVP, QRIS dan transfer hanya dicatat manual.
+- Pembelian dari supplier dan utang-piutang supplier.
+- Akuntansi lengkap.
+- Aplikasi pelanggan atau toko online.
+- Laporan lanjutan dan prediksi stok.
+
+## 5. Panduan Logika Aplikasi
+
+### 5.1 Data yang disimpan
+
+- **Produk:** kode unik, nama, kategori, harga jual, stok, batas stok menipis, status aktif/nonaktif, waktu perubahan terakhir.
+- **Transaksi:** kode unik transaksi, waktu transaksi, kasir, daftar item, jumlah, harga saat transaksi, diskon, pajak, total, metode pembayaran, uang diterima, kembalian, dan status sinkronisasi.
+- **Item transaksi:** produk, nama produk saat dijual, harga saat dijual, jumlah, dan subtotal item. Nama dan harga harus disalin ke transaksi, agar perubahan harga produk di kemudian hari tidak mengubah riwayat penjualan lama.
+- **Perubahan stok:** produk, jumlah perubahan, alasan, waktu, pengguna, dan transaksi terkait bila ada.
+- **Antrean sinkronisasi:** jenis data, kode unik data, isi perubahan, waktu dibuat, jumlah percobaan kirim, dan status terakhir.
+- **Pengguna:** nama, peran Admin/Kasir, dan status aktif/nonaktif. Kata sandi tidak boleh disimpan sebagai teks biasa di perangkat.
+
+### 5.2 Aturan transaksi
+
+- Saat tombol **Selesaikan Transaksi** ditekan, periksa keranjang tidak kosong, total valid, dan uang diterima tidak kurang dari total untuk pembayaran tunai.
+- Simpan transaksi ke database lokal terlebih dahulu. Jangan menunggu server.
+- Kurangi stok lokal dalam proses yang sama dengan penyimpanan transaksi, agar transaksi tidak tersimpan tanpa pengurangan stok, atau sebaliknya.
+- Jika stok tidak cukup, kasir tidak dapat menyelesaikan penjualan melebihi stok tercatat. Admin dapat memberi pengecualian dengan PIN dan wajib mengisi alasan.
+- Beri setiap transaksi kode unik yang dibuat di perangkat, agar pengiriman ulang tidak membuat transaksi ganda.
+- Transaksi yang sudah selesai tidak boleh diedit atau dihapus. Koreksi dilakukan melalui refund/pembatalan terpisah oleh Admin, wajib mengisi alasan, dan stok item yang dikembalikan bertambah kembali.
+
+### 5.3 Aturan offline
+
+- Halaman kasir, produk, riwayat lokal, dan laporan harian lokal harus dapat dibuka tanpa internet setelah persiapan pertama.
+- Jangan membuat halaman kasir bergantung pada **server function** (fungsi yang berjalan di server) untuk mencari produk, menghitung total, atau menyimpan transaksi.
+- Gunakan **service worker** (penjaga cache di browser) untuk menyimpan tampilan aplikasi agar dapat dibuka offline.
+- Gunakan **IndexedDB** (database di dalam browser/perangkat) untuk produk, stok, transaksi, dan antrean sinkronisasi.
+- Jika penyimpanan lokal hampir penuh atau gagal ditulis, hentikan transaksi baru dan tampilkan peringatan yang jelas. Jangan berpura-pura transaksi berhasil.
+
+### 5.4 Aturan sinkronisasi
+
+- Kirim antrean dari yang paling lama.
+- Server menerima kode unik transaksi dan menolak duplikat secara aman: pengiriman ulang transaksi yang sama menghasilkan status berhasil tanpa membuat data kedua.
+- Transaksi hanya ditandai **Tersinkron** setelah server mengonfirmasi penerimaan.
+- Jika pengiriman gagal di tengah jalan, data lokal tidak boleh hilang dan harus dapat dicoba lagi.
+- Perubahan produk dan stok dari server diunduh setelah antrean lokal selesai dikirim.
+- Untuk stok dari banyak perangkat, server harus mencatat perubahan stok sebagai riwayat, bukan hanya menimpa angka akhir, agar penjualan offline dari perangkat berbeda tidak saling menghapus.
+- Tampilkan jumlah data menunggu dan kesalahan sinkronisasi terakhir dengan bahasa sederhana.
+
+### 5.5 Tampilan dan kemudahan penggunaan
+
+- Layar kasir adalah layar utama setelah login.
+- Tombol dan angka harus mudah dibaca dan ditekan pada laptop, tablet, dan HP Android.
+- Status online/offline harus selalu terlihat, bukan tersembunyi di menu pengaturan.
+- Bahasa antarmuka: Bahasa Indonesia.
+- Mata uang dan format angka: Rupiah dengan format angka Indonesia.
+- Modal memakai satu komponen reusable: di HP muncul dari bawah, di PC muncul di tengah. Di HP, tombol aksi modal wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik.
+- Dark mode didukung dengan pilihan Sistem, Terang, dan Gelap. Pilihan pengguna diingat di perangkat. Struk cetak/PDF selalu terang.
+
+## 6. Rekomendasi Tech-Stack Gratis (Rp0)
+
+- **TanStack Start** (`@tanstack/react-start`, framework React full-stack yang diminta Project Owner): untuk aplikasi web, halaman, dan fungsi server saat online.
+  - Catatan penting: TanStack Start saja tidak membuat aplikasi otomatis offline. Kemampuan offline harus dibangun khusus dengan PWA, service worker, dan IndexedDB seperti pada bagian 5.3.
+- **TanStack Router** (pengatur halaman): mengikuti ekosistem TanStack Start.
+- **Tailwind CSS + daisyUI:** Tailwind untuk layout dan responsivitas, daisyUI untuk komponen siap pakai seperti tombol, input, dan modal. Komponen yang dipakai berulang wajib dibuat reusable agar tampilan konsisten.
+- **TanStack Query** (pengatur pengambilan data online): hanya untuk data online dan sinkronisasi; jangan jadikan satu-satunya tempat menyimpan transaksi kasir.
+- **IndexedDB** melalui library lokal gratis seperti Dexie.js: database utama di perangkat kasir.
+- **PWA + service worker:** agar aplikasi dapat dipasang dan dibuka tanpa internet.
+- **Supabase free tier** (database online dan autentikasi; autentikasi = proses login): untuk cadangan, sinkronisasi antar-perangkat, dan laporan online. Batas free tier harus diperiksa lagi saat implementasi.
+- **Cloudflare Workers free tier:** hosting aplikasi TanStack Start untuk MVP.
+- **GitHub:** penyimpanan kode dan riwayat perubahan.
+
+Jangan menggunakan layanan berbayar atau server khusus pada MVP. Jika batas layanan gratis terlampaui, laporkan kepada Project Owner sebelum mengaktifkan layanan berbayar.
+
+## 7. Urutan Pengerjaan untuk AI Builder
+
+Kerjakan satu tahap, uji, lalu lanjut ke tahap berikutnya:
+
+1. **Tahap 1 — Fondasi lokal:** produk, kategori, stok, dan penyimpanan IndexedDB.
+2. **Tahap 2 — Kasir offline:** keranjang, pembayaran tunai, kembalian, transaksi lokal, pengurangan stok, dan struk.
+3. **Tahap 3 — PWA:** aplikasi dapat dipasang, dibuka ulang, dan menyelesaikan transaksi dalam mode offline.
+4. **Tahap 4 — Riwayat dan laporan lokal:** riwayat transaksi, laporan harian, indikator sinkronisasi.
+5. **Tahap 5 — Login dan peran:** Admin/Kasir serta pembatasan tindakan sensitif.
+6. **Tahap 6 — Sinkronisasi online:** antrean, pengiriman ulang yang aman, pencegahan duplikat, dan unduhan perubahan server.
+7. **Tahap 7 — Cadangan dan pengujian:** ekspor/pemulihan cadangan dan pengujian offline menyeluruh.
+
+## 8. Kriteria Lulus MVP
+
+- [ ] Setelah persiapan pertama, aplikasi dapat dibuka tanpa internet.
+- [ ] Kasir dapat menyelesaikan transaksi tunai tanpa internet.
+- [ ] Transaksi offline tetap ada setelah browser ditutup dan dibuka kembali.
+- [ ] Stok berkurang sesuai item yang terjual.
+- [ ] Struk menampilkan item, total, pembayaran, dan kembalian dengan benar.
+- [ ] Status **Menunggu Sinkronisasi** terlihat untuk transaksi offline.
+- [ ] Saat internet kembali, transaksi terkirim otomatis tanpa tercatat dua kali.
+- [ ] Kegagalan sinkronisasi tidak menghapus transaksi lokal.
+- [ ] Kasir tidak dapat mengubah harga atau menghapus transaksi selesai.
+- [ ] Laporan harian sama dengan total transaksi selesai pada hari tersebut.
+- [ ] Admin dapat mengunduh cadangan data lokal.
+- [ ] Tidak ada fitur masa depan yang dikerjakan sebelum MVP lulus.
+
+## Prompt Pembuka untuk AI Builder
+
+Salin prompt berikut bersama dokumen PRD ini:
+
+> Baca PRD POS Offline ini sampai selesai sebelum menulis kode. Bangun MVP dengan TanStack Start (`@tanstack/react-start`) sebagai aplikasi PWA offline-first. Prioritas tertinggi adalah kasir tetap dapat menyelesaikan transaksi tanpa internet, dengan data tersimpan di IndexedDB dan antrean sinkronisasi yang aman dari duplikat. Kerjakan bertahap sesuai urutan pada PRD, mulai dari Tahap 1 dan Tahap 2. Jangan kerjakan fitur masa depan. Ikuti Keputusan Awal untuk MVP yang sudah terkunci. Buat nilai pengaturan toko agar mudah diubah Admin. Jika ada keputusan yang bertentangan dengan kebutuhan toko saya, tanyakan sebelum mengubahnya. Setelah setiap tahap, jelaskan cara mengujinya dengan bahasa sederhana, termasuk cara menguji mode offline.

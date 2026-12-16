@@ -1,0 +1,226 @@
+# AGENTS.md — POS Kasir Offline
+
+Instruksi ini berlaku untuk semua AI coding agent dan pengembang yang bekerja di repositori ini.
+
+## 1. Baca Dulu Sebelum Bekerja
+
+Sebelum menulis atau mengubah kode, baca:
+
+1. `PRD.md` — kebutuhan produk dan keputusan awal MVP yang terkunci.
+2. `ARCHITECTURE.md` — arsitektur teknis, model data, offline, dan sinkronisasi.
+3. File ini (`AGENTS.md`) — aturan kerja.
+
+Urutan kebenaran bila ada konflik:
+
+1. Instruksi terbaru Project Owner.
+2. `PRD.md`.
+3. `ARCHITECTURE.md`.
+4. `AGENTS.md`.
+5. Kebiasaan umum framework.
+
+Jika menemukan konflik, berhenti pada bagian yang konflik, jelaskan dengan bahasa sederhana, dan minta keputusan Project Owner. Jangan memilih diam-diam.
+
+## 2. Ringkasan Proyek
+
+POS Kasir Offline adalah aplikasi kasir PWA offline-first untuk toko retail kecil, termasuk sembako.
+
+- Framework: TanStack Start (`@tanstack/react-start`), TanStack Router, Vite, TypeScript strict.
+- UI: Tailwind CSS + daisyUI, dengan komponen React reusable.
+- Database lokal: IndexedDB via Dexie.js.
+- Database online dan login: Supabase free tier.
+- Hosting: Cloudflare Workers free tier.
+- Bahasa antarmuka: Bahasa Indonesia.
+- Mata uang: Rupiah, disimpan sebagai bilangan bulat.
+- MVP: 1 toko, 1 perangkat kasir utama, laptop/tablet melalui browser, tetap dapat digunakan di HP Android.
+
+## 3. Keputusan Terkunci
+
+Keputusan berikut disetujui Project Owner pada 16 Desember 2026. Jangan ubah tanpa persetujuan eksplisit:
+
+- Nama aplikasi: **POS Kasir Offline**.
+- Pembayaran: tunai, transfer bank manual, dan QRIS manual. Tidak ada integrasi penyedia pembayaran pada MVP.
+- Struk 58 mm melalui dialog cetak browser, layar, atau PDF. Printer tidak wajib.
+- Barcode scanner opsional: USB/Bluetooth mode keyboard dan kamera bila browser mendukung.
+- Pajak bawaan 0%, hanya Admin yang dapat mengaktifkan/mengubah.
+- Diskon per item/per transaksi hanya Admin atau PIN Admin.
+- Kasir tidak dapat menjual melebihi stok. Override hanya Admin/PIN Admin dengan alasan wajib.
+- Batas stok menipis bawaan 5 satuan, dapat diubah per produk oleh Admin.
+- Sesi offline paling lama 7 hari, dilindungi PIN pengguna.
+- Refund hanya Admin, wajib alasan, stok kembali, transaksi asli tidak dihapus.
+- Konflik produk dipilih Admin; perubahan stok dijumlahkan dari riwayat movement.
+- Ekspor laporan CSV dan PDF.
+- UI memakai Tailwind CSS + daisyUI. Komponen yang dipakai berulang wajib reusable.
+- Tema resmi adalah `pos` (terang, bawaan) dan `pos-dark` (gelap, `prefersdark`). Dark mode wajib didukung dengan pilihan Sistem/Terang/Gelap.
+- Semua modal responsif: di HP muncul dari bawah (`modal-bottom`), di PC/layar `sm` ke atas muncul di tengah (`sm:modal-middle`).
+- Hosting Cloudflare Workers free tier dan Supabase free tier.
+- Tidak ada layanan berbayar pada MVP.
+
+## 4. Aturan Paling Penting: Offline-First
+
+- Kasir harus tetap dapat mencari produk, membuat keranjang, menghitung total, menerima pembayaran, menyimpan transaksi, mengurangi stok, dan menampilkan struk **tanpa internet**.
+- Simpan transaksi ke IndexedDB terlebih dahulu. Jangan menunggu server.
+- Halaman kasir tidak boleh bergantung pada server function, API online, atau route loader server untuk data transaksi.
+- TanStack Query hanya untuk data online/status sinkronisasi. Jangan jadikan cache query sebagai database transaksi.
+- Service worker menyimpan app shell dan aset, bukan data transaksi dan bukan respons login/sinkronisasi.
+- Jika penyimpanan lokal gagal, jangan tampilkan transaksi sebagai berhasil.
+
+Setiap perubahan yang menyentuh kasir, produk, stok, atau sinkronisasi wajib diuji dalam mode offline.
+
+## 5. Cara Bekerja Bertahap
+
+Kerjakan sesuai tahap di PRD. Jangan melompat tahap atau membangun fitur masa depan.
+
+1. Fondasi lokal: produk, kategori, stok, IndexedDB.
+2. Kasir offline: keranjang, pembayaran, transaksi lokal, stok, struk.
+3. PWA: pasang aplikasi, buka ulang, transaksi offline.
+4. Riwayat dan laporan lokal.
+5. Login, PIN, dan peran Admin/Kasir.
+6. Sinkronisasi online dan anti-duplikat.
+7. Cadangan, pemulihan, dan pengujian menyeluruh.
+
+Untuk setiap tahap:
+
+- Jelaskan rencana singkat sebelum mulai bila pekerjaannya besar.
+- Buat perubahan sekecil mungkin yang menyelesaikan tahap tersebut.
+- Jalankan pengujian yang relevan.
+- Laporkan hasil, cara menguji, dan hal yang belum dikerjakan.
+- Berhenti dan tunggu persetujuan Project Owner sebelum lanjut tahap berikutnya, kecuali Project Owner sudah memerintahkan lanjut.
+
+Jangan kerjakan fitur masa depan: banyak cabang, loyalitas/member, integrasi pembayaran, supplier/utang-piutang, akuntansi lengkap, toko online, atau prediksi stok.
+
+## 6. Perintah Proyek
+
+Gunakan `pnpm`. Sediakan dan jaga perintah berikut di `package.json`:
+
+```bash
+pnpm install
+pnpm dev
+pnpm build
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm test:e2e
+```
+
+- Jangan mengganti package manager tanpa persetujuan Project Owner.
+- Jangan mengedit `src/routeTree.gen.ts` secara manual; file itu dihasilkan otomatis.
+- Jika perintah di atas belum ada pada tahap awal, buat perintahnya bersama fondasi proyek.
+- Sebelum menyatakan selesai, jalankan minimal `pnpm typecheck`, `pnpm lint`, dan `pnpm test`. Jalankan `pnpm build` dan `pnpm test:e2e` bila perubahan menyentuh routing, PWA, kasir, atau sinkronisasi.
+- Jika pengujian gagal, laporkan kegagalannya apa adanya. Jangan menyembunyikan atau menghapus pengujian agar terlihat lulus.
+
+## 7. Aturan Kode
+
+- TypeScript strict. Hindari `any`; bila terpaksa, jelaskan alasannya di komentar singkat.
+- Pisahkan kode sesuai `ARCHITECTURE.md`: `features/`, `lib/db/`, `lib/`, `server/`, dan `components/`.
+- Komponen UI tidak boleh menulis IndexedDB secara langsung. Gunakan repository/service di `lib/db/` atau `features/`.
+- Logika uang, keranjang, stok, dan sinkronisasi harus berupa fungsi yang dapat diuji tanpa UI.
+- Uang selalu bilangan bulat Rupiah. Jangan memakai float untuk harga, total, diskon, pajak, pembayaran, atau kembalian.
+- Semua ID memakai UUID dari perangkat. Nomor struk manusia dibuat terpisah dan unik per perangkat.
+- Semua waktu disimpan UTC dalam format ISO 8601 dan ditampilkan sesuai zona waktu perangkat.
+- Validasi input dengan Zod di klien dan ulangi validasi penting di server.
+- Nama variabel, fungsi, dan tabel memakai Bahasa Inggris yang jelas. Teks yang dilihat pengguna memakai Bahasa Indonesia sederhana.
+- Hindari jargon pada pesan pengguna. Contoh: gunakan “Menunggu Sinkronisasi”, bukan istilah teknis antrean.
+- Jangan menambah library besar bila kebutuhan dapat dipenuhi library yang sudah ada atau fitur bawaan browser.
+- Setiap library baru harus gratis untuk penggunaan MVP dan alasannya dijelaskan dalam laporan perubahan.
+
+## 8. Aturan Data dan Sinkronisasi
+
+- Transaksi selesai tidak boleh diedit atau dihapus. Koreksi melalui refund terpisah.
+- Item transaksi menyimpan salinan nama, SKU, dan harga saat dijual.
+- Perubahan stok selalu membuat `stock_movements` baru. Jangan hanya mengubah angka stok akhir.
+- Transaksi, item, pengurangan stok, movement, dan outbox harus disimpan dalam satu transaksi IndexedDB.
+- Outbox dikirim dari yang paling lama dan hanya ditandai selesai setelah server mengonfirmasi.
+- Server wajib anti-duplikat berdasarkan UUID transaksi dan movement.
+- Server menghitung ulang total dari item, diskon, dan pajak.
+- Konflik produk tidak boleh ditimpa diam-diam; tampilkan untuk dipilih Admin.
+- Penghapusan produk memakai soft delete (`deleted_at`) agar riwayat tetap utuh.
+- Perubahan skema IndexedDB wajib menaikkan versi Dexie dan menyediakan migrasi yang tidak menghapus transaksi/outbox belum tersinkron.
+- Perubahan skema Supabase wajib melalui file migrasi di `supabase/migrations/`, termasuk RLS dan kebijakan aksesnya.
+
+## 9. Keamanan
+
+- Jangan commit `.env`, token, kata sandi, kunci Supabase `service_role`, atau rahasia lain.
+- Rahasia server hanya melalui environment variable server dan hanya dibaca kode di `src/server/`.
+- Jangan mengirim kunci rahasia ke browser, IndexedDB, log, file cadangan, atau pesan kesalahan.
+- RLS Supabase aktif di semua tabel. Pengguna hanya mengakses `store_id` miliknya.
+- Pemeriksaan peran Admin/Kasir dilakukan di server untuk tindakan online. Menyembunyikan tombol di UI tidak cukup.
+- PIN tidak disimpan sebagai teks biasa. Simpan pemeriksa PIN yang di-hash dengan salt dan batasi percobaan salah.
+- Catat audit log untuk diskon, override stok, refund, perubahan harga/stok manual, pemulihan cadangan, dan penyelesaian konflik.
+- Jangan mengaktifkan layanan berbayar, mengubah domain, menghapus data produksi, atau menjalankan migrasi destruktif tanpa persetujuan eksplisit Project Owner.
+
+## 10. UI dan Pengalaman Pengguna
+
+- Layar kasir adalah layar utama setelah login.
+- Status Online/Offline, jumlah menunggu sinkronisasi, dan waktu sinkronisasi terakhir selalu terlihat.
+- Tombol dan angka harus mudah dibaca/ditekan di laptop, tablet, dan HP Android.
+- Alur transaksi harus cepat: cari/pindai produk, atur jumlah, bayar, struk.
+- Pesan kesalahan harus menjelaskan apa yang terjadi dan apa yang dapat dilakukan pengguna.
+- Pembaruan PWA tidak boleh memaksa reload di tengah transaksi.
+- Jangan mengubah keputusan tampilan yang sudah disetujui Project Owner tanpa bertanya.
+- Gunakan Tailwind CSS untuk layout/responsivitas dan daisyUI untuk komponen dasar. Jangan menambah library UI lain tanpa persetujuan Project Owner.
+- Pola UI yang dipakai lebih dari sekali wajib dibuat sebagai komponen reusable di `src/components/ui/`. Jangan menyalin markup tombol, input, modal, tabel, badge, atau toast antar-halaman.
+- Komponen minimum: `Button`, `IconButton`, `TextInput`, `NumberInput`, `Select`, `SearchInput`, `Modal`, `ConfirmModal`, `FormModal`, `Card`, `Badge`, `Alert`, `Toast`, `DataTable`, `EmptyState`, `LoadingState`, `MoneyText`, `StockBadge`, `SyncStatusBadge`, `PageHeader`, dan `AppShell`.
+- Komponen di `src/components/ui/` hanya menerima props dan tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
+- Semua modal wajib memakai komponen reusable `Modal` yang sama, berbasis `<dialog>` daisyUI dengan pola `modal modal-bottom sm:modal-middle`: HP dari bawah, PC di tengah.
+- Modal harus mendukung tombol tutup/Batal, klik backdrop, tombol Esc, dan pengelolaan fokus keyboard, kecuali modal wajib yang disetujui Project Owner.
+- Di HP, tombol aksi modal wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik. Jangan biarkan tombol Simpan/Bayar/Batal tertutup keyboard.
+- Komponen reusable `Modal` harus memakai isi yang dapat digulir dengan `modal-action` menempel di bawah, tinggi berbasis `dvh`, viewport meta `interactive-widget=resizes-content`, cadangan `window.visualViewport` untuk browser yang tidak menghormatinya, dan ruang aman `safe-area-inset-bottom`.
+- Uji modal berisi input dengan keyboard terbuka di HP sebelum menyatakan selesai.
+- Gunakan tema resmi proyek dari `src/styles/theme.css`: `pos` untuk terang dan `pos-dark` untuk gelap. Jangan mengganti nama tema, warna, radius, atau gaya tombol per halaman tanpa persetujuan Project Owner.
+- Dark mode wajib bekerja dengan pilihan Sistem/Terang/Gelap melalui komponen reusable `ThemeToggle`. Pilihan disimpan lokal dan diterapkan sebelum halaman pertama digambar agar tidak berkedip.
+- Pilihan manual memakai `data-theme="pos"` atau `data-theme="pos-dark"` pada `<html>`. Pilihan Sistem mengikuti `prefers-color-scheme` perangkat.
+- Komponen wajib memakai warna semantik daisyUI (`base-*`, `primary`, `success`, `warning`, `error`, dan seterusnya). Jangan mengunci warna putih/hitam secara langsung di komponen.
+- Struk cetak dan PDF selalu terang, walaupun aplikasi sedang dark mode.
+- Uji kasir, modal, dan tabel dalam tema terang dan gelap sebelum menyatakan selesai.
+
+## 11. Pengujian Wajib
+
+Tambah atau perbarui pengujian setiap kali mengubah logika berikut:
+
+- Uang, diskon, pajak, total, dan kembalian.
+- Stok cukup, stok tidak cukup, dan override Admin.
+- Penyimpanan transaksi lokal dan pembatalan seluruh proses bila gagal.
+- Data tetap ada setelah browser/database lokal dibuka kembali.
+- Migrasi IndexedDB.
+- Sinkronisasi berhasil, gagal, coba lagi, dan anti-duplikat.
+- Konflik produk dan penjumlahan movement stok.
+- Hak Kasir vs Admin.
+- Laporan harian dan ekspor.
+- Alur end-to-end offline: buka aplikasi tanpa jaringan, transaksi, tutup/buka browser, lalu sinkron saat online.
+
+Pengujian tidak boleh bergantung pada layanan berbayar. Gunakan fake-indexeddb dan lingkungan uji lokal sebisa mungkin.
+
+## 12. Git dan Perubahan File
+
+- Buat commit kecil per tahap atau per perbaikan yang jelas.
+- Pesan commit singkat dan menjelaskan hasil, misalnya `feat(pos): simpan transaksi offline ke IndexedDB`.
+- Jangan mencampur perubahan fitur, format besar-besaran, dan pembaruan library dalam satu commit.
+- Jangan menghapus file atau data pengguna tanpa persetujuan.
+- Perbarui `PRD.md` hanya bila Project Owner mengubah keputusan produk.
+- Perbarui `ARCHITECTURE.md` bila struktur, model data, sinkronisasi, atau pilihan teknologi berubah.
+- Perbarui file ini bila aturan kerja atau perintah proyek berubah.
+
+## 13. Laporan Selesai
+
+Setiap laporan selesai kepada Project Owner memakai Bahasa Indonesia sederhana dan berisi:
+
+1. Apa yang sudah dibuat atau diubah.
+2. File utama yang berubah.
+3. Pengujian yang dijalankan dan hasilnya.
+4. Cara Project Owner menguji, termasuk mode offline bila relevan.
+5. Hal yang belum dikerjakan atau risiko yang masih ada.
+6. Tahap berikutnya yang diusulkan.
+
+Jangan menyatakan “selesai” bila build atau pengujian penting gagal. Sampaikan kegagalan, penyebab yang diketahui, dan langkah berikutnya.
+
+## 14. Definisi Selesai MVP
+
+MVP hanya selesai bila seluruh kriteria lulus di `PRD.md` terpenuhi, termasuk:
+
+- Aplikasi dapat dibuka dan bertransaksi tanpa internet setelah persiapan pertama.
+- Transaksi offline tetap ada setelah browser ditutup dan dibuka kembali.
+- Stok, struk, riwayat, dan laporan harian benar.
+- Sinkronisasi otomatis aman dari duplikat dan kegagalan tidak menghapus data lokal.
+- Hak Admin/Kasir berjalan.
+- Cadangan lokal dapat diunduh dan dipulihkan.
+- Tidak ada fitur masa depan yang dibangun sebelum MVP lulus.

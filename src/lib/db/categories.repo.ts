@@ -1,0 +1,176 @@
+import { generateId, nowUtcIso } from '@/lib/ids';
+import { getPosDatabase, type PosDatabase } from './database';
+import type { CategoryRecord } from './schema';
+
+export async function listActiveCategories(
+  database: PosDatabase = getPosDatabase(),
+): Promise<CategoryRecord[]> {
+  const all = await database.categories.toArray();
+  return all
+    .filter((cat) => cat.deleted_at === null)
+    .sort((a, b) => a.name.localeCompare(b.name, 'id'));
+}
+
+export async function createCategory(
+  name: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<CategoryRecord> {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error('Nama kategori wajib diisi.');
+  }
+
+  const now = nowUtcIso();
+  const id = generateId();
+  const record: CategoryRecord = {
+    id,
+    name: trimmed,
+    is_active: true,
+    version: 1,
+    created_at: now,
+    updated_at: now,
+    deleted_at: null,
+  };
+
+  await database.transaction('rw', [database.categories, database.outbox, database.sync_state], async () => {
+    const existing = await database.categories.toArray();
+    const duplicate = existing.find(
+      (c) => c.deleted_at === null && c.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      throw new Error(`Kategori "${trimmed}" sudah ada.`);
+    }
+
+    await database.categories.add(record);
+    await database.outbox.add({
+      id: generateId(),
+      entity_type: 'category',
+      entity_id: id,
+      operation: 'create',
+      payload: { ...record },
+      idempotency_key: `category:create:${id}:v1`,
+      attempt_count: 0,
+      last_error: null,
+      next_retry_at: null,
+      created_at: now,
+      status: 'pending',
+    });
+
+    const pendingCount = await database.outbox.where('status').equals('pending').count();
+    await database.sync_state.update('current', { pending_count: pendingCount });
+  });
+
+  return record;
+}
+
+export async function updateCategory(
+  id: string,
+  name: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<CategoryRecord> {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    throw new Error('Nama kategori wajib diisi.');
+  }
+
+  const now = nowUtcIso();
+  let updated!: CategoryRecord;
+
+  await database.transaction('rw', [database.categories, database.outbox, database.sync_state], async () => {
+    const current = await database.categories.get(id);
+    if (!current || current.deleted_at !== null) {
+      throw new Error('Kategori tidak ditemukan.');
+    }
+
+    const existing = await database.categories.toArray();
+    const duplicate = existing.find(
+      (c) => c.id !== id && c.deleted_at === null && c.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      throw new Error(`Kategori "${trimmed}" sudah ada.`);
+    }
+
+    updated = {
+      ...current,
+      name: trimmed,
+      version: current.version + 1,
+      updated_at: now,
+    };
+
+    await database.categories.put(updated);
+    await database.outbox.add({
+      id: generateId(),
+      entity_type: 'category',
+      entity_id: id,
+      operation: 'update',
+      payload: { ...updated },
+      idempotency_key: `category:update:${id}:v${updated.version}`,
+      attempt_count: 0,
+      last_error: null,
+      next_retry_at: null,
+      created_at: now,
+      status: 'pending',
+    });
+
+    const pendingCount = await database.outbox.where('status').equals('pending').count();
+    await database.sync_state.update('current', { pending_count: pendingCount });
+  });
+
+  return updated;
+}
+
+export async function softDeleteCategory(
+  id: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<void> {
+  const now = nowUtcIso();
+
+  await database.transaction(
+    'rw',
+    [database.categories, database.products, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.categories.get(id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Kategori tidak ditemukan.');
+      }
+
+      const next: CategoryRecord = {
+        ...current,
+        is_active: false,
+        version: current.version + 1,
+        updated_at: now,
+        deleted_at: now,
+      };
+
+      await database.categories.put(next);
+
+      // Lepas referensi kategori pada produk aktif agar tidak merujuk kategori yang dihapus
+      const affectedProducts = await database.products.where('category_id').equals(id).toArray();
+      for (const product of affectedProducts) {
+        if (product.deleted_at === null) {
+          await database.products.update(product.id, {
+            category_id: null,
+            updated_at: now,
+          });
+        }
+      }
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'category',
+        entity_id: id,
+        operation: 'delete',
+        payload: { ...next },
+        idempotency_key: `category:delete:${id}:v${next.version}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+}

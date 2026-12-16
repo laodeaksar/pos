@@ -1,0 +1,238 @@
+import Dexie, { type EntityTable } from 'dexie';
+import { generateId, nowUtcIso } from '@/lib/ids';
+import type {
+  AuditLogRecord,
+  CartDraftRecord,
+  CategoryRecord,
+  OutboxRecord,
+  ProductRecord,
+  RefundRecord,
+  SessionMetaRecord,
+  StockMovementRecord,
+  StoreSettingsRecord,
+  SyncStateRecord,
+  TransactionItemRecord,
+  TransactionRecord,
+  UserCacheRecord,
+} from './schema';
+
+export class PosDatabase extends Dexie {
+  categories!: EntityTable<CategoryRecord, 'id'>;
+  products!: EntityTable<ProductRecord, 'id'>;
+  stock_movements!: EntityTable<StockMovementRecord, 'id'>;
+  transactions!: EntityTable<TransactionRecord, 'id'>;
+  transaction_items!: EntityTable<TransactionItemRecord, 'id'>;
+  refunds!: EntityTable<RefundRecord, 'id'>;
+  outbox!: EntityTable<OutboxRecord, 'id'>;
+  settings!: EntityTable<StoreSettingsRecord, 'id'>;
+  users_cache!: EntityTable<UserCacheRecord, 'id'>;
+  session_meta!: EntityTable<SessionMetaRecord, 'id'>;
+  sync_state!: EntityTable<SyncStateRecord, 'id'>;
+  audit_logs!: EntityTable<AuditLogRecord, 'id'>;
+  cart_draft!: EntityTable<CartDraftRecord, 'id'>;
+
+  constructor(name = 'pos_kasir_offline_db') {
+    super(name);
+
+    this.version(1).stores({
+      categories: 'id, name, is_active, deleted_at, updated_at',
+      products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+      stock_movements: 'id, product_id, transaction_id, reason, sync_status, created_at',
+      transactions: 'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at',
+      transaction_items: 'id, transaction_id, product_id',
+      refunds: 'id, transaction_id, sync_status, created_at',
+      outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at',
+      settings: 'id',
+      users_cache: 'id, role, is_active',
+      session_meta: 'id',
+      sync_state: 'id',
+      audit_logs: 'id, action, entity_id, created_at',
+      cart_draft: 'id',
+    });
+  }
+}
+
+export function createPosDatabase(name?: string): PosDatabase {
+  return new PosDatabase(name);
+}
+
+let browserDbInstance: PosDatabase | null = null;
+
+export function getPosDatabase(): PosDatabase {
+  if (!browserDbInstance) {
+    browserDbInstance = new PosDatabase();
+  }
+  return browserDbInstance;
+}
+
+export async function hashPinWithSalt(pin: string, salt: string): Promise<string> {
+  const input = new TextEncoder().encode(`${salt}:${pin}`);
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    const digest = await crypto.subtle.digest('SHA-256', input);
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  // Fallback deterministic non-plaintext hash for restricted non-WebCrypto environments
+  let hash = 2166136261;
+  for (const byte of input) {
+    hash ^= byte;
+    hash = Math.imul(hash, 16777619);
+  }
+  return `fnv1a_${(hash >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+export const DEFAULT_LOCAL_CASHIER_ID = 'local-cashier-001';
+export const DEFAULT_LOCAL_ADMIN_ID = 'local-admin-001';
+export const DEFAULT_ADMIN_PIN_FOR_MVP_DEV = '123456';
+
+let seedPromise: Promise<void> | null = null;
+
+export async function ensureInitialLocalData(database: PosDatabase = getPosDatabase()): Promise<void> {
+  if (database === browserDbInstance && seedPromise) {
+    return seedPromise;
+  }
+
+  const run = async () => {
+    const existingSettings = await database.settings.get('default');
+    const now = nowUtcIso();
+
+    if (!existingSettings) {
+      await database.settings.put({
+        id: 'default',
+        store_name: 'Toko Sembako Berkah',
+        store_address: 'Jl. Pasar Baru No. 18, Kel. Mekar Jaya',
+        store_phone: '0812-3456-7890',
+        receipt_footer: 'Terima kasih sudah berbelanja. Barang yang sudah dibeli dapat ditukar sesuai ketentuan toko.',
+        tax_enabled: false,
+        tax_rate_percent: 0,
+        receipt_width_mm: 58,
+        default_low_stock_threshold: 5,
+        version: 1,
+        updated_at: now,
+      });
+    }
+
+    const existingSyncState = await database.sync_state.get('current');
+    if (!existingSyncState) {
+      await database.sync_state.put({
+        id: 'current',
+        last_synced_at: null,
+        server_cursor: null,
+        pending_count: 0,
+        last_error: null,
+      });
+    }
+
+    const existingSession = await database.session_meta.get('current');
+    if (!existingSession) {
+      const salt = generateId();
+      const pinHash = await hashPinWithSalt(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, salt);
+      await database.session_meta.put({
+        id: 'current',
+        last_user_id: DEFAULT_LOCAL_CASHIER_ID,
+        last_user_name: 'Kasir Utama',
+        last_user_role: 'cashier',
+        last_online_login_at: now,
+        offline_session_max_days: 7,
+        admin_pin_hash: pinHash,
+        admin_pin_salt: salt,
+        pin_failed_attempts: 0,
+        pin_locked_until: null,
+      });
+    }
+
+    const categoryCount = await database.categories.count();
+    const productCount = await database.products.count();
+    if (categoryCount > 0 || productCount > 0) {
+      return;
+    }
+
+    const catSembakoId = generateId();
+    const catMinumanId = generateId();
+    const catSnackId = generateId();
+    const catRumahId = generateId();
+
+    const categories: CategoryRecord[] = [
+      { id: catSembakoId, name: 'Sembako', is_active: true, version: 1, created_at: now, updated_at: now, deleted_at: null },
+      { id: catMinumanId, name: 'Minuman', is_active: true, version: 1, created_at: now, updated_at: now, deleted_at: null },
+      { id: catSnackId, name: 'Makanan & Mie', is_active: true, version: 1, created_at: now, updated_at: now, deleted_at: null },
+      { id: catRumahId, name: 'Kebutuhan Rumah', is_active: true, version: 1, created_at: now, updated_at: now, deleted_at: null },
+    ];
+
+    const seedProducts: Array<{
+      sku: string;
+      barcode: string;
+      name: string;
+      category_id: string;
+      price: number;
+      stock: number;
+      lowStock: number;
+    }> = [
+      { sku: 'SMB-001', barcode: '8991001000011', name: 'Beras Ramos 5 kg', category_id: catSembakoId, price: 72000, stock: 24, lowStock: 5 },
+      { sku: 'SMB-002', barcode: '8991001000028', name: 'Minyak Goreng 1 L', category_id: catSembakoId, price: 18500, stock: 18, lowStock: 5 },
+      { sku: 'SMB-003', barcode: '8991001000035', name: 'Gula Pasir 1 kg', category_id: catSembakoId, price: 17500, stock: 15, lowStock: 5 },
+      { sku: 'SMB-004', barcode: '8991001000042', name: 'Telur Ayam 1 kg', category_id: catSembakoId, price: 29000, stock: 4, lowStock: 5 },
+      { sku: 'SMB-005', barcode: '8991001000059', name: 'Garam Dapur 250 g', category_id: catSembakoId, price: 3000, stock: 0, lowStock: 5 },
+      { sku: 'MKN-001', barcode: '8992001000018', name: 'Mie Instan Goreng', category_id: catSnackId, price: 3500, stock: 48, lowStock: 10 },
+      { sku: 'MKN-002', barcode: '8992001000025', name: 'Biskuit Kelapa 300 g', category_id: catSnackId, price: 11500, stock: 14, lowStock: 5 },
+      { sku: 'MNM-001', barcode: '8993001000015', name: 'Air Mineral 600 ml', category_id: catMinumanId, price: 4000, stock: 30, lowStock: 6 },
+      { sku: 'MNM-002', barcode: '8993001000022', name: 'Teh Botol 350 ml', category_id: catMinumanId, price: 5500, stock: 20, lowStock: 5 },
+      { sku: 'MNM-003', barcode: '8993001000039', name: 'Kopi Hitam Sachet', category_id: catMinumanId, price: 2000, stock: 36, lowStock: 8 },
+      { sku: 'RMH-001', barcode: '8994001000012', name: 'Sabun Mandi Batang', category_id: catRumahId, price: 5000, stock: 12, lowStock: 5 },
+      { sku: 'RMH-002', barcode: '8994001000029', name: 'Deterjen Bubuk 800 g', category_id: catRumahId, price: 21000, stock: 3, lowStock: 5 },
+    ];
+
+    const products: ProductRecord[] = [];
+    const movements: StockMovementRecord[] = [];
+
+    for (const item of seedProducts) {
+      const productId = generateId();
+      products.push({
+        id: productId,
+        sku: item.sku,
+        barcode: item.barcode,
+        name: item.name,
+        category_id: item.category_id,
+        price: item.price,
+        stock_on_hand: item.stock,
+        low_stock_threshold: item.lowStock,
+        is_active: true,
+        version: 1,
+        created_at: now,
+        updated_at: now,
+        deleted_at: null,
+      });
+
+      if (item.stock > 0) {
+        movements.push({
+          id: generateId(),
+          product_id: productId,
+          delta: item.stock,
+          balance_after: item.stock,
+          reason: 'initial',
+          transaction_id: null,
+          actor_id: DEFAULT_LOCAL_ADMIN_ID,
+          note: 'Stok awal toko',
+          created_at: now,
+          sync_status: 'synced',
+        });
+      }
+    }
+
+    await database.transaction(
+      'rw',
+      [database.categories, database.products, database.stock_movements],
+      async () => {
+        await database.categories.bulkPut(categories);
+        await database.products.bulkPut(products);
+        await database.stock_movements.bulkPut(movements);
+      },
+    );
+  };
+
+  if (database === browserDbInstance) {
+    seedPromise = run();
+    return seedPromise;
+  }
+
+  return run();
+}
