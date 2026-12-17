@@ -38,7 +38,7 @@ const SyncContext = createContext<SyncContextValue | null>(null);
 export function SyncProvider({ dbReady, children }: { dbReady: boolean; children: ReactNode }) {
   const isOnline = useOnlineStatus();
   const { showToast } = useToast();
-  const { isAuthenticated, accessToken, offlineSession } = useAuth();
+  const { isAuthenticated, hasOnlineSession, offlineSession } = useAuth();
   const db = getPosDatabase();
 
   const wasOnlineRef = useRef(isOnline);
@@ -59,7 +59,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
   }, [dbReady]);
 
   const serverConfigured = serverStatusQuery.data?.configured ?? false;
-  const hasOnlineToken = Boolean(accessToken);
+  const hasOnlineToken = hasOnlineSession;
   const pendingCount = localOverview?.pendingCount ?? 0;
   const failedCount = localOverview?.failedCount ?? 0;
   const openConflictCount = localOverview?.openConflictCount ?? 0;
@@ -69,12 +69,12 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
       if (opts.retryFailed) {
         await retryAllFailedOutbox(db);
       }
-      if (!accessToken) {
+      if (!hasOnlineSession) {
         throw new Error(
           'Masuk melalui tab Login Online terlebih dahulu untuk menyinkronkan data ke server.',
         );
       }
-      const transport = createHttpSyncTransport(accessToken);
+      const transport = createHttpSyncTransport();
       return runFullSyncCycle({ transport, database: db });
     },
   });
@@ -107,7 +107,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
         return null;
       }
 
-      if (!accessToken) {
+      if (!hasOnlineSession) {
         if (!silent) {
           showToast(
             'Silakan masuk lewat tab Login Online untuk mengaktifkan sinkronisasi ke server.',
@@ -153,7 +153,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
         autoSyncBusyRef.current = false;
       }
     },
-    [dbReady, isOnline, serverConfigured, accessToken, syncMutation, showToast],
+    [dbReady, isOnline, serverConfigured, hasOnlineSession, syncMutation, showToast],
   );
 
   // Sinkronisasi otomatis ketika koneksi internet kembali (offline -> online)
@@ -166,7 +166,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
       dbReady &&
       isAuthenticated &&
       serverConfigured &&
-      Boolean(accessToken) &&
+      hasOnlineSession &&
       offlineSession.canCreateTransactions
     ) {
       void syncNow({ retryFailed: true, silent: false });
@@ -176,7 +176,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
     dbReady,
     isAuthenticated,
     serverConfigured,
-    accessToken,
+    hasOnlineSession,
     offlineSession.canCreateTransactions,
     syncNow,
   ]);
@@ -188,7 +188,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
       !isOnline ||
       !isAuthenticated ||
       !serverConfigured ||
-      !accessToken ||
+      !hasOnlineSession ||
       !offlineSession.canCreateTransactions ||
       pendingCount === 0
     ) {
@@ -205,7 +205,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
     isOnline,
     isAuthenticated,
     serverConfigured,
-    accessToken,
+    hasOnlineSession,
     offlineSession.canCreateTransactions,
     pendingCount,
     syncNow,

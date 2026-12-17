@@ -115,7 +115,7 @@ describe('Helper autentikasi server (least privilege)', () => {
   it('menormalisasi peran tak dikenal ke cashier sebagai prinsip hak minimum', () => {
     expect(normalizeServerRole('admin')).toBe('admin');
     expect(normalizeServerRole('cashier')).toBe('cashier');
-    expect(normalizeServerRole('superadmin')).toBe('cashier');
-    expect(normalizeServerRole(undefined)).toBe('cashier');
+    expect(normalizeServerRole('superadmin')).toBeNull();
+    expect(normalizeServerRole(undefined)).toBeNull();
   });
 });

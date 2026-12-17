@@ -164,6 +164,8 @@ export interface SyncStateRecord {
   server_cursor: string | null;
   pending_count: number;
   last_error: string | null;
+  /** Perbaikan antrean data awal database lama sudah dijalankan (Fase 3). */
+  bootstrap_repair_done?: boolean;
 }
 
 export type SyncConflictEntityType = 'product' | 'category' | 'settings';

@@ -214,12 +214,12 @@ export async function completeAuthenticatedLogin(
 
 /**
  * Verifikasi PIN pengguna untuk membuka kunci layar saat aplikasi dibuka ulang
- * (atau masuk akun lokal). Tidak pernah memperpanjang `last_online_login_at` saat offline.
+ * (atau masuk akun lokal). PIN lokal tidak pernah memperpanjang `last_online_login_at`; hanya autentikasi online yang sah yang memperbaruinya.
  */
 export async function verifyUserPinAndUnlock(
   userId: string,
   pin: string,
-  options?: { switchActiveUser?: boolean; refreshOnlineTimestamp?: boolean },
+  options?: { switchActiveUser?: boolean },
   database: PosDatabase = getPosDatabase(),
 ): Promise<PinUnlockResult> {
   const cleanPin = pin.trim();
@@ -281,7 +281,6 @@ export async function verifyUserPinAndUnlock(
                 is_authenticated: true,
               }
             : {}),
-          ...(options?.refreshOnlineTimestamp ? { last_online_login_at: now } : {}),
           last_unlocked_at: now,
         });
       }
@@ -621,4 +620,21 @@ export async function listAuditLogs(
   database: PosDatabase = getPosDatabase(),
 ): Promise<AuditLogRecord[]> {
   return database.audit_logs.orderBy('created_at').reverse().limit(limit).toArray();
+}
+
+/**
+ * Memperbarui batas sesi offline setelah server membuktikan sesi online masih sah
+ * (mis. cookie sesi terverifikasi saat aplikasi dimuat ulang). Hanya untuk pengguna
+ * yang sama dengan sesi lokal aktif.
+ */
+export async function touchOnlineLogin(
+  userId: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<boolean> {
+  const session = await database.session_meta.get('current');
+  if (!session || session.is_authenticated === false || session.last_user_id !== userId) {
+    return false;
+  }
+  await database.session_meta.update('current', { last_online_login_at: nowUtcIso() });
+  return true;
 }

@@ -33,23 +33,41 @@ export interface SyncPersistenceStore {
   appendStockMovement(storeId: string, movement: StockMovementRecord): Promise<void>;
 
   hasTransaction(storeId: string, id: string): Promise<boolean>;
-  saveTransactionWithItemsAndMovements(input: {
+  /** Simpan transaksi+item+movement+receipt dalam satu transaksi database (Fase 4). */
+  saveTransactionAtomic(input: {
     storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
     transaction: TransactionRecord;
     items: TransactionItemRecord[];
     movements: StockMovementRecord[];
-  }): Promise<void>;
+  }): Promise<'accepted' | 'duplicate' | 'conflict'>;
 
   hasRefund(storeId: string, id: string): Promise<boolean>;
-  saveRefundWithMovements(input: {
+  /** Simpan refund+status transaksi+movement+receipt dalam satu transaksi database (Fase 4). */
+  saveRefundAtomic(input: {
     storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
     refund: RefundRecord;
     transactionId: string;
     transactionStatus: TransactionRecord['status'];
     movements: StockMovementRecord[];
-  }): Promise<void>;
+  }): Promise<'accepted' | 'duplicate' | 'conflict'>;
 
   pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges>;
+
+  recordAuditLog(input: {
+    storeId: string;
+    action: string;
+    actorId: string;
+    entityType: string;
+    entityId: string;
+    reason: string;
+    metadata: Record<string, unknown>;
+  }): Promise<void>;
 }
 
 /**
@@ -253,19 +271,39 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     return rows.length > 0;
   }
 
-  async saveTransactionWithItemsAndMovements(input: {
+  private async callRpc(functionName: string, body: unknown): Promise<string> {
+    const resp = await fetch(`${this.config.url}/rest/v1/rpc/${functionName}`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      throw new Error(`Gagal menyimpan data atomik ke server (${resp.status}).`);
+    }
+    const result = (await resp.json().catch(() => null)) as unknown;
+    if (result !== 'accepted' && result !== 'duplicate' && result !== 'conflict') {
+      throw new Error('Respons server sinkronisasi atomik tidak dikenal.');
+    }
+    return result;
+  }
+
+  async saveTransactionAtomic(input: {
     storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
     transaction: TransactionRecord;
     items: TransactionItemRecord[];
     movements: StockMovementRecord[];
-  }): Promise<void> {
+  }): Promise<'accepted' | 'duplicate' | 'conflict'> {
     const { storeId, transaction, items, movements } = input;
-
-    await this.postJson(
-      'transactions',
-      {
+    return (await this.callRpc('save_transaction_atomic', {
+      p_store_id: storeId,
+      p_actor_id: input.actorId,
+      p_idempotency_key: input.idempotencyKey,
+      p_payload_hash: input.payloadHash,
+      p_transaction: {
         id: transaction.id,
-        store_id: storeId,
         receipt_number: transaction.receipt_number,
         cashier_id: transaction.cashier_id,
         device_id: transaction.device_id,
@@ -279,50 +317,20 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         change_amount: transaction.change_amount,
         payment_reference: transaction.payment_reference,
         created_at: transaction.created_at,
-        synced_at: new Date().toISOString(),
       },
-      'resolution=ignore-duplicates,return=minimal',
-    );
-
-    if (items.length > 0) {
-      await this.postJson(
-        'transaction_items',
-        items.map((item) => ({
-          id: item.id,
-          store_id: storeId,
-          transaction_id: item.transaction_id,
-          product_id: item.product_id,
-          product_name_snapshot: item.product_name_snapshot,
-          sku_snapshot: item.sku_snapshot,
-          unit_price_snapshot: item.unit_price_snapshot,
-          quantity: item.quantity,
-          discount_amount: item.discount_amount,
-          line_total: item.line_total,
-        })),
-        'resolution=ignore-duplicates,return=minimal',
-      );
-    }
-
-    if (movements.length > 0) {
-      const receivedAt = new Date().toISOString();
-      await this.postJson(
-        'stock_movements',
-        movements.map((m) => ({
-          id: m.id,
-          store_id: storeId,
-          product_id: m.product_id,
-          delta: m.delta,
-          balance_after: m.balance_after,
-          reason: m.reason,
-          transaction_id: m.transaction_id,
-          actor_id: m.actor_id,
-          note: m.note,
-          created_at: m.created_at,
-          synced_at: receivedAt,
-        })),
-        'resolution=ignore-duplicates,return=minimal',
-      );
-    }
+      p_items: items,
+      p_movements: movements.map((m) => ({
+        id: m.id,
+        product_id: m.product_id,
+        delta: m.delta,
+        balance_after: m.balance_after,
+        reason: m.reason,
+        transaction_id: m.transaction_id,
+        actor_id: m.actor_id,
+        note: m.note,
+        created_at: m.created_at,
+      })),
+    })) as 'accepted' | 'duplicate' | 'conflict';
   }
 
   async hasRefund(storeId: string, id: string): Promise<boolean> {
@@ -332,20 +340,24 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     return rows.length > 0;
   }
 
-  async saveRefundWithMovements(input: {
+  async saveRefundAtomic(input: {
     storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
     refund: RefundRecord;
     transactionId: string;
     transactionStatus: TransactionRecord['status'];
     movements: StockMovementRecord[];
-  }): Promise<void> {
-    const { storeId, refund, transactionId, transactionStatus, movements } = input;
-
-    await this.postJson(
-      'refunds',
-      {
+  }): Promise<'accepted' | 'duplicate' | 'conflict'> {
+    const { storeId, refund, movements } = input;
+    return (await this.callRpc('save_refund_atomic', {
+      p_store_id: storeId,
+      p_actor_id: input.actorId,
+      p_idempotency_key: input.idempotencyKey,
+      p_payload_hash: input.payloadHash,
+      p_refund: {
         id: refund.id,
-        store_id: storeId,
         transaction_id: refund.transaction_id,
         admin_id: refund.admin_id,
         reason: refund.reason,
@@ -353,34 +365,40 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         items: refund.items ?? [],
         created_at: refund.created_at,
       },
-      'resolution=ignore-duplicates,return=minimal',
-    );
+      p_transaction_id: input.transactionId,
+      p_transaction_status: input.transactionStatus,
+      p_movements: movements.map((m) => ({
+        id: m.id,
+        product_id: m.product_id,
+        delta: m.delta,
+        balance_after: m.balance_after,
+        reason: m.reason,
+        transaction_id: m.transaction_id,
+        actor_id: m.actor_id,
+        note: m.note,
+        created_at: m.created_at,
+      })),
+    })) as 'accepted' | 'duplicate' | 'conflict';
+  }
 
-    await this.patchJson(
-      `transactions?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(transactionId)}`,
-      { status: transactionStatus },
-    );
-
-    if (movements.length > 0) {
-      const receivedAt = new Date().toISOString();
-      await this.postJson(
-        'stock_movements',
-        movements.map((m) => ({
-          id: m.id,
-          store_id: storeId,
-          product_id: m.product_id,
-          delta: m.delta,
-          balance_after: m.balance_after,
-          reason: m.reason,
-          transaction_id: m.transaction_id,
-          actor_id: m.actor_id,
-          note: m.note,
-          created_at: m.created_at,
-          synced_at: receivedAt,
-        })),
-        'resolution=ignore-duplicates,return=minimal',
-      );
-    }
+  async recordAuditLog(input: {
+    storeId: string;
+    action: string;
+    actorId: string;
+    entityType: string;
+    entityId: string;
+    reason: string;
+    metadata: Record<string, unknown>;
+  }): Promise<void> {
+    await this.postJson('audit_logs', {
+      store_id: input.storeId,
+      action: input.action,
+      actor_id: input.actorId,
+      entity_type: input.entityType,
+      entity_id: input.entityId,
+      reason: input.reason,
+      metadata: input.metadata,
+    });
   }
 
   async pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges> {
@@ -426,6 +444,7 @@ export function createSupabaseSyncStore(userAccessToken?: string): SupabaseSyncS
  */
 export class InMemorySyncStore implements SyncPersistenceStore {
   public readonly receipts = new Map<string, Set<string>>();
+  public readonly receiptPayloadHashes = new Map<string, string>();
   public readonly categories = new Map<string, Map<string, CategoryRecord>>();
   public readonly products = new Map<string, Map<string, ProductRecord>>();
   public readonly settings = new Map<string, StoreSettingsRecord>();
@@ -434,6 +453,7 @@ export class InMemorySyncStore implements SyncPersistenceStore {
   public readonly transactions = new Map<string, Map<string, TransactionRecord>>();
   public readonly transactionItems = new Map<string, TransactionItemRecord[]>();
   public readonly refunds = new Map<string, Map<string, RefundRecord>>();
+  public readonly auditLogs: Array<Record<string, unknown>> = [];
   private lastTickMs = 0;
 
   private nextMonotonicIso(): string {
@@ -504,14 +524,58 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     return this.getMap(this.transactions, storeId).has(id);
   }
 
-  async saveTransactionWithItemsAndMovements(input: {
+  private checkReceiptHash(
+    storeId: string,
+    idempotencyKey: string,
+    payloadHash: string,
+  ): 'new' | 'duplicate' | 'conflict' {
+    const key = `${storeId}:${idempotencyKey}`;
+    const existing = this.receiptPayloadHashes.get(key);
+    if (existing === undefined) return 'new';
+    return existing === payloadHash ? 'duplicate' : 'conflict';
+  }
+
+  private async recordReceiptWithHash(
+    storeId: string,
+    idempotencyKey: string,
+    payloadHash: string,
+  ): Promise<void> {
+    this.receiptPayloadHashes.set(`${storeId}:${idempotencyKey}`, payloadHash);
+    await this.recordReceipt({ storeId, idempotencyKey });
+  }
+
+  async saveTransactionAtomic(input: {
     storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
     transaction: TransactionRecord;
     items: TransactionItemRecord[];
     movements: StockMovementRecord[];
-  }): Promise<void> {
+  }): Promise<'accepted' | 'duplicate' | 'conflict'> {
+    const receiptState = this.checkReceiptHash(
+      input.storeId,
+      input.idempotencyKey,
+      input.payloadHash,
+    );
+    if (receiptState !== 'new') return receiptState;
+
+    // Validasi seluruh bagian sebelum mengubah apa pun (atomik).
+    const productMap = this.getMap(this.products, input.storeId);
+    for (const item of input.items) {
+      if (!productMap.has(item.product_id)) {
+        throw new Error(`Produk ${item.product_id} belum dikenal server.`);
+      }
+    }
+    for (const movement of input.movements) {
+      if (!productMap.has(movement.product_id)) {
+        throw new Error(`Produk ${movement.product_id} belum dikenal server.`);
+      }
+    }
+
     const txMap = this.getMap(this.transactions, input.storeId);
-    if (!txMap.has(input.transaction.id)) {
+    const alreadyExisted = txMap.has(input.transaction.id);
+    if (!alreadyExisted) {
       txMap.set(input.transaction.id, {
         ...input.transaction,
         sync_status: 'synced',
@@ -522,31 +586,66 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     for (const m of input.movements) {
       await this.appendStockMovement(input.storeId, m);
     }
+    await this.recordReceiptWithHash(input.storeId, input.idempotencyKey, input.payloadHash);
+    return alreadyExisted ? 'duplicate' : 'accepted';
   }
 
   async hasRefund(storeId: string, id: string): Promise<boolean> {
     return this.getMap(this.refunds, storeId).has(id);
   }
 
-  async saveRefundWithMovements(input: {
+  async saveRefundAtomic(input: {
     storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
     refund: RefundRecord;
     transactionId: string;
     transactionStatus: TransactionRecord['status'];
     movements: StockMovementRecord[];
-  }): Promise<void> {
-    const refundMap = this.getMap(this.refunds, input.storeId);
-    if (!refundMap.has(input.refund.id)) {
-      refundMap.set(input.refund.id, { ...input.refund, sync_status: 'synced' });
-    }
+  }): Promise<'accepted' | 'duplicate' | 'conflict'> {
+    const receiptState = this.checkReceiptHash(
+      input.storeId,
+      input.idempotencyKey,
+      input.payloadHash,
+    );
+    if (receiptState !== 'new') return receiptState;
+
     const txMap = this.getMap(this.transactions, input.storeId);
     const existingTx = txMap.get(input.transactionId);
-    if (existingTx) {
-      txMap.set(input.transactionId, { ...existingTx, status: input.transactionStatus });
+    if (!existingTx) {
+      throw new Error('Transaksi refund tidak ditemukan di server.');
     }
+    const productMap = this.getMap(this.products, input.storeId);
+    for (const movement of input.movements) {
+      if (!productMap.has(movement.product_id)) {
+        throw new Error(`Produk ${movement.product_id} belum dikenal server.`);
+      }
+    }
+
+    const refundMap = this.getMap(this.refunds, input.storeId);
+    const refundAlreadyExisted = refundMap.has(input.refund.id);
+    if (!refundAlreadyExisted) {
+      refundMap.set(input.refund.id, { ...input.refund, sync_status: 'synced' });
+    }
+    txMap.set(input.transactionId, { ...existingTx, status: input.transactionStatus });
     for (const m of input.movements) {
       await this.appendStockMovement(input.storeId, m);
     }
+    await this.recordReceiptWithHash(input.storeId, input.idempotencyKey, input.payloadHash);
+    return refundAlreadyExisted ? 'duplicate' : 'accepted';
+  }
+
+  async recordAuditLog(input: {
+    storeId: string;
+    action: string;
+    actorId: string;
+    entityType: string;
+    entityId: string;
+    reason: string;
+    metadata: Record<string, unknown>;
+  }): Promise<void> {
+    this.auditLogs.push({ ...input, created_at: new Date().toISOString() });
   }
 
   async pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges> {

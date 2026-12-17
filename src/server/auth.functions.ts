@@ -1,20 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
-import {
-  authenticateWithSupabasePassword,
-  getAuthConfigStatus,
-  loginCredentialsSchema,
-  type AuthConfigStatusResponse,
-  type OnlineLoginResponse,
-} from './auth';
+import { getAuthConfigStatus, type AuthConfigStatusResponse } from './auth';
 
-export type { AuthConfigStatusResponse, OnlineLoginResponse };
+export type { AuthConfigStatusResponse };
 
 export const getAuthConfigStatusFn = createServerFn({ method: 'GET' }).handler(
   async (): Promise<AuthConfigStatusResponse> => getAuthConfigStatus(),
 );
-
-export const loginWithSupabaseFn = createServerFn({ method: 'POST' })
-  .validator((raw: unknown) => loginCredentialsSchema.parse(raw))
-  .handler(async ({ data }): Promise<OnlineLoginResponse> => {
-    return authenticateWithSupabasePassword(data);
-  });

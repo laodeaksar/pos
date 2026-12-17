@@ -7,6 +7,7 @@ import {
   listAuditLogs,
   listCachedUsers,
   logoutSession,
+  touchOnlineLogin,
   updateLocalUser,
   updateStoreSettings,
   updateUserPin,
@@ -102,7 +103,7 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     const unlock = await verifyUserPinAndUnlock(
       DEFAULT_LOCAL_ADMIN_ID,
       TEST_ADMIN_PIN,
-      { switchActiveUser: false, refreshOnlineTimestamp: false },
+      { switchActiveUser: false },
       db,
     );
     expect(unlock.valid).toBe(true);
@@ -169,7 +170,7 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     const loginCashier = await verifyUserPinAndUnlock(
       DEFAULT_LOCAL_CASHIER_ID,
       TEST_CASHIER_PIN,
-      { switchActiveUser: true, refreshOnlineTimestamp: true },
+      { switchActiveUser: true },
       db,
     );
     expect(loginCashier.valid).toBe(true);
@@ -355,5 +356,27 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     );
     expect((await db.users_cache.get(DEFAULT_LOCAL_ADMIN_ID))?.pin_must_change).toBe(false);
     expect((await verifyAdminPin('864200', db)).valid).toBe(true);
+  });
+
+  it('Fase 2: login PIN lokal tidak memperpanjang batas 7 hari; sesi online terverifikasi memperbaruinya', async () => {
+    const oldIso = new Date(Date.now() - 6 * MS_PER_DAY).toISOString();
+    await db.session_meta.update('current', { last_online_login_at: oldIso });
+
+    const pinLogin = await verifyUserPinAndUnlock(
+      DEFAULT_LOCAL_CASHIER_ID,
+      TEST_CASHIER_PIN,
+      { switchActiveUser: true },
+      db,
+    );
+    expect(pinLogin.valid).toBe(true);
+    expect((await db.session_meta.get('current'))?.last_online_login_at).toBe(oldIso);
+
+    expect(await touchOnlineLogin('pengguna-lain', db)).toBe(false);
+    expect((await db.session_meta.get('current'))?.last_online_login_at).toBe(oldIso);
+
+    expect(await touchOnlineLogin(DEFAULT_LOCAL_CASHIER_ID, db)).toBe(true);
+    const updated = (await db.session_meta.get('current'))?.last_online_login_at;
+    expect(updated).toBeTruthy();
+    expect(updated).not.toBe(oldIso);
   });
 });

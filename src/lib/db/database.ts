@@ -184,6 +184,137 @@ export interface EnsureInitialLocalDataOptions {
 
 let seedPromise: Promise<void> | null = null;
 
+function makeOutboxRecord(input: {
+  entity_type: OutboxRecord['entity_type'];
+  entity_id: string;
+  operation: OutboxRecord['operation'];
+  payload: Record<string, unknown>;
+  idempotency_key: string;
+  created_at: string;
+}): OutboxRecord {
+  return {
+    id: generateId(),
+    ...input,
+    attempt_count: 0,
+    last_error: null,
+    next_retry_at: null,
+    status: 'pending',
+  };
+}
+
+/**
+ * Perbaikan sekali jalan untuk database lama (Fase 3): kategori, produk,
+ * pengaturan yang pernah diubah, dan riwayat stok awal yang belum pernah
+ * masuk outbox diantrekan tanpa duplikat. Transaksi selesai tidak diubah.
+ * Data hasil unduhan server tidak diantrekan ulang karena penanda
+ * `bootstrap_repair_done` hanya absen pada database lama.
+ */
+export async function queueUnsyncedInitialData(database: PosDatabase): Promise<number> {
+  const state = await database.sync_state.get('current');
+  if (!state || state.bootstrap_repair_done) return 0;
+
+  let queued = 0;
+  await database.transaction(
+    'rw',
+    [
+      database.categories,
+      database.products,
+      database.stock_movements,
+      database.settings,
+      database.outbox,
+      database.sync_state,
+    ],
+    async () => {
+      const now = nowUtcIso();
+      const existingOutbox = await database.outbox.toArray();
+      const queuedKeys = new Set(existingOutbox.map((item) => item.idempotency_key));
+      const queuedEntities = new Set(
+        existingOutbox.map((item) => `${item.entity_type}:${item.entity_id}`),
+      );
+      const toQueue: OutboxRecord[] = [];
+      const addIfMissing = (record: OutboxRecord) => {
+        if (queuedKeys.has(record.idempotency_key)) return;
+        queuedKeys.add(record.idempotency_key);
+        toQueue.push(record);
+      };
+
+      const settings = await database.settings.get('default');
+      if (settings && settings.version > 1 && !queuedEntities.has('settings:default')) {
+        addIfMissing(
+          makeOutboxRecord({
+            entity_type: 'settings',
+            entity_id: 'default',
+            operation: 'update',
+            payload: { ...settings },
+            idempotency_key: `settings:update:default:v${settings.version}`,
+            created_at: settings.updated_at || now,
+          }),
+        );
+      }
+
+      for (const category of await database.categories.toArray()) {
+        if (queuedEntities.has(`category:${category.id}`)) continue;
+        addIfMissing(
+          makeOutboxRecord({
+            entity_type: 'category',
+            entity_id: category.id,
+            operation: category.deleted_at ? 'delete' : 'create',
+            payload: { ...category },
+            idempotency_key: `category:create:${category.id}:v${category.version}`,
+            created_at: category.created_at || now,
+          }),
+        );
+      }
+
+      for (const product of await database.products.toArray()) {
+        if (queuedEntities.has(`product:${product.id}`)) continue;
+        addIfMissing(
+          makeOutboxRecord({
+            entity_type: 'product',
+            entity_id: product.id,
+            operation: product.deleted_at ? 'delete' : 'create',
+            payload: { ...product },
+            idempotency_key: `product:create:${product.id}:v${product.version}`,
+            created_at: product.created_at || now,
+          }),
+        );
+      }
+
+      for (const movement of await database.stock_movements.toArray()) {
+        if (movement.reason !== 'initial') continue;
+        if (queuedEntities.has(`stock_movement:${movement.id}`)) continue;
+        if (movement.sync_status === 'synced') {
+          await database.stock_movements.update(movement.id, { sync_status: 'pending' });
+        }
+        addIfMissing(
+          makeOutboxRecord({
+            entity_type: 'stock_movement',
+            entity_id: movement.id,
+            operation: 'create',
+            payload: { ...movement, sync_status: 'pending' },
+            idempotency_key: movement.id,
+            created_at: movement.created_at || now,
+          }),
+        );
+      }
+
+      if (toQueue.length > 0) {
+        await database.outbox.bulkAdd(toQueue);
+        queued = toQueue.length;
+      }
+      const pendingCount = await database.outbox
+        .where('status')
+        .anyOf(['pending', 'failed', 'sending'])
+        .count();
+      await database.sync_state.update('current', {
+        bootstrap_repair_done: true,
+        pending_count: pendingCount,
+      });
+    },
+  );
+  return queued;
+}
+
 export async function ensureInitialLocalData(
   database: PosDatabase = getPosDatabase(),
   options: EnsureInitialLocalDataOptions = {},
@@ -228,6 +359,7 @@ export async function ensureInitialLocalData(
       if (existingSession && existingSession.is_authenticated === undefined) {
         await database.session_meta.update('current', { is_authenticated: false });
       }
+      await queueUnsyncedInitialData(database);
       return;
     }
 
@@ -307,6 +439,7 @@ export async function ensureInitialLocalData(
     const categoryCount = await database.categories.count();
     const productCount = await database.products.count();
     if (categoryCount > 0 || productCount > 0) {
+      await queueUnsyncedInitialData(database);
       return;
     }
 
@@ -377,18 +510,75 @@ export async function ensureInitialLocalData(
           actor_id: DEFAULT_LOCAL_ADMIN_ID,
           note: 'Stok awal toko',
           created_at: now,
-          sync_status: 'synced',
+          sync_status: 'pending',
         });
       }
     }
 
+    const settings = await database.settings.get('default');
+    const seedOutbox: OutboxRecord[] = [
+      ...(settings
+        ? [
+            makeOutboxRecord({
+              entity_type: 'settings',
+              entity_id: 'default',
+              operation: 'update',
+              payload: { ...settings },
+              idempotency_key: `settings:update:default:v${settings.version}`,
+              created_at: now,
+            }),
+          ]
+        : []),
+      ...categories.map((category) =>
+        makeOutboxRecord({
+          entity_type: 'category',
+          entity_id: category.id,
+          operation: 'create',
+          payload: { ...category },
+          idempotency_key: `category:create:${category.id}:v1`,
+          created_at: now,
+        }),
+      ),
+      ...products.map((product) =>
+        makeOutboxRecord({
+          entity_type: 'product',
+          entity_id: product.id,
+          operation: 'create',
+          payload: { ...product },
+          idempotency_key: `product:create:${product.id}:v1`,
+          created_at: now,
+        }),
+      ),
+      ...movements.map((movement) =>
+        makeOutboxRecord({
+          entity_type: 'stock_movement',
+          entity_id: movement.id,
+          operation: 'create',
+          payload: { ...movement },
+          idempotency_key: movement.id,
+          created_at: now,
+        }),
+      ),
+    ];
+
     await database.transaction(
       'rw',
-      [database.categories, database.products, database.stock_movements],
+      [
+        database.categories,
+        database.products,
+        database.stock_movements,
+        database.outbox,
+        database.sync_state,
+      ],
       async () => {
         await database.categories.bulkPut(categories);
         await database.products.bulkPut(products);
         await database.stock_movements.bulkPut(movements);
+        await database.outbox.bulkAdd(seedOutbox);
+        await database.sync_state.update('current', {
+          bootstrap_repair_done: true,
+          pending_count: seedOutbox.length,
+        });
       },
     );
   };

@@ -106,7 +106,7 @@ describe('Tahap 3 — Siklus penuh transaksi offline & buka ulang aplikasi PWA',
       ]);
 
       const syncSummary = await getSyncStateSummary(reopened);
-      expect(syncSummary.pending_count).toBe(3);
+      expect(syncSummary.pending_count).toBe(31); // 28 bootstrap + 3 transaksi
 
       // Verifikasi keranjang yang belum dibayar tetap aman setelah buka ulang PWA
       const restoredDraft = await loadCartDraft(reopened);

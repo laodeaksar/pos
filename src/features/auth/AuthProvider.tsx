@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -13,6 +14,7 @@ import {
   getActiveSessionMeta,
   listCachedUsers,
   logoutSession,
+  touchOnlineLogin,
   verifyUserPinAndUnlock,
   type PinUnlockResult,
 } from '@/lib/db/auth.repo';
@@ -41,20 +43,19 @@ export interface AuthContextValue {
   isAuthenticated: boolean;
   isLocked: boolean;
   isAdmin: boolean;
-  /** Token akses online disimpan hanya di memori React untuk header Authorization: Bearer /api/sync/* */
-  accessToken: string | null;
+  /** Sesi online cookie HttpOnly terverifikasi server (token tidak dipegang browser JS). */
+  hasOnlineSession: boolean;
   offlineSession: OfflineSessionEvaluation;
   can: (permission: PosPermission) => boolean;
   lockScreen: () => void;
   unlockWithPin: (pin: string) => Promise<PinUnlockResult>;
-  loginLocalWithPin: (userId: string, pin: string, isOnline: boolean) => Promise<PinUnlockResult>;
+  loginLocalWithPin: (userId: string, pin: string) => Promise<PinUnlockResult>;
   completeOnlineLogin: (input: {
     userId: string;
     name: string;
     email?: string | null;
     role: UserRole;
     initialPin?: string;
-    accessToken?: string;
   }) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -78,7 +79,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   const db = getPosDatabase();
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [lockState, setLockState] = useState<'pending' | 'locked' | 'unlocked'>('pending');
-  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [hasOnlineSession, setHasOnlineSession] = useState(false);
 
   // Perbarui evaluasi sesi offline 7 hari secara berkala tiap 60 detik
   useEffect(() => {
@@ -111,6 +112,28 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
     writeTabUnlockedFlag(false);
     setLockState('locked');
   }, [ready, lockState, session]);
+
+  // Verifikasi sesi online cookie ke server sekali saat aplikasi dibuka/dimuat ulang.
+  const onlineProbeDoneRef = useRef(false);
+  useEffect(() => {
+    if (!ready || onlineProbeDoneRef.current) return;
+    onlineProbeDoneRef.current = true;
+    let active = true;
+    fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(async (res) => {
+        if (!active || !res.ok) return;
+        const body = (await res.json().catch(() => null)) as {
+          user?: { id: string };
+        } | null;
+        if (!body?.user?.id) return;
+        setHasOnlineSession(true);
+        await touchOnlineLogin(body.user.id, db);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [ready, db]);
 
   const isAuthenticated = Boolean(session && session.is_authenticated !== false);
   const isLocked = isAuthenticated && lockState === 'locked';
@@ -152,7 +175,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
       const res = await verifyUserPinAndUnlock(
         session.last_user_id,
         pin,
-        { switchActiveUser: false, refreshOnlineTimestamp: false },
+        { switchActiveUser: false },
         db,
       );
       if (res.valid) {
@@ -165,13 +188,8 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   );
 
   const loginLocalWithPin = useCallback(
-    async (userId: string, pin: string, isOnline: boolean): Promise<PinUnlockResult> => {
-      const res = await verifyUserPinAndUnlock(
-        userId,
-        pin,
-        { switchActiveUser: true, refreshOnlineTimestamp: isOnline },
-        db,
-      );
+    async (userId: string, pin: string): Promise<PinUnlockResult> => {
+      const res = await verifyUserPinAndUnlock(userId, pin, { switchActiveUser: true }, db);
       if (res.valid) {
         writeTabUnlockedFlag(true);
         setLockState('unlocked');
@@ -189,7 +207,6 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
       email?: string | null;
       role: UserRole;
       initialPin?: string;
-      accessToken?: string;
     }) => {
       await completeAuthenticatedLogin(
         {
@@ -203,7 +220,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
         },
         db,
       );
-      setAccessToken(input.accessToken ?? null);
+      setHasOnlineSession(true);
       writeTabUnlockedFlag(true);
       setLockState('unlocked');
       setNowTick(Date.now());
@@ -212,8 +229,13 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   );
 
   const logout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // Offline: sesi lokal tetap diakhiri; cookie kedaluwarsa sendiri di server.
+    }
     await logoutSession(db);
-    setAccessToken(null);
+    setHasOnlineSession(false);
     writeTabUnlockedFlag(false);
     setLockState('unlocked');
     setNowTick(Date.now());
@@ -228,7 +250,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
       isAuthenticated,
       isLocked,
       isAdmin: user?.role === 'admin',
-      accessToken,
+      hasOnlineSession,
       offlineSession,
       can,
       lockScreen,
@@ -244,7 +266,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
       user,
       isAuthenticated,
       isLocked,
-      accessToken,
+      hasOnlineSession,
       offlineSession,
       can,
       lockScreen,

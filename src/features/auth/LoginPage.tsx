@@ -13,7 +13,7 @@ import {
 } from '@/components/ui';
 import { getFieldError } from '@/lib/form';
 import { useOnlineStatus } from '@/lib/pwa';
-import { getAuthConfigStatusFn, loginWithSupabaseFn } from '@/server/auth.functions';
+import { getAuthConfigStatusFn } from '@/server/auth.functions';
 import { formatUserRoleLabel } from './auth.logic';
 import { useAuth } from './AuthProvider';
 import { localPinLoginSchema, onlineLoginSchema } from './schemas';
@@ -52,12 +52,24 @@ export function LoginPage() {
       }
 
       try {
-        const response = await loginWithSupabaseFn({
-          data: {
+        const httpResponse = await fetch('/api/auth/login', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             email: value.email.trim(),
             password: value.password,
-          },
+          }),
         });
+        const response = (await httpResponse.json().catch(() => null)) as {
+          ok: boolean;
+          message?: string;
+          user?: { id: string; name: string; email: string; role: 'admin' | 'cashier' };
+        } | null;
+        if (!response) {
+          setOnlineError('Gagal menghubungi server autentikasi.');
+          return;
+        }
 
         if (!response.ok || !response.user) {
           setOnlineError(response.message ?? 'Login online gagal.');
@@ -70,7 +82,6 @@ export function LoginPage() {
           email: response.user.email,
           role: response.user.role,
           initialPin: value.initialQuickPin.trim() || undefined,
-          accessToken: response.accessToken,
         });
 
         showToast(
@@ -98,7 +109,7 @@ export function LoginPage() {
     onSubmit: async ({ value }) => {
       setLocalError(null);
 
-      const result = await loginLocalWithPin(value.selectedUserId, value.pin, isOnline);
+      const result = await loginLocalWithPin(value.selectedUserId, value.pin);
       if (!result.valid || !result.user) {
         setLocalError(result.message ?? 'PIN tidak sesuai.');
         return;

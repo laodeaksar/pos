@@ -157,7 +157,7 @@ describe('Pengujian End-to-End Siklus MVP Offline-First (PRD §8 & ARCHITECTURE 
     expect((await db.products.get(beras.id))?.stock_on_hand).toBe(22); // 24 - 2
     expect((await db.products.get(minyak.id))?.stock_on_hand).toBe(15); // 18 - 3
     expect((await db.products.get(air.id))?.stock_on_hand).toBe(25); // 30 - 5
-    expect((await getSyncStateSummary(db)).pending_count).toBe(3);
+    expect((await getSyncStateSummary(db)).pending_count).toBe(31); // 28 bootstrap + 3 transaksi
 
     // 5. Laporan harian lokal & ekspor CSV cocok dengan total transaksi selesai
     const snapshotBeforeRefund = await listLocalHistorySnapshot(db);
@@ -209,7 +209,7 @@ describe('Pengujian End-to-End Siklus MVP Offline-First (PRD §8 & ARCHITECTURE 
       deviceId: 'kasir-utama',
     });
     expect(syncSummary.ok).toBe(true);
-    expect(syncSummary.pushedAccepted).toBe(4); // 3 transaksi + 1 refund
+    expect(syncSummary.pushedAccepted).toBe(32); // 28 bootstrap + 3 transaksi + 1 refund
     expect((await getSyncStateSummary(db)).pending_count).toBe(0);
     expect(serverStore.transactions.get(ADMIN_SERVER_USER.storeId)?.size).toBe(3);
     expect(serverStore.refunds.get(ADMIN_SERVER_USER.storeId)?.size).toBe(1);

@@ -33,7 +33,7 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
     expect(exported.payload.format).toBe('pos-kasir-offline-backup');
     expect(exported.payload.schema_version).toBe(1);
     expect(exported.summary.transactionsCount).toBe(1);
-    expect(exported.summary.unsyncedOutboxCount).toBe(1);
+    expect(exported.summary.unsyncedOutboxCount).toBe(29); // 28 antrean bootstrap Fase 3 + 1 transaksi
     expect(exported.summary.productsCount).toBeGreaterThanOrEqual(10);
 
     // Pastikan tidak ada rahasia / PIN hash / salt / token bocor ke JSON
@@ -135,7 +135,7 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
     );
 
     expect(restoreRes.summary.transactionsCount).toBe(1);
-    expect(restoreRes.pendingSyncCount).toBe(1);
+    expect(restoreRes.pendingSyncCount).toBe(29);
 
     // Data usaha kembali persis seperti saat snapshot dibuat
     expect(await db.transactions.count()).toBe(1);
@@ -154,7 +154,7 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
     // Kursor sinkronisasi direset dan jumlah pending akurat
     const syncState = await getSyncStateSummary(db);
     expect(syncState.server_cursor).toBeNull();
-    expect(syncState.pending_count).toBe(1);
+    expect(syncState.pending_count).toBe(29); // antrean bootstrap + transaksi ikut dipulihkan
 
     // Audit log backup_restored tercatat
     const restoreLogs = await db.audit_logs.where('action').equals('backup_restored').toArray();
