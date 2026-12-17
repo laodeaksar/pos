@@ -11,10 +11,6 @@ import {
   TextInput,
   useToast,
 } from '@/components/ui';
-import {
-  DEFAULT_ADMIN_PIN_FOR_MVP_DEV,
-  DEFAULT_CASHIER_PIN_FOR_MVP_DEV,
-} from '@/lib/db/database';
 import { getFieldError } from '@/lib/form';
 import { useOnlineStatus } from '@/lib/pwa';
 import { getAuthConfigStatusFn, loginWithSupabaseFn } from '@/server/auth.functions';
@@ -31,7 +27,7 @@ export function LoginPage() {
   const { users, offlineSession, loginLocalWithPin, completeOnlineLogin } = useAuth();
 
   const [supabaseConfigured, setSupabaseConfigured] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<LoginTab>('local');
+  const [activeTab, setActiveTab] = useState<LoginTab>('online');
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -132,8 +128,8 @@ export function LoginPage() {
       .then((res) => {
         if (!active) return;
         setSupabaseConfigured(res.supabaseConfigured);
-        if (res.supabaseConfigured) {
-          setActiveTab('online');
+        if (!res.supabaseConfigured && activeUsers.length > 0) {
+          setActiveTab('local');
         }
       })
       .catch(() => {
@@ -142,7 +138,7 @@ export function LoginPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [activeUsers.length]);
 
   return (
     <div className="min-h-[calc(100dvh-2rem)] flex items-center justify-center py-6 px-3">
@@ -179,16 +175,27 @@ export function LoginPage() {
           </Alert>
         )}
 
+        {activeUsers.length === 0 && (
+          <Alert variant="info" title="Penyiapan Pertama Perangkat">
+            Masuk online sebagai Admin, lalu buat PIN perangkat. Akun Kasir dibuat oleh Admin
+            setelah penyiapan pertama selesai.
+          </Alert>
+        )}
+
         {/* Pilihan Mode Masuk */}
         <Tabs
           ariaLabel="Metode masuk"
           size="sm"
           value={activeTab}
           onChange={setActiveTab}
-          items={[
-            { value: 'local', label: 'Masuk PIN Lokal' },
-            { value: 'online', label: 'Login Online' },
-          ]}
+          items={
+            activeUsers.length > 0
+              ? [
+                  { value: 'local', label: 'Masuk PIN Lokal' },
+                  { value: 'online', label: 'Login Online' },
+                ]
+              : [{ value: 'online', label: 'Login Online' }]
+          }
         />
 
         {activeTab === 'online' ? (
@@ -203,8 +210,8 @@ export function LoginPage() {
           >
             {supabaseConfigured === false && (
               <Alert variant="info" title="Login Online Belum Dikonfigurasi">
-                Lingkungan ini belum terhubung ke server Supabase Auth. Anda tetap dapat menguji
-                peran Admin dan Kasir melalui tab <strong>Masuk PIN Lokal</strong>.
+                Lingkungan ini belum terhubung ke server Supabase Auth, sehingga penyiapan pertama
+                belum dapat dilakukan. Lengkapi konfigurasi Supabase terlebih dahulu.
               </Alert>
             )}
 
@@ -257,14 +264,14 @@ export function LoginPage() {
             <onlineForm.Field name="initialQuickPin">
               {(field) => (
                 <PasswordInput
-                  label="PIN Buka Cepat (Opsional, 4–8 digit)"
+                  label="PIN Buka Cepat (4–8 digit)"
                   monospace
                   inputMode="numeric"
                   minLength={4}
                   maxLength={8}
                   pattern="[0-9]{4,8}"
                   autoComplete="one-time-code"
-                  placeholder="Buat atau perbarui PIN lokal"
+                  placeholder="Buat PIN lokal perangkat ini"
                   validatorHint="PIN harus 4 sampai 8 digit angka."
                   helperText="Dipakai untuk membuka layar dengan cepat saat aplikasi dibuka ulang."
                   value={field.state.value}
@@ -369,11 +376,7 @@ export function LoginPage() {
                   pattern="[0-9]{4,8}"
                   validatorHint="PIN harus berupa 4 sampai 8 digit angka."
                   placeholder="Masukkan 4–8 digit PIN"
-                  helperText={
-                    supabaseConfigured === false
-                      ? `PIN awal uji lokal — Admin: ${DEFAULT_ADMIN_PIN_FOR_MVP_DEV} · Kasir: ${DEFAULT_CASHIER_PIN_FOR_MVP_DEV} (dapat diubah di Pengaturan)`
-                      : 'Masukkan PIN lokal yang telah diatur untuk akun ini.'
-                  }
+                  helperText="Masukkan PIN lokal yang telah diatur untuk akun ini."
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => {

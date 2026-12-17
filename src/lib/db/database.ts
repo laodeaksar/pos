@@ -100,6 +100,44 @@ export class PosDatabase extends Dexie {
       audit_logs: 'id, action, entity_id, created_at',
       cart_draft: 'id',
     });
+
+    // Migrasi v4 (Fase 1): akun lokal bawaan lama wajib membuat PIN baru lewat login online.
+    // Transaksi, stok, dan outbox lama tidak disentuh.
+    this.version(4)
+      .stores({
+        categories: 'id, name, is_active, deleted_at, updated_at',
+        products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+        stock_movements: 'id, product_id, transaction_id, reason, sync_status, created_at',
+        transactions:
+          'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at',
+        transaction_items: 'id, transaction_id, product_id',
+        refunds: 'id, transaction_id, sync_status, created_at',
+        outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at',
+        settings: 'id',
+        users_cache: 'id, role, is_active',
+        session_meta: 'id',
+        sync_state: 'id',
+        sync_conflicts: 'id, entity_type, entity_id, status, detected_at',
+        audit_logs: 'id, action, entity_id, created_at',
+        cart_draft: 'id',
+      })
+      .upgrade(async (tx) => {
+        const legacyIds = new Set(['local-admin-001', 'local-cashier-001']);
+        const users = await tx.table('users_cache').toArray();
+        for (const user of users) {
+          if (legacyIds.has(user.id)) {
+            await tx.table('users_cache').update(user.id, { pin_must_change: true });
+          }
+        }
+        const session = await tx.table('session_meta').get('current');
+        if (session && legacyIds.has(session.last_user_id)) {
+          await tx.table('session_meta').update('current', {
+            is_authenticated: false,
+            pin_must_change: true,
+            last_unlocked_at: null,
+          });
+        }
+      });
   }
 }
 
@@ -133,12 +171,23 @@ export async function hashPinWithSalt(pin: string, salt: string): Promise<string
 
 export const DEFAULT_LOCAL_CASHIER_ID = 'local-cashier-001';
 export const DEFAULT_LOCAL_ADMIN_ID = 'local-admin-001';
-export const DEFAULT_ADMIN_PIN_FOR_MVP_DEV = '123456';
-export const DEFAULT_CASHIER_PIN_FOR_MVP_DEV = '111111';
+
+export interface EnsureInitialLocalDataOptions {
+  /**
+   * Hanya untuk pengujian/demo eksplisit. Mode produksi (bawaan) tidak membuat
+   * akun, sesi Admin, produk contoh, atau PIN apa pun.
+   */
+  seedDemoData?: boolean;
+  demoAdminPin?: string;
+  demoCashierPin?: string;
+}
 
 let seedPromise: Promise<void> | null = null;
 
-export async function ensureInitialLocalData(database: PosDatabase = getPosDatabase()): Promise<void> {
+export async function ensureInitialLocalData(
+  database: PosDatabase = getPosDatabase(),
+  options: EnsureInitialLocalDataOptions = {},
+): Promise<void> {
   if (database === browserDbInstance && seedPromise) {
     return seedPromise;
   }
@@ -150,9 +199,9 @@ export async function ensureInitialLocalData(database: PosDatabase = getPosDatab
     if (!existingSettings) {
       await database.settings.put({
         id: 'default',
-        store_name: 'Toko Sembako Berkah',
-        store_address: 'Jl. Pasar Baru No. 18, Kel. Mekar Jaya',
-        store_phone: '0812-3456-7890',
+        store_name: options.seedDemoData ? 'Toko Sembako Berkah' : 'Toko Saya',
+        store_address: options.seedDemoData ? 'Jl. Pasar Baru No. 18, Kel. Mekar Jaya' : '',
+        store_phone: options.seedDemoData ? '0812-3456-7890' : '',
         receipt_footer: 'Terima kasih sudah berbelanja. Barang yang sudah dibeli dapat ditukar sesuai ketentuan toko.',
         tax_enabled: false,
         tax_rate_percent: 0,
@@ -174,15 +223,30 @@ export async function ensureInitialLocalData(database: PosDatabase = getPosDatab
       });
     }
 
+    if (!options.seedDemoData) {
+      const existingSession = await database.session_meta.get('current');
+      if (existingSession && existingSession.is_authenticated === undefined) {
+        await database.session_meta.update('current', { is_authenticated: false });
+      }
+      return;
+    }
+
+    if (
+      !/^\d{4,8}$/.test(options.demoAdminPin ?? '') ||
+      !/^\d{4,8}$/.test(options.demoCashierPin ?? '')
+    ) {
+      throw new Error('Mode demo wajib diberi PIN Admin dan Kasir secara eksplisit (4-8 digit).');
+    }
+
     const existingUsersCount = await database.users_cache.count();
     let seededAdminSalt: string | null = null;
     let seededAdminHash: string | null = null;
 
     if (existingUsersCount === 0) {
       seededAdminSalt = generateId();
-      seededAdminHash = await hashPinWithSalt(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, seededAdminSalt);
+      seededAdminHash = await hashPinWithSalt(options.demoAdminPin!, seededAdminSalt);
       const cashierSalt = generateId();
-      const cashierHash = await hashPinWithSalt(DEFAULT_CASHIER_PIN_FOR_MVP_DEV, cashierSalt);
+      const cashierHash = await hashPinWithSalt(options.demoCashierPin!, cashierSalt);
 
       await database.users_cache.bulkPut([
         {
@@ -195,6 +259,7 @@ export async function ensureInitialLocalData(database: PosDatabase = getPosDatab
           pin_salt: seededAdminSalt,
           pin_failed_attempts: 0,
           pin_locked_until: null,
+          pin_must_change: false,
           updated_at: now,
         },
         {
@@ -207,6 +272,7 @@ export async function ensureInitialLocalData(database: PosDatabase = getPosDatab
           pin_salt: cashierSalt,
           pin_failed_attempts: 0,
           pin_locked_until: null,
+          pin_must_change: false,
           updated_at: now,
         },
       ]);
@@ -215,7 +281,7 @@ export async function ensureInitialLocalData(database: PosDatabase = getPosDatab
     const existingSession = await database.session_meta.get('current');
     if (!existingSession) {
       const salt = seededAdminSalt ?? generateId();
-      const pinHash = seededAdminHash ?? (await hashPinWithSalt(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, salt));
+      const pinHash = seededAdminHash ?? (await hashPinWithSalt(options.demoAdminPin!, salt));
       await database.session_meta.put({
         id: 'current',
         last_user_id: DEFAULT_LOCAL_ADMIN_ID,

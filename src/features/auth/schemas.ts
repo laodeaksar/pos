@@ -12,10 +12,7 @@ export const onlineLoginSchema = z.object({
   initialQuickPin: z
     .string()
     .trim()
-    .refine(
-      (val) => val === '' || pinPattern.test(val),
-      'PIN buka cepat harus berupa 4 sampai 8 digit angka.',
-    ),
+    .regex(pinPattern, 'Buat PIN buka cepat 4 sampai 8 digit angka.'),
 });
 
 export type OnlineLoginFormValues = z.infer<typeof onlineLoginSchema>;

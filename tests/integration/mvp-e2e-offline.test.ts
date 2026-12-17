@@ -56,7 +56,7 @@ describe('Pengujian End-to-End Siklus MVP Offline-First (PRD §8 & ARCHITECTURE 
 
     // 1. Persiapan awal lokal
     let db = createPosDatabase(dbName);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
 
     const session = await db.session_meta.get('current');
     expect(evaluateOfflineSession(session).canCreateTransactions).toBe(true);

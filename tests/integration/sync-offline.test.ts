@@ -48,7 +48,7 @@ const CASHIER_USER: VerifiedServerUser = {
 describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
   it('mendorong transaksi offline ke server dan menandai transaksi, movement, serta outbox selesai', async () => {
     const db = createPosDatabase(`test-sync-success-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
     const serverStore = new InMemorySyncStore();
 
     const products = await db.products.toArray();
@@ -92,7 +92,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
 
   it('tidak pernah menghapus transaksi lokal saat sinkronisasi gagal dan berhasil saat dicoba ulang', async () => {
     const db = createPosDatabase(`test-sync-retry-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
     const serverStore = new InMemorySyncStore();
 
     const product = (await db.products.toArray()).find((p) => p.sku === 'MNM-001')!;
@@ -155,7 +155,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
 
   it('aman terhadap pengiriman ulang (ACK hilang) tanpa membuat transaksi ganda di server', async () => {
     const db = createPosDatabase(`test-sync-idempotent-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
     const serverStore = new InMemorySyncStore();
 
     const product = (await db.products.toArray()).find((p) => p.sku === 'MKN-001')!;
@@ -207,7 +207,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
 
   it('mendeteksi konflik versi produk, menolak Kasir, dan mengizinkan Admin menyelesaikan konflik beserta audit log', async () => {
     const db = createPosDatabase(`test-sync-conflict-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
     const serverStore = new InMemorySyncStore();
 
     const minyak = (await db.products.toArray()).find((p) => p.sku === 'SMB-002')!;
@@ -293,8 +293,8 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
   it('menjumlahkan perubahan stok lintas perangkat (multi-device stock movement summation) tanpa saling menimpa', async () => {
     const dbA = createPosDatabase(`test-device-a-${Math.random()}`);
     const dbB = createPosDatabase(`test-device-b-${Math.random()}`);
-    await ensureInitialLocalData(dbA);
-    await ensureInitialLocalData(dbB);
+    await ensureInitialLocalData(dbA, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
+    await ensureInitialLocalData(dbB, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
 
     const serverStore = new InMemorySyncStore();
 
@@ -452,7 +452,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
     const upgradedDb = createPosDatabase(dbName);
     await upgradedDb.open();
 
-    expect(upgradedDb.verno).toBe(3);
+    expect(upgradedDb.verno).toBe(4);
     expect((await upgradedDb.transactions.get('legacy-tx-1'))?.receipt_number).toBe(
       'TRX-LEGACY-0001',
     );

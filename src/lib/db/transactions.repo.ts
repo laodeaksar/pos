@@ -102,7 +102,10 @@ export async function completeOfflineTransaction(
       ],
       async () => {
         const session = await database.session_meta.get('current');
-        if (session) {
+        if (!session || session.is_authenticated === false) {
+          throw new Error('Silakan masuk terlebih dahulu untuk mulai menggunakan layar kasir.');
+        }
+        {
           const sessionEval = evaluateOfflineSession(session);
           if (!sessionEval.canCreateTransactions) {
             throw new Error(

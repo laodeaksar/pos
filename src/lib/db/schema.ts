@@ -137,6 +137,7 @@ export interface UserCacheRecord {
   pin_salt?: string | null;
   pin_failed_attempts?: number;
   pin_locked_until?: string | null;
+  pin_must_change?: boolean;
   updated_at: string;
 }
 
@@ -151,6 +152,7 @@ export interface SessionMetaRecord {
   admin_pin_salt: string;
   pin_failed_attempts: number;
   pin_locked_until: string | null;
+  pin_must_change?: boolean;
   is_authenticated?: boolean;
   auth_mode?: AuthMode;
   last_unlocked_at?: string | null;

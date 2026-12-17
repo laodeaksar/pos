@@ -2,7 +2,6 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createCategory, listActiveCategories, softDeleteCategory } from '@/lib/db/categories.repo';
 import {
-  DEFAULT_ADMIN_PIN_FOR_MVP_DEV,
   createPosDatabase,
   ensureInitialLocalData,
   type PosDatabase,
@@ -18,6 +17,9 @@ import {
 } from '@/lib/db/products.repo';
 import { generateId } from '@/lib/ids';
 
+const TEST_ADMIN_PIN = '246810';
+const TEST_CASHIER_PIN = '135790';
+
 describe('IndexedDB products, categories, stock ledger, and PIN security', () => {
   let db: PosDatabase;
   let dbName: string;
@@ -25,7 +27,7 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
   beforeEach(async () => {
     dbName = `pos_test_products_${generateId()}`;
     db = createPosDatabase(dbName);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
   });
 
   afterEach(async () => {
@@ -127,10 +129,10 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
   it('tidak menyimpan PIN Admin sebagai teks biasa dan mengunci setelah 5 kali gagal', async () => {
     const session = await db.session_meta.get('current');
     expect(session).toBeDefined();
-    expect(session?.admin_pin_hash).not.toBe(DEFAULT_ADMIN_PIN_FOR_MVP_DEV);
-    expect(session?.admin_pin_hash.includes(DEFAULT_ADMIN_PIN_FOR_MVP_DEV)).toBe(false);
+    expect(session?.admin_pin_hash).not.toBe(TEST_ADMIN_PIN);
+    expect(session?.admin_pin_hash.includes(TEST_ADMIN_PIN)).toBe(false);
 
-    const ok = await verifyAdminPin(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, db);
+    const ok = await verifyAdminPin(TEST_ADMIN_PIN, db);
     expect(ok.valid).toBe(true);
 
     for (let i = 0; i < 4; i += 1) {
@@ -142,7 +144,7 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
     expect(fifth.lockedUntil).toBeTruthy();
 
     // Meski PIN benar, tetap terkunci sampai masa kunci selesai
-    const lockedAttempt = await verifyAdminPin(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, db);
+    const lockedAttempt = await verifyAdminPin(TEST_ADMIN_PIN, db);
     expect(lockedAttempt.valid).toBe(false);
     expect(lockedAttempt.message).toMatch(/coba lagi/i);
   });

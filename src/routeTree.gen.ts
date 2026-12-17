@@ -10,12 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as KasirRouteImport } from './routes/kasir'
-import { Route as LaporanRouteImport } from './routes/laporan'
+import { Route as AppRouteImport } from './routes/_app'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as PengaturanRouteImport } from './routes/pengaturan'
-import { Route as ProdukRouteImport } from './routes/produk'
-import { Route as RiwayatRouteImport } from './routes/riwayat'
+import { Route as AppKasirRouteImport } from './routes/_app/kasir'
+import { Route as AppLaporanRouteImport } from './routes/_app/laporan'
+import { Route as AppPengaturanRouteImport } from './routes/_app/pengaturan'
+import { Route as AppProdukRouteImport } from './routes/_app/produk'
+import { Route as AppRiwayatRouteImport } from './routes/_app/riwayat'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,14 +24,8 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const KasirRoute = KasirRouteImport.update({
-  id: '/kasir',
-  path: '/kasir',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LaporanRoute = LaporanRouteImport.update({
-  id: '/laporan',
-  path: '/laporan',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -38,20 +33,30 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PengaturanRoute = PengaturanRouteImport.update({
+const AppKasirRoute = AppKasirRouteImport.update({
+  id: '/kasir',
+  path: '/kasir',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLaporanRoute = AppLaporanRouteImport.update({
+  id: '/laporan',
+  path: '/laporan',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPengaturanRoute = AppPengaturanRouteImport.update({
   id: '/pengaturan',
   path: '/pengaturan',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const ProdukRoute = ProdukRouteImport.update({
+const AppProdukRoute = AppProdukRouteImport.update({
   id: '/produk',
   path: '/produk',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const RiwayatRoute = RiwayatRouteImport.update({
+const AppRiwayatRoute = AppRiwayatRouteImport.update({
   id: '/riwayat',
   path: '/riwayat',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
@@ -61,42 +66,43 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/kasir': typeof KasirRoute
-  '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
-  '/pengaturan': typeof PengaturanRoute
-  '/produk': typeof ProdukRoute
-  '/riwayat': typeof RiwayatRoute
+  '/kasir': typeof AppKasirRoute
+  '/laporan': typeof AppLaporanRoute
+  '/pengaturan': typeof AppPengaturanRoute
+  '/produk': typeof AppProdukRoute
+  '/riwayat': typeof AppRiwayatRoute
   '/api/$': typeof ApiSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/kasir': typeof KasirRoute
-  '/laporan': typeof LaporanRoute
   '/login': typeof LoginRoute
-  '/pengaturan': typeof PengaturanRoute
-  '/produk': typeof ProdukRoute
-  '/riwayat': typeof RiwayatRoute
+  '/kasir': typeof AppKasirRoute
+  '/laporan': typeof AppLaporanRoute
+  '/pengaturan': typeof AppPengaturanRoute
+  '/produk': typeof AppProdukRoute
+  '/riwayat': typeof AppRiwayatRoute
   '/api/$': typeof ApiSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/kasir': typeof KasirRoute
-  '/laporan': typeof LaporanRoute
+  '/_app': typeof AppRouteWithChildren
   '/login': typeof LoginRoute
-  '/pengaturan': typeof PengaturanRoute
-  '/produk': typeof ProdukRoute
-  '/riwayat': typeof RiwayatRoute
+  '/_app/kasir': typeof AppKasirRoute
+  '/_app/laporan': typeof AppLaporanRoute
+  '/_app/pengaturan': typeof AppPengaturanRoute
+  '/_app/produk': typeof AppProdukRoute
+  '/_app/riwayat': typeof AppRiwayatRoute
   '/api/$': typeof ApiSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
     | '/kasir'
     | '/laporan'
-    | '/login'
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
@@ -104,9 +110,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/login'
     | '/kasir'
     | '/laporan'
-    | '/login'
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
@@ -114,23 +120,20 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/kasir'
-    | '/laporan'
+    | '/_app'
     | '/login'
-    | '/pengaturan'
-    | '/produk'
-    | '/riwayat'
+    | '/_app/kasir'
+    | '/_app/laporan'
+    | '/_app/pengaturan'
+    | '/_app/produk'
+    | '/_app/riwayat'
     | '/api/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  KasirRoute: typeof KasirRoute
-  LaporanRoute: typeof LaporanRoute
+  AppRoute: typeof AppRouteWithChildren
   LoginRoute: typeof LoginRoute
-  PengaturanRoute: typeof PengaturanRoute
-  ProdukRoute: typeof ProdukRoute
-  RiwayatRoute: typeof RiwayatRoute
   ApiSplatRoute: typeof ApiSplatRoute
 }
 
@@ -143,18 +146,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/kasir': {
-      id: '/kasir'
-      path: '/kasir'
-      fullPath: '/kasir'
-      preLoaderRoute: typeof KasirRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/laporan': {
-      id: '/laporan'
-      path: '/laporan'
-      fullPath: '/laporan'
-      preLoaderRoute: typeof LaporanRouteImport
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -164,26 +160,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/pengaturan': {
-      id: '/pengaturan'
+    '/_app/kasir': {
+      id: '/_app/kasir'
+      path: '/kasir'
+      fullPath: '/kasir'
+      preLoaderRoute: typeof AppKasirRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/laporan': {
+      id: '/_app/laporan'
+      path: '/laporan'
+      fullPath: '/laporan'
+      preLoaderRoute: typeof AppLaporanRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pengaturan': {
+      id: '/_app/pengaturan'
       path: '/pengaturan'
       fullPath: '/pengaturan'
-      preLoaderRoute: typeof PengaturanRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppPengaturanRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/produk': {
-      id: '/produk'
+    '/_app/produk': {
+      id: '/_app/produk'
       path: '/produk'
       fullPath: '/produk'
-      preLoaderRoute: typeof ProdukRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppProdukRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/riwayat': {
-      id: '/riwayat'
+    '/_app/riwayat': {
+      id: '/_app/riwayat'
       path: '/riwayat'
       fullPath: '/riwayat'
-      preLoaderRoute: typeof RiwayatRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppRiwayatRouteImport
+      parentRoute: typeof AppRoute
     }
     '/api/$': {
       id: '/api/$'
@@ -195,14 +205,28 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppRouteChildren {
+  AppKasirRoute: typeof AppKasirRoute
+  AppLaporanRoute: typeof AppLaporanRoute
+  AppPengaturanRoute: typeof AppPengaturanRoute
+  AppProdukRoute: typeof AppProdukRoute
+  AppRiwayatRoute: typeof AppRiwayatRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppKasirRoute: AppKasirRoute,
+  AppLaporanRoute: AppLaporanRoute,
+  AppPengaturanRoute: AppPengaturanRoute,
+  AppProdukRoute: AppProdukRoute,
+  AppRiwayatRoute: AppRiwayatRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  KasirRoute: KasirRoute,
-  LaporanRoute: LaporanRoute,
+  AppRoute: AppRouteWithChildren,
   LoginRoute: LoginRoute,
-  PengaturanRoute: PengaturanRoute,
-  ProdukRoute: ProdukRoute,
-  RiwayatRoute: RiwayatRoute,
   ApiSplatRoute: ApiSplatRoute,
 }
 export const routeTree = rootRouteImport

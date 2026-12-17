@@ -9,7 +9,7 @@ async function resolveCategoryActorRole(
 ): Promise<UserRole> {
   if (explicitRole) return explicitRole;
   const session = await database.session_meta.get('current');
-  return session?.last_user_role ?? 'admin';
+  return session?.is_authenticated ? session.last_user_role : 'cashier';
 }
 
 export async function listActiveCategories(

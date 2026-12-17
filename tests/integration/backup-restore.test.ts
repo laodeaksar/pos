@@ -14,7 +14,7 @@ import { completeOfflineTransaction, getSyncStateSummary } from '@/lib/db/transa
 describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
   it('mengekspor seluruh data usaha Admin tanpa menyertakan PIN hash, salt, kata sandi, atau token', async () => {
     const db = createPosDatabase(`test-backup-export-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
 
     const product = (await db.products.toArray()).find((p) => p.sku === 'SMB-001')!;
     await completeOfflineTransaction(
@@ -52,7 +52,7 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
 
   it('menolak Kasir yang mencoba mengunduh atau memulihkan cadangan data', async () => {
     const db = createPosDatabase(`test-backup-rbac-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
 
     await expect(exportLocalBackup({ actorRole: 'cashier' }, db)).rejects.toThrow(/Akses ditolak/i);
 
@@ -73,7 +73,7 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
 
   it('memulihkan data secara atomik, menjaga akun & PIN tetap utuh, mereset kursor sync, dan mencatat audit log', async () => {
     const db = createPosDatabase(`test-backup-restore-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
 
     const beras = (await db.products.toArray()).find((p) => p.sku === 'SMB-001')!;
     const originalPrice = beras.price;
@@ -166,7 +166,7 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
 
   it('tidak merusak data lokal bila payload pemulihan tidak valid', async () => {
     const db = createPosDatabase(`test-backup-invalid-guard-${Math.random()}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
     const initialCount = await db.products.count();
 
     await expect(

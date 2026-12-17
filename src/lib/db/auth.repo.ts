@@ -104,7 +104,7 @@ async function resolveActorRole(
 ): Promise<UserRole> {
   if (explicitRole) return explicitRole;
   const session = await database.session_meta.get('current');
-  return session?.last_user_role ?? 'admin';
+  return session?.is_authenticated ? session.last_user_role : 'cashier';
 }
 
 export async function completeAuthenticatedLogin(
@@ -120,6 +120,15 @@ export async function completeAuthenticatedLogin(
   let savedUser!: UserCacheRecord;
   let savedSession!: SessionMetaRecord;
 
+  const existingUserBeforeTx = await database.users_cache.get(input.userId);
+  if (!input.initialPin && (!existingUserBeforeTx?.pin_hash || existingUserBeforeTx.pin_must_change)) {
+    throw new Error('Buat PIN baru 4-8 digit untuk melindungi sesi offline perangkat ini.');
+  }
+  const preparedPinSalt = input.initialPin ? generateId() : null;
+  const preparedPinHash = input.initialPin
+    ? await hashPinWithSalt(validatePinFormat(input.initialPin), preparedPinSalt!)
+    : null;
+
   await database.transaction(
     'rw',
     [database.users_cache, database.session_meta, database.audit_logs],
@@ -128,10 +137,9 @@ export async function completeAuthenticatedLogin(
       let pinHash = existingUser?.pin_hash ?? null;
       let pinSalt = existingUser?.pin_salt ?? null;
 
-      if (input.initialPin) {
-        const cleanPin = validatePinFormat(input.initialPin);
-        pinSalt = generateId();
-        pinHash = await hashPinWithSalt(cleanPin, pinSalt);
+      if (preparedPinHash && preparedPinSalt) {
+        pinSalt = preparedPinSalt;
+        pinHash = preparedPinHash;
       }
 
       savedUser = {
@@ -144,6 +152,7 @@ export async function completeAuthenticatedLogin(
         pin_salt: pinSalt,
         pin_failed_attempts: 0,
         pin_locked_until: null,
+        pin_must_change: false,
         updated_at: now,
       };
 
@@ -172,6 +181,8 @@ export async function completeAuthenticatedLogin(
         admin_pin_salt: adminPinSalt,
         pin_failed_attempts: 0,
         pin_locked_until: null,
+        pin_must_change:
+          input.role === 'admin' && pinHash ? false : (existingSession?.pin_must_change ?? false),
         is_authenticated: true,
         auth_mode: input.authMode,
         last_unlocked_at: now,
@@ -219,6 +230,14 @@ export async function verifyUserPinAndUnlock(
   const user = await database.users_cache.get(userId);
   if (!user || !user.is_active) {
     return { valid: false, message: 'Akun pengguna tidak ditemukan atau sudah dinonaktifkan.' };
+  }
+
+  if (user.pin_must_change) {
+    return {
+      valid: false,
+      message:
+        'PIN lama perangkat ini sudah tidak berlaku. Masuk online dan buat PIN baru untuk melanjutkan.',
+    };
   }
 
   if (!user.pin_hash || !user.pin_salt) {
@@ -349,6 +368,7 @@ export async function createLocalUser(
     pin_salt: salt,
     pin_failed_attempts: 0,
     pin_locked_until: null,
+    pin_must_change: false,
     updated_at: now,
   };
 
@@ -478,6 +498,7 @@ export async function updateUserPin(
         pin_salt: salt,
         pin_failed_attempts: 0,
         pin_locked_until: null,
+        pin_must_change: false,
         updated_at: now,
       });
 
@@ -488,6 +509,7 @@ export async function updateUserPin(
           admin_pin_salt: salt,
           pin_failed_attempts: 0,
           pin_locked_until: null,
+          pin_must_change: false,
         });
       }
 

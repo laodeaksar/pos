@@ -163,7 +163,7 @@ export async function createOfflineRefund(
   database: PosDatabase = getPosDatabase(),
 ): Promise<CreatedRefundResult> {
   const session = await database.session_meta.get('current');
-  const effectiveRole: UserRole = input.actorRole ?? session?.last_user_role ?? 'admin';
+  const effectiveRole: UserRole = input.actorRole ?? (session?.is_authenticated ? session.last_user_role : 'cashier');
   assertRolePermission(
     effectiveRole,
     'transactions:refund',

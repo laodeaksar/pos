@@ -388,7 +388,7 @@ export function RefundModal({
                 pattern="[0-9]{4,8}"
                 validatorHint="PIN Admin harus 4 sampai 8 digit angka."
                 placeholder="Masukkan 4–8 digit PIN Admin"
-                helperText="PIN Admin bawaan untuk uji lokal: 123456"
+                helperText="Masukkan PIN Admin yang dibuat saat penyiapan perangkat."
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => {

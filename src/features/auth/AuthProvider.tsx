@@ -61,15 +61,6 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readTabUnlockedFlag(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.sessionStorage.getItem(TAB_UNLOCK_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
 function writeTabUnlockedFlag(unlocked: boolean): void {
   if (typeof window === 'undefined') return;
   try {
@@ -116,14 +107,9 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
       return;
     }
 
-    const tabAlreadyUnlocked = readTabUnlockedFlag();
-    const shouldRequireQuickPin = Boolean(session.last_unlocked_at) && !tabAlreadyUnlocked;
-    if (shouldRequireQuickPin) {
-      setLockState('locked');
-    } else {
-      writeTabUnlockedFlag(true);
-      setLockState('unlocked');
-    }
+    // Setiap aplikasi dibuka/dimuat ulang, sesi yang sudah login wajib dibuka dengan PIN.
+    writeTabUnlockedFlag(false);
+    setLockState('locked');
   }, [ready, lockState, session]);
 
   const isAuthenticated = Boolean(session && session.is_authenticated !== false);

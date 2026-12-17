@@ -21,7 +21,7 @@ describe('Tahap 3 — Siklus penuh transaksi offline & buka ulang aplikasi PWA',
   beforeEach(async () => {
     dbName = `pos_test_pwa_offline_${generateId()}`;
     db = createPosDatabase(dbName);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
   });
 
   afterEach(async () => {
