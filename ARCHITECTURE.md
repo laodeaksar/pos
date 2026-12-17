@@ -105,14 +105,16 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   └── icons/
 ├── src/
 │   ├── routes/
-│   │   ├── __root.tsx
-│   │   ├── index.tsx          # arahkan ke kasir / login
-│   │   ├── kasir.tsx
-│   │   ├── produk.tsx
-│   │   ├── riwayat.tsx
-│   │   ├── laporan.tsx
-│   │   ├── pengaturan.tsx
-│   │   ├── login.tsx
+│   │   ├── __root.tsx         # RootDocument, RootError/RootNotFound, runtime & auth provider
+│   │   ├── index.tsx          # redirect langsung ke /kasir
+│   │   ├── login.tsx          # halaman masuk standalone (tanpa AppShell & SyncProvider)
+│   │   ├── _app.tsx           # pathless layout terautentikasi (SyncProvider + WorkspaceShell)
+│   │   ├── _app/
+│   │   │   ├── kasir.tsx
+│   │   │   ├── produk.tsx
+│   │   │   ├── riwayat.tsx
+│   │   │   ├── laporan.tsx
+│   │   │   └── pengaturan.tsx
 │   │   └── api/
 │   │       └── $.ts           # catch-all server route delegasi ke Hono (/api/*)
 │   ├── features/
@@ -136,7 +138,7 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   │   └── supabase.server.ts # klien server Supabase
 │   ├── components/
 │   │   ├── ui/                # komponen reusable: Button, Input, Modal, Table, Badge, Toast
-│   │   └── layout/            # AppShell, header, navigasi, indikator online/offline
+│   │   └── layout/            # AppRuntimeProvider, WorkspaceShell, AppShell, RootFallbacks, PWAInstallButton
 │   ├── router.tsx
 │   ├── routeTree.gen.ts       # dihasilkan otomatis, jangan diedit manual
 │   ├── styles.css
@@ -479,6 +481,7 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 9. **Satu toko pada MVP**, tetapi `store_id` disiapkan di server agar pengembangan berikutnya tidak mengharuskan perubahan total.
 10. **Hono menggantikan Express untuk layer API `/api/*`** yang dipasang melalui catch-all server route TanStack Start (`/api/$`), karena berbasis Web Standard Fetch sehingga berjalan langsung di Cloudflare Workers free tier tanpa dependensi Node khusus.
 11. **TanStack Form (`@tanstack/react-form`) + Zod Standard Schema (`revalidateLogic()` + `onDynamic`)** dipakai pada seluruh form agar validasi awal tidak mengganggu saat mengetik pertama kali, langsung revalidasi saat diubah pasca-submit, dan menyatu bersih dengan kelas `validator` daisyUI.
+12. **Pathless layout route `_app` + `WorkspaceShell` terpisah** memisahkan shell kasir terautentikasi dan `SyncProvider` dari root document (`__root.tsx`), rute `/login`, redirect `/`, dan API `/api/*`, sambil mempertahankan seluruh URL publik dan cache PWA tanpa perubahan.
 
 ## 19. Di Luar MVP
 

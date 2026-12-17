@@ -4,6 +4,7 @@ import type { ThemePreference } from '@/lib/theme';
 export interface ThemeToggleProps {
   value: ThemePreference;
   onChange: (value: ThemePreference) => void;
+  size?: 'xs' | 'sm';
   compact?: boolean;
   showLabels?: boolean;
   fullWidth?: boolean;
@@ -18,10 +19,14 @@ const options: Array<{ value: ThemePreference; label: string; icon: typeof Sun }
 export function ThemeToggle({
   value,
   onChange,
+  size = 'xs',
   compact = false,
   showLabels = false,
   fullWidth = false,
 }: ThemeToggleProps) {
+  const sizeClass = size === 'sm' ? 'btn-sm' : 'btn-xs';
+  const iconClass = size === 'sm' ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5 shrink-0';
+
   return (
     <div
       role="group"
@@ -40,15 +45,15 @@ export function ThemeToggle({
             aria-pressed={active}
             title={`Tema ${opt.label}`}
             onClick={() => onChange(opt.value)}
-            className={`btn btn-xs join-item border-0 gap-1.5 whitespace-nowrap ${
-              fullWidth ? 'min-h-10' : 'min-h-8'
+            className={`btn ${sizeClass} join-item border-0 gap-1.5 whitespace-nowrap ${
+              fullWidth ? 'min-h-10' : size === 'sm' ? 'min-h-9' : 'min-h-8'
             } ${
               active
                 ? 'bg-base-100 text-primary shadow-xs font-semibold'
                 : 'bg-transparent text-base-content/70 hover:text-base-content'
             }`}
           >
-            <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <Icon className={iconClass} aria-hidden="true" />
             {!compact && (
               <span className={showLabels ? 'inline' : 'hidden md:inline'}>{opt.label}</span>
             )}
