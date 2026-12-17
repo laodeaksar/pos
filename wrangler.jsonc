@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pos-kasir-offline",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2025-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  }
+  // Environment variable server (SUPABASE_URL, SUPABASE_ANON_KEY,
+  // SUPABASE_SERVICE_ROLE_KEY) diatur lewat `wrangler secret put`,
+  // jangan menulis nilai rahasia di file ini.
+}

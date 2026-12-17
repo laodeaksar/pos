@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "pos-kasir-offline",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -10,37 +10,48 @@
     "clean": "rm -rf dist server.js",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy": "pnpm run build && wrangler deploy",
+    "preview:cf": "pnpm run build && wrangler dev",
+    "test:e2e": "playwright test",
+    "test:db": "node tests/db/validate-migrations.mjs"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
-    "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
-    "@vitejs/plugin-react": "^6.1.1",
-    "daisyui": "^5.8.3",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "dotenv": "^17.2.3",
-    "fake-indexeddb": "^6.2.9",
     "hono": "^5.0.3",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "vitest": "^5.1.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.2",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.4.21",
+    "daisyui": "^5.8.3",
     "esbuild": "^0.25.0",
+    "fake-indexeddb": "^6.2.9",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.3.0",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.175.0"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
   }
 }
