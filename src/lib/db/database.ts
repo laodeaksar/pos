@@ -10,6 +10,7 @@ import type {
   SessionMetaRecord,
   StockMovementRecord,
   StoreSettingsRecord,
+  SyncConflictRecord,
   SyncStateRecord,
   TransactionItemRecord,
   TransactionRecord,
@@ -28,6 +29,7 @@ export class PosDatabase extends Dexie {
   users_cache!: EntityTable<UserCacheRecord, 'id'>;
   session_meta!: EntityTable<SessionMetaRecord, 'id'>;
   sync_state!: EntityTable<SyncStateRecord, 'id'>;
+  sync_conflicts!: EntityTable<SyncConflictRecord, 'id'>;
   audit_logs!: EntityTable<AuditLogRecord, 'id'>;
   cart_draft!: EntityTable<CartDraftRecord, 'id'>;
 
@@ -46,6 +48,55 @@ export class PosDatabase extends Dexie {
       users_cache: 'id, role, is_active',
       session_meta: 'id',
       sync_state: 'id',
+      audit_logs: 'id, action, entity_id, created_at',
+      cart_draft: 'id',
+    });
+
+    // Migrasi non-destruktif v2: seluruh transaksi, outbox, dan stok lama tetap utuh
+    this.version(2)
+      .stores({
+        categories: 'id, name, is_active, deleted_at, updated_at',
+        products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+        stock_movements: 'id, product_id, transaction_id, reason, sync_status, created_at',
+        transactions:
+          'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at',
+        transaction_items: 'id, transaction_id, product_id',
+        refunds: 'id, transaction_id, sync_status, created_at',
+        outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at',
+        settings: 'id',
+        users_cache: 'id, role, is_active',
+        session_meta: 'id',
+        sync_state: 'id',
+        audit_logs: 'id, action, entity_id, created_at',
+        cart_draft: 'id',
+      })
+      .upgrade(async (tx) => {
+        const currentSession = await tx.table('session_meta').get('current');
+        if (currentSession) {
+          await tx.table('session_meta').put({
+            ...currentSession,
+            is_authenticated: currentSession.is_authenticated ?? true,
+            auth_mode: currentSession.auth_mode ?? 'local_offline',
+            last_unlocked_at: currentSession.last_unlocked_at ?? null,
+          });
+        }
+      });
+
+    // Migrasi non-destruktif v3: menambahkan tabel sync_conflicts tanpa menyentuh transaksi/outbox lama
+    this.version(3).stores({
+      categories: 'id, name, is_active, deleted_at, updated_at',
+      products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+      stock_movements: 'id, product_id, transaction_id, reason, sync_status, created_at',
+      transactions:
+        'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at',
+      transaction_items: 'id, transaction_id, product_id',
+      refunds: 'id, transaction_id, sync_status, created_at',
+      outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at',
+      settings: 'id',
+      users_cache: 'id, role, is_active',
+      session_meta: 'id',
+      sync_state: 'id',
+      sync_conflicts: 'id, entity_type, entity_id, status, detected_at',
       audit_logs: 'id, action, entity_id, created_at',
       cart_draft: 'id',
     });
@@ -83,6 +134,7 @@ export async function hashPinWithSalt(pin: string, salt: string): Promise<string
 export const DEFAULT_LOCAL_CASHIER_ID = 'local-cashier-001';
 export const DEFAULT_LOCAL_ADMIN_ID = 'local-admin-001';
 export const DEFAULT_ADMIN_PIN_FOR_MVP_DEV = '123456';
+export const DEFAULT_CASHIER_PIN_FOR_MVP_DEV = '111111';
 
 let seedPromise: Promise<void> | null = null;
 
@@ -122,21 +174,67 @@ export async function ensureInitialLocalData(database: PosDatabase = getPosDatab
       });
     }
 
+    const existingUsersCount = await database.users_cache.count();
+    let seededAdminSalt: string | null = null;
+    let seededAdminHash: string | null = null;
+
+    if (existingUsersCount === 0) {
+      seededAdminSalt = generateId();
+      seededAdminHash = await hashPinWithSalt(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, seededAdminSalt);
+      const cashierSalt = generateId();
+      const cashierHash = await hashPinWithSalt(DEFAULT_CASHIER_PIN_FOR_MVP_DEV, cashierSalt);
+
+      await database.users_cache.bulkPut([
+        {
+          id: DEFAULT_LOCAL_ADMIN_ID,
+          name: 'Pemilik Toko',
+          email: 'admin@toko.local',
+          role: 'admin',
+          is_active: true,
+          pin_hash: seededAdminHash,
+          pin_salt: seededAdminSalt,
+          pin_failed_attempts: 0,
+          pin_locked_until: null,
+          updated_at: now,
+        },
+        {
+          id: DEFAULT_LOCAL_CASHIER_ID,
+          name: 'Kasir Utama',
+          email: 'kasir@toko.local',
+          role: 'cashier',
+          is_active: true,
+          pin_hash: cashierHash,
+          pin_salt: cashierSalt,
+          pin_failed_attempts: 0,
+          pin_locked_until: null,
+          updated_at: now,
+        },
+      ]);
+    }
+
     const existingSession = await database.session_meta.get('current');
     if (!existingSession) {
-      const salt = generateId();
-      const pinHash = await hashPinWithSalt(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, salt);
+      const salt = seededAdminSalt ?? generateId();
+      const pinHash = seededAdminHash ?? (await hashPinWithSalt(DEFAULT_ADMIN_PIN_FOR_MVP_DEV, salt));
       await database.session_meta.put({
         id: 'current',
-        last_user_id: DEFAULT_LOCAL_CASHIER_ID,
-        last_user_name: 'Kasir Utama',
-        last_user_role: 'cashier',
+        last_user_id: DEFAULT_LOCAL_ADMIN_ID,
+        last_user_name: 'Pemilik Toko',
+        last_user_role: 'admin',
         last_online_login_at: now,
         offline_session_max_days: 7,
         admin_pin_hash: pinHash,
         admin_pin_salt: salt,
         pin_failed_attempts: 0,
         pin_locked_until: null,
+        is_authenticated: true,
+        auth_mode: 'local_offline',
+        last_unlocked_at: null,
+      });
+    } else if (existingSession.is_authenticated === undefined) {
+      await database.session_meta.update('current', {
+        is_authenticated: true,
+        auth_mode: existingSession.auth_mode ?? 'local_offline',
       });
     }
 

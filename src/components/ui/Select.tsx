@@ -9,8 +9,10 @@ export interface SelectOption {
 export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
   label?: string;
   helperText?: string;
+  validatorHint?: string;
   error?: string;
   requiredMark?: boolean;
+  validator?: boolean;
   options: SelectOption[];
   placeholder?: string;
 }
@@ -18,8 +20,10 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 export function Select({
   label,
   helperText,
+  validatorHint,
   error,
   requiredMark,
+  validator = true,
   options,
   placeholder,
   id,
@@ -28,6 +32,7 @@ export function Select({
 }: SelectProps) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
+  const hintMessage = error ?? validatorHint ?? 'Pilih salah satu opsi yang valid.';
 
   return (
     <div className="form-control w-full">
@@ -41,8 +46,8 @@ export function Select({
       )}
       <select
         id={selectId}
-        aria-invalid={Boolean(error)}
-        className={`select select-bordered w-full min-h-11 bg-base-100 text-base-content ${
+        aria-invalid={error ? true : undefined}
+        className={`select ${validator ? 'validator' : ''} w-full min-h-11 bg-base-100 text-base-content ${
           error ? 'select-error' : ''
         } ${className}`.trim()}
         {...rest}
@@ -58,9 +63,12 @@ export function Select({
         <p className="mt-1 text-xs text-error" role="alert">
           {error}
         </p>
-      ) : helperText ? (
-        <p className="mt-1 text-xs text-base-content/65">{helperText}</p>
+      ) : validator ? (
+        <p className="validator-hint hidden mt-1 text-xs" role="alert">
+          {hintMessage}
+        </p>
       ) : null}
+      {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
     </div>
   );
 }

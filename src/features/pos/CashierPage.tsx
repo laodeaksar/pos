@@ -11,15 +11,16 @@ import {
 import {
   Alert,
   Button,
-  ConfirmModal,
   EmptyState,
   LoadingState,
   Modal,
   MoneyText,
   SearchInput,
   Tabs,
+  useConfirm,
   useToast,
 } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { clearCartDraft, loadCartDraft, saveCartDraft } from '@/lib/db/cart.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -49,9 +50,12 @@ import { ReceiptModal } from './ReceiptModal';
 
 export function CashierPage() {
   const { showToast } = useToast();
+  const confirm = useConfirm();
+  const { user, offlineSession } = useAuth();
   const isOnline = useOnlineStatus();
   const db = getPosDatabase();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const checkoutBlockedBySession = !offlineSession.canCreateTransactions;
 
   const liveData = useLiveQuery(async () => {
     const [products, categories, settings, latestTransactions] = await Promise.all([
@@ -83,7 +87,6 @@ export function CashierPage() {
   // Modals
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
-  const [clearCartConfirmOpen, setClearCartConfirmOpen] = useState(false);
   const [adminPinMode, setAdminPinMode] = useState<AdminPinModalMode | null>(null);
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
   const [isNewCheckoutReceipt, setIsNewCheckoutReceipt] = useState(false);
@@ -271,13 +274,25 @@ export function CashierPage() {
   };
 
   const handleResetCart = async () => {
+    const confirmed = await confirm({
+      title: 'Batalkan Transaksi Ini?',
+      message: (
+        <p className="text-sm text-base-content/80">
+          Seluruh item di keranjang saat ini akan dihapus dan transaksi belum selesai dibatalkan.
+        </p>
+      ),
+      confirmLabel: 'Ya, Kosongkan',
+      cancelLabel: 'Batal',
+      confirmVariant: 'error',
+    });
+    if (!confirmed) return;
+
     setCartItems([]);
     setTxDiscountType('none');
     setTxDiscountValue(0);
     setDiscountReason('');
     setDiscountAuthorized(false);
     setStockOverrideReason(null);
-    setClearCartConfirmOpen(false);
     setMobileCartOpen(false);
     await clearCartDraft(db);
     showToast('Keranjang belanja dikosongkan.', 'info');
@@ -328,6 +343,14 @@ export function CashierPage() {
 
   const handleOpenPayment = () => {
     if (cartItems.length === 0) return;
+    if (checkoutBlockedBySession) {
+      showToast(
+        offlineSession.message ??
+          'Sesi offline 7 hari telah berakhir. Masuk ulang saat online sebelum membuat transaksi baru.',
+        'error',
+      );
+      return;
+    }
 
     if (stockViolations.length > 0 && !stockOverrideReason) {
       const first = stockViolations[0]!;
@@ -374,6 +397,7 @@ export function CashierPage() {
           amountReceived: payload.amountReceived,
           paymentProofChecked: payload.paymentProofChecked,
           paymentReference: payload.paymentReference,
+          cashierId: user?.id,
         },
         db,
       );
@@ -593,7 +617,7 @@ export function CashierPage() {
                 variant="ghost"
                 className="text-error hover:bg-error/10"
                 leftIcon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
-                onClick={() => setClearCartConfirmOpen(true)}
+                onClick={() => void handleResetCart()}
               >
                 Batal
               </Button>
@@ -607,11 +631,13 @@ export function CashierPage() {
               variant="primary"
               size="lg"
               fullWidth
-              disabled={cartItems.length === 0}
+              disabled={cartItems.length === 0 || checkoutBlockedBySession}
               leftIcon={<CreditCard className="w-5 h-5" aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
-              Bayar {cartItems.length > 0 ? `· ${totals.grandTotal.toLocaleString('id-ID')}` : ''}
+              {checkoutBlockedBySession
+                ? 'Sesi Offline Berakhir'
+                : `Bayar ${cartItems.length > 0 ? `· ${totals.grandTotal.toLocaleString('id-ID')}` : ''}`}
             </Button>
           </div>
         </aside>
@@ -652,17 +678,17 @@ export function CashierPage() {
               variant="ghost"
               className="text-error"
               disabled={cartItems.length === 0}
-              onClick={() => setClearCartConfirmOpen(true)}
+              onClick={() => void handleResetCart()}
             >
               Kosongkan
             </Button>
             <Button
               variant="primary"
-              disabled={cartItems.length === 0}
+              disabled={cartItems.length === 0 || checkoutBlockedBySession}
               leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
-              Lanjut Bayar
+              {checkoutBlockedBySession ? 'Sesi Berakhir' : 'Lanjut Bayar'}
             </Button>
           </>
         }
@@ -696,20 +722,6 @@ export function CashierPage() {
         settings={settings}
         isNewCheckout={isNewCheckoutReceipt}
       />
-
-      {/* Konfirmasi Kosongkan Keranjang */}
-      <ConfirmModal
-        open={clearCartConfirmOpen}
-        onClose={() => setClearCartConfirmOpen(false)}
-        onConfirm={handleResetCart}
-        title="Batalkan Transaksi Ini?"
-        confirmLabel="Ya, Kosongkan"
-        confirmVariant="error"
-      >
-        <p className="text-sm text-base-content/80">
-          Seluruh item di keranjang saat ini akan dihapus dan transaksi belum selesai dibatalkan.
-        </p>
-      </ConfirmModal>
     </div>
   );
 }

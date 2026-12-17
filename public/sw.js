@@ -1,17 +1,21 @@
 /*
  * Service Worker manual untuk POS Kasir Offline.
- * - Menyimpan app shell & aset statis agar aplikasi tetap bisa dibuka saat offline.
- * - Tidak pernah meng-cache endpoint login, sinkronisasi, atau API sensitif.
- * - Tidak memaksa reload di tengah transaksi; pembaruan diterapkan saat kasir siap.
+ * - Menyimpan app shell & aset statis agar aplikasi dapat dipasang dan dibuka saat offline.
+ * - Tidak pernah meng-cache endpoint login, sinkronisasi, server function, atau data sensitif.
+ * - Tidak memaksa reload di tengah transaksi; pembaruan diterapkan hanya saat kasir siap.
  */
-const CACHE_VERSION = 'pos-kasir-v1';
+const CACHE_VERSION = 'pos-kasir-v7';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_ASSET_CACHE = `${CACHE_VERSION}-assets`;
 
 const PRECACHE_URLS = [
   '/',
+  '/login',
   '/kasir',
   '/produk',
+  '/riwayat',
+  '/laporan',
+  '/pengaturan',
   '/manifest.webmanifest',
   '/icon.svg',
   '/apple-touch-icon.png',
@@ -20,21 +24,50 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(APP_SHELL_CACHE).then(async (cache) => {
-      for (const url of PRECACHE_URLS) {
-        try {
-          const response = await fetch(url, { cache: 'reload' });
-          if (response.ok) {
-            await cache.put(url, response);
-          }
-        } catch {
-          // Abaikan URL yang belum tersedia saat dev; akan di-cache saat pertama dibuka
-        }
-      }
-    }),
+function shouldBypassCache(url) {
+  const path = url.pathname;
+  return (
+    path.startsWith('/_serverFn') ||
+    path.startsWith('/api/') ||
+    path.includes('/auth/') ||
+    path.includes('/sync') ||
+    path.startsWith('/@vite') ||
+    path.startsWith('/@react-refresh') ||
+    url.origin !== self.location.origin
   );
+}
+
+function isStaticAsset(url) {
+  return (
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    /\.(?:js|mjs|css|woff2?|png|svg|ico|webp)$/i.test(url.pathname)
+  );
+}
+
+async function cacheUrlsSafely(cacheName, urls) {
+  const cache = await caches.open(cacheName);
+  let cachedCount = 0;
+
+  for (const rawUrl of urls) {
+    try {
+      const parsed = new URL(rawUrl, self.location.origin);
+      if (shouldBypassCache(parsed)) continue;
+      const response = await fetch(parsed.href, { cache: 'reload' });
+      if (response.ok) {
+        await cache.put(parsed.href, response);
+        cachedCount += 1;
+      }
+    } catch {
+      // Abaikan URL yang sementara tidak dapat diunduh
+    }
+  }
+
+  return cachedCount;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(cacheUrlsSafely(APP_SHELL_CACHE, PRECACHE_URLS));
 });
 
 self.addEventListener('activate', (event) => {
@@ -53,29 +86,42 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+
+  if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+
+  if (data.type === 'PRECACHE_ASSETS' && Array.isArray(data.urls)) {
+    const port = event.ports && event.ports[0];
+    event.waitUntil(
+      (async () => {
+        const shellCount = await cacheUrlsSafely(APP_SHELL_CACHE, PRECACHE_URLS);
+        const assetCount = await cacheUrlsSafely(STATIC_ASSET_CACHE, data.urls);
+        if (port) {
+          port.postMessage({
+            ok: true,
+            cacheVersion: CACHE_VERSION,
+            cachedCount: shellCount + assetCount,
+          });
+        }
+      })(),
+    );
+    return;
+  }
+
+  if (data.type === 'GET_SW_STATUS') {
+    const port = event.ports && event.ports[0];
+    if (port) {
+      port.postMessage({
+        ok: true,
+        cacheVersion: CACHE_VERSION,
+      });
+    }
   }
 });
-
-function shouldBypassCache(url) {
-  const path = url.pathname;
-  return (
-    path.startsWith('/_serverFn') ||
-    path.startsWith('/api/') ||
-    path.includes('/auth/') ||
-    path.includes('/sync') ||
-    url.origin !== self.location.origin
-  );
-}
-
-function isStaticAsset(url) {
-  return (
-    url.pathname.startsWith('/assets/') ||
-    url.pathname.startsWith('/icons/') ||
-    /\.(?:js|css|woff2?|png|svg|ico|webp)$/i.test(url.pathname)
-  );
-}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -84,7 +130,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (shouldBypassCache(url)) return;
 
-  // Navigasi halaman: Network-first agar saat online selalu segar, jatuh ke cache saat offline
+  // Navigasi halaman: Network-first saat online, jatuh ke app shell cache saat offline
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -93,19 +139,21 @@ self.addEventListener('fetch', (event) => {
             const copy = response.clone();
             caches.open(APP_SHELL_CACHE).then((cache) => {
               cache.put(request, copy);
-              cache.put('/kasir', response.clone());
+              if (url.pathname === '/' || url.pathname === '/kasir') {
+                cache.put('/kasir', response.clone());
+              }
             });
           }
           return response;
         })
         .catch(async () => {
           const cached =
-            (await caches.match(request)) ||
+            (await caches.match(request, { ignoreSearch: true })) ||
             (await caches.match('/kasir')) ||
             (await caches.match('/'));
           if (cached) return cached;
           return new Response(
-            '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POS Kasir Offline</title></head><body style="font-family:system-ui;padding:24px"><h1>Sedang Offline</h1><p>Halaman ini belum tersimpan di perangkat. Buka halaman Kasir saat online minimal sekali agar dapat dipakai tanpa internet.</p></body></html>',
+            '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POS Kasir Offline</title></head><body style="font-family:system-ui;padding:24px;line-height:1.5"><h1>Mode Offline</h1><p>Halaman ini belum tersimpan di perangkat. Sambungkan internet sekali lalu buka layar Kasir agar aplikasi siap digunakan tanpa internet.</p></body></html>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
           );
         }),
@@ -113,7 +161,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Aset statis build & ikon: Cache-first dengan pembaruan latar belakang
+  // Aset statis build, CSS, font, dan ikon: Cache-first dengan pembaruan latar belakang
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(STATIC_ASSET_CACHE).then(async (cache) => {

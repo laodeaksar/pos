@@ -22,6 +22,7 @@ export function ReceiptModal({
   if (!detail) return null;
 
   const handlePrint = () => {
+    delete document.body.dataset.printMode;
     window.print();
   };
 

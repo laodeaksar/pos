@@ -33,7 +33,8 @@ Prinsip utama:
                            ▼
 ┌──────────────────────────────────────────────────────────────┐
 │ Cloudflare Workers (hosting TanStack Start)                  │
-│  └─ Server functions: validasi, otorisasi, sinkronisasi     │
+│  ├─ Hono API (/api/*): validasi, otorisasi, endpoint REST    │
+│  └─ Server functions: kompatibel dengan alur klien           │
 └──────────────────────────┬───────────────────────────────────┘
                            ▼
 ┌──────────────────────────────────────────────────────────────┐
@@ -48,6 +49,7 @@ Prinsip utama:
 | Bagian | Pilihan | Alasan |
 |---|---|---|
 | Framework | TanStack Start (`@tanstack/react-start`) | Diminta Project Owner; full-stack React |
+| API Server | Hono (`hono`) di dalam catch-all `/api/$` TanStack Start | Ringan, berbasis Web Fetch, kompatibel penuh Cloudflare Workers (menggantikan Express) |
 | Routing | TanStack Router (file-based, `src/routes/`) | Bawaan ekosistem TanStack Start |
 | Build tool | Vite | Jalur resmi TanStack Start dan Cloudflare |
 | Bahasa | TypeScript mode strict | Mengurangi kesalahan data uang/stok |
@@ -59,7 +61,7 @@ Prinsip utama:
 | Database online | Supabase Postgres free tier | Cadangan dan sinkronisasi |
 | Login online | Supabase Auth | Admin/Kasir, tanpa membuat sistem kata sandi sendiri |
 | Hosting | Cloudflare Workers free tier | Hosting resmi yang didukung TanStack Start |
-| Validasi | Zod | Validasi input di klien dan server |
+| Form & Validasi | TanStack Form (`@tanstack/react-form`) + Zod | State form terstruktur memakai `validationLogic: revalidateLogic()` dan `validators: { onDynamic: schema }` di klien, serta validasi ulang Zod di server |
 | Uji unit/integrasi | Vitest + fake-indexeddb | Menguji uang, keranjang, stok, dan database lokal |
 | Uji end-to-end | Playwright | Menguji alur kasir termasuk mode offline |
 
@@ -110,7 +112,9 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   │   ├── riwayat.tsx
 │   │   ├── laporan.tsx
 │   │   ├── pengaturan.tsx
-│   │   └── login.tsx
+│   │   ├── login.tsx
+│   │   └── api/
+│   │       └── $.ts           # catch-all server route delegasi ke Hono (/api/*)
 │   ├── features/
 │   │   ├── pos/               # keranjang, pembayaran, struk
 │   │   ├── products/          # produk, kategori, stok
@@ -122,9 +126,12 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   │   ├── db/                # skema Dexie, migrasi, repository lokal
 │   │   ├── money.ts           # uang Rupiah sebagai bilangan bulat
 │   │   ├── ids.ts             # UUID dan device ID
+│   │   ├── form.ts            # helper TanStack Form & ekstraksi pesan error Zod
 │   │   └── format.ts          # format angka/tanggal Indonesia
 │   ├── server/
-│   │   ├── auth.ts            # pemeriksaan sesi dan peran di server
+│   │   ├── hono.app.ts        # router API Hono (/api/health, /api/auth/*, middleware)
+│   │   ├── auth.ts            # pemeriksaan sesi, login Supabase, dan peran di server
+│   │   ├── auth.functions.ts  # server functions autentikasi (berbagi logika dengan Hono)
 │   │   ├── sync.functions.ts  # server functions sinkronisasi
 │   │   └── supabase.server.ts # klien server Supabase
 │   ├── components/
@@ -331,13 +338,14 @@ Karena TanStack Start memakai SSR (halaman awal dibuat server), halaman kasir ha
 - Komponen reusable minimum untuk MVP:
   - `Button`, `IconButton`
   - `TextInput`, `NumberInput`, `Select`, `SearchInput`
-  - `Modal`, `ConfirmModal`, `FormModal`
+  - `Modal`, `FormModal`, `ConfirmProvider` & `useConfirm`
   - `Card`, `Badge`, `Alert`, `Toast`
   - `DataTable`, `EmptyState`, `LoadingState`
   - `MoneyText`, `StockBadge`, `SyncStatusBadge`
   - `PageHeader`, `AppShell`
 - Komponen fitur seperti `ProductCard`, `CartItem`, dan `ReceiptPreview` tinggal di folder fiturnya, tetapi harus memakai komponen `ui/` di dalamnya.
 - Komponen reusable menerima data dan aksi melalui props yang jelas. Komponen `ui/` tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
+- Semua form (autentikasi, produk/stok/kategori, pembayaran/diskon/refund, dan pengaturan) wajib memakai `@tanstack/react-form` dengan `validationLogic: revalidateLogic()` dan skema Zod melalui `validators: { onDynamic: schema }`. Komponen input (`TextInput`, `NumberInput`, `PasswordInput`, `Select`) menampilkan pesan error Zod dari TanStack Form secara langsung sambil mempertahankan kelas `validator` dan `validator-hint` milik daisyUI tanpa duplikasi pesan.
 - Gunakan tema daisyUI resmi proyek dari `src/styles/theme.css`:
   - `pos` — tema terang bawaan (`default: true`, `color-scheme: light`).
   - `pos-dark` — tema gelap (`prefersdark: true`, `color-scheme: dark`).
@@ -357,13 +365,19 @@ Karena TanStack Start memakai SSR (halaman awal dibuat server), halaman kasir ha
 
 Semua modal memakai satu komponen reusable `Modal` berbasis elemen `<dialog>` dan kelas daisyUI:
 
-- **HP / layar kecil:** modal muncul dari bawah (*bottom sheet*) dengan `modal-bottom`.
-- **PC / layar `sm` ke atas:** modal muncul di tengah dengan `sm:modal-middle`.
-- Pola kelas dasarnya: `modal modal-bottom sm:modal-middle`.
+- **Modal umum & form (`placement="responsive"`, bawaan):**
+  - **HP / layar kecil:** modal muncul dari bawah (*bottom sheet*) dengan `modal-bottom`.
+  - **PC / layar `sm` ke atas:** modal muncul di tengah dengan `sm:modal-middle`.
+  - Pola kelas dasarnya: `modal modal-bottom sm:modal-middle`.
+- **Dialog konfirmasi (`ConfirmProvider` + hook `useConfirm`):**
+  - Menggantikan komponen deklaratif `ConfirmModal` di seluruh aplikasi; `ConfirmProvider` dipasang satu kali di root aplikasi bersama `ToastProvider`.
+  - Memakai fondasi komponen `Modal` yang sama dengan `placement="center"` (`modal modal-middle`), sehingga **selalu muncul di tengah layar** baik di HP maupun PC.
+  - Memakai pola imperatif `const confirmed = await confirm({ ... })` yang mengembalikan `Promise<boolean>` sederhana (`true` saat disetujui, `false` saat dibatalkan).
+  - Klik tombol Batal, tombol tutup, klik latar belakang (backdrop), atau tombol `Esc` otomatis membatalkan dan mengembalikan `false`.
 - Isi modal memakai `modal-box`; tombol aksi memakai `modal-action`.
 - Modal harus dapat ditutup dengan tombol tutup, tombol Batal, klik backdrop, dan tombol Esc, kecuali modal yang memang wajib diselesaikan.
 - Fokus keyboard harus masuk ke modal saat dibuka dan kembali ke tombol pembuka saat ditutup.
-- Di HP, **tombol aksi modal wajib selalu berada di atas keyboard layar** dan tetap terlihat saat pengguna mengetik. Tombol tidak boleh tertutup keyboard, hilang ke bawah layar, atau mengharuskan pengguna menutup keyboard dulu untuk menekan Simpan/Bayar/Batal.
+- Di HP, **tombol aksi modal berisi input wajib selalu berada di atas keyboard layar** dan tetap terlihat saat pengguna mengetik. Tombol tidak boleh tertutup keyboard, hilang ke bawah layar, atau mengharuskan pengguna menutup keyboard dulu untuk menekan Simpan/Bayar/Batal.
 - Untuk menjamin itu, komponen reusable `Modal` harus:
   - Memakai struktur kolom: judul tetap di atas, isi modal dapat digulir, dan `modal-action` menempel (*sticky*) di bagian bawah modal.
   - Membatasi tinggi modal mengikuti area yang benar-benar terlihat, memakai satuan `dvh` dan bukan `vh` biasa.
@@ -372,9 +386,9 @@ Semua modal memakai satu komponen reusable `Modal` berbasis elemen `<dialog>` da
   - Menambah ruang aman bawah (`safe-area-inset-bottom`) agar tombol tidak menempel ke tepi atau tertutup bilah gestur.
   - Menggulir input yang sedang fokus ke area terlihat, tanpa mendorong tombol aksi keluar layar.
 - Uji modal berisi input (pembayaran, produk, PIN, diskon, refund) di HP Android dan, bila tersedia, iPhone: buka keyboard, pastikan tombol aksi tetap terlihat di atas keyboard dan dapat ditekan.
-- Jangan membuat modal khusus per halaman dengan pola berbeda. Perbedaan isi dilakukan melalui props dan children pada komponen `Modal` yang sama.
+- Jangan membuat modal khusus per halaman dengan pola berbeda. Perbedaan isi dilakukan melalui props/children pada komponen `Modal` atau pemanggilan `useConfirm` untuk konfirmasi.
 
-Contoh pemakaian modal: pembayaran, tambah/ubah produk, diskon Admin, PIN Admin, refund, konflik sinkronisasi, dan konfirmasi hapus.
+Contoh pemakaian modal: pembayaran, tambah/ubah produk, diskon Admin, PIN Admin, refund, dan konflik sinkronisasi (`Modal`/`FormModal`); serta konfirmasi kosongkan keranjang, hapus produk/kategori, dan pemulihan cadangan (`useConfirm`).
 
 ## 12. Struk, Barcode, dan Ekspor
 
@@ -461,8 +475,10 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 5. **Uang memakai bilangan bulat Rupiah** untuk menghindari selisih desimal.
 6. **Service worker manual** dipakai agar perilaku cache PWA jelas dan tidak bertabrakan dengan build SSR TanStack Start.
 7. **QRIS/transfer manual** dipakai pada MVP untuk menghindari biaya dan integrasi penyedia pembayaran.
-8. **Tailwind CSS + daisyUI dengan komponen reusable** dipakai agar UI cepat dibangun dan konsisten. Semua modal memakai pola HP dari bawah dan PC di tengah.
+8. **Tailwind CSS + daisyUI dengan komponen reusable** dipakai agar UI cepat dibangun dan konsisten. Modal umum memakai pola HP dari bawah dan PC di tengah, sedangkan dialog konfirmasi melalui `ConfirmProvider` / `useConfirm` selalu muncul di tengah layar.
 9. **Satu toko pada MVP**, tetapi `store_id` disiapkan di server agar pengembangan berikutnya tidak mengharuskan perubahan total.
+10. **Hono menggantikan Express untuk layer API `/api/*`** yang dipasang melalui catch-all server route TanStack Start (`/api/$`), karena berbasis Web Standard Fetch sehingga berjalan langsung di Cloudflare Workers free tier tanpa dependensi Node khusus.
+11. **TanStack Form (`@tanstack/react-form`) + Zod Standard Schema (`revalidateLogic()` + `onDynamic`)** dipakai pada seluruh form agar validasi awal tidak mengganggu saat mengetik pertama kali, langsung revalidasi saat diubah pasca-submit, dan menyatu bersih dengan kelas `validator` daisyUI.
 
 ## 19. Di Luar MVP
 

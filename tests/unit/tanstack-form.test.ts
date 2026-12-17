@@ -1,0 +1,269 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { FormApi, revalidateLogic } from '@tanstack/react-form';
+import { describe, expect, it, vi } from 'vitest';
+import { localPinLoginSchema, onlineLoginSchema, pinUnlockSchema } from '@/features/auth/schemas';
+import { createAdminPinFormSchema, createPaymentFormSchema } from '@/features/pos/schemas';
+import {
+  categorySchema,
+  createProductFormSchema,
+  createStockAdjustmentSchema,
+} from '@/features/products/schemas';
+import {
+  changePinFormSchema,
+  createUserFormSchema,
+  storeSettingsFormSchema,
+} from '@/features/settings/schemas';
+import { refundFormSchema } from '@/features/transactions/schemas';
+import { getFieldError, integerFieldSchema, toIntegerOrDefault } from '@/lib/form';
+
+const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
+
+describe('TanStack Form helper & revalidateLogic + onDynamic', () => {
+  it('mengekstrak pesan error Zod / Standard Schema maupun string dari field.state.meta.errors', () => {
+    expect(getFieldError(undefined)).toBeUndefined();
+    expect(getFieldError([])).toBeUndefined();
+    expect(getFieldError(['   ', 'PIN harus 4-8 digit'])).toBe('PIN harus 4-8 digit');
+    expect(getFieldError([{ message: 'Nama produk minimal 2 karakter.' }])).toBe(
+      'Nama produk minimal 2 karakter.',
+    );
+  });
+
+  it('memvalidasi integerFieldSchema untuk nilai kosong, negatif, desimal, dan rentang', () => {
+    const schema = integerFieldSchema({
+      requiredMessage: 'Wajib diisi.',
+      min: 1,
+      minMessage: 'Minimal 1.',
+      max: 100,
+      maxMessage: 'Maksimal 100.',
+    });
+
+    expect(schema.safeParse('').success).toBe(false);
+    expect(schema.safeParse(0).success).toBe(false);
+    expect(schema.safeParse(12.5).success).toBe(false);
+    expect(schema.safeParse(101).success).toBe(false);
+    expect(schema.safeParse(25).success).toBe(true);
+    expect(toIntegerOrDefault('', 5)).toBe(5);
+    expect(toIntegerOrDefault(42, 5)).toBe(42);
+  });
+
+  it('menjalankan revalidateLogic() dengan onDynamic: tidak tampil error sebelum submit, muncul saat submit, lalu hilang saat diubah jadi valid', async () => {
+    const onSubmitSpy = vi.fn();
+    const form = new FormApi({
+      defaultValues: {
+        name: '',
+      },
+      validationLogic: revalidateLogic(),
+      validators: {
+        onDynamic: categorySchema,
+      },
+      onSubmit: ({ value }) => {
+        onSubmitSpy(value);
+      },
+    });
+    form.mount();
+
+    // Sebelum submit: mengetik nilai pendek tidak langsung menampilkan error
+    form.setFieldValue('name', 'A');
+    expect(getFieldError(form.getFieldMeta('name')?.errors)).toBeUndefined();
+
+    // Submit pertama dengan nilai tidak valid -> memicu onDynamic Zod schema
+    await form.handleSubmit();
+    expect(onSubmitSpy).not.toHaveBeenCalled();
+    expect(getFieldError(form.getFieldMeta('name')?.errors)).toBe(
+      'Nama kategori minimal 2 karakter.',
+    );
+
+    // Setelah submit pertama, ubah menjadi valid -> revalidateLogic() otomatis membersihkan error saat change
+    form.setFieldValue('name', 'Bumbu Dapur');
+    await Promise.resolve();
+    expect(getFieldError(form.getFieldMeta('name')?.errors)).toBeUndefined();
+
+    // Submit ulang dengan nilai valid -> onSubmit berjalan
+    await form.handleSubmit();
+    expect(onSubmitSpy).toHaveBeenCalledTimes(1);
+    expect(onSubmitSpy).toHaveBeenCalledWith({ name: 'Bumbu Dapur' });
+  });
+});
+
+describe('Skema Zod seluruh form aplikasi', () => {
+  it('memvalidasi form autentikasi (online login, PIN lokal, dan layar kunci)', () => {
+    expect(
+      onlineLoginSchema.safeParse({
+        email: 'tidak-valid',
+        password: '123',
+        initialQuickPin: '12',
+      }).success,
+    ).toBe(false);
+
+    expect(
+      onlineLoginSchema.safeParse({
+        email: 'admin@toko.id',
+        password: 'rahasia123',
+        initialQuickPin: '',
+      }).success,
+    ).toBe(true);
+
+    expect(localPinLoginSchema.safeParse({ selectedUserId: '', pin: '123' }).success).toBe(false);
+    expect(localPinLoginSchema.safeParse({ selectedUserId: 'u-1', pin: '123456' }).success).toBe(
+      true,
+    );
+    expect(pinUnlockSchema.safeParse({ pin: '1234' }).success).toBe(true);
+    expect(pinUnlockSchema.safeParse({ pin: 'abcd' }).success).toBe(false);
+  });
+
+  it('memvalidasi form produk, stok keluar melebihi stok, pembayaran, diskon, refund, dan pengaturan', () => {
+    const productCreateSchema = createProductFormSchema(false);
+    expect(
+      productCreateSchema.safeParse({
+        name: 'Beras 5 kg',
+        sku: 'SMB-01',
+        barcode: '',
+        category_id: '',
+        price: 72000,
+        initial_stock: 10,
+        low_stock_threshold: 5,
+        is_active: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      productCreateSchema.safeParse({
+        name: 'A',
+        sku: 'X',
+        barcode: '',
+        category_id: '',
+        price: '',
+        initial_stock: '',
+        low_stock_threshold: '',
+        is_active: true,
+      }).success,
+    ).toBe(false);
+
+    const stockSchema = createStockAdjustmentSchema(5);
+    expect(stockSchema.safeParse({ direction: 'out', quantity: 6, note: 'Rusak parah' }).success).toBe(
+      false,
+    );
+    expect(stockSchema.safeParse({ direction: 'out', quantity: 3, note: 'Rusak parah' }).success).toBe(
+      true,
+    );
+
+    const paymentSchema = createPaymentFormSchema(50000);
+    expect(
+      paymentSchema.safeParse({
+        paymentMethod: 'cash',
+        cashReceived: 40000,
+        proofChecked: false,
+        reference: '',
+      }).success,
+    ).toBe(false);
+    expect(
+      paymentSchema.safeParse({
+        paymentMethod: 'qris_manual',
+        cashReceived: '',
+        proofChecked: false,
+        reference: '',
+      }).success,
+    ).toBe(false);
+    expect(
+      paymentSchema.safeParse({
+        paymentMethod: 'qris_manual',
+        cashReceived: '',
+        proofChecked: true,
+        reference: 'QR-9912',
+      }).success,
+    ).toBe(true);
+
+    const discountPinSchema = createAdminPinFormSchema('transaction_discount');
+    expect(
+      discountPinSchema.safeParse({
+        discountType: 'percent',
+        discountValue: 120,
+        reason: 'Promo',
+        pin: '123456',
+      }).success,
+    ).toBe(false);
+    expect(
+      discountPinSchema.safeParse({
+        discountType: 'percent',
+        discountValue: 10,
+        reason: 'Pelanggan tetap',
+        pin: '123456',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      refundFormSchema.safeParse({
+        qtyByItemId: { 'item-1': 0 },
+        reason: 'Salah beli',
+        pin: '123456',
+      }).success,
+    ).toBe(false);
+    expect(
+      refundFormSchema.safeParse({
+        qtyByItemId: { 'item-1': 2 },
+        reason: 'Salah beli',
+        pin: '123456',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      storeSettingsFormSchema.safeParse({
+        store_name: 'Toko Berkah',
+        store_address: '',
+        store_phone: '',
+        receipt_footer: '',
+        tax_enabled: true,
+        tax_rate_percent: 150,
+        default_low_stock_threshold: 5,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      createUserFormSchema(false).safeParse({
+        name: 'Siti',
+        email: 'siti@toko.id',
+        role: 'cashier',
+        is_active: true,
+        pin: '222222',
+      }).success,
+    ).toBe(true);
+
+    expect(
+      changePinFormSchema.safeParse({
+        newPin: '123456',
+        confirmPin: '654321',
+      }).success,
+    ).toBe(false);
+    expect(
+      changePinFormSchema.safeParse({
+        newPin: '123456',
+        confirmPin: '123456',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('memastikan seluruh komponen form memakai @tanstack/react-form dengan revalidateLogic() dan onDynamic', () => {
+    const formFiles = [
+      'src/features/auth/LoginPage.tsx',
+      'src/features/auth/PinLockScreen.tsx',
+      'src/features/products/ProductFormModal.tsx',
+      'src/features/products/StockAdjustmentModal.tsx',
+      'src/features/products/CategoryManagerModal.tsx',
+      'src/features/pos/PaymentModal.tsx',
+      'src/features/pos/AdminPinModal.tsx',
+      'src/features/transactions/RefundModal.tsx',
+      'src/features/settings/SettingsPage.tsx',
+    ];
+
+    for (const relPath of formFiles) {
+      const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf-8');
+      expect(content, `${relPath} harus memakai @tanstack/react-form`).toContain(
+        '@tanstack/react-form',
+      );
+      expect(content, `${relPath} harus memakai revalidateLogic()`).toContain(
+        'validationLogic: revalidateLogic()',
+      );
+      expect(content, `${relPath} harus memakai validators onDynamic`).toContain('onDynamic:');
+    }
+  });
+});

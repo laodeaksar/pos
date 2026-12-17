@@ -1,0 +1,94 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  createConfirmController,
+  type ConfirmOptions,
+} from '@/components/ui/ConfirmProvider';
+import {
+  getModalBoxClassName,
+  getModalDialogClassName,
+} from '@/components/ui/Modal';
+
+const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
+
+describe('Modal placement & ConfirmProvider / useConfirm', () => {
+  it('merender kelas modal responsif untuk modal umum dan modal-middle untuk dialog terpusat', () => {
+    expect(getModalDialogClassName('responsive')).toBe('modal modal-bottom sm:modal-middle');
+    expect(getModalDialogClassName('center')).toBe('modal modal-middle');
+    expect(getModalDialogClassName('center')).not.toContain('modal-bottom');
+
+    const centeredBox = getModalBoxClassName('center', 'sm');
+    expect(centeredBox).toContain('rounded-2xl');
+    expect(centeredBox).toContain('max-w-sm');
+    expect(centeredBox).toContain('w-[calc(100vw-2rem)]');
+    expect(centeredBox).not.toContain('rounded-t-2xl');
+  });
+
+  it('mengembalikan true saat pengguna menyetujui konfirmasi dan false saat batal/backdrop/Esc', async () => {
+    const state: { active: ConfirmOptions | null } = { active: null };
+    const controller = createConfirmController((next) => {
+      state.active = next;
+    });
+
+    const p1 = controller.request({
+      title: 'Hapus Produk?',
+      confirmLabel: 'Hapus Produk',
+    });
+    expect(state.active?.title).toBe('Hapus Produk?');
+
+    controller.settle(true);
+    expect(await p1).toBe(true);
+    expect(state.active).toBeNull();
+
+    // Pembatalan (tombol Batal, klik backdrop, atau Esc)
+    const p2 = controller.request({
+      title: 'Batalkan Transaksi Ini?',
+    });
+    expect(state.active?.title).toBe('Batalkan Transaksi Ini?');
+
+    controller.settle(false);
+    // Pemanggilan settle berulang tidak menyebabkan galat
+    controller.settle(true);
+    expect(await p2).toBe(false);
+    expect(state.active).toBeNull();
+  });
+
+  it('mengantrekan permintaan konfirmasi beruntun secara FIFO dan membatalkan sisa saat dispose', async () => {
+    const history: Array<string | null> = [];
+    const controller = createConfirmController((next) => {
+      history.push(next?.title ?? null);
+    });
+
+    const first = controller.request({ title: 'Konfirmasi 1' });
+    const second = controller.request({ title: 'Konfirmasi 2' });
+    const third = controller.request({ title: 'Konfirmasi 3' });
+
+    expect(history).toEqual(['Konfirmasi 1']);
+
+    controller.settle(true);
+    expect(await first).toBe(true);
+    expect(history).toEqual(['Konfirmasi 1', 'Konfirmasi 2']);
+
+    // Unmount/dispose menyelesaikan sisa antrean dengan false
+    controller.dispose();
+    expect(await second).toBe(false);
+    expect(await third).toBe(false);
+    expect(history[history.length - 1]).toBeNull();
+  });
+
+  it('mengganti ConfirmModal sepenuhnya dengan ConfirmProvider + useConfirm terpusat', () => {
+    expect(fs.existsSync(path.join(ROOT_DIR, 'src/components/ui/ConfirmModal.tsx'))).toBe(false);
+
+    const barrel = fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui/index.ts'), 'utf-8');
+    expect(barrel).toContain('ConfirmProvider');
+    expect(barrel).toContain('useConfirm');
+    expect(barrel).not.toContain('ConfirmModal');
+
+    const providerSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/ui/ConfirmProvider.tsx'),
+      'utf-8',
+    );
+    expect(providerSource).toContain('placement="center"');
+  });
+});

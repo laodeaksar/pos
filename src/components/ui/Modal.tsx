@@ -10,6 +10,7 @@ import {
 import { X } from 'lucide-react';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
+export type ModalPlacement = 'responsive' | 'center';
 
 export interface ModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ export interface ModalProps {
   title: string;
   description?: string;
   size?: ModalSize;
+  placement?: ModalPlacement;
   preventClose?: boolean;
   children: ReactNode;
   footer?: ReactNode;
@@ -24,12 +26,33 @@ export interface ModalProps {
   renderFormWrapper?: (content: ReactNode) => ReactNode;
 }
 
-const sizeClasses: Record<ModalSize, string> = {
+const responsiveSizeClasses: Record<ModalSize, string> = {
   sm: 'sm:max-w-sm',
   md: 'sm:max-w-lg',
   lg: 'sm:max-w-2xl',
   xl: 'sm:max-w-4xl',
 };
+
+const centeredSizeClasses: Record<ModalSize, string> = {
+  sm: 'max-w-sm',
+  md: 'max-w-lg',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl',
+};
+
+export function getModalDialogClassName(placement: ModalPlacement = 'responsive'): string {
+  return placement === 'center' ? 'modal modal-middle' : 'modal modal-bottom sm:modal-middle';
+}
+
+export function getModalBoxClassName(
+  placement: ModalPlacement = 'responsive',
+  size: ModalSize = 'md',
+): string {
+  if (placement === 'center') {
+    return `modal-box w-[calc(100vw-2rem)] sm:w-full ${centeredSizeClasses[size]} flex flex-col max-h-[min(88dvh,760px)] overflow-hidden p-0 bg-base-100 text-base-content border border-base-300 rounded-2xl shadow-xl`;
+  }
+  return `modal-box w-full ${responsiveSizeClasses[size]} flex flex-col max-h-[calc(100dvh-0.75rem)] sm:max-h-[min(88dvh,760px)] overflow-hidden p-0 bg-base-100 text-base-content border border-base-300 rounded-t-2xl sm:rounded-2xl shadow-xl`;
+}
 
 interface ViewportMetrics {
   keyboardInset: number;
@@ -42,6 +65,7 @@ export function Modal({
   title,
   description,
   size = 'md',
+  placement = 'responsive',
   preventClose = false,
   children,
   footer,
@@ -52,6 +76,7 @@ export function Modal({
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
+  const isCentered = placement === 'center';
 
   const [viewport, setViewport] = useState<ViewportMetrics>({
     keyboardInset: 0,
@@ -97,7 +122,7 @@ export function Modal({
   // Fallback window.visualViewport listener for mobile browsers (iOS Safari / older WebViews)
   // that do not resize layout viewport when the virtual keyboard opens
   useEffect(() => {
-    if (!open || typeof window === 'undefined') return;
+    if (!open || isCentered || typeof window === 'undefined') return;
     const vv = window.visualViewport;
     if (!vv) return;
 
@@ -128,7 +153,7 @@ export function Modal({
       window.removeEventListener('resize', updateMetrics);
       setViewport({ keyboardInset: 0, maxBoxHeight: null });
     };
-  }, [open]);
+  }, [open, isCentered]);
 
   const handleCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
     e.preventDefault();
@@ -161,7 +186,11 @@ export function Modal({
       </div>
 
       {footer && (
-        <div className="modal-action shrink-0 m-0 border-t border-base-300 bg-base-100 px-5 pt-3 pb-safe-action flex flex-wrap items-center justify-end gap-2">
+        <div
+          className={`modal-action shrink-0 m-0 border-t border-base-300 bg-base-100 px-5 ${
+            isCentered ? 'py-3.5' : 'pt-3 pb-safe-action'
+          } flex flex-wrap items-center justify-end gap-2`}
+        >
           {footer}
         </div>
       )}
@@ -175,24 +204,26 @@ export function Modal({
       aria-describedby={description ? descriptionId : undefined}
       onCancel={handleCancel}
       style={
-        viewport.keyboardInset > 0
+        !isCentered && viewport.keyboardInset > 0
           ? { paddingBottom: `${viewport.keyboardInset}px` }
           : undefined
       }
-      className="modal modal-bottom sm:modal-middle"
+      className={getModalDialogClassName(placement)}
     >
       <div
         style={
-          viewport.maxBoxHeight !== null
+          !isCentered && viewport.maxBoxHeight !== null
             ? { maxHeight: `${viewport.maxBoxHeight}px` }
             : undefined
         }
-        className={`modal-box w-full ${sizeClasses[size]} flex flex-col max-h-[calc(100dvh-0.75rem)] sm:max-h-[min(88dvh,760px)] overflow-hidden p-0 bg-base-100 text-base-content border border-base-300 rounded-t-2xl sm:rounded-2xl shadow-xl`}
+        className={getModalBoxClassName(placement, size)}
       >
-        {/* Mobile grab affordance bar */}
-        <div className="sm:hidden flex justify-center pt-2 shrink-0" aria-hidden="true">
-          <div className="h-1 w-10 rounded-full bg-base-300" />
-        </div>
+        {/* Mobile grab affordance bar (hanya untuk bottom sheet responsif) */}
+        {!isCentered && (
+          <div className="sm:hidden flex justify-center pt-2 shrink-0" aria-hidden="true">
+            <div className="h-1 w-10 rounded-full bg-base-300" />
+          </div>
+        )}
 
         {/* Sticky Modal Header */}
         <div className="shrink-0 flex items-start justify-between gap-3 border-b border-base-300 px-5 py-3.5">

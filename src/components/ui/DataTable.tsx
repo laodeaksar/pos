@@ -14,6 +14,7 @@ export interface DataTableProps<T> {
   rowKey: (row: T) => string;
   emptyState?: ReactNode;
   caption?: string;
+  onRowClick?: (row: T) => void;
   className?: string;
 }
 
@@ -29,6 +30,7 @@ export function DataTable<T>({
   rowKey,
   emptyState,
   caption,
+  onRowClick,
   className = '',
 }: DataTableProps<T>) {
   if (rows.length === 0 && emptyState) {
@@ -55,7 +57,11 @@ export function DataTable<T>({
         </thead>
         <tbody className="divide-y divide-base-300/70">
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="hover:bg-base-200/45 transition-colors">
+            <tr
+              key={rowKey(row)}
+              onClick={onRowClick ? () => onRowClick(row) : undefined}
+              className={`hover:bg-base-200/45 transition-colors ${onRowClick ? 'cursor-pointer' : ''}`.trim()}
+            >
               {columns.map((col) => (
                 <td
                   key={col.key}

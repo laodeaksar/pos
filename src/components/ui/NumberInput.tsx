@@ -4,8 +4,10 @@ export interface NumberInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'size'> {
   label?: string;
   helperText?: string;
+  validatorHint?: string;
   error?: string;
   requiredMark?: boolean;
+  validator?: boolean;
   prefixText?: string;
   suffixText?: string;
   allowNegative?: boolean;
@@ -17,8 +19,10 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   {
     label,
     helperText,
+    validatorHint,
     error,
     requiredMark,
+    validator = true,
     prefixText,
     suffixText,
     allowNegative = false,
@@ -56,6 +60,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     }
   };
 
+  const hintMessage = error ?? validatorHint ?? 'Masukkan angka bulat yang valid.';
+
   return (
     <div className="form-control w-full">
       {label && (
@@ -68,7 +74,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
       )}
       <label
         htmlFor={inputId}
-        className={`input input-bordered flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${
+        className={`input ${validator ? 'validator' : ''} flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${
           error ? 'input-error' : ''
         } ${className}`.trim()}
       >
@@ -82,11 +88,11 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           id={inputId}
           type="text"
           inputMode={allowNegative ? 'text' : 'numeric'}
-          pattern={allowNegative ? '-?[0-9]*' : '[0-9]*'}
-          aria-invalid={Boolean(error)}
+          pattern={allowNegative ? '-?[0-9]+' : '[0-9]+'}
+          aria-invalid={error ? true : undefined}
           value={value === '' ? '' : String(value)}
           onChange={(e) => handleChange(e.target.value)}
-          className="w-full min-w-0 bg-transparent outline-none font-money tabular-nums"
+          className="grow min-w-0 font-money tabular-nums"
           {...rest}
         />
         {suffixText && (
@@ -99,9 +105,12 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
         <p className="mt-1 text-xs text-error" role="alert">
           {error}
         </p>
-      ) : helperText ? (
-        <p className="mt-1 text-xs text-base-content/65">{helperText}</p>
+      ) : validator ? (
+        <p className="validator-hint hidden mt-1 text-xs" role="alert">
+          {hintMessage}
+        </p>
       ) : null}
+      {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
     </div>
   );
 });

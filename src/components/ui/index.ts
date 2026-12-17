@@ -2,16 +2,29 @@ export { Alert, type AlertProps, type AlertVariant } from './Alert';
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
-export { ConfirmModal, type ConfirmModalProps } from './ConfirmModal';
+export {
+  ConfirmProvider,
+  useConfirm,
+  type ConfirmFunction,
+  type ConfirmOptions,
+} from './ConfirmProvider';
 export { DataTable, type DataTableColumn, type DataTableProps } from './DataTable';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FormModal, type FormModalProps } from './FormModal';
 export { IconButton, type IconButtonProps } from './IconButton';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
-export { Modal, type ModalProps, type ModalSize } from './Modal';
+export {
+  Modal,
+  getModalBoxClassName,
+  getModalDialogClassName,
+  type ModalPlacement,
+  type ModalProps,
+  type ModalSize,
+} from './Modal';
 export { MoneyText, type MoneyTextProps } from './MoneyText';
 export { NumberInput, type NumberInputProps } from './NumberInput';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
+export { PasswordInput, type PasswordInputProps } from './PasswordInput';
 export { SearchInput, type SearchInputProps } from './SearchInput';
 export { Select, type SelectOption, type SelectProps } from './Select';
 export { StockBadge, type StockBadgeProps } from './StockBadge';

@@ -1,3 +1,4 @@
+import { evaluateOfflineSession } from '@/features/auth/auth.logic';
 import { generateId, generateReceiptNumber, getOrCreateDeviceId, nowUtcIso } from '@/lib/ids';
 import {
   calculateCartTotals,
@@ -76,7 +77,6 @@ export async function completeOfflineTransaction(
   }
 
   const deviceId = input.deviceId ?? getOrCreateDeviceId();
-  const cashierId = input.cashierId ?? DEFAULT_LOCAL_CASHIER_ID;
   const now = nowUtcIso();
   const transactionId = generateId();
   const receiptNumber = generateReceiptNumber(deviceId, new Date(now));
@@ -91,6 +91,7 @@ export async function completeOfflineTransaction(
       [
         database.products,
         database.settings,
+        database.session_meta,
         database.transactions,
         database.transaction_items,
         database.stock_movements,
@@ -100,6 +101,18 @@ export async function completeOfflineTransaction(
         database.sync_state,
       ],
       async () => {
+        const session = await database.session_meta.get('current');
+        if (session) {
+          const sessionEval = evaluateOfflineSession(session);
+          if (!sessionEval.canCreateTransactions) {
+            throw new Error(
+              sessionEval.message ??
+                'Masa sesi offline telah berakhir. Silakan login ulang saat online sebelum membuat transaksi baru.',
+            );
+          }
+        }
+
+        const cashierId = input.cashierId ?? session?.last_user_id ?? DEFAULT_LOCAL_CASHIER_ID;
         const settings = await database.settings.get('default');
         const taxEnabled = settings?.tax_enabled ?? false;
         const taxRatePercent = settings?.tax_rate_percent ?? 0;
@@ -344,7 +357,8 @@ export async function getStoreSettings(
 export async function getSyncStateSummary(
   database: PosDatabase = getPosDatabase(),
 ): Promise<SyncStateRecord> {
-  const pendingCount = await database.outbox.where('status').equals('pending').count();
+  const allOutbox = await database.outbox.toArray();
+  const pendingCount = allOutbox.filter((item) => item.status !== 'done').length;
   const existing = await database.sync_state.get('current');
   return {
     id: 'current',
@@ -353,4 +367,21 @@ export async function getSyncStateSummary(
     pending_count: pendingCount,
     last_error: existing?.last_error ?? null,
   };
+}
+
+export interface LocalHistorySnapshot {
+  transactions: TransactionRecord[];
+  items: TransactionItemRecord[];
+  refunds: import('./schema').RefundRecord[];
+}
+
+export async function listLocalHistorySnapshot(
+  database: PosDatabase = getPosDatabase(),
+): Promise<LocalHistorySnapshot> {
+  const [transactions, items, refunds] = await Promise.all([
+    database.transactions.orderBy('created_at').reverse().toArray(),
+    database.transaction_items.toArray(),
+    database.refunds.orderBy('created_at').reverse().toArray(),
+  ]);
+  return { transactions, items, refunds };
 }

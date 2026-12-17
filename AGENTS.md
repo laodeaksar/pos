@@ -25,7 +25,9 @@ Jika menemukan konflik, berhenti pada bagian yang konflik, jelaskan dengan bahas
 POS Kasir Offline adalah aplikasi kasir PWA offline-first untuk toko retail kecil, termasuk sembako.
 
 - Framework: TanStack Start (`@tanstack/react-start`), TanStack Router, Vite, TypeScript strict.
+- API Server: Hono (`hono`) untuk rute `/api/*` di dalam TanStack Start (berbasis Web Fetch, menggantikan Express, siap Cloudflare Workers).
 - UI: Tailwind CSS + daisyUI, dengan komponen React reusable.
+- Form & Validasi: TanStack Form (`@tanstack/react-form`) dengan `validationLogic: revalidateLogic()` dan `validators: { onDynamic: schema }` (Zod Standard Schema), dipadukan dengan kelas `validator` daisyUI.
 - Database lokal: IndexedDB via Dexie.js.
 - Database online dan login: Supabase free tier.
 - Hosting: Cloudflare Workers free tier.
@@ -51,7 +53,7 @@ Keputusan berikut disetujui Project Owner pada 16 Desember 2026. Jangan ubah tan
 - Ekspor laporan CSV dan PDF.
 - UI memakai Tailwind CSS + daisyUI. Komponen yang dipakai berulang wajib reusable.
 - Tema resmi adalah `pos` (terang, bawaan) dan `pos-dark` (gelap, `prefersdark`). Dark mode wajib didukung dengan pilihan Sistem/Terang/Gelap.
-- Semua modal responsif: di HP muncul dari bawah (`modal-bottom`), di PC/layar `sm` ke atas muncul di tengah (`sm:modal-middle`).
+- Modal umum responsif: di HP muncul dari bawah (`modal-bottom`), di PC/layar `sm` ke atas muncul di tengah (`sm:modal-middle`). Khusus dialog konfirmasi menggunakan `ConfirmProvider` dan hook `useConfirm` (mengembalikan `Promise<boolean>`) yang selalu muncul di tengah layar (`modal-middle`) di semua ukuran layar, dan otomatis batal (`false`) bila backdrop diklik atau `Esc` ditekan.
 - Hosting Cloudflare Workers free tier dan Supabase free tier.
 - Tidak ada layanan berbayar pada MVP.
 
@@ -117,7 +119,7 @@ pnpm test:e2e
 - Uang selalu bilangan bulat Rupiah. Jangan memakai float untuk harga, total, diskon, pajak, pembayaran, atau kembalian.
 - Semua ID memakai UUID dari perangkat. Nomor struk manusia dibuat terpisah dan unik per perangkat.
 - Semua waktu disimpan UTC dalam format ISO 8601 dan ditampilkan sesuai zona waktu perangkat.
-- Validasi input dengan Zod di klien dan ulangi validasi penting di server.
+- Validasi form klien wajib memakai `@tanstack/react-form` (`validationLogic: revalidateLogic()`, `validators: { onDynamic: schema }`) dengan skema Zod yang jelas dan tetap ulangi validasi penting di server.
 - Nama variabel, fungsi, dan tabel memakai Bahasa Inggris yang jelas. Teks yang dilihat pengguna memakai Bahasa Indonesia sederhana.
 - Hindari jargon pada pesan pengguna. Contoh: gunakan “Menunggu Sinkronisasi”, bukan istilah teknis antrean.
 - Jangan menambah library besar bila kebutuhan dapat dipenuhi library yang sudah ada atau fitur bawaan browser.
@@ -159,9 +161,9 @@ pnpm test:e2e
 - Jangan mengubah keputusan tampilan yang sudah disetujui Project Owner tanpa bertanya.
 - Gunakan Tailwind CSS untuk layout/responsivitas dan daisyUI untuk komponen dasar. Jangan menambah library UI lain tanpa persetujuan Project Owner.
 - Pola UI yang dipakai lebih dari sekali wajib dibuat sebagai komponen reusable di `src/components/ui/`. Jangan menyalin markup tombol, input, modal, tabel, badge, atau toast antar-halaman.
-- Komponen minimum: `Button`, `IconButton`, `TextInput`, `NumberInput`, `Select`, `SearchInput`, `Modal`, `ConfirmModal`, `FormModal`, `Card`, `Badge`, `Alert`, `Toast`, `DataTable`, `EmptyState`, `LoadingState`, `MoneyText`, `StockBadge`, `SyncStatusBadge`, `PageHeader`, dan `AppShell`.
-- Komponen di `src/components/ui/` hanya menerima props dan tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
-- Semua modal wajib memakai komponen reusable `Modal` yang sama, berbasis `<dialog>` daisyUI dengan pola `modal modal-bottom sm:modal-middle`: HP dari bawah, PC di tengah.
+- Komponen minimum: `Button`, `IconButton`, `TextInput`, `NumberInput`, `Select`, `SearchInput`, `Modal`, `FormModal`, `ConfirmProvider`, `useConfirm`, `Card`, `Badge`, `Alert`, `Toast`, `DataTable`, `EmptyState`, `LoadingState`, `MoneyText`, `StockBadge`, `SyncStatusBadge`, `Tabs`, `PageHeader`, dan `AppShell`.
+- Komponen di `src/components/ui/` hanya menerima props (atau menyediakan UI provider/hook murni seperti `ToastProvider`/`ConfirmProvider`) dan tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
+- Semua modal wajib memakai komponen reusable `Modal` yang sama, berbasis `<dialog>` daisyUI. Modal umum/form memakai pola `modal modal-bottom sm:modal-middle` (HP dari bawah, PC di tengah), sedangkan dialog konfirmasi wajib memakai `useConfirm` (`ConfirmProvider`) dengan `placement="center"` (`modal modal-middle`, selalu di tengah layar di HP maupun PC), mengembalikan `Promise<boolean>`, dan batal otomatis (`false`) saat klik backdrop atau tombol Esc.
 - Modal harus mendukung tombol tutup/Batal, klik backdrop, tombol Esc, dan pengelolaan fokus keyboard, kecuali modal wajib yang disetujui Project Owner.
 - Di HP, tombol aksi modal wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik. Jangan biarkan tombol Simpan/Bayar/Batal tertutup keyboard.
 - Komponen reusable `Modal` harus memakai isi yang dapat digulir dengan `modal-action` menempel di bawah, tinggi berbasis `dvh`, viewport meta `interactive-widget=resizes-content`, cadangan `window.visualViewport` untuk browser yang tidak menghormatinya, dan ruang aman `safe-area-inset-bottom`.

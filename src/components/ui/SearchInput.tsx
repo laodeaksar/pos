@@ -32,7 +32,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
 
   return (
     <label
-      className={`input input-bordered flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${className}`.trim()}
+      className={`input flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${className}`.trim()}
     >
       <Search className="w-4 h-4 text-base-content/55 shrink-0" aria-hidden="true" />
       <input
@@ -44,7 +44,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        className="w-full min-w-0 bg-transparent outline-none"
+        className="grow min-w-0"
       />
       {value && (
         <button

@@ -3,16 +3,29 @@ import { forwardRef, useId, type InputHTMLAttributes } from 'react';
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   label?: string;
   helperText?: string;
+  validatorHint?: string;
   error?: string;
   requiredMark?: boolean;
+  validator?: boolean;
 }
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
-  { label, helperText, error, requiredMark, id, className = '', ...rest },
+  {
+    label,
+    helperText,
+    validatorHint,
+    error,
+    requiredMark,
+    validator = true,
+    id,
+    className = '',
+    ...rest
+  },
   ref,
 ) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const hintMessage = error ?? validatorHint ?? 'Periksa kembali isian ini.';
 
   return (
     <div className="form-control w-full">
@@ -27,8 +40,8 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
       <input
         ref={ref}
         id={inputId}
-        aria-invalid={Boolean(error)}
-        className={`input input-bordered w-full min-h-11 bg-base-100 text-base-content ${
+        aria-invalid={error ? true : undefined}
+        className={`input ${validator ? 'validator' : ''} w-full min-h-11 bg-base-100 text-base-content ${
           error ? 'input-error' : ''
         } ${className}`.trim()}
         {...rest}
@@ -37,9 +50,12 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         <p className="mt-1 text-xs text-error" role="alert">
           {error}
         </p>
-      ) : helperText ? (
-        <p className="mt-1 text-xs text-base-content/65">{helperText}</p>
+      ) : validator ? (
+        <p className="validator-hint hidden mt-1 text-xs" role="alert">
+          {hintMessage}
+        </p>
       ) : null}
+      {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
     </div>
   );
 });

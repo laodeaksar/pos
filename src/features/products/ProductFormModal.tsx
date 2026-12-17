@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
 import { Alert, FormModal, NumberInput, Select, TextInput } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { createProduct, updateProduct } from '@/lib/db/products.repo';
 import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
-import { productFormSchema } from './schemas';
+import { getFieldError, toIntegerOrDefault } from '@/lib/form';
+import { createProductFormSchema, type ProductFormValues } from './schemas';
 
 export interface ProductFormModalProps {
   open: boolean;
@@ -21,109 +24,102 @@ export function ProductFormModal({
   defaultLowStockThreshold = 5,
   onSaved,
 }: ProductFormModalProps) {
+  const { user } = useAuth();
   const isEdit = editingProduct !== null;
-
-  const [name, setName] = useState('');
-  const [sku, setSku] = useState('');
-  const [barcode, setBarcode] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [price, setPrice] = useState<number | ''>('');
-  const [initialStock, setInitialStock] = useState<number | ''>(0);
-  const [lowStockThreshold, setLowStockThreshold] = useState<number | ''>(defaultLowStockThreshold);
-  const [isActive, setIsActive] = useState(true);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+
+  const schema = useMemo(() => createProductFormSchema(isEdit), [isEdit]);
+
+  const defaultValues = useMemo<ProductFormValues>(
+    () =>
+      editingProduct
+        ? {
+            name: editingProduct.name,
+            sku: editingProduct.sku,
+            barcode: editingProduct.barcode ?? '',
+            category_id: editingProduct.category_id ?? '',
+            price: editingProduct.price,
+            initial_stock: editingProduct.stock_on_hand,
+            low_stock_threshold: editingProduct.low_stock_threshold,
+            is_active: editingProduct.is_active,
+          }
+        : {
+            name: '',
+            sku: '',
+            barcode: '',
+            category_id: categories[0]?.id ?? '',
+            price: '',
+            initial_stock: 0,
+            low_stock_threshold: defaultLowStockThreshold,
+            is_active: true,
+          },
+    [editingProduct, categories, defaultLowStockThreshold],
+  );
+
+  const form = useForm({
+    defaultValues,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: schema,
+    },
+    onSubmit: async ({ value }) => {
+      setSubmitError(null);
+      try {
+        const price = toIntegerOrDefault(value.price, 0);
+        const initialStock = toIntegerOrDefault(value.initial_stock, 0);
+        const lowStockThreshold = toIntegerOrDefault(
+          value.low_stock_threshold,
+          defaultLowStockThreshold,
+        );
+
+        const saved = isEdit
+          ? await updateProduct(editingProduct.id, {
+              sku: value.sku.trim(),
+              barcode: value.barcode.trim() || null,
+              name: value.name.trim(),
+              category_id: value.category_id || null,
+              price,
+              low_stock_threshold: lowStockThreshold,
+              is_active: value.is_active,
+              actor_id: user?.id,
+              actor_role: user?.role,
+            })
+          : await createProduct({
+              sku: value.sku.trim(),
+              barcode: value.barcode.trim() || null,
+              name: value.name.trim(),
+              category_id: value.category_id || null,
+              price,
+              initial_stock: initialStock,
+              low_stock_threshold: lowStockThreshold,
+              is_active: value.is_active,
+              actor_id: user?.id,
+              actor_role: user?.role,
+            });
+
+        onSaved(saved, isEdit);
+        onClose();
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error ? err.message : 'Gagal menyimpan produk ke penyimpanan lokal.',
+        );
+      }
+    },
+  });
+
+  const submitting = useStore(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!open) return;
-    setFieldErrors({});
     setSubmitError(null);
-    if (editingProduct) {
-      setName(editingProduct.name);
-      setSku(editingProduct.sku);
-      setBarcode(editingProduct.barcode ?? '');
-      setCategoryId(editingProduct.category_id ?? '');
-      setPrice(editingProduct.price);
-      setInitialStock(editingProduct.stock_on_hand);
-      setLowStockThreshold(editingProduct.low_stock_threshold);
-      setIsActive(editingProduct.is_active);
-    } else {
-      setName('');
-      setSku('');
-      setBarcode('');
-      setCategoryId(categories[0]?.id ?? '');
-      setPrice('');
-      setInitialStock(0);
-      setLowStockThreshold(defaultLowStockThreshold);
-      setIsActive(true);
-    }
-  }, [open, editingProduct, categories, defaultLowStockThreshold]);
-
-  const handleSubmit = async () => {
-    setFieldErrors({});
-    setSubmitError(null);
-
-    const parsed = productFormSchema.safeParse({
-      name,
-      sku,
-      barcode,
-      category_id: categoryId || null,
-      price: price === '' ? undefined : price,
-      initial_stock: isEdit ? editingProduct.stock_on_hand : initialStock === '' ? 0 : initialStock,
-      low_stock_threshold: lowStockThreshold === '' ? defaultLowStockThreshold : lowStockThreshold,
-      is_active: isActive,
-    });
-
-    if (!parsed.success) {
-      const nextErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? 'form');
-        if (!nextErrors[key]) nextErrors[key] = issue.message;
-      }
-      setFieldErrors(nextErrors);
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const saved = isEdit
-        ? await updateProduct(editingProduct.id, {
-            sku: parsed.data.sku,
-            barcode: parsed.data.barcode || null,
-            name: parsed.data.name,
-            category_id: parsed.data.category_id,
-            price: parsed.data.price,
-            low_stock_threshold: parsed.data.low_stock_threshold,
-            is_active: parsed.data.is_active,
-          })
-        : await createProduct({
-            sku: parsed.data.sku,
-            barcode: parsed.data.barcode || null,
-            name: parsed.data.name,
-            category_id: parsed.data.category_id,
-            price: parsed.data.price,
-            initial_stock: parsed.data.initial_stock,
-            low_stock_threshold: parsed.data.low_stock_threshold,
-            is_active: parsed.data.is_active,
-          });
-
-      onSaved(saved, isEdit);
-      onClose();
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Gagal menyimpan produk ke penyimpanan lokal.',
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
+    form.reset(defaultValues);
+  }, [open, defaultValues, form]);
 
   return (
     <FormModal
       open={open}
       onClose={onClose}
-      onSubmit={handleSubmit}
+      onSubmit={() => form.handleSubmit()}
       title={isEdit ? 'Ubah Produk' : 'Tambah Produk Baru'}
       description={
         isEdit
@@ -136,93 +132,146 @@ export function ProductFormModal({
       <div className="space-y-3.5">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
-        <TextInput
-          label="Nama Produk"
-          requiredMark
-          placeholder="Contoh: Beras Pandan Wangi 5 kg"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          error={fieldErrors.name}
-          data-autofocus
-        />
+        <form.Field name="name">
+          {(field) => (
+            <TextInput
+              label="Nama Produk"
+              required
+              requiredMark
+              minLength={2}
+              validatorHint="Nama produk wajib diisi minimal 2 karakter."
+              placeholder="Contoh: Beras Pandan Wangi 5 kg"
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => field.handleChange(e.target.value)}
+              error={getFieldError(field.state.meta.errors)}
+              data-autofocus
+            />
+          )}
+        </form.Field>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <TextInput
-            label="Kode SKU"
-            requiredMark
-            placeholder="Contoh: SMB-006"
-            value={sku}
-            onChange={(e) => setSku(e.target.value.toUpperCase())}
-            error={fieldErrors.sku}
-          />
-          <TextInput
-            label="Barcode (Opsional)"
-            placeholder="Pindai atau ketik barcode"
-            value={barcode}
-            onChange={(e) => setBarcode(e.target.value)}
-            error={fieldErrors.barcode}
-          />
+          <form.Field name="sku">
+            {(field) => (
+              <TextInput
+                label="Kode SKU"
+                required
+                requiredMark
+                minLength={2}
+                validatorHint="Kode SKU wajib diisi minimal 2 karakter."
+                placeholder="Contoh: SMB-006"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value.toUpperCase())}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </form.Field>
+
+          <form.Field name="barcode">
+            {(field) => (
+              <TextInput
+                label="Barcode (Opsional)"
+                placeholder="Pindai atau ketik barcode"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </form.Field>
         </div>
 
-        <Select
-          label="Kategori"
-          value={categoryId}
-          onChange={(e) => setCategoryId(e.target.value)}
-          placeholder="Tanpa kategori"
-          options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
-        />
+        <form.Field name="category_id">
+          {(field) => (
+            <Select
+              label="Kategori"
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(e) => field.handleChange(e.target.value)}
+              error={getFieldError(field.state.meta.errors)}
+              placeholder="Tanpa kategori"
+              options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
+            />
+          )}
+        </form.Field>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <NumberInput
-            label="Harga Jual"
-            requiredMark
-            prefixText="Rp"
-            placeholder="0"
-            value={price}
-            onValueChange={setPrice}
-            error={fieldErrors.price}
-            helperText="Masukkan angka bulat Rupiah tanpa desimal."
-          />
+          <form.Field name="price">
+            {(field) => (
+              <NumberInput
+                label="Harga Jual"
+                required
+                requiredMark
+                prefixText="Rp"
+                placeholder="0"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+                validatorHint="Masukkan harga jual dalam angka bulat Rupiah."
+                helperText="Masukkan angka bulat Rupiah tanpa desimal."
+              />
+            )}
+          </form.Field>
 
-          <NumberInput
-            label="Batas Stok Menipis"
-            requiredMark
-            suffixText="pcs"
-            placeholder="5"
-            value={lowStockThreshold}
-            onValueChange={setLowStockThreshold}
-            error={fieldErrors.low_stock_threshold}
-            helperText="Bawaan toko: 5 satuan."
-          />
+          <form.Field name="low_stock_threshold">
+            {(field) => (
+              <NumberInput
+                label="Batas Stok Menipis"
+                required
+                requiredMark
+                suffixText="pcs"
+                placeholder="5"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+                validatorHint="Masukkan angka batas stok menipis (0 atau lebih)."
+                helperText={`Bawaan toko: ${defaultLowStockThreshold} satuan.`}
+              />
+            )}
+          </form.Field>
         </div>
 
         {!isEdit && (
-          <NumberInput
-            label="Stok Awal"
-            requiredMark
-            suffixText="pcs"
-            placeholder="0"
-            value={initialStock}
-            onValueChange={setInitialStock}
-            error={fieldErrors.initial_stock}
-            helperText="Otomatis dicatat sebagai riwayat stok awal."
-          />
+          <form.Field name="initial_stock">
+            {(field) => (
+              <NumberInput
+                label="Stok Awal"
+                required
+                requiredMark
+                suffixText="pcs"
+                placeholder="0"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+                validatorHint="Masukkan jumlah stok awal (0 atau lebih)."
+                helperText="Otomatis dicatat sebagai riwayat stok awal."
+              />
+            )}
+          </form.Field>
         )}
 
-        <label className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-200/50 px-3.5 py-2.5 cursor-pointer">
-          <div>
-            <p className="text-sm font-medium text-base-content">Produk Aktif di Kasir</p>
-            <p className="text-xs text-base-content/65">
-              Jika nonaktif, produk disembunyikan dari layar kasir tanpa menghapus riwayat.
-            </p>
-          </div>
-          <input
-            type="checkbox"
-            className="toggle toggle-primary"
-            checked={isActive}
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-        </label>
+        <form.Field name="is_active">
+          {(field) => (
+            <label className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-200/50 px-3.5 py-2.5 cursor-pointer">
+              <div>
+                <p className="text-sm font-medium text-base-content">Produk Aktif di Kasir</p>
+                <p className="text-xs text-base-content/65">
+                  Jika nonaktif, produk disembunyikan dari layar kasir tanpa menghapus riwayat.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                className="toggle toggle-primary"
+                checked={field.state.value}
+                onChange={(e) => field.handleChange(e.target.checked)}
+              />
+            </label>
+          )}
+        </form.Field>
       </div>
     </FormModal>
   );

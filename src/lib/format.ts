@@ -70,3 +70,62 @@ export function formatStockReasonLabel(
       return 'Penjualan (Override Admin)';
   }
 }
+
+export function formatDateOnlyId(dateKeyOrIso: string): string {
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}$/.test(dateKeyOrIso) ? `${dateKeyOrIso}T00:00:00` : dateKeyOrIso;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: '2-digit',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function formatShortDateId(dateKeyOrIso: string): string {
+  const normalized =
+    /^\d{4}-\d{2}-\d{2}$/.test(dateKeyOrIso) ? `${dateKeyOrIso}T00:00:00` : dateKeyOrIso;
+  const date = new Date(normalized);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(date);
+}
+
+export function formatTimeOnlyId(isoUtc: string): string {
+  const date = new Date(isoUtc);
+  if (Number.isNaN(date.getTime())) return '-';
+  return new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
+}
+
+export function formatTransactionStatusLabel(
+  status: 'completed' | 'refunded' | 'partially_refunded',
+): string {
+  switch (status) {
+    case 'completed':
+      return 'Selesai';
+    case 'partially_refunded':
+      return 'Refund Sebagian';
+    case 'refunded':
+      return 'Refund Penuh';
+  }
+}
+
+export function formatSyncStatusLabel(status: 'pending' | 'synced' | 'failed'): string {
+  switch (status) {
+    case 'pending':
+      return 'Menunggu Sinkronisasi';
+    case 'synced':
+      return 'Tersinkron';
+    case 'failed':
+      return 'Gagal Sinkron';
+  }
+}

@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
 import { Alert, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
 import type { PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
+import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { buildQuickCashSuggestions } from '@/lib/money';
+import { createPaymentFormSchema, type PaymentFormValues } from './schemas';
 
 export interface PaymentConfirmPayload {
   paymentMethod: PaymentMethod;
@@ -49,58 +52,55 @@ export function PaymentModal({
   errorMessage,
   onConfirmPayment,
 }: PaymentModalProps) {
-  const [method, setMethod] = useState<PaymentMethod>('cash');
-  const [cashReceived, setCashReceived] = useState<number | ''>(grandTotal);
-  const [proofChecked, setProofChecked] = useState(false);
-  const [reference, setReference] = useState('');
-  const [localError, setLocalError] = useState<string | null>(null);
+  const schema = useMemo(() => createPaymentFormSchema(grandTotal), [grandTotal]);
+
+  const defaultValues = useMemo<PaymentFormValues>(
+    () => ({
+      paymentMethod: 'cash',
+      cashReceived: grandTotal,
+      proofChecked: false,
+      reference: '',
+    }),
+    [grandTotal],
+  );
+
+  const form = useForm({
+    defaultValues,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: schema,
+    },
+    onSubmit: async ({ value }) => {
+      const numericCash = toIntegerOrDefault(value.cashReceived, 0);
+      await onConfirmPayment({
+        paymentMethod: value.paymentMethod,
+        amountReceived: value.paymentMethod === 'cash' ? numericCash : grandTotal,
+        paymentProofChecked: value.paymentMethod === 'cash' ? true : value.proofChecked,
+        paymentReference: value.reference.trim(),
+      });
+    },
+  });
+
+  const values = useStore(form.store, (s) => s.values);
+  const formSubmitting = useStore(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!open) return;
-    setMethod('cash');
-    setCashReceived(grandTotal);
-    setProofChecked(false);
-    setReference('');
-    setLocalError(null);
-  }, [open, grandTotal]);
+    form.reset(defaultValues);
+  }, [open, defaultValues, form]);
 
   const quickCashValues = useMemo(() => buildQuickCashSuggestions(grandTotal), [grandTotal]);
 
-  const numericCash = cashReceived === '' ? 0 : cashReceived;
-  const changeAmount = method === 'cash' ? numericCash - grandTotal : 0;
-  const isCashInsufficient = method === 'cash' && numericCash < grandTotal;
-  const isManualUnchecked = method !== 'cash' && !proofChecked;
-
-  const canSubmit = !isCashInsufficient && !isManualUnchecked && !submitting;
-
-  const handleSubmit = async () => {
-    setLocalError(null);
-
-    if (method === 'cash' && numericCash < grandTotal) {
-      setLocalError(
-        `Uang diterima kurang ${formatRupiah(grandTotal - numericCash)} dari total belanja.`,
-      );
-      return;
-    }
-
-    if (method !== 'cash' && !proofChecked) {
-      setLocalError('Centang konfirmasi pemeriksaan bukti pembayaran terlebih dahulu.');
-      return;
-    }
-
-    await onConfirmPayment({
-      paymentMethod: method,
-      amountReceived: method === 'cash' ? numericCash : grandTotal,
-      paymentProofChecked: method === 'cash' ? true : proofChecked,
-      paymentReference: reference.trim(),
-    });
-  };
+  const numericCash = values.cashReceived === '' ? 0 : values.cashReceived;
+  const changeAmount = values.paymentMethod === 'cash' ? numericCash - grandTotal : 0;
+  const isCashInsufficient = values.paymentMethod === 'cash' && numericCash < grandTotal;
+  const isBusy = submitting || formSubmitting;
 
   return (
     <FormModal
       open={open}
       onClose={onClose}
-      onSubmit={handleSubmit}
+      onSubmit={() => form.handleSubmit()}
       title="Pembayaran Transaksi"
       description={`${itemCount} item · ${
         isOnline ? 'Tersimpan lokal lalu siap sinkron' : 'Mode Offline — tersimpan aman di perangkat'
@@ -108,13 +108,11 @@ export function PaymentModal({
       size="md"
       submitLabel="Selesaikan Transaksi"
       submitVariant="primary"
-      submitting={submitting}
-      submitDisabled={!canSubmit}
+      submitting={isBusy}
+      submitDisabled={isBusy}
     >
       <div className="space-y-4">
-        {(localError || errorMessage) && (
-          <Alert variant="error">{localError ?? errorMessage}</Alert>
-        )}
+        {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         {/* Total Tagihan */}
         <div className="rounded-box border border-base-300 bg-base-200/70 px-4 py-3 flex items-center justify-between gap-3">
@@ -132,56 +130,62 @@ export function PaymentModal({
         </div>
 
         {/* Pilihan Metode Pembayaran */}
-        <div className="space-y-1.5">
-          <p className="text-xs font-semibold text-base-content/75">Metode Pembayaran</p>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Metode pembayaran">
-            {methodOptions.map((opt) => {
-              const Icon = opt.icon;
-              const selected = method === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => {
-                    setMethod(opt.id);
-                    setLocalError(null);
-                  }}
-                  className={`flex flex-col items-center justify-center text-center rounded-box border p-2.5 min-h-[76px] transition-colors ${
-                    selected
-                      ? 'border-primary bg-primary/10 text-primary font-semibold'
-                      : 'border-base-300 bg-base-100 text-base-content/80 hover:bg-base-200/60'
-                  }`}
-                >
-                  <Icon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true" />
-                  <span className="text-xs sm:text-sm leading-tight">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <form.Field name="paymentMethod">
+          {(field) => (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-base-content/75">Metode Pembayaran</p>
+              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Metode pembayaran">
+                {methodOptions.map((opt) => {
+                  const Icon = opt.icon;
+                  const selected = field.state.value === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => field.handleChange(opt.id)}
+                      className={`flex flex-col items-center justify-center text-center rounded-box border p-2.5 min-h-[76px] transition-colors ${
+                        selected
+                          ? 'border-primary bg-primary/10 text-primary font-semibold'
+                          : 'border-base-300 bg-base-100 text-base-content/80 hover:bg-base-200/60'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true" />
+                      <span className="text-xs sm:text-sm leading-tight">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </form.Field>
 
         {/* Detail Tunai */}
-        {method === 'cash' ? (
+        {values.paymentMethod === 'cash' ? (
           <div className="space-y-3">
-            <NumberInput
-              label="Uang Diterima"
-              requiredMark
-              prefixText="Rp"
-              placeholder="0"
-              value={cashReceived}
-              onValueChange={(val) => {
-                setCashReceived(val);
-                setLocalError(null);
-              }}
-              data-autofocus
-              error={
-                isCashInsufficient
-                  ? `Kurang ${formatRupiah(grandTotal - numericCash)}`
-                  : undefined
-              }
-            />
+            <form.Field name="cashReceived">
+              {(field) => (
+                <NumberInput
+                  label="Uang Diterima"
+                  required
+                  requiredMark
+                  prefixText="Rp"
+                  placeholder="0"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                  data-autofocus
+                  validatorHint="Masukkan nominal uang tunai yang diterima."
+                  error={
+                    getFieldError(field.state.meta.errors) ??
+                    (isCashInsufficient
+                      ? `Kurang ${formatRupiah(grandTotal - numericCash)}`
+                      : undefined)
+                  }
+                />
+              )}
+            </form.Field>
 
             {/* Tombol nominal cepat */}
             <div className="flex flex-wrap gap-1.5">
@@ -189,10 +193,7 @@ export function PaymentModal({
                 <button
                   key={val}
                   type="button"
-                  onClick={() => {
-                    setCashReceived(val);
-                    setLocalError(null);
-                  }}
+                  onClick={() => form.setFieldValue('cashReceived', val)}
                   className={`btn btn-xs min-h-9 font-money tabular-nums ${
                     numericCash === val
                       ? 'btn-primary'
@@ -227,39 +228,69 @@ export function PaymentModal({
         ) : (
           /* Detail Transfer Bank Manual / QRIS Manual */
           <div className="space-y-3">
-            <Alert variant="info" title={method === 'qris_manual' ? 'QRIS Manual' : 'Transfer Bank Manual'}>
-              {method === 'qris_manual'
+            <Alert
+              variant="info"
+              title={values.paymentMethod === 'qris_manual' ? 'QRIS Manual' : 'Transfer Bank Manual'}
+            >
+              {values.paymentMethod === 'qris_manual'
                 ? 'Tunjukkan kode QRIS toko ke pembeli. Periksa bukti pembayaran berhasil di ponsel pembeli atau notifikasi toko sebelum menandai lunas.'
                 : 'Minta pembeli mentransfer sesuai nominal pas ke rekening toko, lalu periksa bukti transfer sebelum menandai lunas.'}
             </Alert>
 
-            <TextInput
-              label="Catatan / Referensi Bukti (Opsional)"
-              placeholder={
-                method === 'qris_manual'
-                  ? 'Contoh: Nama akun / 4 digit terakhir referensi QRIS'
-                  : 'Contoh: BCA a.n. Budi / referensi transfer'
-              }
-              value={reference}
-              onChange={(e) => setReference(e.target.value)}
-            />
+            <form.Field name="reference">
+              {(field) => (
+                <TextInput
+                  label="Catatan / Referensi Bukti (Opsional)"
+                  placeholder={
+                    values.paymentMethod === 'qris_manual'
+                      ? 'Contoh: Nama akun / 4 digit terakhir referensi QRIS'
+                      : 'Contoh: BCA a.n. Budi / referensi transfer'
+                  }
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  error={getFieldError(field.state.meta.errors)}
+                />
+              )}
+            </form.Field>
 
-            <label className="flex items-start gap-3 rounded-box border border-base-300 bg-base-200/50 p-3.5 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-primary mt-0.5 shrink-0"
-                checked={proofChecked}
-                onChange={(e) => {
-                  setProofChecked(e.target.checked);
-                  setLocalError(null);
-                }}
-              />
-              <span className="text-sm leading-snug text-base-content">
-                Saya sudah memeriksa bukti pembayaran{' '}
-                <strong>{method === 'qris_manual' ? 'QRIS' : 'transfer bank'}</strong> dan nominal{' '}
-                <strong className="font-money">{formatRupiah(grandTotal)}</strong> sudah sesuai.
-              </span>
-            </label>
+            <form.Field name="proofChecked">
+              {(field) => {
+                const proofError = getFieldError(field.state.meta.errors);
+                return (
+                  <div>
+                    <label
+                      className={`flex items-start gap-3 rounded-box border p-3.5 cursor-pointer ${
+                        proofError
+                          ? 'border-error bg-error/5'
+                          : 'border-base-300 bg-base-200/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="checkbox checkbox-primary mt-0.5 shrink-0"
+                        checked={field.state.value}
+                        onBlur={field.handleBlur}
+                        onChange={(e) => field.handleChange(e.target.checked)}
+                      />
+                      <span className="text-sm leading-snug text-base-content">
+                        Saya sudah memeriksa bukti pembayaran{' '}
+                        <strong>
+                          {values.paymentMethod === 'qris_manual' ? 'QRIS' : 'transfer bank'}
+                        </strong>{' '}
+                        dan nominal <strong className="font-money">{formatRupiah(grandTotal)}</strong>{' '}
+                        sudah sesuai.
+                      </span>
+                    </label>
+                    {proofError && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {proofError}
+                      </p>
+                    )}
+                  </div>
+                );
+              }}
+            </form.Field>
           </div>
         )}
       </div>

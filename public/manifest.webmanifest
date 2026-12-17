@@ -10,6 +10,35 @@
   "background_color": "#f8f9fb",
   "theme_color": "#3b5bdb",
   "lang": "id",
+  "categories": ["business", "finance", "productivity"],
+  "shortcuts": [
+    {
+      "name": "Buka Kasir",
+      "short_name": "Kasir",
+      "description": "Langsung ke layar transaksi kasir offline",
+      "url": "/kasir",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Produk & Stok",
+      "short_name": "Produk",
+      "description": "Kelola daftar produk, kategori, dan stok",
+      "url": "/produk",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",

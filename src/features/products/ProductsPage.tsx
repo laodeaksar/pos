@@ -10,9 +10,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  Alert,
   Badge,
   Button,
-  ConfirmModal,
   DataTable,
   EmptyState,
   IconButton,
@@ -22,8 +22,10 @@ import {
   SearchInput,
   StockBadge,
   Tabs,
+  useConfirm,
   useToast,
 } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
@@ -39,6 +41,11 @@ type StockFilter = 'all' | 'low' | 'out';
 
 export function ProductsPage() {
   const { showToast } = useToast();
+  const confirm = useConfirm();
+  const { user, can } = useAuth();
+  const canManageProducts = can('products:manage');
+  const canAdjustStock = can('stock:adjust');
+  const canManageCategories = can('categories:manage');
   const db = getPosDatabase();
 
   const data = useLiveQuery(async () => {
@@ -59,8 +66,6 @@ export function ProductsPage() {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<ProductRecord | null>(null);
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
-  const [deletingProduct, setDeletingProduct] = useState<ProductRecord | null>(null);
-  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const products = data?.products ?? [];
   const categories = data?.categories ?? [];
@@ -122,17 +127,26 @@ export function ProductsPage() {
     });
   }, [products, search, selectedCategory, stockFilter]);
 
-  const handleConfirmDelete = async () => {
-    if (!deletingProduct) return;
-    setDeleteBusy(true);
+  const handleDeleteProduct = async (product: ProductRecord) => {
+    const confirmed = await confirm({
+      title: 'Hapus Produk?',
+      message: (
+        <p className="text-sm text-base-content/80">
+          Produk <strong>{product.name}</strong> akan dihapus dari katalog kasir. Riwayat penjualan
+          dan riwayat stok lama tetap tersimpan utuh.
+        </p>
+      ),
+      confirmLabel: 'Hapus Produk',
+      cancelLabel: 'Batal',
+      confirmVariant: 'error',
+    });
+    if (!confirmed) return;
+
     try {
-      await softDeleteProduct(deletingProduct.id);
-      showToast(`Produk "${deletingProduct.name}" dihapus dari daftar aktif.`, 'success');
-      setDeletingProduct(null);
+      await softDeleteProduct(product.id, db, user?.role);
+      showToast(`Produk "${product.name}" dihapus dari daftar aktif.`, 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal menghapus produk.', 'error');
-    } finally {
-      setDeleteBusy(false);
     }
   };
 
@@ -144,29 +158,44 @@ export function ProductsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Produk & Stok"
-        description="Kelola katalog barang, kategori, harga jual, dan riwayat pergerakan stok langsung dari perangkat."
+        description={
+          canManageProducts
+            ? 'Kelola katalog barang, kategori, harga jual, dan riwayat pergerakan stok langsung dari perangkat.'
+            : 'Lihat daftar produk, harga jual, ketersediaan stok, dan riwayat pergerakan barang.'
+        }
         actions={
-          <>
-            <Button
-              variant="outline"
-              leftIcon={<FolderCog className="w-4 h-4" aria-hidden="true" />}
-              onClick={() => setCategoryModalOpen(true)}
-            >
-              Kategori ({formatNumberId(metrics.categoryCount)})
-            </Button>
-            <Button
-              variant="primary"
-              leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
-              onClick={() => {
-                setEditingProduct(null);
-                setProductModalOpen(true);
-              }}
-            >
-              Tambah Produk
-            </Button>
-          </>
+          canManageProducts ? (
+            <>
+              {canManageCategories && (
+                <Button
+                  variant="outline"
+                  leftIcon={<FolderCog className="w-4 h-4" aria-hidden="true" />}
+                  onClick={() => setCategoryModalOpen(true)}
+                >
+                  Kategori ({formatNumberId(metrics.categoryCount)})
+                </Button>
+              )}
+              <Button
+                variant="primary"
+                leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                onClick={() => {
+                  setEditingProduct(null);
+                  setProductModalOpen(true);
+                }}
+              >
+                Tambah Produk
+              </Button>
+            </>
+          ) : undefined
         }
       />
+
+      {!canManageProducts && (
+        <Alert variant="info" title="Mode Kasir (Hanya Lihat)">
+          Anda dapat memeriksa harga dan ketersediaan stok barang. Penambahan produk, perubahan
+          harga, dan penyesuaian stok manual hanya dapat dilakukan oleh akun Admin.
+        </Alert>
+      )}
 
       {/* Ringkasan stok */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -243,16 +272,18 @@ export function ProductsPage() {
               title="Produk tidak ditemukan"
               description="Ubah kata kunci pencarian atau tambahkan produk baru ke toko Anda."
               action={
-                <Button
-                  variant="primary"
-                  leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
-                  onClick={() => {
-                    setEditingProduct(null);
-                    setProductModalOpen(true);
-                  }}
-                >
-                  Tambah Produk
-                </Button>
+                canManageProducts ? (
+                  <Button
+                    variant="primary"
+                    leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                    onClick={() => {
+                      setEditingProduct(null);
+                      setProductModalOpen(true);
+                    }}
+                  >
+                    Tambah Produk
+                  </Button>
+                ) : undefined
               }
             />
           }
@@ -306,36 +337,42 @@ export function ProductsPage() {
               align: 'right',
               render: (p) => (
                 <div className="flex items-center justify-end gap-1">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    leftIcon={<ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />}
-                    onClick={() => setAdjustingProduct(p)}
-                  >
-                    Stok
-                  </Button>
+                  {canAdjustStock && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      leftIcon={<ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />}
+                      onClick={() => setAdjustingProduct(p)}
+                    >
+                      Stok
+                    </Button>
+                  )}
                   <IconButton
                     size="sm"
                     label={`Riwayat stok ${p.name}`}
                     onClick={() => setHistoryProduct(p)}
                     icon={<History className="w-4 h-4" aria-hidden="true" />}
                   />
-                  <IconButton
-                    size="sm"
-                    label={`Ubah produk ${p.name}`}
-                    onClick={() => {
-                      setEditingProduct(p);
-                      setProductModalOpen(true);
-                    }}
-                    icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
-                  />
-                  <IconButton
-                    size="sm"
-                    label={`Hapus produk ${p.name}`}
-                    className="text-error hover:bg-error/10"
-                    onClick={() => setDeletingProduct(p)}
-                    icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
-                  />
+                  {canManageProducts && (
+                    <>
+                      <IconButton
+                        size="sm"
+                        label={`Ubah produk ${p.name}`}
+                        onClick={() => {
+                          setEditingProduct(p);
+                          setProductModalOpen(true);
+                        }}
+                        icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                      />
+                      <IconButton
+                        size="sm"
+                        label={`Hapus produk ${p.name}`}
+                        className="text-error hover:bg-error/10"
+                        onClick={() => void handleDeleteProduct(p)}
+                        icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                      />
+                    </>
+                  )}
                 </div>
               ),
             },
@@ -370,35 +407,41 @@ export function ProductsPage() {
               <div className="flex items-center justify-between gap-2 pt-1 border-t border-base-300/70">
                 <MoneyText amount={p.price} className="text-base font-bold text-base-content" />
                 <div className="flex items-center gap-1">
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    onClick={() => setAdjustingProduct(p)}
-                  >
-                    Stok
-                  </Button>
+                  {canAdjustStock && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() => setAdjustingProduct(p)}
+                    >
+                      Stok
+                    </Button>
+                  )}
                   <IconButton
                     size="sm"
                     label={`Riwayat stok ${p.name}`}
                     onClick={() => setHistoryProduct(p)}
                     icon={<History className="w-4 h-4" aria-hidden="true" />}
                   />
-                  <IconButton
-                    size="sm"
-                    label={`Ubah ${p.name}`}
-                    onClick={() => {
-                      setEditingProduct(p);
-                      setProductModalOpen(true);
-                    }}
-                    icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
-                  />
-                  <IconButton
-                    size="sm"
-                    label={`Hapus ${p.name}`}
-                    className="text-error"
-                    onClick={() => setDeletingProduct(p)}
-                    icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
-                  />
+                  {canManageProducts && (
+                    <>
+                      <IconButton
+                        size="sm"
+                        label={`Ubah ${p.name}`}
+                        onClick={() => {
+                          setEditingProduct(p);
+                          setProductModalOpen(true);
+                        }}
+                        icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                      />
+                      <IconButton
+                        size="sm"
+                        label={`Hapus ${p.name}`}
+                        className="text-error"
+                        onClick={() => void handleDeleteProduct(p)}
+                        icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -406,7 +449,7 @@ export function ProductsPage() {
         )}
       </div>
 
-      {/* Modals (semua memakai satu komponen reusable Modal / FormModal / ConfirmModal) */}
+      {/* Modals (semua memakai satu komponen reusable Modal / FormModal) */}
       <ProductFormModal
         open={productModalOpen}
         onClose={() => setProductModalOpen(false)}
@@ -447,21 +490,6 @@ export function ProductsPage() {
         onClose={() => setHistoryProduct(null)}
         product={historyProduct}
       />
-
-      <ConfirmModal
-        open={deletingProduct !== null}
-        onClose={() => setDeletingProduct(null)}
-        onConfirm={handleConfirmDelete}
-        loading={deleteBusy}
-        title="Hapus Produk?"
-        confirmLabel="Hapus Produk"
-        confirmVariant="error"
-      >
-        <p className="text-sm text-base-content/80">
-          Produk <strong>{deletingProduct?.name}</strong> akan dihapus dari katalog kasir. Riwayat
-          penjualan dan riwayat stok lama tetap tersimpan utuh.
-        </p>
-      </ConfirmModal>
     </div>
   );
 }

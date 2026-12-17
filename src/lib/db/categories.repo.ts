@@ -1,6 +1,16 @@
+import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
-import type { CategoryRecord } from './schema';
+import type { CategoryRecord, UserRole } from './schema';
+
+async function resolveCategoryActorRole(
+  explicitRole: UserRole | undefined,
+  database: PosDatabase,
+): Promise<UserRole> {
+  if (explicitRole) return explicitRole;
+  const session = await database.session_meta.get('current');
+  return session?.last_user_role ?? 'admin';
+}
 
 export async function listActiveCategories(
   database: PosDatabase = getPosDatabase(),
@@ -14,7 +24,15 @@ export async function listActiveCategories(
 export async function createCategory(
   name: string,
   database: PosDatabase = getPosDatabase(),
+  actorRole?: UserRole,
 ): Promise<CategoryRecord> {
+  const effectiveRole = await resolveCategoryActorRole(actorRole, database);
+  assertRolePermission(
+    effectiveRole,
+    'categories:manage',
+    'Akses ditolak: hanya Admin yang dapat menambah kategori.',
+  );
+
   const trimmed = name.trim();
   if (!trimmed) {
     throw new Error('Nama kategori wajib diisi.');
@@ -67,7 +85,15 @@ export async function updateCategory(
   id: string,
   name: string,
   database: PosDatabase = getPosDatabase(),
+  actorRole?: UserRole,
 ): Promise<CategoryRecord> {
+  const effectiveRole = await resolveCategoryActorRole(actorRole, database);
+  assertRolePermission(
+    effectiveRole,
+    'categories:manage',
+    'Akses ditolak: hanya Admin yang dapat mengubah kategori.',
+  );
+
   const trimmed = name.trim();
   if (!trimmed) {
     throw new Error('Nama kategori wajib diisi.');
@@ -122,7 +148,15 @@ export async function updateCategory(
 export async function softDeleteCategory(
   id: string,
   database: PosDatabase = getPosDatabase(),
+  actorRole?: UserRole,
 ): Promise<void> {
+  const effectiveRole = await resolveCategoryActorRole(actorRole, database);
+  assertRolePermission(
+    effectiveRole,
+    'categories:manage',
+    'Akses ditolak: hanya Admin yang dapat menghapus kategori.',
+  );
+
   const now = nowUtcIso();
 
   await database.transaction(

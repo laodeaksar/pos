@@ -77,12 +77,22 @@ export interface TransactionItemRecord {
   line_total: number;
 }
 
+export interface RefundItemRecord {
+  transaction_item_id: string;
+  product_id: string;
+  product_name_snapshot: string;
+  sku_snapshot: string;
+  quantity: number;
+  refund_amount: number;
+}
+
 export interface RefundRecord {
   id: string;
   transaction_id: string;
   admin_id: string;
   reason: string;
   refund_total: number;
+  items?: RefundItemRecord[];
   created_at: string;
   sync_status: SyncStatus;
 }
@@ -115,11 +125,18 @@ export interface StoreSettingsRecord {
   updated_at: string;
 }
 
+export type AuthMode = 'supabase' | 'local_offline';
+
 export interface UserCacheRecord {
   id: string;
   name: string;
+  email?: string | null;
   role: UserRole;
   is_active: boolean;
+  pin_hash?: string | null;
+  pin_salt?: string | null;
+  pin_failed_attempts?: number;
+  pin_locked_until?: string | null;
   updated_at: string;
 }
 
@@ -134,6 +151,9 @@ export interface SessionMetaRecord {
   admin_pin_salt: string;
   pin_failed_attempts: number;
   pin_locked_until: string | null;
+  is_authenticated?: boolean;
+  auth_mode?: AuthMode;
+  last_unlocked_at?: string | null;
 }
 
 export interface SyncStateRecord {
@@ -142,6 +162,25 @@ export interface SyncStateRecord {
   server_cursor: string | null;
   pending_count: number;
   last_error: string | null;
+}
+
+export type SyncConflictEntityType = 'product' | 'category' | 'settings';
+export type SyncConflictResolution = 'keep_local' | 'use_server';
+
+export interface SyncConflictRecord {
+  id: string;
+  entity_type: SyncConflictEntityType;
+  entity_id: string;
+  entity_label: string;
+  local_version: number;
+  server_version: number;
+  local_data: Record<string, unknown>;
+  server_data: Record<string, unknown>;
+  detected_at: string;
+  status: 'open' | 'resolved';
+  resolution: SyncConflictResolution | null;
+  resolved_at: string | null;
+  resolved_by: string | null;
 }
 
 export interface AuditLogRecord {
@@ -153,7 +192,12 @@ export interface AuditLogRecord {
     | 'price_changed'
     | 'refund'
     | 'backup_restored'
-    | 'conflict_resolved';
+    | 'conflict_resolved'
+    | 'settings_updated'
+    | 'user_updated'
+    | 'pin_changed'
+    | 'login_success'
+    | 'logout';
   actor_id: string;
   entity_type: string;
   entity_id: string;

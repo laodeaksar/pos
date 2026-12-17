@@ -1,7 +1,8 @@
+import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { assertNonNegativeRupiah } from '@/lib/money';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
-import type { ProductRecord, StockMovementRecord } from './schema';
+import type { ProductRecord, StockMovementRecord, UserRole } from './schema';
 
 export interface CreateProductInput {
   sku: string;
@@ -13,6 +14,7 @@ export interface CreateProductInput {
   low_stock_threshold: number;
   is_active?: boolean;
   actor_id?: string;
+  actor_role?: UserRole;
 }
 
 export interface UpdateProductInput {
@@ -24,6 +26,7 @@ export interface UpdateProductInput {
   low_stock_threshold: number;
   is_active: boolean;
   actor_id?: string;
+  actor_role?: UserRole;
 }
 
 export interface AdjustStockInput {
@@ -31,6 +34,16 @@ export interface AdjustStockInput {
   delta: number;
   note: string;
   actor_id?: string;
+  actor_role?: UserRole;
+}
+
+async function resolveActorRole(
+  explicitRole: UserRole | undefined,
+  database: PosDatabase,
+): Promise<UserRole> {
+  if (explicitRole) return explicitRole;
+  const session = await database.session_meta.get('current');
+  return session?.last_user_role ?? 'admin';
 }
 
 export async function listProducts(
@@ -61,6 +74,9 @@ export async function createProduct(
   input: CreateProductInput,
   database: PosDatabase = getPosDatabase(),
 ): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(actorRole, 'products:manage', 'Akses ditolak: hanya Admin yang dapat menambah produk.');
+
   const sku = input.sku.trim().toUpperCase();
   const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
   const name = input.name.trim();
@@ -167,6 +183,13 @@ export async function updateProduct(
   input: UpdateProductInput,
   database: PosDatabase = getPosDatabase(),
 ): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengubah data atau harga produk.',
+  );
+
   const sku = input.sku.trim().toUpperCase();
   const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
   const name = input.name.trim();
@@ -252,7 +275,11 @@ export async function updateProduct(
 export async function softDeleteProduct(
   id: string,
   database: PosDatabase = getPosDatabase(),
+  actorRole?: UserRole,
 ): Promise<void> {
+  const effectiveRole = await resolveActorRole(actorRole, database);
+  assertRolePermission(effectiveRole, 'products:manage', 'Akses ditolak: hanya Admin yang dapat menghapus produk.');
+
   const now = nowUtcIso();
 
   await database.transaction('rw', [database.products, database.outbox, database.sync_state], async () => {
@@ -293,6 +320,13 @@ export async function adjustProductStock(
   input: AdjustStockInput,
   database: PosDatabase = getPosDatabase(),
 ): Promise<{ product: ProductRecord; movement: StockMovementRecord }> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'stock:adjust',
+    'Akses ditolak: hanya Admin yang dapat mengubah stok manual.',
+  );
+
   if (!Number.isSafeInteger(input.delta) || input.delta === 0) {
     throw new Error('Perubahan stok harus bilangan bulat dan tidak boleh 0.');
   }

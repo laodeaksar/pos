@@ -13,9 +13,14 @@
   }
 }
 
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 @layer base {
   html {
-    font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -26,7 +31,7 @@
 }
 
 .font-money {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -47,20 +52,20 @@
 .receipt-paper {
   background-color: #ffffff;
   color: #111827;
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   width: 58mm;
   max-width: 100%;
 }
 
-/* 58mm Thermal Print Rules */
-@media print {
-  @page {
-    size: 58mm auto;
-    margin: 0;
-  }
+/* Always-light Daily Report Print/PDF surface (ignores dark mode) */
+.report-print-sheet {
+  background-color: #ffffff;
+  color: #111827;
+}
 
-  html,
-  body {
+/* Print Rules: 58mm Thermal Receipt (default) & Daily Report PDF/Print */
+@media print {
+  body:not([data-print-mode="report"]) {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
@@ -68,18 +73,18 @@
     width: 58mm !important;
   }
 
-  body * {
+  body:not([data-print-mode="report"]) * {
     visibility: hidden !important;
   }
 
-  #thermal-receipt-print-area,
-  #thermal-receipt-print-area * {
+  body:not([data-print-mode="report"]) #thermal-receipt-print-area,
+  body:not([data-print-mode="report"]) #thermal-receipt-print-area * {
     visibility: visible !important;
     color: #000000 !important;
     background: #ffffff !important;
   }
 
-  #thermal-receipt-print-area {
+  body:not([data-print-mode="report"]) #thermal-receipt-print-area {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
@@ -89,5 +94,33 @@
     box-shadow: none !important;
     border: none !important;
     border-radius: 0 !important;
+  }
+
+  body[data-print-mode="report"] {
+    background: #ffffff !important;
+    color: #111827 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body[data-print-mode="report"] * {
+    visibility: hidden !important;
+  }
+
+  body[data-print-mode="report"] #daily-report-print-area,
+  body[data-print-mode="report"] #daily-report-print-area * {
+    visibility: visible !important;
+    color: #111827 !important;
+    background-color: transparent !important;
+  }
+
+  body[data-print-mode="report"] #daily-report-print-area {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    padding: 12mm !important;
+    background: #ffffff !important;
   }
 }

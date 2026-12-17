@@ -27,7 +27,7 @@ Keputusan berikut sudah disetujui Project Owner pada 16 Desember 2026 agar MVP s
 - **Format ekspor laporan:** CSV (file tabel sederhana yang dapat dibuka di spreadsheet) dan PDF untuk laporan harian.
 - **Bahasa dan mata uang:** Bahasa Indonesia dan Rupiah, dengan format angka Indonesia.
 - **Hosting:** Cloudflare Workers free tier untuk aplikasi, Supabase free tier untuk database online dan login.
-- **Tampilan:** Tailwind CSS + daisyUI, dengan komponen reusable. Semua modal di HP muncul dari bawah dan di PC muncul di tengah. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
+- **Tampilan:** Tailwind CSS + daisyUI, dengan komponen reusable. Modal umum di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai hook `useConfirm` (`ConfirmProvider`) dan selalu muncul di tengah layar di HP maupun PC. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
 
 ## 1. Ringkasan Produk
 
@@ -182,7 +182,7 @@ Jangan kerjakan pada MVP:
 - Status online/offline harus selalu terlihat, bukan tersembunyi di menu pengaturan.
 - Bahasa antarmuka: Bahasa Indonesia.
 - Mata uang dan format angka: Rupiah dengan format angka Indonesia.
-- Modal memakai satu komponen reusable: di HP muncul dari bawah, di PC muncul di tengah. Di HP, tombol aksi modal wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik.
+- Modal memakai satu komponen reusable: modal umum/form di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai `ConfirmProvider` dan hook `useConfirm` yang selalu muncul di tengah layar (baik di HP maupun PC), mengembalikan `Promise<boolean>`, dan batal otomatis bila latar belakang diklik atau tombol Esc ditekan. Di HP, tombol aksi modal berisi input wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik.
 - Dark mode didukung dengan pilihan Sistem, Terang, dan Gelap. Pilihan pengguna diingat di perangkat. Struk cetak/PDF selalu terang.
 
 ## 6. Rekomendasi Tech-Stack Gratis (Rp0)
