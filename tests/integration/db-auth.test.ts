@@ -7,6 +7,7 @@ import {
   listAuditLogs,
   listCachedUsers,
   logoutSession,
+  touchOnlineLogin,
   updateLocalUser,
   updateStoreSettings,
   updateUserPin,
@@ -14,8 +15,6 @@ import {
 } from '@/lib/db/auth.repo';
 import { createCategory } from '@/lib/db/categories.repo';
 import {
-  DEFAULT_ADMIN_PIN_FOR_MVP_DEV,
-  DEFAULT_CASHIER_PIN_FOR_MVP_DEV,
   DEFAULT_LOCAL_ADMIN_ID,
   DEFAULT_LOCAL_CASHIER_ID,
   createPosDatabase,
@@ -33,12 +32,15 @@ import {
 import { createOfflineRefund } from '@/lib/db/refunds.repo';
 import { completeOfflineTransaction } from '@/lib/db/transactions.repo';
 
+const TEST_ADMIN_PIN = '246810';
+const TEST_CASHIER_PIN = '135790';
+
 describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
   let db: PosDatabase;
 
   beforeEach(async () => {
     db = createPosDatabase(`test_auth_${Date.now()}_${Math.random().toString(36).slice(2)}`);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
   });
 
   afterEach(async () => {
@@ -51,7 +53,7 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
 
     expect(cashier.pin_hash).toBeTruthy();
     expect(cashier.pin_salt).toBeTruthy();
-    expect(cashier.pin_hash).not.toBe(DEFAULT_CASHIER_PIN_FOR_MVP_DEV);
+    expect(cashier.pin_hash).not.toBe(TEST_CASHIER_PIN);
 
     // 4 percobaan salah
     for (let i = 1; i <= 4; i++) {
@@ -68,7 +70,7 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     // Meski PIN benar, tetap ditolak selama masa kunci aktif
     const blockedEvenIfRight = await verifyUserPinAndUnlock(
       cashier.id,
-      DEFAULT_CASHIER_PIN_FOR_MVP_DEV,
+      TEST_CASHIER_PIN,
       undefined,
       db,
     );
@@ -100,8 +102,8 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     // Buka PIN saat offline TIDAK boleh memperpanjang last_online_login_at
     const unlock = await verifyUserPinAndUnlock(
       DEFAULT_LOCAL_ADMIN_ID,
-      DEFAULT_ADMIN_PIN_FOR_MVP_DEV,
-      { switchActiveUser: false, refreshOnlineTimestamp: false },
+      TEST_ADMIN_PIN,
+      { switchActiveUser: false },
       db,
     );
     expect(unlock.valid).toBe(true);
@@ -167,8 +169,8 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     // Masuk sebagai Kasir
     const loginCashier = await verifyUserPinAndUnlock(
       DEFAULT_LOCAL_CASHIER_ID,
-      DEFAULT_CASHIER_PIN_FOR_MVP_DEV,
-      { switchActiveUser: true, refreshOnlineTimestamp: true },
+      TEST_CASHIER_PIN,
+      { switchActiveUser: true },
       db,
     );
     expect(loginCashier.valid).toBe(true);
@@ -277,7 +279,7 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
       },
       db,
     );
-    expect((await verifyAdminPin('123456', db)).valid).toBe(false);
+    expect((await verifyAdminPin(TEST_ADMIN_PIN, db)).valid).toBe(false);
     expect((await verifyAdminPin('654321', db)).valid).toBe(true);
 
     // Tidak boleh menonaktifkan satu-satunya Admin aktif
@@ -306,5 +308,75 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     const serializedLogs = JSON.stringify(logs);
     expect(serializedLogs).not.toContain('654321');
     expect(serializedLogs).not.toContain('246810');
+  });
+
+  it('Fase 1: instalasi produksi baru tidak membuat akun, sesi Admin, atau produk contoh', async () => {
+    const fresh = createPosDatabase(`test_fresh_${Date.now()}_${Math.random()}`);
+    await ensureInitialLocalData(fresh);
+    expect(await fresh.users_cache.count()).toBe(0);
+    expect(await fresh.session_meta.count()).toBe(0);
+    expect(await fresh.products.count()).toBe(0);
+    expect(await fresh.categories.count()).toBe(0);
+    expect((await fresh.settings.get('default'))?.store_name).toBe('Toko Saya');
+    await fresh.delete();
+  });
+
+  it('Fase 1: PIN wajib diganti memblokir PIN lokal/Admin sampai login online membuat PIN baru', async () => {
+    await db.users_cache.update(DEFAULT_LOCAL_ADMIN_ID, { pin_must_change: true });
+    await db.session_meta.update('current', { pin_must_change: true, is_authenticated: false });
+
+    expect((await verifyUserPinAndUnlock(DEFAULT_LOCAL_ADMIN_ID, TEST_ADMIN_PIN, undefined, db)).valid).toBe(false);
+    expect((await verifyAdminPin(TEST_ADMIN_PIN, db)).valid).toBe(false);
+
+    await expect(
+      completeAuthenticatedLogin(
+        {
+          userId: DEFAULT_LOCAL_ADMIN_ID,
+          name: 'Pemilik Toko',
+          email: 'admin@toko.local',
+          role: 'admin',
+          authMode: 'supabase',
+          refreshOnlineTimestamp: true,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/Buat PIN baru/i);
+
+    await completeAuthenticatedLogin(
+      {
+        userId: DEFAULT_LOCAL_ADMIN_ID,
+        name: 'Pemilik Toko',
+        email: 'admin@toko.local',
+        role: 'admin',
+        authMode: 'supabase',
+        refreshOnlineTimestamp: true,
+        initialPin: '864200',
+      },
+      db,
+    );
+    expect((await db.users_cache.get(DEFAULT_LOCAL_ADMIN_ID))?.pin_must_change).toBe(false);
+    expect((await verifyAdminPin('864200', db)).valid).toBe(true);
+  });
+
+  it('Fase 2: login PIN lokal tidak memperpanjang batas 7 hari; sesi online terverifikasi memperbaruinya', async () => {
+    const oldIso = new Date(Date.now() - 6 * MS_PER_DAY).toISOString();
+    await db.session_meta.update('current', { last_online_login_at: oldIso });
+
+    const pinLogin = await verifyUserPinAndUnlock(
+      DEFAULT_LOCAL_CASHIER_ID,
+      TEST_CASHIER_PIN,
+      { switchActiveUser: true },
+      db,
+    );
+    expect(pinLogin.valid).toBe(true);
+    expect((await db.session_meta.get('current'))?.last_online_login_at).toBe(oldIso);
+
+    expect(await touchOnlineLogin('pengguna-lain', db)).toBe(false);
+    expect((await db.session_meta.get('current'))?.last_online_login_at).toBe(oldIso);
+
+    expect(await touchOnlineLogin(DEFAULT_LOCAL_CASHIER_ID, db)).toBe(true);
+    const updated = (await db.session_meta.get('current'))?.last_online_login_at;
+    expect(updated).toBeTruthy();
+    expect(updated).not.toBe(oldIso);
   });
 });

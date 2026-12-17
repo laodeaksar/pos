@@ -102,7 +102,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         password: 'rahasia123',
         initialQuickPin: '',
       }).success,
-    ).toBe(true);
+    ).toBe(false);
 
     expect(localPinLoginSchema.safeParse({ selectedUserId: '', pin: '123' }).success).toBe(false);
     expect(localPinLoginSchema.safeParse({ selectedUserId: 'u-1', pin: '123456' }).success).toBe(

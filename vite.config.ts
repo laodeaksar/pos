@@ -1,3 +1,4 @@
+import { cloudflare } from '@cloudflare/vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
@@ -8,9 +9,27 @@ import { defineConfig } from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [
+      cloudflare({ viteEnvironment: { name: 'ssr' } }),
       tanstackStart(),
       react(),
       tailwindcss(),
+      {
+        name: 'precache-manifest',
+        apply: 'build',
+        closeBundle(): void {
+          const clientDir = path.resolve(__dirname, 'dist/client');
+          const assetsDir = path.join(clientDir, 'assets');
+          if (!fs.existsSync(assetsDir)) return;
+          const urls = fs
+            .readdirSync(assetsDir)
+            .filter((name) => /\.(?:js|mjs|css|woff2?)$/i.test(name))
+            .map((name) => `/assets/${name}`);
+          fs.writeFileSync(
+            path.join(clientDir, 'precache-manifest.json'),
+            JSON.stringify(urls),
+          );
+        },
+      },
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',

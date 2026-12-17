@@ -19,6 +19,24 @@ import {
 import type { VerifiedServerUser } from './auth';
 import type { SyncPersistenceStore } from './sync.store';
 
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, val]) => `${JSON.stringify(key)}:${stableStringify(val)}`);
+  return `{${entries.join(',')}}`;
+}
+
+/** Hash isi payload untuk mendeteksi idempotency_key sama dengan isi berbeda (Fase 4). */
+export async function hashSyncPayload(payload: unknown): Promise<string> {
+  const bytes = new TextEncoder().encode(stableStringify(payload));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 const categoryPayloadSchema = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(80),
@@ -146,8 +164,12 @@ export async function processSyncPushBatch(
       continue;
     }
 
-    // 2. Cek anti-duplikat melalui sync_receipts
-    const alreadyAccepted = await store.hasReceipt(user.storeId, item.idempotency_key);
+    // 2. Cek anti-duplikat melalui sync_receipts.
+    // Transaksi/refund dicek di dalam transaksi database atomik (Fase 4).
+    const alreadyAccepted =
+      item.entity_type === 'transaction' || item.entity_type === 'refund'
+        ? false
+        : await store.hasReceipt(user.storeId, item.idempotency_key);
     if (alreadyAccepted) {
       results.push({
         ...baseMeta,
@@ -179,22 +201,107 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        const duplicateTx = await store.hasTransaction(user.storeId, parsed.data.transaction.id);
-        if (duplicateTx) {
-          await store.recordReceipt({
-            storeId: user.storeId,
-            idempotencyKey: item.idempotency_key,
-            entityType: item.entity_type,
-            entityId: item.entity_id,
-            actorId: user.id,
-          });
-          results.push({
-            ...baseMeta,
-            status: 'duplicate',
-            message: 'Transaksi sudah tercatat di server (anti-duplikat).',
-          });
+        // Produk terkait wajib sudah diterima server lebih dulu (urutan bootstrap Fase 3),
+        // dan wajib milik toko pengguna yang terautentikasi.
+        let unknownProduct = false;
+        const serverProducts = new Map<string, ProductRecord>();
+        for (const itemRow of parsed.data.items) {
+          const knownProduct = await store.getProduct(user.storeId, itemRow.product_id);
+          if (knownProduct) serverProducts.set(itemRow.product_id, knownProduct);
+          if (!knownProduct) {
+            results.push({
+              ...baseMeta,
+              status: 'rejected',
+              message:
+                'Produk pada transaksi ini belum diterima server. Sinkronkan data produk terlebih dahulu, lalu coba lagi.',
+            });
+            unknownProduct = true;
+            break;
+          }
+        }
+        if (unknownProduct) {
           continue;
         }
+
+        // --- Otorisasi transaksi di server (Fase 5) ---
+        // Identitas kasir diambil dari sesi terautentikasi, bukan klaim payload.
+        const tx = parsed.data.transaction;
+        const rejectTx = (message: string) => {
+          results.push({ ...baseMeta, status: 'rejected', message });
+        };
+
+        if (user.role === 'cashier' && tx.cashier_id !== user.id) {
+          rejectTx('Identitas kasir pada transaksi tidak sesuai dengan akun yang masuk.');
+          continue;
+        }
+
+        const hasDiscount =
+          tx.discount_total > 0 || parsed.data.items.some((row) => row.discount_amount > 0);
+        const hasOverride = parsed.data.stock_movements.some(
+          (move) => move.reason === 'override_sale' || move.balance_after < 0,
+        );
+        if ((hasDiscount || hasOverride) && user.role !== 'admin') {
+          rejectTx(
+            'Transaksi dengan diskon atau override stok menunggu persetujuan Admin untuk sinkronisasi. Data tetap aman di perangkat.',
+          );
+          continue;
+        }
+
+        // Riwayat stok wajib cocok dengan item transaksi dan aktornya.
+        const qtyByProduct = new Map<string, number>();
+        for (const row of parsed.data.items) {
+          qtyByProduct.set(row.product_id, (qtyByProduct.get(row.product_id) ?? 0) + row.quantity);
+        }
+        let movementMismatch = false;
+        const deltaByProduct = new Map<string, number>();
+        for (const move of parsed.data.stock_movements) {
+          if (
+            move.transaction_id !== tx.id ||
+            (move.reason !== 'sale' && move.reason !== 'override_sale') ||
+            !serverProducts.has(move.product_id) ||
+            (user.role === 'cashier' && move.actor_id !== user.id)
+          ) {
+            movementMismatch = true;
+            break;
+          }
+          deltaByProduct.set(move.product_id, (deltaByProduct.get(move.product_id) ?? 0) + move.delta);
+        }
+        if (!movementMismatch) {
+          for (const [productId, qty] of qtyByProduct) {
+            if ((deltaByProduct.get(productId) ?? 0) !== -qty) {
+              movementMismatch = true;
+              break;
+            }
+          }
+        }
+        if (movementMismatch) {
+          rejectTx('Riwayat stok transaksi tidak sesuai dengan item penjualan.');
+          continue;
+        }
+
+        // Pajak diperiksa terhadap pengaturan toko di server.
+        const serverSettings = await store.getSettings(user.storeId);
+        if (serverSettings) {
+          const taxableBase = tx.subtotal - tx.discount_total;
+          const expectedTax =
+            serverSettings.tax_enabled && serverSettings.tax_rate_percent > 0
+              ? Math.round((taxableBase * serverSettings.tax_rate_percent) / 100)
+              : 0;
+          if (Math.abs(tx.tax_total - expectedTax) > 1) {
+            rejectTx('Nominal pajak transaksi tidak sesuai pengaturan toko.');
+            continue;
+          }
+        }
+
+        // Harga snapshot boleh berbeda dari harga server terbaru (perubahan
+        // harga offline), tetapi perbedaan dicatat untuk audit.
+        const priceDifferences = parsed.data.items
+          .filter((row) => serverProducts.get(row.product_id)?.price !== row.unit_price_snapshot)
+          .map((row) => ({
+            product_id: row.product_id,
+            snapshot_price: row.unit_price_snapshot,
+            server_price: serverProducts.get(row.product_id)?.price ?? null,
+          }));
 
         const txRecord: TransactionRecord = {
           ...parsed.data.transaction,
@@ -208,12 +315,48 @@ export async function processSyncPushBatch(
           sync_status: 'synced',
         }));
 
-        await store.saveTransactionWithItemsAndMovements({
+        const atomicResult = await store.saveTransactionAtomic({
           storeId: user.storeId,
+          actorId: user.id,
+          idempotencyKey: item.idempotency_key,
+          payloadHash: await hashSyncPayload(item.payload),
           transaction: txRecord,
           items: parsed.data.items,
           movements,
         });
+        if (atomicResult === 'accepted' && (hasDiscount || hasOverride || priceDifferences.length > 0)) {
+          try {
+            await store.recordAuditLog({
+              storeId: user.storeId,
+              action: hasOverride ? 'stock_override' : 'discount_applied',
+              actorId: user.id,
+              entityType: 'transaction',
+              entityId: tx.id,
+              reason: hasDiscount || hasOverride
+                ? 'Transaksi diskon/override disetujui Admin saat sinkronisasi'
+                : 'Harga snapshot berbeda dari harga server terbaru',
+              metadata: {
+                cashier_id: tx.cashier_id,
+                discount_total: tx.discount_total,
+                override: hasOverride,
+                price_differences: priceDifferences,
+              },
+            });
+          } catch {
+            // Audit gagal tidak membatalkan transaksi yang sudah tersimpan atomik.
+          }
+        }
+        results.push({
+          ...baseMeta,
+          status: atomicResult,
+          message:
+            atomicResult === 'duplicate'
+              ? 'Transaksi sudah tercatat di server (anti-duplikat).'
+              : atomicResult === 'conflict'
+                ? 'Kunci sinkronisasi sama tetapi isi transaksi berbeda. Hubungi Admin.'
+                : undefined,
+        });
+        continue;
       } else if (item.entity_type === 'product') {
         const parsed = productPayloadSchema.safeParse(item.payload);
         if (!parsed.success) {
@@ -305,6 +448,25 @@ export async function processSyncPushBatch(
           continue;
         }
 
+        // Produk wajib milik toko pengguna; aktor Kasir wajib dirinya sendiri.
+        const knownProduct = await store.getProduct(user.storeId, parsed.data.product_id);
+        if (!knownProduct) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Produk riwayat stok belum diterima server atau bukan milik toko ini.',
+          });
+          continue;
+        }
+        if (user.role === 'cashier' && parsed.data.actor_id !== user.id) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Aktor riwayat stok tidak sesuai dengan akun yang masuk.',
+          });
+          continue;
+        }
+
         const dupMove = await store.hasStockMovement(user.storeId, parsed.data.id);
         if (dupMove) {
           await store.recordReceipt({
@@ -338,23 +500,6 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        const dupRefund = await store.hasRefund(user.storeId, parsed.data.refund.id);
-        if (dupRefund) {
-          await store.recordReceipt({
-            storeId: user.storeId,
-            idempotencyKey: item.idempotency_key,
-            entityType: item.entity_type,
-            entityId: item.entity_id,
-            actorId: user.id,
-          });
-          results.push({
-            ...baseMeta,
-            status: 'duplicate',
-            message: 'Refund sudah tercatat di server.',
-          });
-          continue;
-        }
-
         const refundRecord: RefundRecord = {
           ...parsed.data.refund,
           sync_status: 'synced',
@@ -365,13 +510,27 @@ export async function processSyncPushBatch(
           sync_status: 'synced',
         }));
 
-        await store.saveRefundWithMovements({
+        const atomicResult = await store.saveRefundAtomic({
           storeId: user.storeId,
+          actorId: user.id,
+          idempotencyKey: item.idempotency_key,
+          payloadHash: await hashSyncPayload(item.payload),
           refund: refundRecord,
           transactionId: parsed.data.transaction_id,
           transactionStatus: parsed.data.transaction_status,
           movements,
         });
+        results.push({
+          ...baseMeta,
+          status: atomicResult,
+          message:
+            atomicResult === 'duplicate'
+              ? 'Refund sudah tercatat di server.'
+              : atomicResult === 'conflict'
+                ? 'Kunci sinkronisasi sama tetapi isi refund berbeda. Hubungi Admin.'
+                : undefined,
+        });
+        continue;
       } else if (item.entity_type === 'settings') {
         const parsed = settingsPayloadSchema.safeParse(item.payload);
         if (!parsed.success) {

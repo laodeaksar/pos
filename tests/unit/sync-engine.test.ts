@@ -75,6 +75,16 @@ function makeValidTransactionPayload(txId = 'tx-001'): VerifiedTransactionPushPa
   };
 }
 
+function makeNoDiscountPayload(txId: string): VerifiedTransactionPushPayload {
+  const payload = makeValidTransactionPayload(txId);
+  payload.transaction.discount_total = 0;
+  payload.transaction.grand_total = 40000;
+  payload.transaction.change_amount = 10000;
+  payload.items[0]!.discount_amount = 0;
+  payload.items[0]!.line_total = 40000;
+  return payload;
+}
+
 function makeProduct(overrides: Partial<ProductRecord> = {}): ProductRecord {
   return {
     id: 'prod-1',
@@ -166,7 +176,8 @@ describe('Jadwal retry bertahap (exponential backoff)', () => {
 describe('Server Sync Service — RBAC, Anti-Duplikat & Deteksi Konflik', () => {
   it('mengizinkan Kasir mengirim transaksi penjualan namun menolak ubah produk/pengaturan/refund', async () => {
     const store = new InMemorySyncStore();
-    const txPayload = makeValidTransactionPayload('tx-cashier-1');
+    await store.upsertProduct(CASHIER_USER.storeId, makeProduct());
+    const txPayload = makeNoDiscountPayload('tx-cashier-1');
     const prod = makeProduct();
 
     const items: OutboxPushItem[] = [
@@ -199,12 +210,13 @@ describe('Server Sync Service — RBAC, Anti-Duplikat & Deteksi Konflik', () => 
     expect(res.results[1]!.status).toBe('rejected');
     expect(res.results[1]!.message).toContain('Admin');
     expect(store.transactions.get(CASHIER_USER.storeId)?.size).toBe(1);
-    expect(store.products.get(CASHIER_USER.storeId)?.size ?? 0).toBe(0);
+    expect(store.products.get(CASHIER_USER.storeId)?.size ?? 0).toBe(1);
   });
 
   it('mencegah duplikasi transaksi saat idempotency_key atau UUID dikirim ulang', async () => {
     const store = new InMemorySyncStore();
-    const txPayload = makeValidTransactionPayload('tx-dup-1');
+    await store.upsertProduct(CASHIER_USER.storeId, makeProduct());
+    const txPayload = makeNoDiscountPayload('tx-dup-1');
 
     const first = await processSyncPushBatch(store, CASHIER_USER, {
       device_id: 'dev-a',
@@ -334,5 +346,160 @@ describe('Hono Sync Endpoints (/api/sync/*)', () => {
 
     const pullRes = await app.request('/api/sync/pull');
     expect(pullRes.status).toBe(401);
+  });
+});
+
+describe('Fase 4: penyimpanan atomik & hash idempotency', () => {
+  it('idempotency_key sama dengan isi berbeda menghasilkan conflict, bukan duplicate', async () => {
+    const store = new InMemorySyncStore();
+    await store.upsertProduct(CASHIER_USER.storeId, makeProduct());
+    const payload = makeNoDiscountPayload('tx-hash-1');
+    const item: OutboxPushItem = {
+      outbox_id: 'ob-hash-1',
+      entity_type: 'transaction',
+      entity_id: 'tx-hash-1',
+      operation: 'create',
+      idempotency_key: 'tx:create:tx-hash-1',
+      created_at: '2026-12-17T08:00:00.000Z',
+      payload: payload as unknown as Record<string, unknown>,
+    };
+    const first = await processSyncPushBatch(store, CASHIER_USER, {
+      device_id: 'dev-a',
+      items: [item],
+    });
+    expect(first.results[0]!.status).toBe('accepted');
+
+    const tampered = makeNoDiscountPayload('tx-hash-1');
+    tampered.transaction.receipt_number = 'TRX-LAIN-9999';
+    const second = await processSyncPushBatch(store, CASHIER_USER, {
+      device_id: 'dev-a',
+      items: [
+        {
+          ...item,
+          outbox_id: 'ob-hash-2',
+          payload: tampered as unknown as Record<string, unknown>,
+        },
+      ],
+    });
+    expect(second.results[0]!.status).toBe('conflict');
+    expect(store.transactions.get(CASHIER_USER.storeId)?.size).toBe(1);
+  });
+
+  it('kegagalan di tengah penyimpanan atomik tidak meninggalkan data sebagian', async () => {
+    const store = new InMemorySyncStore();
+    // Produk sengaja tidak didaftarkan: penyimpanan harus gagal seluruhnya.
+    await expect(
+      store.saveTransactionAtomic({
+        storeId: CASHIER_USER.storeId,
+        actorId: CASHIER_USER.id,
+        idempotencyKey: 'tx:create:tx-gagal',
+        payloadHash: 'hash-gagal',
+        transaction: {
+          id: 'tx-gagal',
+          receipt_number: 'TRX-GAGAL-1',
+          cashier_id: CASHIER_USER.id,
+          device_id: 'dev-a',
+          status: 'completed',
+          subtotal: 20000,
+          discount_total: 0,
+          tax_total: 0,
+          grand_total: 20000,
+          payment_method: 'cash',
+          amount_received: 20000,
+          change_amount: 0,
+          payment_reference: null,
+          sync_status: 'synced',
+          synced_at: null,
+          created_at: '2026-12-17T08:00:00.000Z',
+        },
+        items: [
+          {
+            id: 'tx-gagal-item',
+            transaction_id: 'tx-gagal',
+            product_id: 'prod-tidak-ada',
+            product_name_snapshot: 'Produk Hilang',
+            sku_snapshot: 'XXX-001',
+            unit_price_snapshot: 20000,
+            quantity: 1,
+            discount_amount: 0,
+            line_total: 20000,
+          },
+        ],
+        movements: [],
+      }),
+    ).rejects.toThrow(/belum dikenal/);
+    expect(store.transactions.get(CASHIER_USER.storeId)?.size ?? 0).toBe(0);
+    expect(await store.hasReceipt(CASHIER_USER.storeId, 'tx:create:tx-gagal')).toBe(false);
+  });
+});
+
+describe('Fase 5: otorisasi transaksi Kasir di server', () => {
+  async function pushTx(
+    store: InMemorySyncStore,
+    user: typeof CASHIER_USER,
+    payload: VerifiedTransactionPushPayload,
+  ) {
+    return processSyncPushBatch(store, user, {
+      device_id: 'dev-a',
+      items: [
+        {
+          outbox_id: `ob-${payload.transaction.id}`,
+          entity_type: 'transaction',
+          entity_id: payload.transaction.id,
+          operation: 'create',
+          idempotency_key: `tx:create:${payload.transaction.id}`,
+          created_at: '2026-12-17T08:00:00.000Z',
+          payload: payload as unknown as Record<string, unknown>,
+        },
+      ],
+    });
+  }
+
+  it('Kasir tidak dapat memalsukan diskon; Admin menyetujui dengan audit log', async () => {
+    const store = new InMemorySyncStore();
+    await store.upsertProduct(CASHIER_USER.storeId, makeProduct());
+    const payload = makeValidTransactionPayload('tx-diskon-1');
+
+    const cashierRes = await pushTx(store, CASHIER_USER, payload);
+    expect(cashierRes.results[0]!.status).toBe('rejected');
+    expect(cashierRes.results[0]!.message).toMatch(/menunggu persetujuan Admin/);
+    expect(store.transactions.get(CASHIER_USER.storeId)?.size ?? 0).toBe(0);
+
+    const adminRes = await pushTx(store, ADMIN_USER, payload);
+    expect(adminRes.results[0]!.status).toBe('accepted');
+    expect(store.auditLogs).toHaveLength(1);
+    expect(store.auditLogs[0]!.actorId).toBe(ADMIN_USER.id);
+  });
+
+  it('Kasir tidak dapat override stok atau memakai identitas kasir lain', async () => {
+    const store = new InMemorySyncStore();
+    await store.upsertProduct(CASHIER_USER.storeId, makeProduct());
+
+    const override = makeNoDiscountPayload('tx-override-1');
+    override.stock_movements[0]!.reason = 'override_sale';
+    override.stock_movements[0]!.balance_after = -2;
+    const overrideRes = await pushTx(store, CASHIER_USER, override);
+    expect(overrideRes.results[0]!.status).toBe('rejected');
+
+    const impersonate = makeNoDiscountPayload('tx-impersonate-1');
+    impersonate.transaction.cashier_id = 'kasir-lain';
+    const impersonateRes = await pushTx(store, CASHIER_USER, impersonate);
+    expect(impersonateRes.results[0]!.status).toBe('rejected');
+    expect(impersonateRes.results[0]!.message).toMatch(/Identitas kasir/);
+  });
+
+  it('produk toko lain dan riwayat stok tidak cocok ditolak', async () => {
+    const store = new InMemorySyncStore();
+    await store.upsertProduct('toko-lain', makeProduct());
+    const foreign = makeNoDiscountPayload('tx-foreign-1');
+    const foreignRes = await pushTx(store, CASHIER_USER, foreign);
+    expect(foreignRes.results[0]!.status).toBe('rejected');
+
+    await store.upsertProduct(CASHIER_USER.storeId, makeProduct());
+    const mismatch = makeNoDiscountPayload('tx-mismatch-1');
+    mismatch.stock_movements[0]!.delta = -1;
+    const mismatchRes = await pushTx(store, CASHIER_USER, mismatch);
+    expect(mismatchRes.results[0]!.status).toBe('rejected');
+    expect(mismatchRes.results[0]!.message).toMatch(/Riwayat stok/);
   });
 });

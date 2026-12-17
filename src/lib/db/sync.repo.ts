@@ -73,6 +73,20 @@ export async function getNextOutboxBatch(
 ): Promise<OutboxRecord[]> {
   const ordered = await database.outbox.orderBy('created_at').toArray();
   const ready = ordered.filter((item) => isOutboxReadyForRetry(item, nowMs));
+  // Urutan ketergantungan: pengaturan/kategori -> produk -> stok awal -> transaksi -> refund.
+  const priority: Record<OutboxRecord['entity_type'], number> = {
+    settings: 0,
+    category: 1,
+    product: 2,
+    stock_movement: 3,
+    transaction: 4,
+    refund: 5,
+  };
+  ready.sort(
+    (a, b) =>
+      priority[a.entity_type] - priority[b.entity_type] ||
+      a.created_at.localeCompare(b.created_at),
+  );
   return ready.slice(0, limit);
 }
 
@@ -532,7 +546,7 @@ export async function resolveSyncConflict(
   database: PosDatabase = getPosDatabase(),
 ): Promise<SyncConflictRecord> {
   const session = await database.session_meta.get('current');
-  const effectiveRole: UserRole = input.actorRole ?? session?.last_user_role ?? 'admin';
+  const effectiveRole: UserRole = input.actorRole ?? (session?.is_authenticated ? session.last_user_role : 'cashier');
   assertRolePermission(
     effectiveRole,
     'conflicts:resolve',

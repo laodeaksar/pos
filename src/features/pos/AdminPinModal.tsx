@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
 import { ShieldCheck } from 'lucide-react';
 import { Alert, FormModal, NumberInput, PasswordInput, Select, TextInput } from '@/components/ui';
-import { DEFAULT_ADMIN_PIN_FOR_MVP_DEV } from '@/lib/db/database';
 import { verifyAdminPin } from '@/lib/db/pin.repo';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import type { DiscountType } from '@/lib/money';
@@ -220,7 +219,7 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
                 setSubmitError(null);
               }}
               error={getFieldError(field.state.meta.errors)}
-              helperText={`PIN disimpan terenkripsi hash+salt di perangkat. (PIN uji lokal MVP: ${DEFAULT_ADMIN_PIN_FOR_MVP_DEV})`}
+              helperText="PIN hanya disimpan sebagai hash dengan salt di perangkat ini."
               data-autofocus
             />
           )}

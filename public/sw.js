@@ -4,7 +4,7 @@
  * - Tidak pernah meng-cache endpoint login, sinkronisasi, server function, atau data sensitif.
  * - Tidak memaksa reload di tengah transaksi; pembaruan diterapkan hanya saat kasir siap.
  */
-const CACHE_VERSION = 'pos-kasir-v7';
+const CACHE_VERSION = 'pos-kasir-v8';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_ASSET_CACHE = `${CACHE_VERSION}-assets`;
 
@@ -66,8 +66,22 @@ async function cacheUrlsSafely(cacheName, urls) {
   return cachedCount;
 }
 
+async function precacheBuildAssets() {
+  try {
+    const response = await fetch('/precache-manifest.json', { cache: 'reload' });
+    if (!response.ok) return 0;
+    const urls = await response.json();
+    if (!Array.isArray(urls)) return 0;
+    return cacheUrlsSafely(STATIC_ASSET_CACHE, urls);
+  } catch {
+    return 0;
+  }
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(cacheUrlsSafely(APP_SHELL_CACHE, PRECACHE_URLS));
+  event.waitUntil(
+    Promise.all([cacheUrlsSafely(APP_SHELL_CACHE, PRECACHE_URLS), precacheBuildAssets()]),
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -99,7 +113,8 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       (async () => {
         const shellCount = await cacheUrlsSafely(APP_SHELL_CACHE, PRECACHE_URLS);
-        const assetCount = await cacheUrlsSafely(STATIC_ASSET_CACHE, data.urls);
+        const assetCount =
+          (await cacheUrlsSafely(STATIC_ASSET_CACHE, data.urls)) + (await precacheBuildAssets());
         if (port) {
           port.postMessage({
             ok: true,
@@ -165,7 +180,7 @@ self.addEventListener('fetch', (event) => {
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(STATIC_ASSET_CACHE).then(async (cache) => {
-        const cached = await cache.match(request);
+        const cached = await cache.match(request, { ignoreVary: true });
         const networkPromise = fetch(request)
           .then((response) => {
             if (response.ok) {

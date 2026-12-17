@@ -60,11 +60,10 @@ export async function fetchSyncServerStatus(): Promise<SyncStatusResponse> {
 
 /**
  * Transport HTTP nyata ke Hono API (`/api/sync/push` dan `/api/sync/pull`)
- * dengan token sesi yang dipegang di memori React.
+ * dengan sesi cookie HttpOnly (browser mengirim cookie secara otomatis).
  */
-export function createHttpSyncTransport(accessToken: string): SyncTransport {
+export function createHttpSyncTransport(): SyncTransport {
   const authHeaders = {
-    Authorization: `Bearer ${accessToken}`,
     Accept: 'application/json',
   };
 
@@ -72,6 +71,7 @@ export function createHttpSyncTransport(accessToken: string): SyncTransport {
     async push(request: SyncPushRequest): Promise<SyncPushResponse> {
       const resp = await fetch('/api/sync/push', {
         method: 'POST',
+        credentials: 'same-origin',
         cache: 'no-store',
         headers: {
           ...authHeaders,
@@ -96,6 +96,7 @@ export function createHttpSyncTransport(accessToken: string): SyncTransport {
       const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
       const resp = await fetch(`/api/sync/pull${query}`, {
         method: 'GET',
+        credentials: 'same-origin',
         cache: 'no-store',
         headers: authHeaders,
       });

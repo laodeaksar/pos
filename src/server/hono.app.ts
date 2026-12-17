@@ -3,11 +3,15 @@ import { APP_VERSION } from '@/lib/version';
 import { syncPullQuerySchema, syncPushRequestSchema } from '@/features/sync/sync.types';
 import {
   authenticateWithSupabasePassword,
-  extractBearerToken,
   getAuthConfigStatus,
+  isLoginRateLimited,
   loginCredentialsSchema,
-  requireServerAdmin,
-  requireServerSession,
+  loginRateLimitKey,
+  recordLoginFailure,
+  recordLoginSuccess,
+  resolveRequestSession,
+  serializeClearSessionCookie,
+  serializeSessionCookie,
   type VerifiedServerUser,
 } from './auth';
 import { isSupabaseAuthConfigured } from './supabase.server';
@@ -30,20 +34,20 @@ export interface CreateApiAppOptions {
  * Middleware autentikasi berbasis Bearer token Supabase untuk endpoint Hono privat.
  */
 export const requireAuthMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  try {
-    const token = extractBearerToken(c.req.raw) ?? '';
-    const user = await requireServerSession(c.req.raw);
-    c.set('authUser', user);
-    c.set('accessToken', token);
-    await next();
-  } catch (err) {
+  const resolved = await resolveRequestSession(c.req.raw);
+  if (!resolved) {
     return c.json(
-      {
-        ok: false,
-        message: err instanceof Error ? err.message : 'Sesi server tidak valid.',
-      },
+      { ok: false, message: 'Sesi server tidak ditemukan. Silakan masuk kembali.' },
       401,
     );
+  }
+  c.set('authUser', resolved.user);
+  c.set('accessToken', resolved.accessToken);
+  await next();
+  if (resolved.rotatedRefreshToken) {
+    c.header('Set-Cookie', serializeSessionCookie(resolved.rotatedRefreshToken, c.req.raw), {
+      append: true,
+    });
   }
 };
 
@@ -51,17 +55,45 @@ export const requireAuthMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) 
  * Middleware otorisasi khusus Admin (menolak peran Kasir di server).
  */
 export const requireAdminMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  try {
-    const token = extractBearerToken(c.req.raw) ?? '';
-    const user = await requireServerAdmin(c.req.raw);
-    c.set('authUser', user);
-    c.set('accessToken', token);
-    await next();
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Akses ditolak.';
-    const status = message.toLowerCase().includes('akses ditolak') ? 403 : 401;
-    return c.json({ ok: false, message }, status);
+  const resolved = await resolveRequestSession(c.req.raw);
+  if (!resolved) {
+    return c.json(
+      { ok: false, message: 'Sesi server tidak ditemukan. Silakan masuk kembali.' },
+      401,
+    );
   }
+  if (resolved.user.role !== 'admin') {
+    return c.json(
+      { ok: false, message: 'Akses ditolak: tindakan ini hanya diizinkan untuk akun Admin.' },
+      403,
+    );
+  }
+  c.set('authUser', resolved.user);
+  c.set('accessToken', resolved.accessToken);
+  await next();
+  if (resolved.rotatedRefreshToken) {
+    c.header('Set-Cookie', serializeSessionCookie(resolved.rotatedRefreshToken, c.req.raw), {
+      append: true,
+    });
+  }
+};
+
+/** Tolak permintaan ubah-data lintas origin (perlindungan CSRF untuk sesi cookie). */
+export const requireSameOriginMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const origin = c.req.header('origin');
+  if (origin) {
+    let originHost = '';
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      return c.json({ ok: false, message: 'Origin permintaan tidak valid.' }, 403);
+    }
+    const requestHost = c.req.header('host') ?? new URL(c.req.url).host;
+    if (originHost !== requestHost) {
+      return c.json({ ok: false, message: 'Permintaan lintas situs ditolak.' }, 403);
+    }
+  }
+  await next();
 };
 
 /**
@@ -94,7 +126,7 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     });
   });
 
-  app.post('/auth/login', async (c) => {
+  app.post('/auth/login', requireSameOriginMiddleware, async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
@@ -119,8 +151,35 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
       );
     }
 
+    const rateKey = loginRateLimitKey(c.req.raw, parsed.data.email);
+    if (isLoginRateLimited(rateKey)) {
+      return c.json(
+        {
+          ok: false,
+          message: 'Terlalu banyak percobaan masuk. Tunggu beberapa menit lalu coba lagi.',
+        },
+        429,
+      );
+    }
+
     const result = await authenticateWithSupabasePassword(parsed.data);
-    return c.json(result, result.ok ? 200 : 401);
+    if (!result.ok) {
+      recordLoginFailure(rateKey);
+      return c.json({ ok: false, message: result.message }, 401);
+    }
+
+    recordLoginSuccess(rateKey);
+    c.header(
+      'Set-Cookie',
+      serializeSessionCookie(result.session.refreshToken, c.req.raw),
+      { append: true },
+    );
+    return c.json({ ok: true, user: result.session.user }, 200);
+  });
+
+  app.post('/auth/logout', requireSameOriginMiddleware, (c) => {
+    c.header('Set-Cookie', serializeClearSessionCookie(c.req.raw), { append: true });
+    return c.json({ ok: true, message: 'Sesi online telah diakhiri.' });
   });
 
   app.get('/auth/me', requireAuthMiddleware, (c) => {
@@ -145,7 +204,7 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     });
   });
 
-  app.post('/sync/push', requireAuthMiddleware, async (c) => {
+  app.post('/sync/push', requireSameOriginMiddleware, requireAuthMiddleware, async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();

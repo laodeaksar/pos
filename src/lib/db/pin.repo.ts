@@ -20,8 +20,14 @@ export async function verifyAdminPin(
   }
 
   const session = await database.session_meta.get('current');
-  if (!session) {
+  if (!session || !session.admin_pin_hash || !session.admin_pin_salt) {
     return { valid: false, message: 'Pengaturan PIN Admin belum tersedia di perangkat ini.' };
+  }
+  if (session.pin_must_change) {
+    return {
+      valid: false,
+      message: 'PIN Admin lama sudah tidak berlaku. Admin harus masuk online dan membuat PIN baru.',
+    };
   }
 
   const nowMs = Date.now();

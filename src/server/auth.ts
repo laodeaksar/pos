@@ -25,9 +25,18 @@ export interface OnlineLoginResponse {
   ok: boolean;
   message?: string;
   user?: VerifiedServerUser;
-  /** Disimpan hanya di memori React browser untuk header Authorization: Bearer /api/sync/* (tidak disimpan ke localStorage/IndexedDB) */
-  accessToken?: string;
 }
+
+/** Hasil autentikasi internal server. Token tidak pernah dikirim ke browser sebagai JSON. */
+export interface AuthenticatedServerSession {
+  user: VerifiedServerUser;
+  accessToken: string;
+  refreshToken: string;
+}
+
+export type AuthenticateResult =
+  | { ok: true; session: AuthenticatedServerSession }
+  | { ok: false; message: string };
 
 interface SupabaseAuthUserResponse {
   id?: string;
@@ -46,10 +55,33 @@ interface SupabaseProfileRow {
   is_active?: boolean | null;
 }
 
-const DEFAULT_SINGLE_STORE_ID = 'default-store';
+export const SESSION_COOKIE_NAME = 'pos_session';
+const SESSION_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export function normalizeServerRole(raw: unknown): UserRole {
-  return raw === 'admin' ? 'admin' : 'cashier';
+export function normalizeServerRole(raw: unknown): UserRole | null {
+  return raw === 'admin' || raw === 'cashier' ? raw : null;
+}
+
+/**
+ * Profil wajib lengkap: ada, aktif, peran dikenal, dan store_id UUID valid.
+ * Tidak ada fallback peran Kasir atau toko bawaan.
+ */
+export function profileToVerifiedUser(
+  profile: SupabaseProfileRow | null,
+  fallback: { id: string; email: string; name: string },
+): VerifiedServerUser | null {
+  if (!profile || profile.is_active === false) return null;
+  const role = normalizeServerRole(profile.role);
+  const storeId = profile.store_id?.trim() ?? '';
+  if (!role || !UUID_PATTERN.test(storeId)) return null;
+  return {
+    id: fallback.id,
+    email: fallback.email,
+    name: profile.name?.trim() || fallback.name,
+    role,
+    storeId,
+  };
 }
 
 export function extractBearerToken(request: Request): string | null {
@@ -57,6 +89,91 @@ export function extractBearerToken(request: Request): string | null {
   if (!header) return null;
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   return match?.[1]?.trim() || null;
+}
+
+function isSecureRequest(request: Request): boolean {
+  const proto = request.headers.get('x-forwarded-proto');
+  if (proto) return proto.split(',')[0]?.trim() === 'https';
+  try {
+    return new URL(request.url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/** Cookie sesi HttpOnly berisi refresh token Supabase; JavaScript browser tidak dapat membacanya. */
+export function serializeSessionCookie(refreshToken: string, request: Request): string {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(refreshToken)}`,
+    'Path=/api',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${SESSION_COOKIE_MAX_AGE_SECONDS}`,
+  ];
+  if (isSecureRequest(request)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export function serializeClearSessionCookie(request: Request): string {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/api',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=0',
+  ];
+  if (isSecureRequest(request)) parts.push('Secure');
+  return parts.join('; ');
+}
+
+export function extractSessionCookie(request: Request): string | null {
+  const header = request.headers.get('cookie');
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const [name, ...rest] = part.trim().split('=');
+    if (name === SESSION_COOKIE_NAME) {
+      const value = rest.join('=').trim();
+      if (!value) return null;
+      try {
+        return decodeURIComponent(value);
+      } catch {
+        return value;
+      }
+    }
+  }
+  return null;
+}
+
+// Pembatasan percobaan login sederhana per isolate server (best-effort di Cloudflare Workers).
+const loginFailures = new Map<string, { count: number; resetAt: number }>();
+const LOGIN_MAX_FAILURES = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+export function loginRateLimitKey(request: Request, email: string): string {
+  const ip =
+    request.headers.get('cf-connecting-ip') ??
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+    'unknown';
+  return `${ip}:${email.trim().toLowerCase()}`;
+}
+
+export function isLoginRateLimited(key: string, now = Date.now()): boolean {
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt <= now) return false;
+  return entry.count >= LOGIN_MAX_FAILURES;
+}
+
+export function recordLoginFailure(key: string, now = Date.now()): void {
+  const entry = loginFailures.get(key);
+  if (!entry || entry.resetAt <= now) {
+    loginFailures.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+  } else {
+    entry.count += 1;
+  }
+}
+
+export function recordLoginSuccess(key: string): void {
+  loginFailures.delete(key);
 }
 
 export function getAuthConfigStatus(): AuthConfigStatusResponse {
@@ -71,7 +188,7 @@ export function getAuthConfigStatus(): AuthConfigStatusResponse {
  */
 export async function authenticateWithSupabasePassword(
   input: LoginCredentialsInput,
-): Promise<OnlineLoginResponse> {
+): Promise<AuthenticateResult> {
   const config = getSupabaseServerConfig();
   if (!config) {
     return {
@@ -103,14 +220,16 @@ export async function authenticateWithSupabasePassword(
 
     const payload = (await resp.json()) as {
       access_token?: string;
+      refresh_token?: string;
       user?: SupabaseAuthUserResponse;
     };
 
     const userId = payload.user?.id;
     const email = payload.user?.email ?? input.email;
     const accessToken = payload.access_token;
+    const refreshToken = payload.refresh_token;
 
-    if (!userId || !accessToken) {
+    if (!userId || !accessToken || !refreshToken) {
       return {
         ok: false,
         message: 'Respons server autentikasi tidak lengkap. Silakan coba lagi.',
@@ -118,31 +237,21 @@ export async function authenticateWithSupabasePassword(
     }
 
     const profile = await fetchAuthoritativeProfile(userId, accessToken);
-    if (profile && profile.is_active === false) {
-      return {
-        ok: false,
-        message: 'Akun Anda sedang dinonaktifkan oleh Admin toko.',
-      };
-    }
-
     const displayName =
-      profile?.name?.trim() ||
       payload.user?.user_metadata?.full_name ||
       payload.user?.user_metadata?.name ||
       email.split('@')[0] ||
       'Pengguna';
+    const user = profileToVerifiedUser(profile, { id: userId, email, name: displayName });
+    if (!user) {
+      return {
+        ok: false,
+        message:
+          'Akun ini belum terhubung ke toko atau sedang dinonaktifkan. Hubungi Admin toko.',
+      };
+    }
 
-    return {
-      ok: true,
-      accessToken,
-      user: {
-        id: userId,
-        email,
-        name: displayName,
-        role: normalizeServerRole(profile?.role),
-        storeId: profile?.store_id?.trim() || DEFAULT_SINGLE_STORE_ID,
-      },
-    };
+    return { ok: true, session: { user, accessToken, refreshToken } };
   } catch {
     return {
       ok: false,
@@ -181,23 +290,17 @@ export async function verifySupabaseAccessToken(
   }
 
   const profile = await fetchAuthoritativeProfile(authUser.id, accessToken);
-  if (profile && profile.is_active === false) {
-    return null;
-  }
-
   const fallbackName =
     authUser.user_metadata?.full_name ||
     authUser.user_metadata?.name ||
     authUser.email.split('@')[0] ||
     'Pengguna';
 
-  return {
+  return profileToVerifiedUser(profile, {
     id: authUser.id,
     email: authUser.email,
-    name: profile?.name?.trim() || fallbackName,
-    role: normalizeServerRole(profile?.role),
-    storeId: profile?.store_id?.trim() || DEFAULT_SINGLE_STORE_ID,
-  };
+    name: fallbackName,
+  });
 }
 
 export async function fetchAuthoritativeProfile(
@@ -232,18 +335,69 @@ export async function fetchAuthoritativeProfile(
   }
 }
 
+/** Menukar refresh token cookie menjadi access token baru (rotasi refresh token Supabase). */
+export async function refreshSupabaseSession(
+  refreshToken: string,
+): Promise<AuthenticatedServerSession | null> {
+  const config = getSupabaseServerConfig();
+  if (!config || !refreshToken.trim()) return null;
+  try {
+    const resp = await fetch(`${config.url}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: {
+        apikey: config.anonKey,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!resp.ok) return null;
+    const payload = (await resp.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      user?: SupabaseAuthUserResponse;
+    };
+    if (!payload.access_token || !payload.refresh_token || !payload.user?.id) return null;
+    const user = await verifySupabaseAccessToken(payload.access_token);
+    if (!user) return null;
+    return { user, accessToken: payload.access_token, refreshToken: payload.refresh_token };
+  } catch {
+    return null;
+  }
+}
+
+export interface ResolvedRequestSession {
+  user: VerifiedServerUser;
+  accessToken: string;
+  /** Refresh token hasil rotasi yang wajib ditulis ulang ke cookie, bila ada. */
+  rotatedRefreshToken: string | null;
+}
+
+/** Sesi dari cookie HttpOnly (utama) atau header Bearer (klien non-browser/pengujian). */
+export async function resolveRequestSession(
+  request: Request,
+): Promise<ResolvedRequestSession | null> {
+  const bearer = extractBearerToken(request);
+  if (bearer) {
+    const user = await verifySupabaseAccessToken(bearer);
+    return user ? { user, accessToken: bearer, rotatedRefreshToken: null } : null;
+  }
+  const refreshToken = extractSessionCookie(request);
+  if (!refreshToken) return null;
+  const session = await refreshSupabaseSession(refreshToken);
+  if (!session) return null;
+  return {
+    user: session.user,
+    accessToken: session.accessToken,
+    rotatedRefreshToken: session.refreshToken,
+  };
+}
+
 export async function requireServerSession(request: Request): Promise<VerifiedServerUser> {
-  const token = extractBearerToken(request);
-  if (!token) {
+  const resolved = await resolveRequestSession(request);
+  if (!resolved) {
     throw new Error('Sesi server tidak ditemukan. Silakan masuk kembali.');
   }
-
-  const verified = await verifySupabaseAccessToken(token);
-  if (!verified) {
-    throw new Error('Sesi login tidak valid atau telah kedaluwarsa.');
-  }
-
-  return verified;
+  return resolved.user;
 }
 
 export async function requireServerAdmin(request: Request): Promise<VerifiedServerUser> {

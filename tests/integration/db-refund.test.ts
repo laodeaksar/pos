@@ -13,7 +13,7 @@ describe('IndexedDB Refund Atomik & Persistensi Laporan Lokal', () => {
   beforeEach(async () => {
     dbName = `pos-refund-test-${Math.random().toString(36).slice(2)}`;
     db = new PosDatabase(dbName);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
   });
 
   afterEach(async () => {

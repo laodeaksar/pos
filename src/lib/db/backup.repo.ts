@@ -93,7 +93,7 @@ export async function exportLocalBackup(
   database: PosDatabase = getPosDatabase(),
 ): Promise<ExportedBackupResult> {
   const session = await database.session_meta.get('current');
-  const effectiveRole: UserRole = input.actorRole ?? session?.last_user_role ?? 'admin';
+  const effectiveRole: UserRole = input.actorRole ?? (session?.is_authenticated ? session.last_user_role : 'cashier');
   assertRolePermission(
     effectiveRole,
     'backup:manage',
@@ -189,7 +189,7 @@ export async function restoreLocalBackup(
   database: PosDatabase = getPosDatabase(),
 ): Promise<BackupRestoreResult> {
   const session = await database.session_meta.get('current');
-  const effectiveRole: UserRole = input.actorRole ?? session?.last_user_role ?? 'admin';
+  const effectiveRole: UserRole = input.actorRole ?? (session?.is_authenticated ? session.last_user_role : 'cashier');
   assertRolePermission(
     effectiveRole,
     'backup:manage',

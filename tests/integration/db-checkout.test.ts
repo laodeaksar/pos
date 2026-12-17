@@ -20,7 +20,7 @@ describe('IndexedDB atomic offline checkout & browser reopen persistence', () =>
   beforeEach(async () => {
     dbName = `pos_test_checkout_${generateId()}`;
     db = createPosDatabase(dbName);
-    await ensureInitialLocalData(db);
+    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
   });
 
   afterEach(async () => {
