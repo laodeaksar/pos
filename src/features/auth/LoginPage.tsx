@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useNavigate } from '@tanstack/react-router';
 import { Cloud, KeyRound, ShieldCheck, Store, WifiOff } from 'lucide-react';
 import {
@@ -123,9 +123,9 @@ export function LoginPage() {
     },
   });
 
-  const selectedUserId = useStore(localForm.store, (s) => s.values.selectedUserId);
-  const onlineSubmitting = useStore(onlineForm.store, (s) => s.isSubmitting);
-  const localSubmitting = useStore(localForm.store, (s) => s.isSubmitting);
+  const selectedUserId = useSelector(localForm.store, (s) => s.values.selectedUserId);
+  const onlineSubmitting = useSelector(onlineForm.store, (s) => s.isSubmitting);
+  const localSubmitting = useSelector(localForm.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!selectedUserId && activeUsers.length > 0) {

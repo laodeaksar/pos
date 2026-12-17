@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { Alert, FormModal, NumberInput, TextInput } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -62,8 +62,8 @@ export function StockAdjustmentModal({
     },
   });
 
-  const values = useStore(form.store, (s) => s.values);
-  const submitting = useStore(form.store, (s) => s.isSubmitting);
+  const values = useSelector(form.store, (s) => s.values);
+  const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!open) return;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Alert, Button, IconButton, Modal, TextInput, useConfirm } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -78,8 +78,8 @@ export function CategoryManagerModal({
     },
   });
 
-  const adding = useStore(addForm.store, (s) => s.isSubmitting);
-  const savingEdit = useStore(editForm.store, (s) => s.isSubmitting);
+  const adding = useSelector(addForm.store, (s) => s.isSubmitting);
+  const savingEdit = useSelector(editForm.store, (s) => s.isSubmitting);
   const busy = adding || savingEdit || deleting;
 
   useEffect(() => {

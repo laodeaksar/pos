@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -242,10 +242,10 @@ export function SettingsPage() {
     },
   });
 
-  const taxEnabled = useStore(storeForm.store, (s) => s.values.tax_enabled);
-  const storeSaving = useStore(storeForm.store, (s) => s.isSubmitting);
-  const userSaving = useStore(userForm.store, (s) => s.isSubmitting);
-  const pinSaving = useStore(pinForm.store, (s) => s.isSubmitting);
+  const taxEnabled = useSelector(storeForm.store, (s) => s.values.tax_enabled);
+  const storeSaving = useSelector(storeForm.store, (s) => s.isSubmitting);
+  const userSaving = useSelector(userForm.store, (s) => s.isSubmitting);
+  const pinSaving = useSelector(pinForm.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!liveData?.settings || storeFormHydrated) return;

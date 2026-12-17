@@ -62,7 +62,9 @@ Keputusan berikut disetujui Project Owner pada 16 Desember 2026. Jangan ubah tan
 - Kasir harus tetap dapat mencari produk, membuat keranjang, menghitung total, menerima pembayaran, menyimpan transaksi, mengurangi stok, dan menampilkan struk **tanpa internet**.
 - Simpan transaksi ke IndexedDB terlebih dahulu. Jangan menunggu server.
 - Halaman kasir tidak boleh bergantung pada server function, API online, atau route loader server untuk data transaksi.
-- TanStack Query hanya untuk data online/status sinkronisasi. Jangan jadikan cache query sebagai database transaksi.
+- TanStack Query (`@tanstack/react-query` + `@tanstack/react-router-ssr-query`) adalah jembatan query/mutasi **online** saja: status server, probe sesi online, dan mutasi sinkronisasi, dengan `queryOptions`/query key terpusat (`src/lib/router-context.ts`, `*.queries.ts` per fitur). Jangan jadikan cache query sebagai database transaksi; data kasir/produk/stok/transaksi tetap dibaca dari Dexie (`useLiveQuery`).
+- `QueryClient` wajib dibuat per router/per request SSR di `getRouter()`, tidak pernah singleton modul. Route data lokal tidak diberi loader server.
+- Form membaca state reaktif dengan `useSelector` dari `@tanstack/react-form`; `useStore` sudah deprecated dan dilarang.
 - Service worker menyimpan app shell dan aset, bukan data transaksi dan bukan respons login/sinkronisasi.
 - Jika penyimpanan lokal gagal, jangan tampilkan transaksi sebagai berhasil.
 

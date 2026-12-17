@@ -7,7 +7,9 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/router-context';
+import { syncStatusQueryOptions } from './sync.queries';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -16,7 +18,6 @@ import { getOutboxOverview, retryAllFailedOutbox } from '@/lib/db/sync.repo';
 import { useOnlineStatus } from '@/lib/pwa';
 import {
   createHttpSyncTransport,
-  fetchSyncServerStatus,
   runFullSyncCycle,
   type SyncCycleSummary,
 } from './sync.engine';
@@ -44,14 +45,10 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
   const wasOnlineRef = useRef(isOnline);
   const autoSyncBusyRef = useRef(false);
 
-  // TanStack Query hanya digunakan untuk status server online & mutasi sinkronisasi (bukan database transaksi!)
-  const serverStatusQuery = useQuery({
-    queryKey: ['sync-server-status', isOnline],
-    queryFn: fetchSyncServerStatus,
-    enabled: isOnline,
-    staleTime: 60_000,
-    retry: false,
-  });
+  // TanStack Query adalah jembatan data online (status server & mutasi
+  // sinkronisasi), bukan database transaksi lokal.
+  const queryClient = useQueryClient();
+  const serverStatusQuery = useQuery(syncStatusQueryOptions(isOnline));
 
   const localOverview = useLiveQuery(async () => {
     if (!dbReady) return null;
@@ -76,6 +73,9 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
       }
       const transport = createHttpSyncTransport();
       return runFullSyncCycle({ transport, database: db });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
     },
   });
 
