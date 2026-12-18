@@ -179,6 +179,10 @@ body ::selection {
 
 /* Modal <dialog> terbuka (daisyUI .modal[open] / .modal-box). */
 dialog[open] {
+  margin: 0 !important;
+  inset: 0;
+  max-width: none;
+  max-height: none;
   pointer-events: auto;
   visibility: visible;
   opacity: 1;
