@@ -1404,7 +1404,7 @@ export const u = stylex.create({
     paddingBottom: "max(.75rem, env(safe-area-inset-bottom))",
   },
   pb_safe_action: {
-    paddingBottom: "max(.875rem, env(safe-area-inset-bottom))",
+    paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
   },
   pl_5: {
     paddingLeft: "calc(.25rem * 5)",
