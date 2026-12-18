@@ -160,11 +160,13 @@ body ::selection {
 [data-sx~="group"]:hover [data-sx~="group-hover:text-primary-content"] { color: oklch(98% 0.01 262); }
 
 /* Validator form (daisyUI): warna input + hint saat tidak valid. */
-[data-sx~="validator"]:user-valid, [data-sx~="validator"]:has(:user-valid) {
+[data-sx~="validator"]:user-valid:not(:placeholder-shown),
+[data-sx~="validator"]:has(:user-valid:not(:placeholder-shown)):not(:has([aria-invalid="true"])) {
   --input-color: light-dark(oklch(64% 0.17 155), oklch(72% 0.16 155));
 }
 [data-sx~="validator"]:user-invalid, [data-sx~="validator"]:has(:user-invalid),
-[data-sx~="validator"][aria-invalid]:not([aria-invalid="false"]) {
+[data-sx~="validator"][aria-invalid]:not([aria-invalid="false"]),
+[data-sx~="validator"]:has([aria-invalid="true"]) {
   --input-color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
 [data-sx~="validator-hint"] { visibility: hidden; }
