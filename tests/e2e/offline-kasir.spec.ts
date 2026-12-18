@@ -121,11 +121,20 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
   // Transaksi tunai saat offline.
   await page.getByText('Beras E2E 5 kg').first().click();
   await page.getByRole('button', { name: /Bayar/ }).first().click();
+  // Desktop langsung membuka modal pembayaran; HP membuka modal keranjang
+  // dulu. Tunggu salah satunya muncul — memeriksa isVisible() seketika
+  // bisa terlewat sebelum modal keranjang selesai digambar (flaky).
   const lanjutBayar = page.getByRole('button', { name: 'Lanjut Bayar' });
+  const uangDiterima = page.getByLabel(/Uang Diterima/);
+  await expect
+    .poll(async () => (await lanjutBayar.isVisible()) || (await uangDiterima.isVisible()), {
+      timeout: 15_000,
+    })
+    .toBe(true);
   if (await lanjutBayar.isVisible().catch(() => false)) {
     await lanjutBayar.click();
   }
-  await page.getByLabel(/Uang Diterima/).fill('100000');
+  await uangDiterima.fill('100000');
   await page.getByRole('button', { name: 'Selesaikan Transaksi' }).click();
   await expect(page.getByText(/berhasil|tersimpan/i).first()).toBeVisible({ timeout: 15_000 });
 
