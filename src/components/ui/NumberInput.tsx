@@ -94,7 +94,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           aria-invalid={error ? true : undefined}
           value={value === '' ? '' : String(value)}
           onChange={(e) => handleChange(e.target.value)}
-          {...stylex.props(u.grow, u.min_w_0, u.font_money, u.tabular_nums)}
+          {...stylex.props(u.grow, u.min_w_0, u.font_money, u.tabular_nums)} data-sx="input-inner"
           {...rest}
         />
         {suffixText && (

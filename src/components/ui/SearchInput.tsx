@@ -47,7 +47,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        {...stylex.props(u.grow, u.min_w_0)}
+        {...stylex.props(u.grow, u.min_w_0)} data-sx="input-inner"
       />
       {value && (
         <button

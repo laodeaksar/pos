@@ -263,3 +263,20 @@ button:disabled { cursor: not-allowed; }
     background: #ffffff !important;
   }
 }
+
+/* Input di dalam label berikon (Search/Password/Number) harus sama
+   persis dengan input biasa: tinggi penuh, tanpa latar/border/outline
+   sendiri, font dan warna mengikuti pembungkus. */
+[data-sx~="input-inner"] {
+  height: 100%;
+  background-color: transparent;
+  border: 0;
+  outline: none;
+  color: inherit;
+  font: inherit;
+  appearance: none;
+}
+[data-sx~="input-inner"]::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
