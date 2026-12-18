@@ -1,6 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
-import { u } from '@/styles/utilities';
 import { useEffect, useMemo } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
@@ -9,7 +7,32 @@ import type { PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { buildQuickCashSuggestions } from '@/lib/money';
+import { colors } from '../../styles/tokens.stylex';
+import { u } from '@/styles/utilities';
 import { createPaymentFormSchema, type PaymentFormValues } from './schemas';
+
+const styles = stylex.create({
+  methodSelected: {
+    borderTopColor: colors.primary,
+    borderRightColor: colors.primary,
+    borderBottomColor: colors.primary,
+    borderLeftColor: colors.primary,
+    backgroundColor: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  methodIdle: {
+    borderTopColor: colors.base300,
+    borderRightColor: colors.base300,
+    borderBottomColor: colors.base300,
+    borderLeftColor: colors.base300,
+    backgroundColor: {
+      default: colors.base100,
+      ':hover': `color-mix(in oklab, ${colors.base200} 60%, transparent)`,
+    },
+    color: `color-mix(in oklab, ${colors.baseContent} 80%, transparent)`,
+  },
+});
 
 export interface PaymentConfirmPayload {
   paymentMethod: PaymentMethod;
@@ -114,7 +137,7 @@ export function PaymentModal({
       submitting={isBusy}
       submitDisabled={isBusy}
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         {/* Total Tagihan */}
@@ -135,7 +158,7 @@ export function PaymentModal({
         {/* Pilihan Metode Pembayaran */}
         <form.Field name="paymentMethod">
           {(field) => (
-            <div {...stylex.props()} data-sx="space-y-1.5">
+            <div data-sx="space-y-1.5">
               <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_75)}>Metode Pembayaran</p>
               <div {...stylex.props(u.grid, u.grid_cols_3, u.gap_2)} role="radiogroup" aria-label="Metode pembayaran">
                 {methodOptions.map((opt) => {
@@ -148,10 +171,10 @@ export function PaymentModal({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => field.handleChange(opt.id)}
-                      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.rounded_box, u.border, u.p_2_5, u.min_h_76px, u.transition_colors, (selected) && u.border_primary, (selected) && u.bg_primary_10, (selected) && u.text_primary, (selected) && u.font_semibold, !(selected) && u.border_base_300, !(selected) && u.bg_base_100, !(selected) && u.text_base_content_80, !(selected) && u.hover_bg_base_200_60, (!(selected)) && u.combo_bg_primary_8_bg_base_100_hover_bg_base_200_60)}
+                      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.rounded_box, u.border, u.p_2_5, u.min_h_76px, u.transition_colors, u.cursor_pointer, u.focus_visible_outline_2, u.focus_visible_outline_offset_2, u.focus_visible_outline_primary, selected ? styles.methodSelected : styles.methodIdle)}
                     >
                       <Icon {...stylex.props(u.w_5, u.h_5, u.mb_1, u.shrink_0)} aria-hidden="true" />
-                      <span {...stylex.props(u.text_xs, u.sm_text_sm, u.leading_tight, u.combo_text_xs_sm_text_sm_leading_tight)}>{opt.label}</span>
+                      <span {...stylex.props(u.combo_text_xs_sm_text_sm_leading_tight)}>{opt.label}</span>
                     </button>
                   );
                 })}
@@ -162,7 +185,7 @@ export function PaymentModal({
 
         {/* Detail Tunai */}
         {values.paymentMethod === 'cash' ? (
-          <div {...stylex.props()} data-sx="space-y-3">
+          <div data-sx="space-y-3">
             <form.Field name="cashReceived">
               {(field) => (
                 <NumberInput
@@ -216,7 +239,7 @@ export function PaymentModal({
           </div>
         ) : (
           /* Detail Transfer Bank Manual / QRIS Manual */
-          <div {...stylex.props()} data-sx="space-y-3">
+          <div data-sx="space-y-3">
             <Alert
               variant="info"
               title={values.paymentMethod === 'qris_manual' ? 'QRIS Manual' : 'Transfer Bank Manual'}

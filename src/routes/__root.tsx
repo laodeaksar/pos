@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -15,7 +14,6 @@ import { ConfirmProvider, LoadingState, ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import type { RouterContext } from '@/lib/router-context';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
-import appCss from '../styles.css?url';
 import '../styles.css';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
@@ -47,7 +45,6 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { name: 'apple-mobile-web-app-title', content: 'POS Kasir' },
     ],
     links: [
-      { rel: 'stylesheet', href: appCss },
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },

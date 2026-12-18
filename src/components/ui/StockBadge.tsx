@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { formatNumberId } from '@/lib/format';

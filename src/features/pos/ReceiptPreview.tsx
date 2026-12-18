@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
@@ -35,14 +34,14 @@ export function ReceiptPreview({
         {...stylex.props(u.receipt_paper, u.rounded_lg, u.border, u.border_neutral_300, u.shadow_sm, u.px_3_5, u.py_4, u.text_11px, u.leading_relaxed)}
       >
         {/* Header Toko */}
-        <div {...stylex.props(u.text_center, u.border_b, u.border_dashed, u.border_neutral_400, u.pb_2_5)}>
+        <div {...stylex.props(u.text_center, u.border_b_dashed, u.border_neutral_400, u.pb_2_5)}>
           <h4 {...stylex.props(u.text_sm, u.font_bold, u.tracking_tight, u.uppercase)}>{storeName}</h4>
           {storeAddress && <p {...stylex.props(u.mt_0_5, u.text_10px, u.leading_snug)}>{storeAddress}</p>}
           {storePhone && <p {...stylex.props(u.text_10px)}>Telp: {storePhone}</p>}
         </div>
 
         {/* Info Transaksi */}
-        <div {...stylex.props(u.py_2, u.border_b, u.border_dashed, u.border_neutral_400, u.text_10px)} data-sx="space-y-0.5">
+        <div {...stylex.props(u.py_2, u.border_b_dashed, u.border_neutral_400, u.text_10px)} data-sx="space-y-0.5">
           <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>No. Struk</span>
             <span {...stylex.props(u.font_semibold, u.text_right, u.break_all)}>{transaction.receipt_number}</span>
@@ -68,9 +67,9 @@ export function ReceiptPreview({
         </div>
 
         {/* Daftar Item */}
-        <div {...stylex.props(u.py_2, u.border_b, u.border_dashed, u.border_neutral_400)} data-sx="space-y-2">
+        <div {...stylex.props(u.py_2, u.border_b_dashed, u.border_neutral_400)} data-sx="space-y-2">
           {items.map((item) => (
-            <div key={item.id} {...stylex.props()} data-sx="space-y-0.5">
+            <div key={item.id} data-sx="space-y-0.5">
               <p {...stylex.props(u.font_semibold, u.leading_tight)}>{item.product_name_snapshot}</p>
               <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
                 <span {...stylex.props(u.tabular_nums)}>
@@ -91,7 +90,7 @@ export function ReceiptPreview({
         </div>
 
         {/* Ringkasan Total */}
-        <div {...stylex.props(u.py_2, u.border_b, u.border_dashed, u.border_neutral_400, u.text_11px)} data-sx="space-y-1">
+        <div {...stylex.props(u.py_2, u.border_b_dashed, u.border_neutral_400, u.text_11px)} data-sx="space-y-1">
           <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>Subtotal</span>
             <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.subtotal)}</span>

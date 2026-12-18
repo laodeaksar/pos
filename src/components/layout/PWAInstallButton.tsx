@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { CheckCircle2, Download, Smartphone } from 'lucide-react';

@@ -1,175 +1,465 @@
 /*
- * Global CSS minimal: reset (disalin dari preflight Tailwind build lama),
- * skema warna tema pos/pos-dark, aturan selector anak yang tidak dapat
- * dinyatakan StyleX, dan aturan cetak. Semua gaya komponen/halaman ada
- * di StyleX (src/styles/utilities.ts + tokens.stylex.ts).
+ * Global CSS minimal: reset preflight bersih, skema tema pos/pos-dark,
+ * selector turunan/pseudo-elemen yang tidak dapat dinyatakan StyleX,
+ * dan aturan cetak struk 58 mm serta laporan harian PDF/A4.
  *
- * PENTING soal cascade layer: StyleX dikompilasi ke @layer priority1..9.
- * Aturan global tanpa layer akan MENGALAHKAN semua layer itu (padding/
- * margin utilitas jadi 0). Karena itu reset/aturan dasar dibungkus
- * @layer base (dideklarasikan sebelum layer StyleX), sedangkan aturan
- * penimpa (data-sx, validator, modal terbuka, cetak) sengaja tanpa layer
- * agar tetap menang atas utilitas.
+ * Cascade layer: StyleX dikompilasi ke @layer priority1..9.
+ * Reset/aturan dasar dibungkus @layer base agar kalah dari utilitas StyleX,
+ * sedangkan aturan penimpa (data-sx, validator, checkbox checked, modal
+ * terbuka, dan @media print) sengaja tanpa layer agar selalu menang.
  */
 @layer base, priority1, priority2, priority3, priority4, priority5, priority6, priority7, priority8, priority9;
+
 @layer base {
-*,:after,:before,::backdrop{box-sizing:border-box;border:0 solid;margin:0;padding:0}
-::file-selector-button{box-sizing:border-box;border:0 solid;margin:0;padding:0}
-html,:host{-webkit-text-size-adjust:100%;tab-size:4;line-height:1.5;font-family:var(--default-font-family,-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");font-feature-settings:var(--default-font-feature-settings,normal);font-variation-settings:var(--default-font-variation-settings,normal);-webkit-tap-highlight-color:transparent}
-hr{height:0;color:inherit;border-top-width:1px}
-abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}
-h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}
-a{color:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;-webkit-text-decoration:inherit;text-decoration:inherit}
-b,strong{font-weight:bolder}
-code,kbd,samp,pre{font-family:var(--default-mono-font-family,ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);font-feature-settings:var(--default-mono-font-feature-settings,normal);font-variation-settings:var(--default-mono-font-variation-settings,normal);font-size:1em}
-small{font-size:80%}
-sub,sup{vertical-align:baseline;font-size:75%;line-height:0;position:relative}
-sub{bottom:-.25em}
-sup{top:-.5em}
-table{text-indent:0;border-color:inherit;border-collapse:collapse}
-:-moz-focusring:where(:not(iframe)){outline:auto}
-progress{vertical-align:baseline}
-summary{display:list-item}
-ol,ul,menu{list-style:none}
-img,svg,video,canvas,audio,iframe,embed,object{vertical-align:middle;display:block}
-img,video{max-width:100%;height:auto}
-button,input,select,optgroup,textarea{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}
-::file-selector-button{font:inherit;font-feature-settings:inherit;font-variation-settings:inherit;letter-spacing:inherit;color:inherit;opacity:1;background-color:#0000;border-radius:0}
-:where(select:is([multiple],[size])) optgroup{font-weight:bolder}
-:where(select:is([multiple],[size])) optgroup option{padding-inline-start:20px}
-::file-selector-button{margin-inline-end:4px}
-::placeholder{opacity:1}
-::placeholder{color:currentColor}
-::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}
-textarea{resize:vertical}
-::-webkit-search-decoration{-webkit-appearance:none}
-::-webkit-date-and-time-value{min-height:1lh;text-align:inherit}
-::-webkit-datetime-edit{display:inline-flex}
-::-webkit-datetime-edit-fields-wrapper{padding:0}
-::-webkit-datetime-edit{padding-block:0}
-::-webkit-datetime-edit-year-field{padding-block:0}
-::-webkit-datetime-edit-month-field{padding-block:0}
-::-webkit-datetime-edit-day-field{padding-block:0}
-::-webkit-datetime-edit-hour-field{padding-block:0}
-::-webkit-datetime-edit-minute-field{padding-block:0}
-::-webkit-datetime-edit-second-field{padding-block:0}
-::-webkit-datetime-edit-millisecond-field{padding-block:0}
-::-webkit-datetime-edit-meridiem-field{padding-block:0}
-::-webkit-calendar-picker-indicator{line-height:1}
-:-moz-ui-invalid{box-shadow:none}
-button,input:where([type=button],[type=reset],[type=submit]){appearance:button}
-::file-selector-button{appearance:button}
-::-webkit-inner-spin-button{height:auto}
-::-webkit-outer-spin-button{height:auto}
-[hidden]:where(:not([hidden=until-found])){display:none!important}
-html{-webkit-tap-highlight-color:transparent;font-family:Geist,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif}
-body{min-height:100dvh}
-@property --radialprogress{syntax:"<percentage>";inherits:true;initial-value:0%}
-@property --aura-angle{syntax:"<angle>";inherits:false;initial-value:0deg}
-:root{background-color:var(--page-scroll-bg,var(--root-bg))}
-:root{--page-has-backdrop:var(--page-scroll-lock) 1;--page-scroll-bg:var(--page-scroll-lock) var(--root-bg,#0000)}
-:root{--page-scroll-bg:var(--page-scroll-lock) color-mix(in srgb, var(--root-bg,#0000), oklch(0% 0 0) calc(var(--page-has-backdrop,0) * 40%))}
-:root{background-image:var(--page-scroll-lock) linear-gradient(var(--root-bg,#0000), var(--root-bg,#0000))}
-:root{transition:var(--page-scroll-lock) background-color .3s ease-out}
-:root{animation:var(--page-scroll-lock) set-page-has-scroll forwards;animation-timeline:var(--page-scroll-lock) scroll();--page-has-scroll:initial;scrollbar-gutter:var(--page-has-scroll) var(--page-scroll-lock) stable}
-@keyframes set-page-has-scroll{0%,to{--page-has-scroll: }}
-:root{--page-scroll-lock:initial;--page-overflow:var(--page-scroll-lock) hidden}
-:root:not(span){overflow:var(--page-overflow)}
-:root{scrollbar-color:currentColor #0000}
-:root{scrollbar-color:color-mix(in oklch, currentColor 35%, #0000) #0000}
-:root{--fx-noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cfilter id='a'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.34' numOctaves='4' stitchTiles='stitch'%3E%3C/feTurbulence%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23a)' opacity='0.2'%3E%3C/rect%3E%3C/svg%3E")}
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    box-sizing: border-box;
+    border: 0 solid;
+    margin: 0;
+    padding: 0;
+  }
 
-:root {
-  /* Nilai tema bawaan Tailwind yang dirujuk utilitas StyleX hasil salinan
-     deklarasi terhitung (var(--text-*), var(--radius-*), dst). */
-  --text-xs: 0.75rem; --text-xs--line-height: 1rem;
-  --text-sm: 0.875rem; --text-sm--line-height: 1.25rem;
-  --text-base: 1rem; --text-base--line-height: 1.5rem;
-  --text-lg: 1.125rem; --text-lg--line-height: 1.75rem;
-  --text-xl: 1.25rem; --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.5rem; --text-2xl--line-height: 2rem;
-  --text-3xl: 1.875rem; --text-3xl--line-height: 2.25rem;
-  --radius-md: 0.375rem; --radius-lg: 0.5rem; --radius-xl: 0.75rem; --radius-2xl: 1rem;
-  --container-md: 28rem;
-  --font-weight-medium: 500; --font-weight-semibold: 600; --font-weight-bold: 700;
-  --leading-tight: 1.25; --leading-snug: 1.375; --leading-relaxed: 1.625;
-  --tracking-tight: -0.025em; --tracking-widest: 0.1em;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --color-black: #000;
-  --color-gray-100: #f3f4f6; --color-gray-300: #d1d5db; --color-gray-500: #6b7280;
-  --color-gray-600: #4b5563; --color-gray-700: #374151; --color-gray-900: #111827;
-  --color-neutral-300: #d4d4d4; --color-neutral-400: #a3a3a3;
-  --color-neutral-500: #737373; --color-neutral-600: #525252;
-  --tw-border-style: solid;
-}
-:root {
-  color-scheme: light dark;
-  --tw-inset-shadow: 0 0 #0000;
-  --tw-inset-ring-shadow: 0 0 #0000;
-  --tw-ring-offset-shadow: 0 0 #0000;
-  --tw-ring-shadow: 0 0 #0000;
-  --blur-sm: 8px;
-  --blur-md: 12px;
-}
-html[data-theme="pos"] { color-scheme: light; }
-html[data-theme="pos-dark"] { color-scheme: dark; }
-html {
-  font-family: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  -webkit-tap-highlight-color: transparent;
-}
-body {
-  background-color: light-dark(oklch(98.5% 0.002 247), oklch(17% 0.015 257));
-  color: light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257));
-  -webkit-font-smoothing: antialiased;
-  min-height: 100dvh;
-}
-body ::selection {
-  background-color: color-mix(in oklab, light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262)) 20%, transparent);
+  html,
+  :host {
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+    line-height: 1.5;
+    font-family:
+      "Geist",
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      "Helvetica Neue",
+      "Noto Sans",
+      Arial,
+      sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root {
+    color-scheme: light dark;
+    scrollbar-color: color-mix(in oklch, currentColor 35%, transparent) transparent;
+
+    /* Token skala tipografi, radius, warna cetak, dan utilitas dasar */
+    --text-xs: 0.75rem;
+    --text-xs--line-height: 1rem;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.25rem;
+    --text-base: 1rem;
+    --text-base--line-height: 1.5rem;
+    --text-lg: 1.125rem;
+    --text-lg--line-height: 1.75rem;
+    --text-xl: 1.25rem;
+    --text-xl--line-height: 1.75rem;
+    --text-2xl: 1.5rem;
+    --text-2xl--line-height: 2rem;
+    --text-3xl: 1.875rem;
+    --text-3xl--line-height: 2.25rem;
+    --radius-md: 0.375rem;
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+    --radius-2xl: 1rem;
+    --container-md: 28rem;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+    --leading-tight: 1.25;
+    --leading-snug: 1.375;
+    --leading-relaxed: 1.625;
+    --tracking-tight: -0.025em;
+    --tracking-widest: 0.1em;
+    --font-mono:
+      "Geist Mono",
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Monaco,
+      Consolas,
+      monospace;
+    --color-black: #000000;
+    --color-gray-100: #f3f4f6;
+    --color-gray-300: #d1d5db;
+    --color-gray-500: #6b7280;
+    --color-gray-600: #4b5563;
+    --color-gray-700: #374151;
+    --color-gray-900: #111827;
+    --color-neutral-300: #d4d4d4;
+    --color-neutral-400: #a3a3a3;
+    --color-neutral-500: #737373;
+    --color-neutral-600: #525252;
+    --tw-border-style: solid;
+    --tw-outline-style: solid;
+    --tw-inset-shadow: 0 0 #0000;
+    --tw-inset-ring-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    --blur-sm: 8px;
+    --blur-md: 12px;
+  }
+
+  html[data-theme="pos"] {
+    color-scheme: light;
+  }
+
+  html[data-theme="pos-dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: light-dark(oklch(98.5% 0.002 247), oklch(17% 0.015 257));
+    color: light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257));
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body ::selection {
+    background-color: color-mix(
+      in oklab,
+      light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262)) 20%,
+      transparent
+    );
+  }
+
+  hr {
+    height: 0;
+    color: inherit;
+    border-top-width: 1px;
+  }
+
+  abbr:where([title]) {
+    text-decoration: underline dotted;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  b,
+  strong {
+    font-weight: bolder;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-size: 1em;
+  }
+
+  small {
+    font-size: 80%;
+  }
+
+  sub,
+  sup {
+    vertical-align: baseline;
+    font-size: 75%;
+    line-height: 0;
+    position: relative;
+  }
+
+  sub {
+    bottom: -0.25em;
+  }
+
+  sup {
+    top: -0.5em;
+  }
+
+  table {
+    text-indent: 0;
+    border-color: inherit;
+    border-collapse: collapse;
+  }
+
+  :-moz-focusring:where(:not(iframe)) {
+    outline: auto;
+  }
+
+  progress {
+    vertical-align: baseline;
+  }
+
+  summary {
+    display: list-item;
+  }
+
+  ol,
+  ul,
+  menu {
+    list-style: none;
+  }
+
+  img,
+  svg,
+  video,
+  canvas,
+  audio,
+  iframe,
+  embed,
+  object {
+    vertical-align: middle;
+    display: block;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+  }
+
+  button,
+  input,
+  select,
+  optgroup,
+  textarea,
+  ::file-selector-button {
+    font: inherit;
+    font-feature-settings: inherit;
+    font-variation-settings: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    opacity: 1;
+    background-color: transparent;
+    border-radius: 0;
+  }
+
+  :where(select:is([multiple], [size])) optgroup {
+    font-weight: bolder;
+  }
+
+  :where(select:is([multiple], [size])) optgroup option {
+    padding-inline-start: 20px;
+  }
+
+  ::file-selector-button {
+    margin-inline-end: 4px;
+    appearance: button;
+  }
+
+  ::placeholder {
+    opacity: 1;
+    color: color-mix(in oklab, currentColor 50%, transparent);
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  ::-webkit-search-decoration {
+    -webkit-appearance: none;
+  }
+
+  ::-webkit-date-and-time-value {
+    min-height: 1lh;
+    text-align: inherit;
+  }
+
+  ::-webkit-datetime-edit {
+    display: inline-flex;
+    padding-block: 0;
+  }
+
+  ::-webkit-datetime-edit-fields-wrapper {
+    padding: 0;
+  }
+
+  ::-webkit-datetime-edit-year-field,
+  ::-webkit-datetime-edit-month-field,
+  ::-webkit-datetime-edit-day-field,
+  ::-webkit-datetime-edit-hour-field,
+  ::-webkit-datetime-edit-minute-field,
+  ::-webkit-datetime-edit-second-field,
+  ::-webkit-datetime-edit-millisecond-field,
+  ::-webkit-datetime-edit-meridiem-field {
+    padding-block: 0;
+  }
+
+  ::-webkit-calendar-picker-indicator {
+    line-height: 1;
+  }
+
+  :-moz-ui-invalid {
+    box-shadow: none;
+  }
+
+  button,
+  input:where([type="button"], [type="reset"], [type="submit"]) {
+    appearance: button;
+  }
+
+  ::-webkit-inner-spin-button,
+  ::-webkit-outer-spin-button {
+    height: auto;
+  }
+
+  [hidden]:where(:not([hidden="until-found"])) {
+    display: none !important;
+  }
+
+  /* Tabel data standar (terbatas ke DataTable agar tidak bocor ke tabel cetak) */
+  [data-sx~="data-table"] th,
+  [data-sx~="data-table"] td {
+    vertical-align: middle;
+    padding-block: 0.75rem;
+    padding-inline: 1rem;
+  }
+
+  [data-sx~="data-table"] thead,
+  [data-sx~="data-table"] tfoot {
+    white-space: nowrap;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  [data-sx~="data-table"] thead tr :is(td, th),
+  [data-sx~="data-table"] tbody tr:not(:last-child) :is(td, th) {
+    border-bottom: 1px solid
+      color-mix(in oklab, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 8%, transparent);
+  }
+
+  @media (max-width: 39.999rem) {
+    [data-sx~="data-table"] th,
+    [data-sx~="data-table"] td {
+      padding-block: 0.5rem;
+      padding-inline: 0.75rem;
+    }
+  }
+
+  /* Kontrol formulir non-aktif */
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+    color: color-mix(in oklab, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 45%, transparent);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
 }
 
+/* Selector turunan & relasi saudara (tidak dapat dinyatakan langsung di StyleX) */
+[data-sx~="space-y-0.5"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.125rem;
+}
+[data-sx~="space-y-1"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.25rem;
+}
+[data-sx~="space-y-1.5"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.375rem;
+}
+[data-sx~="space-y-2"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.5rem;
+}
+[data-sx~="space-y-2.5"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.625rem;
+}
+[data-sx~="space-y-3"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.75rem;
+}
+[data-sx~="space-y-3.5"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.875rem;
+}
+[data-sx~="space-y-4"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+}
+[data-sx~="space-y-5"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.25rem;
 }
 
-/* Selector anak (StyleX tidak mendukung descendant): nilai disalin dari
-   CSS Tailwind/daisyUI build lama, ditandai data-sx di JSX. */
-[data-sx~="space-y-0.5"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.125rem; }
-[data-sx~="space-y-1"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.25rem; }
-[data-sx~="space-y-1.5"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.375rem; }
-[data-sx~="space-y-2"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
-[data-sx~="space-y-2.5"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.625rem; }
-[data-sx~="space-y-3"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
-[data-sx~="space-y-3.5"] > :not([hidden]) ~ :not([hidden]) { margin-top: 0.875rem; }
-[data-sx~="space-y-4"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
-[data-sx~="space-y-5"] > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem; }
 [data-sx~="divide-y"] > :not([hidden]) ~ :not([hidden]) {
   border-top: 1px solid light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257));
 }
+[data-sx~="divide-base-300"] > :not([hidden]) ~ :not([hidden]) {
+  border-top-color: light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257));
+}
 [data-sx~="divide-base-300/70"] > :not([hidden]) ~ :not([hidden]) {
-  border-top-color: color-mix(in oklab, light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257)) 70%, transparent);
+  border-top-color: color-mix(
+    in oklab,
+    light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257)) 70%,
+    transparent
+  );
 }
 [data-sx~="divide-base-300/80"] > :not([hidden]) ~ :not([hidden]) {
-  border-top-color: color-mix(in oklab, light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257)) 80%, transparent);
+  border-top-color: color-mix(
+    in oklab,
+    light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257)) 80%,
+    transparent
+  );
 }
-[data-sx~="[&>svg]:w-4"] > svg { width: 1rem; }
-[data-sx~="[&>svg]:h-4"] > svg { height: 1rem; }
-[data-sx~="[&>svg]:w-5"] > svg { width: 1.25rem; }
-[data-sx~="[&>svg]:h-5"] > svg { height: 1.25rem; }
-[data-sx~="[&>*]:w-full"] > * { width: 100%; }
+
+[data-sx~="[&>svg]:w-4"] > svg {
+  width: 1rem;
+}
+[data-sx~="[&>svg]:h-4"] > svg {
+  height: 1rem;
+}
+[data-sx~="[&>svg]:w-5"] > svg {
+  width: 1.25rem;
+}
+[data-sx~="[&>svg]:h-5"] > svg {
+  height: 1.25rem;
+}
+[data-sx~="[&>*]:w-full"] > * {
+  width: 100%;
+}
+
 [data-sx~="group"]:hover [data-sx~="group-hover:bg-primary"] {
   background-color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
 }
-[data-sx~="group"]:hover [data-sx~="group-hover:text-primary-content"] { color: oklch(98% 0.01 262); }
+[data-sx~="group"]:hover [data-sx~="group-hover:text-primary-content"] {
+  color: oklch(98% 0.01 262);
+}
 
-/* Validator form (daisyUI): warna input + hint saat tidak valid. */
+/* Grup kontrol terpadu (mis. pengalih tema): sudut membulat rapi pada item ujung */
+[data-sx~="join-group"] > :first-child {
+  --join-ss: 0.5rem;
+  --join-es: 0.5rem;
+}
+[data-sx~="join-group"] > :last-child {
+  --join-se: 0.5rem;
+  --join-ee: 0.5rem;
+}
+
+/* Centang checkbox saat dicentang (:checked::before tidak dapat ditulis di StyleX) */
+input[type="checkbox"]:checked::before {
+  opacity: 1;
+  clip-path: polygon(20% 100%, 20% 80%, 50% 80%, 50% 0%, 70% 0%, 70% 100%);
+}
+
+/* Validator form: warna border/focus input + hint saat tidak valid */
 [data-sx~="validator"]:user-valid:not(:placeholder-shown),
 [data-sx~="validator"]:has(:user-valid:not(:placeholder-shown)):not(:has([aria-invalid="true"])) {
   --input-color: light-dark(oklch(64% 0.17 155), oklch(72% 0.16 155));
 }
-[data-sx~="validator"]:user-invalid, [data-sx~="validator"]:has(:user-invalid),
+[data-sx~="validator"]:user-invalid,
+[data-sx~="validator"]:has(:user-invalid),
 [data-sx~="validator"][aria-invalid]:not([aria-invalid="false"]),
 [data-sx~="validator"]:has([aria-invalid="true"]) {
   --input-color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
-[data-sx~="validator-hint"] { visibility: hidden; }
+[data-sx~="validator-hint"] {
+  visibility: hidden;
+}
 [data-sx~="validator"]:user-invalid ~ [data-sx~="validator-hint"],
 [data-sx~="validator"]:has(:user-invalid) ~ [data-sx~="validator-hint"] {
   visibility: visible;
@@ -177,7 +467,7 @@ body ::selection {
   color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
 
-/* Modal <dialog> terbuka (daisyUI .modal[open] / .modal-box). */
+/* Modal <dialog> terbuka: backdrop tunggal dikelola elemen form.modal-backdrop */
 dialog[open] {
   margin: 0 !important;
   inset: 0;
@@ -186,93 +476,18 @@ dialog[open] {
   pointer-events: auto;
   visibility: visible;
   opacity: 1;
-  background-color: oklch(0% 0 0 / 0.4);
+  background-color: transparent;
 }
-dialog[open] > div { opacity: 1; scale: 1; translate: 0; }
-dialog::backdrop { display: none; }
-
-@layer base {
-/* Tabel (daisyUI .table th/td). */
-table th, table td { vertical-align: middle; padding-block: 0.75rem; padding-inline: 1rem; }
-table thead, table tfoot {
-  white-space: nowrap;
-  color: color-mix(in oklab, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 60%, transparent);
-  font-size: 0.875rem;
-  font-weight: 600;
+dialog[open] > div {
+  opacity: 1;
+  scale: 1;
+  translate: 0;
 }
-table thead tr :is(td, th), table tbody tr:not(:last-child) :is(td, th) {
-  border-bottom: 1px solid color-mix(in oklch, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 5%, #0000);
-}
-@media (max-width: 39.999rem) {
-  table th, table td { padding-block: 0.5rem; padding-inline: 0.75rem; }
+dialog::backdrop {
+  display: none;
 }
 
-/* Menu (daisyUI .menu li > *). */
-ul li > a, ul li > button { display: flex; align-items: center; gap: 0.5rem; }
-
-/* Input/select nonaktif (daisyUI). */
-input:disabled, select:disabled, textarea:disabled {
-  cursor: not-allowed;
-  color: color-mix(in oklab, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 40%, transparent);
-}
-button:disabled { cursor: not-allowed; }
-
-}
-
-/* Print Rules: 58mm Thermal Receipt (default) & Daily Report PDF/Print */
-@media print {
-  body:not([data-print-mode="report"]) {
-    background: #ffffff !important;
-    color: #000000 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 58mm !important;
-  }
-  body:not([data-print-mode="report"]) * { visibility: hidden !important; }
-  body:not([data-print-mode="report"]) #thermal-receipt-print-area,
-  body:not([data-print-mode="report"]) #thermal-receipt-print-area * {
-    visibility: visible !important;
-    color: #000000 !important;
-    background: #ffffff !important;
-  }
-  body:not([data-print-mode="report"]) #thermal-receipt-print-area {
-    position: fixed !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 58mm !important;
-    margin: 0 !important;
-    padding: 3mm 2.5mm !important;
-    box-shadow: none !important;
-    border: none !important;
-    border-radius: 0 !important;
-  }
-  body[data-print-mode="report"] {
-    background: #ffffff !important;
-    color: #111827 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-  body[data-print-mode="report"] * { visibility: hidden !important; }
-  body[data-print-mode="report"] #daily-report-print-area,
-  body[data-print-mode="report"] #daily-report-print-area * {
-    visibility: visible !important;
-    color: #111827 !important;
-    background-color: transparent !important;
-  }
-  body[data-print-mode="report"] #daily-report-print-area {
-    display: block !important;
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    padding: 12mm !important;
-    background: #ffffff !important;
-  }
-}
-
-/* Input di dalam label berikon (Search/Password/Number) harus sama
-   persis dengan input biasa: tinggi penuh, tanpa latar/border/outline
-   sendiri, font dan warna mengikuti pembungkus. */
+/* Input bagian dalam pembungkus berikon (Search/Password/Number) */
 [data-sx~="input-inner"] {
   height: 100%;
   background-color: transparent;
@@ -285,4 +500,73 @@ button:disabled { cursor: not-allowed; }
 [data-sx~="input-inner"]::placeholder {
   color: inherit;
   opacity: 0.5;
+}
+
+/* Aturan Cetak: Struk Termal 58 mm (default) & Laporan Harian PDF/A4 */
+@media print {
+  html,
+  body {
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Mode Struk Termal 58 mm */
+  body:not([data-print-mode="report"]) {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 58mm !important;
+  }
+  body:not([data-print-mode="report"]) * {
+    visibility: hidden !important;
+  }
+  body:not([data-print-mode="report"]) #thermal-receipt-print-area,
+  body:not([data-print-mode="report"]) #thermal-receipt-print-area * {
+    visibility: visible !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+    border-color: #404040 !important;
+  }
+  body:not([data-print-mode="report"]) #thermal-receipt-print-area {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 58mm !important;
+    margin: 0 !important;
+    padding: 3mm 2.5mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+
+  /* Mode Laporan Penjualan Harian PDF / A4 */
+  body[data-print-mode="report"] {
+    background: #ffffff !important;
+    color: #111827 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  body[data-print-mode="report"] * {
+    visibility: hidden !important;
+  }
+  body[data-print-mode="report"] #daily-report-print-area,
+  body[data-print-mode="report"] #daily-report-print-area * {
+    visibility: visible !important;
+    color: #111827 !important;
+    border-color: #d1d5db !important;
+  }
+  body[data-print-mode="report"] #daily-report-print-area {
+    display: block !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    padding: 12mm !important;
+    background: #ffffff !important;
+  }
+  body[data-print-mode="report"] #daily-report-print-area thead tr {
+    background-color: #f3f4f6 !important;
+  }
 }

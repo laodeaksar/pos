@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -158,7 +157,7 @@ export function ProductsPage() {
   }
 
   return (
-    <div {...stylex.props()} data-sx="space-y-5">
+    <div data-sx="space-y-5">
       <PageHeader
         title="Produk & Stok"
         description={
@@ -229,7 +228,7 @@ export function ProductsPage() {
       </div>
 
       {/* Pencarian & Filter */}
-      <div {...stylex.props()} data-sx="space-y-3">
+      <div data-sx="space-y-3">
         <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.lg_flex_row, u.lg_items_center, u.lg_justify_between, u.combo_flex_col_lg_flex_row)}>
           <div {...stylex.props(u.w_full, u.lg_max_w_md)}>
             <SearchInput

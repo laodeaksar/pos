@@ -1,8 +1,18 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { colors } from '../../styles/tokens.stylex';
 import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, useState, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
+
+const styles = stylex.create({
+  eyeBtn: {
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 65%, transparent)`,
+      ':hover': colors.baseContent,
+    },
+  },
+});
 
 export interface PasswordInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'className'> {
@@ -69,7 +79,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             onClick={() => setVisible((prev) => !prev)}
             aria-label={visible ? 'Sembunyikan' : 'Tampilkan'}
             title={visible ? 'Sembunyikan' : 'Tampilkan'}
-            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_circle, u.shrink_0, u.text_base_content_65, u.hover_text_base_content, u.combo_btn_btn_ghost_text_base_content_65_hover_text_base_content)}
+            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_circle, u.shrink_0, styles.eyeBtn)}
           >
             {visible ? (
               <EyeOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />

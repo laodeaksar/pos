@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -280,7 +279,7 @@ export function SettingsPage() {
           <div {...stylex.props(u.mx_auto, u.h_12, u.w_12, u.rounded_xl, u.bg_error_10, u.text_error, u.flex, u.items_center, u.justify_center)}>
             <ShieldAlert {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
           </div>
-          <div {...stylex.props()} data-sx="space-y-1">
+          <div data-sx="space-y-1">
             <h1 {...stylex.props(u.text_lg, u.font_bold, u.text_base_content)}>
               Halaman Pengaturan Khusus Admin
             </h1>
@@ -328,7 +327,7 @@ export function SettingsPage() {
   };
 
   return (
-    <div {...stylex.props()} data-sx="space-y-5">
+    <div data-sx="space-y-5">
       <PageHeader
         title="Pengaturan Toko"
         description="Atur identitas struk 58 mm, pajak opsional, akun Admin/Kasir, PIN perangkat, dan lihat riwayat aktivitas sensitif."
@@ -428,7 +427,7 @@ export function SettingsPage() {
 
           {storeError && <Alert variant="error">{storeError}</Alert>}
 
-          <div {...stylex.props()} data-sx="space-y-4">
+          <div data-sx="space-y-4">
             <storeForm.Field name="store_name">
               {(field) => (
                 <TextInput
@@ -503,7 +502,7 @@ export function SettingsPage() {
                 )}
               </storeForm.Field>
 
-              <div {...stylex.props()} data-sx="space-y-2">
+              <div data-sx="space-y-2">
                 <storeForm.Field name="tax_enabled">
                   {(field) => (
                     <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
@@ -513,7 +512,7 @@ export function SettingsPage() {
                       </div>
                       <input
                         type="checkbox"
-                        {...stylex.props(u.toggle, u.toggle_primary, u.combo_toggle_primary)}
+                        {...stylex.props(u.toggle, u.toggle_primary)}
                         checked={field.state.value}
                         onChange={(e) => {
                           const next = e.target.checked;
@@ -563,7 +562,7 @@ export function SettingsPage() {
 
       {/* Tab 2: Pengguna & PIN */}
       {activeTab === 'users' && (
-        <div {...stylex.props()} data-sx="space-y-4">
+        <div data-sx="space-y-4">
           <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_3)}>
             <div>
               <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Daftar Pengguna & PIN</h2>
@@ -641,7 +640,7 @@ export function SettingsPage() {
 
       {/* Tab 4: Riwayat Audit */}
       {activeTab === 'audit' && (
-        <div {...stylex.props()} data-sx="space-y-3">
+        <div data-sx="space-y-3">
           {liveData.auditLogs.length === 0 ? (
             <EmptyState
               icon={<Users {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
@@ -691,7 +690,7 @@ export function SettingsPage() {
         submitLabel={editingUser ? 'Simpan Perubahan' : 'Tambah Pengguna'}
         submitting={userSaving}
       >
-        <div {...stylex.props()} data-sx="space-y-3.5">
+        <div data-sx="space-y-3.5">
           {userError && <Alert variant="error">{userError}</Alert>}
 
           <userForm.Field name="name">
@@ -781,7 +780,7 @@ export function SettingsPage() {
                   </div>
                   <input
                     type="checkbox"
-                    {...stylex.props(u.toggle, u.toggle_primary, u.combo_toggle_primary)}
+                    {...stylex.props(u.toggle, u.toggle_primary)}
                     checked={field.state.value}
                     onChange={(e) => field.handleChange(e.target.checked)}
                   />
@@ -807,7 +806,7 @@ export function SettingsPage() {
         submitLabel="Simpan PIN Baru"
         submitting={pinSaving}
       >
-        <div {...stylex.props()} data-sx="space-y-3.5">
+        <div data-sx="space-y-3.5">
           {pinError && <Alert variant="error">{pinError}</Alert>}
 
           <pinForm.Field name="newPin">

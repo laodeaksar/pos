@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -132,7 +131,7 @@ export function ProductFormModal({
       submitLabel={isEdit ? 'Simpan Perubahan' : 'Simpan Produk'}
       submitting={submitting}
     >
-      <div {...stylex.props()} data-sx="space-y-3.5">
+      <div data-sx="space-y-3.5">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
         <form.Field name="name">
@@ -268,7 +267,7 @@ export function ProductFormModal({
               </div>
               <input
                 type="checkbox"
-                {...stylex.props(u.toggle, u.toggle_primary, u.combo_toggle_primary)}
+                {...stylex.props(u.toggle, u.toggle_primary)}
                 checked={field.state.value}
                 onChange={(e) => field.handleChange(e.target.checked)}
               />

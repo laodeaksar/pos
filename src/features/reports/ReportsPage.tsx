@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -138,7 +137,7 @@ export function ReportsPage() {
   };
 
   return (
-    <div {...stylex.props()} data-sx="space-y-5">
+    <div data-sx="space-y-5">
       <PageHeader
         title="Laporan Harian"
         description={`Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`}
@@ -264,14 +263,14 @@ export function ReportsPage() {
             title="Total per Metode Pembayaran"
             subtitle="Rekap penerimaan Tunai, Transfer Bank Manual, dan QRIS Manual pada tanggal terpilih."
           >
-            <div {...stylex.props()} data-sx="divide-y divide-base-300">
+            <div data-sx="divide-y divide-base-300">
               {summary.paymentBreakdown.map((pm) => {
                 const sharePercent =
                   summary.netSales > 0 ? Math.round((pm.netTotal / summary.netSales) * 100) : 0;
                 return (
                   <div
                     key={pm.method}
-                    {...stylex.props(u.py_3, u.first_pt_0, u.last_pb_0, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                    {...stylex.props(u.list_item_py_3_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
                   >
                     <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
                       <div {...stylex.props(u.w_9, u.h_9, u.rounded_lg, u.bg_base_200, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
@@ -313,11 +312,11 @@ export function ReportsPage() {
                 Belum ada penjualan produk pada tanggal ini.
               </p>
             ) : (
-              <div {...stylex.props()} data-sx="divide-y divide-base-300">
+              <div data-sx="divide-y divide-base-300">
                 {summary.topProducts.map((item, idx) => (
                   <div
                     key={item.productId}
-                    {...stylex.props(u.py_2_5, u.first_pt_0, u.last_pb_0, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                    {...stylex.props(u.list_item_py_2_5_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
                   >
                     <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
                       <span {...stylex.props(u.w_6, u.h_6, u.rounded_md, u.bg_base_200, u.text_xs, u.font_bold, u.font_money, u.flex, u.items_center, u.justify_center, u.shrink_0, u.text_base_content_75)}>
@@ -342,7 +341,7 @@ export function ReportsPage() {
       </div>
 
       {/* Daftar Transaksi Hari Ini */}
-      <div {...stylex.props()} data-sx="space-y-2.5">
+      <div data-sx="space-y-2.5">
         <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
           <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content)}>
             Rincian Transaksi ({formatNumberId(summary.transactionCount)})

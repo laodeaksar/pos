@@ -1,10 +1,19 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
-import { u } from '@/styles/utilities';
 import { Minus, Plus, Tag, Trash2 } from 'lucide-react';
 import { IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
+import { colors } from '../../styles/tokens.stylex';
+import { u } from '@/styles/utilities';
+
+const styles = stylex.create({
+  discountBtn: {
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 75%, transparent)`,
+      ':hover': colors.primary,
+    },
+  },
+});
 
 export interface CartItemRowProps {
   item: CartDraftItem;
@@ -33,7 +42,7 @@ export function CartItemRow({
   const isExceedingStock = item.quantity > product.stock_on_hand;
 
   return (
-    <div {...stylex.props(u.py_3, u.first_pt_1, u.last_pb_1)} data-sx="space-y-2">
+    <div {...stylex.props(u.list_item_py_3_tight)} data-sx="space-y-2">
       <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
         <div {...stylex.props(u.min_w_0)}>
           <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>{product.name}</p>
@@ -84,7 +93,7 @@ export function CartItemRow({
           <button
             type="button"
             onClick={onRequestItemDiscount}
-            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.min_h_9, u.gap_1, u.text_base_content_75, u.hover_text_primary, u.combo_btn_btn_ghost_text_base_content_75_hover_text_primary)}
+            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.min_h_9, u.gap_1, styles.discountBtn)}
             title="Berikan diskon item (memerlukan PIN Admin)"
           >
             <Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />

@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { Link, useRouter } from '@tanstack/react-router';
 import { AlertTriangle, Compass, Package, RefreshCw, ShoppingCart } from 'lucide-react';
@@ -32,7 +31,7 @@ export function RootError({ reset }: RootErrorProps) {
           <AlertTriangle {...stylex.props(u.w_7, u.h_7)} aria-hidden="true" />
         </div>
 
-        <div {...stylex.props()} data-sx="space-y-2">
+        <div data-sx="space-y-2">
           <h1 {...stylex.props(u.text_xl, u.font_bold, u.text_base_content)}>Terjadi Kendala Sementara</h1>
           <p {...stylex.props(u.text_sm, u.text_base_content_75, u.leading_relaxed)}>
             Halaman mengalami gangguan tak terduga. Data produk, stok, dan transaksi offline Anda
@@ -51,7 +50,7 @@ export function RootError({ reset }: RootErrorProps) {
           <Link
             to="/kasir"
             onClick={() => reset()}
-            {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap, u.combo_btn_btn_outline)}
+            {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap)}
           >
             <ShoppingCart {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             <span>Kembali ke Kasir</span>
@@ -73,7 +72,7 @@ export function RootNotFound() {
           <Compass {...stylex.props(u.w_7, u.h_7)} aria-hidden="true" />
         </div>
 
-        <div {...stylex.props()} data-sx="space-y-2">
+        <div data-sx="space-y-2">
           <p {...stylex.props(u.text_xs, u.font_mono, u.font_semibold, u.uppercase, u.tracking_widest, u.text_primary)}>
             Error 404
           </p>
@@ -89,7 +88,7 @@ export function RootNotFound() {
             <ShoppingCart {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             <span>Kembali ke Kasir</span>
           </Link>
-          <Link to="/produk" {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap, u.combo_btn_btn_outline)}>
+          <Link to="/produk" {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap)}>
             <Package {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             <span>Produk &amp; Stok</span>
           </Link>

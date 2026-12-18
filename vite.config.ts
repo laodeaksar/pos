@@ -3,15 +3,26 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
 import stylex from '@stylexjs/unplugin';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { defineConfig } from 'vite';
 
-export default defineConfig(() => {
+const isGvisorKernel = os.release().toLowerCase().includes('gvisor');
+
+export default defineConfig(({ command }) => {
+  const enableCloudflarePlugin =
+    command === 'build' || (!isGvisorKernel && process.env.DISABLE_CLOUDFLARE_DEV !== 'true');
+
   return {
     plugins: [
-      cloudflare({ viteEnvironment: { name: 'ssr' } }),
+      ...(enableCloudflarePlugin ? [cloudflare({ viteEnvironment: { name: 'ssr' } })] : []),
       tanstackStart(),
-      stylex.vite({ useCSSLayers: true }),
+      stylex.vite({
+        useCSSLayers: true,
+        aliases: {
+          '@/*': [path.resolve(__dirname, 'src/*')],
+        },
+      }),
       react(),
       {
         name: 'precache-manifest',

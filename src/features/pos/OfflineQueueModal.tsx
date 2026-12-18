@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -183,7 +182,7 @@ export function OfflineQueueModal({
         </>
       }
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {storageStatus?.isCritical && (
           <Alert variant="error" title="Penyimpanan Perangkat Hampir Penuh">
             Ruang penyimpanan browser sudah terpakai lebih dari 90%. Segera kosongkan ruang
@@ -268,7 +267,7 @@ export function OfflineQueueModal({
 
         {/* Daftar Data Menunggu / Gagal Sinkronisasi */}
         {unsyncedOutboxItems.length > 0 && (
-          <div {...stylex.props()} data-sx="space-y-2">
+          <div data-sx="space-y-2">
             <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
               <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                 Data Menunggu Sinkronisasi ({unsyncedOutboxItems.length})
@@ -358,7 +357,7 @@ export function OfflineQueueModal({
         </div>
 
         {/* Transaksi Lokal Terbaru */}
-        <div {...stylex.props()} data-sx="space-y-2">
+        <div data-sx="space-y-2">
           <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
             Transaksi Tersimpan Lokal Terbaru
           </h4>

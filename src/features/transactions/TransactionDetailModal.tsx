@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { Printer, RotateCcw } from 'lucide-react';
 import { Badge, Button, Modal, MoneyText } from '@/components/ui';
@@ -94,7 +93,7 @@ export function TransactionDetailModal({
         </>
       }
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {/* Status & Metode Pembayaran */}
         <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_3)}>
           <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
@@ -129,7 +128,7 @@ export function TransactionDetailModal({
         </div>
 
         {/* Daftar Item Transaksi (Snapshot saat dijual) */}
-        <div {...stylex.props()} data-sx="space-y-2">
+        <div data-sx="space-y-2">
           <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
             Daftar Barang ({items.reduce((sum, i) => sum + i.quantity, 0)} item)
           </h4>
@@ -218,11 +217,11 @@ export function TransactionDetailModal({
 
         {/* Riwayat Refund Terkait */}
         {refunds.length > 0 && (
-          <div {...stylex.props()} data-sx="space-y-2">
+          <div data-sx="space-y-2">
             <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
               Riwayat Refund ({refunds.length})
             </h4>
-            <div {...stylex.props()} data-sx="space-y-2">
+            <div data-sx="space-y-2">
               {refunds.map((r) => (
                 <div
                   key={r.id}

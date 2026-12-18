@@ -1,6 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
-import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useNavigate } from '@tanstack/react-router';
@@ -17,9 +15,31 @@ import {
 import { getFieldError } from '@/lib/form';
 import { useOnlineStatus } from '@/lib/pwa';
 import { getAuthConfigStatusFn } from '@/server/auth.functions';
+import { colors } from '../../styles/tokens.stylex';
+import { u } from '@/styles/utilities';
 import { formatUserRoleLabel } from './auth.logic';
 import { useAuth } from './AuthProvider';
 import { localPinLoginSchema, onlineLoginSchema } from './schemas';
+
+const styles = stylex.create({
+  accountSelected: {
+    borderTopColor: colors.primary,
+    borderRightColor: colors.primary,
+    borderBottomColor: colors.primary,
+    borderLeftColor: colors.primary,
+    backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, transparent)`,
+  },
+  accountIdle: {
+    borderTopColor: colors.base300,
+    borderRightColor: colors.base300,
+    borderBottomColor: colors.base300,
+    borderLeftColor: colors.base300,
+    backgroundColor: {
+      default: colors.base100,
+      ':hover': `color-mix(in oklab, ${colors.base200} 60%, transparent)`,
+    },
+  },
+});
 
 type LoginTab = 'online' | 'local';
 
@@ -220,7 +240,7 @@ export function LoginPage() {
               void onlineForm.handleSubmit();
             }}
             noValidate
-            {...stylex.props()} data-sx="space-y-4"
+            data-sx="space-y-4"
           >
             {supabaseConfigured === false && (
               <Alert variant="info" title="Login Online Belum Dikonfigurasi">
@@ -320,7 +340,7 @@ export function LoginPage() {
               void localForm.handleSubmit();
             }}
             noValidate
-            {...stylex.props()} data-sx="space-y-4"
+            data-sx="space-y-4"
           >
             {localError && <Alert variant="error">{localError}</Alert>}
 
@@ -328,11 +348,11 @@ export function LoginPage() {
               {(field) => {
                 const accountError = getFieldError(field.state.meta.errors);
                 return (
-                  <div {...stylex.props()} data-sx="space-y-2">
+                  <div data-sx="space-y-2">
                     <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
                       Pilih Akun Perangkat
                     </span>
-                    <div {...stylex.props()} data-sx="space-y-2">
+                    <div data-sx="space-y-2">
                       {activeUsers.map((account) => {
                         const selected = account.id === field.state.value;
                         return (
@@ -343,7 +363,7 @@ export function LoginPage() {
                               field.handleChange(account.id);
                               setLocalError(null);
                             }}
-                            {...stylex.props(u.w_full, u.text_left, u.rounded_xl, u.border, u.px_3_5, u.py_3, u.transition_colors, u.flex, u.items_center, u.justify_between, u.gap_3, (selected) && u.border_primary, (selected) && u.bg_primary_8, !(selected) && u.border_base_300, !(selected) && u.bg_base_100, !(selected) && u.hover_bg_base_200_60, (!(selected)) && u.combo_bg_primary_8_bg_base_100_hover_bg_base_200_60)}
+                            {...stylex.props(u.w_full, u.text_left, u.rounded_xl, u.border, u.px_3_5, u.py_3, u.transition_colors, u.cursor_pointer, u.flex, u.items_center, u.justify_between, u.gap_3, u.focus_visible_outline_2, u.focus_visible_outline_offset_2, u.focus_visible_outline_primary, selected ? styles.accountSelected : styles.accountIdle)}
                           >
                             <div {...stylex.props(u.min_w_0)}>
                               <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>

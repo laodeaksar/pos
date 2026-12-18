@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -127,7 +126,7 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
         </Button>
       }
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {error && <Alert variant="error">{error}</Alert>}
 
         {!isAdmin && (
@@ -150,7 +149,7 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
             description="Seluruh data produk, kategori, dan pengaturan sudah selaras."
           />
         ) : (
-          <div {...stylex.props()} data-sx="space-y-4">
+          <div data-sx="space-y-4">
             {openConflicts.map((conflict) => {
               const localFields = renderVersionDetails(conflict, conflict.local_data);
               const serverFields = renderVersionDetails(conflict, conflict.server_data);

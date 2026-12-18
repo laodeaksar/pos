@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -174,7 +173,7 @@ export function BackupRestoreSection() {
   };
 
   return (
-    <div {...stylex.props()} data-sx="space-y-5">
+    <div data-sx="space-y-5">
       {/* Peringatan keamanan file cadangan */}
       <Alert variant="warning" title="Simpan File Cadangan di Tempat Aman">
         File cadangan JSON berisi data usaha toko (produk, harga, riwayat stok, dan transaksi).
@@ -186,7 +185,7 @@ export function BackupRestoreSection() {
       <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_2, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_2)}>
         {/* Kartu 1: Unduh Cadangan Lokal */}
         <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.flex, u.flex_col, u.justify_between, u.gap_4)}>
-          <div {...stylex.props()} data-sx="space-y-3">
+          <div data-sx="space-y-3">
             <div {...stylex.props(u.flex, u.items_center, u.gap_2_5)}>
               <div {...stylex.props(u.h_10, u.w_10, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
                 <Download {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
@@ -254,7 +253,7 @@ export function BackupRestoreSection() {
 
         {/* Kartu 2: Pulihkan dari File Cadangan */}
         <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.flex, u.flex_col, u.justify_between, u.gap_4)}>
-          <div {...stylex.props()} data-sx="space-y-3">
+          <div data-sx="space-y-3">
             <div {...stylex.props(u.flex, u.items_center, u.gap_2_5)}>
               <div {...stylex.props(u.h_10, u.w_10, u.rounded_xl, u.bg_warning_15, u.text_warning, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
                 <Upload {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />

@@ -44,7 +44,7 @@ export function DataTable<T>({
     <div
       {...stylex.props(u.overflow_x_auto, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, className as StyleXStyles)}
     >
-      <table {...stylex.props(u.table, u.table_sm, u.sm_table_md, u.w_full, u.combo_table_table_sm_sm_table_md)}>
+      <table data-sx="data-table" {...stylex.props(u.table, u.w_full, u.combo_table_table_sm_sm_table_md)}>
         {caption && <caption {...stylex.props(u.sr_only)}>{caption}</caption>}
         <thead {...stylex.props(u.bg_base_200_80, u.text_base_content_75)}>
           <tr>
@@ -58,7 +58,7 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody {...stylex.props()} data-sx="divide-y divide-base-300/70">
+        <tbody data-sx="divide-y divide-base-300/70">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}

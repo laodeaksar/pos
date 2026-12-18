@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -522,7 +521,7 @@ export function CashierPage() {
   );
 
   return (
-    <div {...stylex.props()} data-sx="space-y-4">
+    <div data-sx="space-y-4">
       {/* Peringatan ramah saat offline (kasir tetap lanjut tanpa hambatan) */}
       {!isOnline && (
         <Alert variant="warning" title="Mode Offline Aktif">

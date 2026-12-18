@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import {
   useEffect,
@@ -210,30 +209,35 @@ export function Modal({
     </>
   );
 
+  const dialogStylex = stylex.props(getModalDialogStyles(placement));
+  const boxStylex = stylex.props(getModalBoxStyles(placement, size));
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={handleCancel}
-      style={
-        !isCentered && viewport.keyboardInset > 0
+      {...dialogStylex}
+      style={{
+        ...dialogStylex.style,
+        ...(!isCentered && viewport.keyboardInset > 0
           ? { paddingBottom: `${viewport.keyboardInset}px` }
-          : undefined
-      }
-      {...stylex.props(getModalDialogStyles(placement))}
+          : undefined),
+      }}
     >
       <div
-        style={
-          !isCentered && viewport.maxBoxHeight !== null
+        {...boxStylex}
+        style={{
+          ...boxStylex.style,
+          ...(!isCentered && viewport.maxBoxHeight !== null
             ? { maxHeight: `${viewport.maxBoxHeight}px` }
-            : undefined
-        }
-        {...stylex.props(getModalBoxStyles(placement, size))}
+            : undefined),
+        }}
       >
         {/* Mobile grab affordance bar (hanya untuk bottom sheet responsif) */}
         {!isCentered && (
-          <div {...stylex.props(u.sm_hidden, u.flex, u.justify_center, u.pt_2, u.shrink_0, u.combo_sm_hidden_flex)} aria-hidden="true">
+          <div {...stylex.props(u.combo_sm_hidden_flex, u.justify_center, u.pt_2, u.shrink_0)} aria-hidden="true">
             <div {...stylex.props(u.h_1, u.w_10, u.rounded_full, u.bg_base_300)} />
           </div>
         )}
@@ -241,11 +245,11 @@ export function Modal({
         {/* Sticky Modal Header */}
         <div {...stylex.props(u.shrink_0, u.flex, u.items_start, u.justify_between, u.gap_3, u.border_b, u.border_base_300, u.px_5, u.py_3_5)}>
           <div {...stylex.props(u.min_w_0)}>
-            <h3 id={titleId} {...stylex.props(u.text_base, u.sm_text_lg, u.font_semibold, u.leading_snug, u.text_base_content, u.combo_text_base_sm_text_lg_leading_snug)}>
+            <h3 id={titleId} {...stylex.props(u.font_semibold, u.text_base_content, u.combo_text_base_sm_text_lg_leading_snug)}>
               {title}
             </h3>
             {description && (
-              <p id={descriptionId} {...stylex.props(u.mt_0_5, u.text_xs, u.sm_text_sm, u.text_base_content_70, u.combo_text_xs_sm_text_sm)}>
+              <p id={descriptionId} {...stylex.props(u.mt_0_5, u.text_base_content_70, u.combo_text_xs_sm_text_sm)}>
                 {description}
               </p>
             )}
@@ -255,7 +259,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Tutup dialog"
-              {...stylex.props(u.btn, u.btn_ghost, u.btn_sm, u.btn_square, u.min_h_9, u.min_w_9, u.shrink_0, u.neg_mr_1_5, u.neg_mt_0_5, u.combo_btn_btn_ghost)}
+              {...stylex.props(u.btn, u.btn_ghost, u.btn_sm, u.btn_square, u.min_h_9, u.min_w_9, u.shrink_0, u.neg_mr_1_5, u.neg_mt_0_5)}
             >
               <X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             </button>
@@ -269,7 +273,7 @@ export function Modal({
         )}
       </div>
 
-      {/* Backdrop click closes modal unless preventClose is true */}
+      {/* Backdrop tunggal penutup modal saat area luar diklik */}
       <form
         method="dialog"
         {...stylex.props(u.modal_backdrop, u.bg_neutral_50, u.backdrop_blur_1px)}
@@ -278,8 +282,13 @@ export function Modal({
           if (!preventClose) onClose();
         }}
       >
-        <button type="submit" tabIndex={-1} aria-label="Tutup dialog">
-          tutup
+        <button
+          type="submit"
+          tabIndex={-1}
+          aria-label="Tutup dialog"
+          {...stylex.props(u.w_full, u.h_full)}
+        >
+          <span {...stylex.props(u.sr_only)}>Tutup dialog</span>
         </button>
       </form>
     </dialog>

@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -103,7 +102,7 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
             void form.handleSubmit();
           }}
           noValidate
-          {...stylex.props()} data-sx="space-y-4"
+          data-sx="space-y-4"
         >
           <form.Field name="pin">
             {(field) => (

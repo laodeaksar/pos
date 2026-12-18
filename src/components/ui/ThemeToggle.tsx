@@ -1,42 +1,84 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
+import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ThemePreference } from '@/lib/theme';
 
+const styles = stylex.create({
+  optionActive: {
+    backgroundColor: {
+      default: colors.base100,
+      ':hover': colors.base100,
+    },
+    color: {
+      default: colors.primary,
+      ':hover': colors.primary,
+    },
+    fontWeight: '600',
+  },
+  optionInactive: {
+    backgroundColor: {
+      default: 'transparent',
+      ':hover': `color-mix(in oklab, ${colors.baseContent} 6%, transparent)`,
+    },
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 70%, transparent)`,
+      ':hover': colors.baseContent,
+    },
+  },
+  labelResponsive: {
+    display: {
+      default: 'none',
+      '@media (min-width: 48rem)': 'inline',
+    },
+  },
+});
+
 export interface ThemeToggleProps {
   value: ThemePreference;
-  onChange: (value: ThemePreference) => void;
-  size?: 'xs' | 'sm';
+  onChange: (next: ThemePreference) => void;
   compact?: boolean;
+  /** Paksa label teks tampil di semua ukuran layar (termasuk menu mobile) */
   showLabels?: boolean;
+  /** Bentangkan grup tombol selebar kontainer induk */
   fullWidth?: boolean;
+  /** Ukuran tombol pengalih tema (default: xs, opsi sm menggunakan gaya btn-sm) */
+  size?: 'xs' | 'sm';
 }
 
-const options: Array<{ value: ThemePreference; label: string; icon: typeof Sun }> = [
-  { value: 'system', label: 'Sistem', icon: Monitor },
+const OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Terang', icon: Sun },
   { value: 'dark', label: 'Gelap', icon: Moon },
+  { value: 'system', label: 'Sistem', icon: Monitor },
 ];
 
 export function ThemeToggle({
   value,
   onChange,
-  size = 'xs',
   compact = false,
   showLabels = false,
   fullWidth = false,
+  size = 'xs',
 }: ThemeToggleProps) {
-  const sizeClass = size === 'sm' ? [u.btn_sm] : [u.btn_xs];
-  const iconClass = size === 'sm' ? [u.w_4, u.h_4, u.shrink_0] : [u.w_3_5, u.h_3_5, u.shrink_0];
+  const sizeClass = size === 'sm' ? u.btn_sm : u.btn_xs;
+  const iconClass = size === 'sm' ? [u.w_4, u.h_4] : [u.w_3_5, u.h_3_5];
 
   return (
     <div
       role="group"
-      aria-label="Pilihan tema tampilan"
-      {...stylex.props(u.join, u.border, u.border_base_300, u.bg_base_200, u.p_0_5, u.rounded_lg, u.shrink_0, (fullWidth) && u.w_full, (fullWidth) && u.grid, (fullWidth) && u.grid_cols_3)}
+      aria-label="Pilih tema tampilan"
+      data-sx="join-group"
+      {...stylex.props(
+        u.join,
+        u.bg_base_200,
+        u.p_0_5,
+        u.rounded_lg,
+        u.border,
+        u.border_base_300,
+        fullWidth && [u.grid, u.grid_cols_3, u.w_full],
+      )}
     >
-      {options.map((opt) => {
+      {OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const active = value === opt.value;
         return (
@@ -46,11 +88,22 @@ export function ThemeToggle({
             aria-pressed={active}
             title={`Tema ${opt.label}`}
             onClick={() => onChange(opt.value)}
-            {...stylex.props(u.btn, sizeClass, u.join_item, u.border_0, u.gap_1_5, u.whitespace_nowrap, (fullWidth) && u.min_h_10, (!fullWidth && size === 'sm') && u.min_h_9, (!fullWidth && size !== 'sm') && u.min_h_8, (active) && u.bg_base_100, (active) && u.text_primary, (active) && u.shadow_xs, (active) && u.font_semibold, !(active) && u.bg_transparent, !(active) && u.text_base_content_70, !(active) && u.hover_text_base_content, !(active) && u.combo_text_base_content_70_hover)}
+            {...stylex.props(
+              u.btn,
+              sizeClass,
+              u.join_item,
+              u.border_0,
+              u.gap_1_5,
+              u.whitespace_nowrap,
+              fullWidth ? u.min_h_10 : size === 'sm' ? u.min_h_9 : u.min_h_8,
+              active ? [styles.optionActive, u.shadow_xs] : styles.optionInactive,
+            )}
           >
             <Icon {...stylex.props(iconClass)} aria-hidden="true" />
             {!compact && (
-              <span {...stylex.props((showLabels) && u.inline, !(showLabels) && u.hidden, !(showLabels) && u.md_inline, (!(showLabels)) && u.combo_inline_hidden_md_inline)}>{opt.label}</span>
+              <span {...stylex.props(showLabels ? u.inline : styles.labelResponsive)}>
+                {opt.label}
+              </span>
             )}
           </button>
         );

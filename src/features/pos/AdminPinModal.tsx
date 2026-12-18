@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -133,7 +132,7 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
       submitLabel="Setujui dengan PIN"
       submitting={verifying}
     >
-      <div {...stylex.props()} data-sx="space-y-3.5">
+      <div data-sx="space-y-3.5">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
         {isDiscount && (

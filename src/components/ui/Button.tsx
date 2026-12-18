@@ -62,7 +62,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      {...stylex.props(u.btn, variantClasses[variant], (variant === 'ghost') && u.combo_btn_btn_ghost, (variant === 'outline') && u.combo_btn_btn_outline, sizeClasses[size], u.whitespace_nowrap, u.shrink_0, (fullWidth) && u.w_full, className as StyleXStyles)}
+      {...stylex.props(u.btn, variantClasses[variant], sizeClasses[size], u.whitespace_nowrap, u.shrink_0, (fullWidth) && u.w_full, className as StyleXStyles)}
       {...rest}
     >
       {loading ? (

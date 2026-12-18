@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { CheckCircle2, Printer } from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui';
@@ -51,7 +50,7 @@ export function ReceiptModal({
         </>
       }
     >
-      <div {...stylex.props()} data-sx="space-y-3">
+      <div data-sx="space-y-3">
         <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.rounded_lg, u.border, u.border_success_30, u.bg_success_10, u.px_3, u.py_2, u.text_xs)}>
           <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.font_semibold, u.text_success)}>
             <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />

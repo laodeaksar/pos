@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -92,7 +91,7 @@ export function StockAdjustmentModal({
       submitting={submitting}
       submitDisabled={projectedStock < 0}
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
         <div {...stylex.props(u.grid, u.grid_cols_2, u.gap_3, u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>

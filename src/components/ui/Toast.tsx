@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
@@ -56,7 +55,7 @@ export function ToastList({
             type="button"
             onClick={() => onDismiss(item.id)}
             aria-label="Tutup notifikasi"
-            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.shrink_0, u.combo_btn_btn_ghost)}
+            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.shrink_0)}
           >
             <X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
           </button>

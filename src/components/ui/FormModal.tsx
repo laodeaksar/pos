@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import type { FormEvent, ReactNode } from 'react';
 import { Button, type ButtonVariant } from './Button';

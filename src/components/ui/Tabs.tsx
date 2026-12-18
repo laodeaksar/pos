@@ -1,7 +1,25 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { colors } from '../../styles/tokens.stylex';
 import { u, type SxStyles } from '@/styles/utilities';
 import { formatNumberId } from '@/lib/format';
+
+const styles = stylex.create({
+  tabActive: {
+    backgroundColor: colors.base100,
+    color: {
+      default: colors.primary,
+      ':hover': colors.primary,
+    },
+    fontWeight: '600',
+  },
+  tabInactive: {
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 75%, transparent)`,
+      ':hover': colors.baseContent,
+    },
+  },
+});
 
 export interface TabItem<T extends string = string> {
   value: T;
@@ -50,7 +68,7 @@ export function Tabs<T extends string = string>({
               disabled={item.disabled}
               aria-selected={active}
               onClick={() => onChange(item.value)}
-              {...stylex.props(u.tab, u.flex_nowrap, u.items_center, u.gap_1_5, u.whitespace_nowrap, u.shrink_0, u.px_3, u.font_medium, u.leading_none, u.transition_colors, (active) && u.tab_active, (active) && u.bg_base_100, (active) && u.text_primary, (active) && u.font_semibold, !(active) && u.text_base_content_75, !(active) && u.hover_text_base_content, !(active) && u.combo_text_base_content_75_hover)}
+              {...stylex.props(u.tab, u.flex_nowrap, u.items_center, u.gap_1_5, u.whitespace_nowrap, u.shrink_0, u.px_3, u.font_medium, u.leading_none, u.transition_colors, active ? [u.tab_active, styles.tabActive] : styles.tabInactive)}
             >
               <span {...stylex.props(u.whitespace_nowrap)}>{item.label}</span>
               {item.count !== undefined && (

@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -180,7 +179,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             variant="warning"
             title="Sesi Offline Segera Berakhir"
             action={
-              <Link to="/login" {...stylex.props(u.btn, u.btn_outline, u.btn_xs, u.combo_btn_btn_outline)}>
+              <Link to="/login" {...stylex.props(u.btn, u.btn_outline, u.btn_xs)}>
                 Perbarui Sesi
               </Link>
             }
@@ -239,7 +238,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       menuAccount={
         user
           ? (closeMenu) => (
-              <div {...stylex.props()} data-sx="space-y-1.5">
+              <div data-sx="space-y-1.5">
                 <div {...stylex.props(u.px_2_5, u.py_1, u.flex, u.items_center, u.justify_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>
                     <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>{user.name}</p>
@@ -254,7 +253,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   </Badge>
                 </div>
 
-                <div {...stylex.props()} data-sx="space-y-0.5">
+                <div data-sx="space-y-0.5">
                   <button
                     type="button"
                     role="menuitem"

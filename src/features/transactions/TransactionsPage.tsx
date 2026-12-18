@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -221,7 +220,7 @@ export function TransactionsPage() {
   const refundTargetRow = refundTargetId ? rowById.get(refundTargetId) ?? null : null;
 
   return (
-    <div {...stylex.props()} data-sx="space-y-5">
+    <div data-sx="space-y-5">
       <PageHeader
         title="Riwayat Transaksi"
         description={

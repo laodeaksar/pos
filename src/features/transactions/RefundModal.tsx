@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -212,7 +211,7 @@ export function RefundModal({
       submitting={submitting}
       submitDisabled={submitting}
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
         <Alert variant="warning">
@@ -225,7 +224,7 @@ export function RefundModal({
           {(field) => {
             const qtyError = getFieldError(field.state.meta.errors);
             return (
-              <div {...stylex.props()} data-sx="space-y-2">
+              <div data-sx="space-y-2">
                 <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
                   <span {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                     Pilih Barang yang Dikembalikan
@@ -289,7 +288,7 @@ export function RefundModal({
                                   item.remainingQty,
                                 )
                               }
-                              {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.min_h_8, u.min_w_8, u.combo_btn_btn_ghost)}
+                              {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.min_h_8, u.min_w_8)}
                             >
                               <Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
                             </button>
@@ -307,7 +306,7 @@ export function RefundModal({
                                   item.remainingQty,
                                 )
                               }
-                              {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.min_h_8, u.min_w_8, u.combo_btn_btn_ghost)}
+                              {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.min_h_8, u.min_w_8)}
                             >
                               <Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
                             </button>
@@ -368,7 +367,7 @@ export function RefundModal({
         </form.Field>
 
         {/* Verifikasi PIN Admin */}
-        <div {...stylex.props()} data-sx="space-y-1.5">
+        <div data-sx="space-y-1.5">
           <div {...stylex.props(u.flex, u.items_center, u.gap_1_5, u.text_xs, u.font_medium, u.text_base_content_75)}>
             <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
             <span>Persetujuan Admin diperlukan untuk mencatat refund</span>

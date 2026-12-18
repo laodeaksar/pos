@@ -1,5 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import type { StyleXStyles } from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import {
@@ -31,10 +30,10 @@ export function DailyReportPrintSheet({ summary, settings }: DailyReportPrintShe
   return (
     <section
       id="daily-report-print-area"
-      {...stylex.props(u.hidden, u.print_block, u.report_print_sheet, u.combo_hidden_print_block)}
+      {...stylex.props(u.combo_hidden_print_block, u.report_print_sheet)}
       aria-hidden="true"
     >
-      <div {...stylex.props()} data-sx="space-y-4">
+      <div data-sx="space-y-4">
         {/* Header Toko */}
         <div {...stylex.props(u.border_b, u.border_gray_300, u.pb_3, u.flex, u.items_start, u.justify_between, u.gap_4)}>
           <div>

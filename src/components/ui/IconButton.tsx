@@ -45,7 +45,7 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      {...stylex.props(u.btn, u.btn_square, variantClasses[variant], (variant === 'ghost') && u.combo_btn_btn_ghost, (variant === 'outline') && u.combo_btn_btn_outline, sizeClasses[size], u.shrink_0, className as StyleXStyles)}
+      {...stylex.props(u.btn, u.btn_square, variantClasses[variant], sizeClasses[size], u.shrink_0, className as StyleXStyles)}
       {...rest}
     >
       {icon}
