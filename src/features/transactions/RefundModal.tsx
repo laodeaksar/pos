@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Minus, Plus, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
   Alert,
@@ -152,8 +152,8 @@ export function RefundModal({
     },
   });
 
-  const qtyByItemId = useStore(form.store, (s) => s.values.qtyByItemId);
-  const submitting = useStore(form.store, (s) => s.isSubmitting);
+  const qtyByItemId = useSelector(form.store, (s) => s.values.qtyByItemId);
+  const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!open || !transaction) return;

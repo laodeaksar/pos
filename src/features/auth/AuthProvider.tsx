@@ -8,7 +8,9 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { authMeQueryOptions } from './auth.queries';
 import {
   completeAuthenticatedLogin,
   getActiveSessionMeta,
@@ -113,27 +115,17 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
     setLockState('locked');
   }, [ready, lockState, session]);
 
-  // Verifikasi sesi online cookie ke server sekali saat aplikasi dibuka/dimuat ulang.
-  const onlineProbeDoneRef = useRef(false);
+  // Verifikasi sesi online cookie ke server lewat TanStack Query saat
+  // aplikasi dibuka/dimuat ulang (jembatan data online, bukan data lokal).
+  const authMeQuery = useQuery(authMeQueryOptions(ready));
+  const onlineProbeAppliedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!ready || onlineProbeDoneRef.current) return;
-    onlineProbeDoneRef.current = true;
-    let active = true;
-    fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
-      .then(async (res) => {
-        if (!active || !res.ok) return;
-        const body = (await res.json().catch(() => null)) as {
-          user?: { id: string };
-        } | null;
-        if (!body?.user?.id) return;
-        setHasOnlineSession(true);
-        await touchOnlineLogin(body.user.id, db);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [ready, db]);
+    const user = authMeQuery.data;
+    if (!user?.id || onlineProbeAppliedRef.current === user.id) return;
+    onlineProbeAppliedRef.current = user.id;
+    setHasOnlineSession(true);
+    void touchOnlineLogin(user.id, db);
+  }, [authMeQuery.data, db]);
 
   const isAuthenticated = Boolean(session && session.is_authenticated !== false);
   const isLocked = isAuthenticated && lockState === 'locked';

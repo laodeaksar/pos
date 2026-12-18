@@ -57,7 +57,7 @@ Prinsip utama:
 | Komponen | Komponen React reusable di `src/components/ui/` | Satu pola untuk tombol, input, modal, tabel, dan status di seluruh aplikasi |
 | Database lokal | IndexedDB via Dexie.js | Tetap bekerja offline, transaksi besar, query terindeks |
 | Cache aplikasi | PWA manifest + service worker manual | Aplikasi dapat dipasang dan dibuka offline |
-| Data online di UI | TanStack Query | Hanya untuk status online/sinkronisasi, bukan penyimpan transaksi |
+| Data online di UI | TanStack Query + `@tanstack/react-router-ssr-query` | Jembatan query/mutasi online (status server, sesi online, sinkronisasi) dengan dehidrasi/hidrasi SSR; bukan penyimpan transaksi lokal |
 | Database online | Supabase Postgres free tier | Cadangan dan sinkronisasi |
 | Login online | Supabase Auth | Admin/Kasir, tanpa membuat sistem kata sandi sendiri |
 | Hosting | Cloudflare Workers free tier | Hosting resmi yang didukung TanStack Start |

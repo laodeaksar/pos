@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Lock, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { Alert, Badge, Button, PasswordInput } from '@/components/ui';
 import { getFieldError } from '@/lib/form';
@@ -34,7 +34,7 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
     },
   });
 
-  const submitting = useStore(form.store, (s) => s.isSubmitting);
+  const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
   if (!user) return null;
 

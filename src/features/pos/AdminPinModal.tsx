@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ShieldCheck } from 'lucide-react';
 import { Alert, FormModal, NumberInput, PasswordInput, Select, TextInput } from '@/components/ui';
 import { verifyAdminPin } from '@/lib/db/pin.repo';
@@ -94,8 +94,8 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
     },
   });
 
-  const discountType = useStore(form.store, (s) => s.values.discountType);
-  const verifying = useStore(form.store, (s) => s.isSubmitting);
+  const discountType = useSelector(form.store, (s) => s.values.discountType);
+  const verifying = useSelector(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!mode) return;

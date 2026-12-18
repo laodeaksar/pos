@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { revalidateLogic, useForm, useStore } from '@tanstack/react-form';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
 import { Alert, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
 import type { PaymentMethod } from '@/lib/db/schema';
@@ -81,8 +81,8 @@ export function PaymentModal({
     },
   });
 
-  const values = useStore(form.store, (s) => s.values);
-  const formSubmitting = useStore(form.store, (s) => s.isSubmitting);
+  const values = useSelector(form.store, (s) => s.values);
+  const formSubmitting = useSelector(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (!open) return;
