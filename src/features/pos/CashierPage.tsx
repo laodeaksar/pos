@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -277,7 +280,7 @@ export function CashierPage() {
     const confirmed = await confirm({
       title: 'Batalkan Transaksi Ini?',
       message: (
-        <p className="text-sm text-base-content/80">
+        <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
           Seluruh item di keranjang saat ini akan dihapus dan transaksi belum selesai dibatalkan.
         </p>
       ),
@@ -441,20 +444,20 @@ export function CashierPage() {
   }
 
   const cartPanelBody = (
-    <div className="flex flex-col h-full">
+    <div {...stylex.props(u.flex, u.flex_col, u.h_full)}>
       {cartItems.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-4">
-          <div className="h-12 w-12 rounded-xl bg-base-200 flex items-center justify-center text-base-content/50 mb-3">
-            <ShoppingBag className="w-6 h-6" aria-hidden="true" />
+        <div {...stylex.props(u.flex_1, u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.py_10, u.px_4)}>
+          <div {...stylex.props(u.h_12, u.w_12, u.rounded_xl, u.bg_base_200, u.flex, u.items_center, u.justify_center, u.text_base_content_50, u.mb_3)}>
+            <ShoppingBag {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
           </div>
-          <p className="text-sm font-semibold text-base-content">Keranjang masih kosong</p>
-          <p className="mt-1 text-xs text-base-content/65 max-w-[220px]">
+          <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>Keranjang masih kosong</p>
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65, u.max_w_220px)}>
             Pilih produk di sebelah kiri atau pindai barcode untuk memulai transaksi.
           </p>
         </div>
       ) : (
         <>
-          <div className="flex-1 overflow-y-auto divide-y divide-base-300/80 pr-1">
+          <div {...stylex.props(u.flex_1, u.overflow_y_auto, u.pr_1)} data-sx="divide-y divide-base-300/80">
             {cartItems.map((item) => {
               const product = productMap.get(item.product_id);
               if (!product) return null;
@@ -472,43 +475,43 @@ export function CashierPage() {
             })}
           </div>
 
-          <div className="pt-3 mt-3 border-t border-base-300 space-y-2 text-sm">
-            <div className="flex justify-between text-base-content/75">
+          <div {...stylex.props(u.pt_3, u.mt_3, u.border_t, u.border_base_300, u.text_sm)} data-sx="space-y-2">
+            <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
               <span>Subtotal ({totalItemUnits} barang)</span>
               <MoneyText amount={totals.grossSubtotal} />
             </div>
 
-            <div className="flex items-center justify-between gap-2">
+            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
               <button
                 type="button"
                 onClick={handleOpenTransactionDiscount}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_xs, u.font_medium, u.text_primary, u.hover_underline)}
               >
-                <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+                <Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
                 <span>
                   {totals.discountTotal > 0 ? 'Ubah Diskon (PIN Admin)' : 'Tambah Diskon (PIN Admin)'}
                 </span>
               </button>
               <MoneyText
                 amount={-totals.discountTotal}
-                className={totals.discountTotal > 0 ? 'text-success font-semibold' : 'text-base-content/50'}
+                className={[(totals.discountTotal > 0) && u.text_success, (totals.discountTotal > 0) && u.font_semibold, !(totals.discountTotal > 0) && u.text_base_content_50]}
               />
             </div>
 
             {settings?.tax_enabled && settings.tax_rate_percent > 0 && (
-              <div className="flex justify-between text-base-content/75">
+              <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
                 <span>Pajak ({settings.tax_rate_percent}%)</span>
                 <MoneyText amount={totals.taxTotal} />
               </div>
             )}
 
-            <div className="flex items-baseline justify-between pt-2 border-t border-base-300">
-              <span className="text-base font-bold text-base-content">Total</span>
-              <MoneyText amount={totals.grandTotal} className="text-2xl font-bold text-primary" />
+            <div {...stylex.props(u.flex, u.items_baseline, u.justify_between, u.pt_2, u.border_t, u.border_base_300)}>
+              <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Total</span>
+              <MoneyText amount={totals.grandTotal} className={[u.text_2xl, u.font_bold, u.text_primary]} />
             </div>
 
             {stockOverrideReason && (
-              <Alert variant="warning" className="py-2 text-xs">
+              <Alert variant="warning" className={[u.py_2, u.text_xs]}>
                 Override stok Admin aktif: {stockOverrideReason}
               </Alert>
             )}
@@ -519,7 +522,7 @@ export function CashierPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div {...stylex.props()} data-sx="space-y-4">
       {/* Peringatan ramah saat offline (kasir tetap lanjut tanpa hambatan) */}
       {!isOnline && (
         <Alert variant="warning" title="Mode Offline Aktif">
@@ -528,11 +531,11 @@ export function CashierPage() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_390px] xl:grid-cols-[1fr_420px] gap-5 items-start">
+      <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_1fr_390px, u.xl_grid_cols_1fr_420px, u.gap_5, u.items_start, u.combo_grid_cols_1_lg_grid_cols_1fr_390px_xl_grid_cols_1fr_420px)}>
         {/* Kiri: Pencarian, Kategori, Katalog Produk */}
-        <section className="space-y-3.5 min-w-0">
-          <div className="flex flex-col sm:flex-row gap-2.5">
-            <div className="flex-1">
+        <section {...stylex.props(u.min_w_0)} data-sx="space-y-3.5">
+          <div {...stylex.props(u.flex, u.flex_col, u.sm_flex_row, u.gap_2_5, u.combo_flex_col_sm_flex_row)}>
+            <div {...stylex.props(u.flex_1)}>
               <SearchInput
                 ref={searchInputRef}
                 value={search}
@@ -546,7 +549,7 @@ export function CashierPage() {
               <Button
                 variant="outline"
                 size="md"
-                leftIcon={<ReceiptText className="w-4 h-4" aria-hidden="true" />}
+                leftIcon={<ReceiptText {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                 onClick={() => void handleReopenLatestReceipt()}
               >
                 Struk Terakhir
@@ -566,7 +569,7 @@ export function CashierPage() {
           {/* Grid Produk */}
           {filteredProducts.length === 0 ? (
             <EmptyState
-              icon={<XCircle className="w-6 h-6" aria-hidden="true" />}
+              icon={<XCircle {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
               title="Produk tidak ditemukan"
               description="Periksa ejaan nama/SKU atau hapus filter pencarian untuk melihat semua barang."
               action={
@@ -584,7 +587,7 @@ export function CashierPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3">
+            <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.xl_grid_cols_4, u.gap_2_5, u.sm_gap_3, u.combo_grid_cols_2_sm_grid_cols_3_xl_grid_cols_4_gap_2_5_sm_gap_3)}>
               {filteredProducts.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -601,11 +604,11 @@ export function CashierPage() {
         </section>
 
         {/* Kanan (Desktop): Panel Keranjang Sticky */}
-        <aside className="hidden lg:flex flex-col rounded-box border border-base-300 bg-base-100 shadow-xs sticky top-[4.5rem] max-h-[calc(100dvh-5.75rem)] overflow-hidden">
-          <div className="flex items-center justify-between gap-2 border-b border-base-300 px-4 py-3.5 shrink-0">
+        <aside {...stylex.props(u.hidden, u.lg_flex, u.flex_col, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.shadow_xs, u.sticky, u.top_4_5rem, u.max_h_calc_100dvh_5_75rem, u.overflow_hidden, u.combo_hidden_lg_flex)}>
+          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.border_b, u.border_base_300, u.px_4, u.py_3_5, u.shrink_0)}>
             <div>
-              <h2 className="text-base font-bold text-base-content">Keranjang Belanja</h2>
-              <p className="text-xs text-base-content/65">
+              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Keranjang Belanja</h2>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                 {totalItemUnits > 0
                   ? `${totalItemUnits} barang dipilih`
                   : 'Siap melayani transaksi'}
@@ -615,8 +618,8 @@ export function CashierPage() {
               <Button
                 size="xs"
                 variant="ghost"
-                className="text-error hover:bg-error/10"
-                leftIcon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
+                className={[u.text_error, u.hover_bg_error_10]}
+                leftIcon={<Trash2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                 onClick={() => void handleResetCart()}
               >
                 Batal
@@ -624,15 +627,15 @@ export function CashierPage() {
             )}
           </div>
 
-          <div className="flex-1 min-h-0 px-4 py-3 overflow-y-auto">{cartPanelBody}</div>
+          <div {...stylex.props(u.flex_1, u.min_h_0, u.px_4, u.py_3, u.overflow_y_auto)}>{cartPanelBody}</div>
 
-          <div className="shrink-0 border-t border-base-300 bg-base-100 p-4">
+          <div {...stylex.props(u.shrink_0, u.border_t, u.border_base_300, u.bg_base_100, u.p_4)}>
             <Button
               variant="primary"
               size="lg"
               fullWidth
               disabled={cartItems.length === 0 || checkoutBlockedBySession}
-              leftIcon={<CreditCard className="w-5 h-5" aria-hidden="true" />}
+              leftIcon={<CreditCard {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
               {checkoutBlockedBySession
@@ -645,19 +648,19 @@ export function CashierPage() {
 
       {/* Mobile Floating Cart Summary Bar (mengambang tepat di atas menu bar bawah floating) */}
       {cartItems.length > 0 && (
-        <div className="lg:hidden fixed inset-x-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+4.375rem)] sm:bottom-4 z-20 pointer-events-none flex justify-center">
+        <div {...stylex.props(u.lg_hidden, u.fixed, u.inset_x_3, u.bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_375rem, u.sm_bottom_4, u.z_20, u.pointer_events_none, u.flex, u.justify_center, u.combo_lg_hidden_flex_bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_37)}>
           <button
             type="button"
             onClick={() => setMobileCartOpen(true)}
-            className="pointer-events-auto w-full max-w-md flex items-center justify-between gap-3 rounded-2xl bg-primary text-primary-content px-4 py-3 shadow-lg active:scale-[0.99] transition-transform min-h-12"
+            {...stylex.props(u.pointer_events_auto, u.w_full, u.max_w_md, u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_2xl, u.bg_primary, u.text_primary_content, u.px_4, u.py_3, u.shadow_lg, u.active_scale_0_99, u.transition_transform, u.min_h_12)}
           >
-            <span className="flex items-center gap-2 text-sm font-semibold whitespace-nowrap">
-              <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_sm, u.font_semibold, u.whitespace_nowrap)}>
+              <ShoppingBag {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
               <span>{totalItemUnits} barang</span>
             </span>
-            <span className="flex items-center gap-2 whitespace-nowrap">
-              <MoneyText amount={totals.grandTotal} className="text-base font-bold" />
-              <span className="text-xs font-semibold underline underline-offset-2">
+            <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.whitespace_nowrap)}>
+              <MoneyText amount={totals.grandTotal} className={[u.text_base, u.font_bold]} />
+              <span {...stylex.props(u.text_xs, u.font_semibold, u.underline, u.underline_offset_2)}>
                 Bayar
               </span>
             </span>
@@ -676,7 +679,7 @@ export function CashierPage() {
           <>
             <Button
               variant="ghost"
-              className="text-error"
+              className={[u.text_error]}
               disabled={cartItems.length === 0}
               onClick={() => void handleResetCart()}
             >
@@ -685,7 +688,7 @@ export function CashierPage() {
             <Button
               variant="primary"
               disabled={cartItems.length === 0 || checkoutBlockedBySession}
-              leftIcon={<CreditCard className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<CreditCard {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
               {checkoutBlockedBySession ? 'Sesi Berakhir' : 'Lanjut Bayar'}

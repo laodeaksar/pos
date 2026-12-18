@@ -8,20 +8,20 @@ function readUiFile(filename: string): string {
   return fs.readFileSync(path.join(ROOT_DIR, 'src/components/ui', filename), 'utf-8');
 }
 
-describe('daisyUI validator & grow pada komponen input reusable', () => {
+describe('StyleX validator & grow pada komponen input reusable', () => {
   it('menerapkan kelas grow pada SearchInput dan PasswordInput dengan ikon serta toggle lihat/sembunyikan', () => {
     const searchSrc = readUiFile('SearchInput.tsx');
-    expect(searchSrc).toContain('className={`input');
+    expect(searchSrc).toContain('u.input');
     expect(searchSrc).toContain('type="search"');
-    expect(searchSrc).toContain('className="grow min-w-0"');
+    expect(searchSrc).toContain('u.grow');
 
     const passwordSrc = readUiFile('PasswordInput.tsx');
     expect(passwordSrc).toContain('KeyRound');
     expect(passwordSrc).toContain('EyeOff');
     expect(passwordSrc).toContain('Eye');
     expect(passwordSrc).toContain('validator');
-    expect(passwordSrc).toContain('validator-hint hidden');
-    expect(passwordSrc).toContain('grow min-w-0');
+    expect(passwordSrc).toContain('validator-hint');
+    expect(passwordSrc).toContain('u.grow');
     expect(passwordSrc).toContain("type={visible ? 'text' : 'password'}");
   });
 
@@ -29,15 +29,13 @@ describe('daisyUI validator & grow pada komponen input reusable', () => {
     for (const file of ['TextInput.tsx', 'NumberInput.tsx', 'PasswordInput.tsx', 'Select.tsx']) {
       const src = readUiFile(file);
       expect(src, `${file} harus memakai kelas validator`).toContain('validator');
-      expect(src, `${file} harus memakai validator-hint hidden`).toContain('validator-hint hidden');
+      expect(src, `${file} harus memakai validator-hint`).toContain('validator-hint');
       expect(src, `${file} harus mengikat aria-invalid untuk error Zod`).toContain('aria-invalid');
-      expect(src, `${file} harus menampilkan pesan error Zod eksplisit`).toContain(
-        'text-xs text-error',
-      );
+      expect(src, `${file} harus menampilkan pesan error Zod eksplisit`).toContain('u.text_error');
     }
 
     const numberSrc = readUiFile('NumberInput.tsx');
-    expect(numberSrc).toContain('grow min-w-0');
+    expect(numberSrc).toContain('u.grow');
   });
 
   it('mengekspor PasswordInput di barrel UI dan memakainya pada AdminPinModal serta RefundModal', () => {

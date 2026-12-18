@@ -15,8 +15,8 @@ export { IconButton, type IconButtonProps } from './IconButton';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
 export {
   Modal,
-  getModalBoxClassName,
-  getModalDialogClassName,
+  getModalBoxStyles,
+  getModalDialogStyles,
   type ModalPlacement,
   type ModalProps,
   type ModalSize,

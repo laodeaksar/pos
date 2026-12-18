@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -162,7 +165,7 @@ export function OfflineQueueModal({
             <Button
               variant="outline"
               loading={cachingBusy}
-              leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={() => void handlePrepareOfflineCache()}
             >
               Cache Offline
@@ -172,7 +175,7 @@ export function OfflineQueueModal({
             variant="primary"
             loading={isSyncing}
             disabled={!isOnline}
-            leftIcon={<CloudUpload className="w-4 h-4" aria-hidden="true" />}
+            leftIcon={<CloudUpload {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={() => void syncNow({ retryFailed: failedCount > 0, silent: false })}
           >
             {failedCount > 0 ? 'Coba Sinkron Lagi' : 'Sinkronkan Sekarang'}
@@ -180,7 +183,7 @@ export function OfflineQueueModal({
         </>
       }
     >
-      <div className="space-y-4">
+      <div {...stylex.props()} data-sx="space-y-4">
         {storageStatus?.isCritical && (
           <Alert variant="error" title="Penyimpanan Perangkat Hampir Penuh">
             Ruang penyimpanan browser sudah terpakai lebih dari 90%. Segera kosongkan ruang
@@ -219,35 +222,31 @@ export function OfflineQueueModal({
         )}
 
         {/* Ringkasan Koneksi & Antrean */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div className="rounded-box border border-base-300 bg-base-200/60 p-3">
-            <p className="text-xs text-base-content/65">Koneksi</p>
+        <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_2_sm_grid_cols_3)}>
+          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Koneksi</p>
             <p
-              className={`mt-1 inline-flex items-center gap-1.5 text-sm font-bold ${
-                isOnline ? 'text-success' : 'text-warning'
-              }`}
+              {...stylex.props(u.mt_1, u.inline_flex, u.items_center, u.gap_1_5, u.text_sm, u.font_bold, (isOnline) && u.text_success, !(isOnline) && u.text_warning)}
             >
               {isOnline ? (
-                <Wifi className="w-4 h-4" aria-hidden="true" />
+                <Wifi {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
               ) : (
-                <CloudOff className="w-4 h-4" aria-hidden="true" />
+                <CloudOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
               )}
               <span>{isOnline ? 'Online' : 'Offline'}</span>
             </p>
           </div>
-          <div className="rounded-box border border-base-300 bg-base-200/60 p-3">
-            <p className="text-xs text-base-content/65">Menunggu Sinkronisasi</p>
+          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Menunggu Sinkronisasi</p>
             <p
-              className={`mt-1 text-lg font-bold font-money tabular-nums ${
-                pendingCount > 0 ? 'text-warning' : 'text-success'
-              }`}
+              {...stylex.props(u.mt_1, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, (pendingCount > 0) && u.text_warning, !(pendingCount > 0) && u.text_success)}
             >
               {pendingCount} data
             </p>
           </div>
-          <div className="col-span-2 sm:col-span-1 rounded-box border border-base-300 bg-base-200/60 p-3">
-            <p className="text-xs text-base-content/65">Sinkron Terakhir</p>
-            <p className="mt-1 text-xs font-semibold text-base-content">
+          <div {...stylex.props(u.col_span_2, u.sm_col_span_1, u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.combo_col_span_2_sm_col_span_1)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Sinkron Terakhir</p>
+            <p {...stylex.props(u.mt_1, u.text_xs, u.font_semibold, u.text_base_content)}>
               {lastSyncedAt ? formatDateTimeId(lastSyncedAt) : 'Belum pernah'}
             </p>
           </div>
@@ -269,9 +268,9 @@ export function OfflineQueueModal({
 
         {/* Daftar Data Menunggu / Gagal Sinkronisasi */}
         {unsyncedOutboxItems.length > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h4 className="text-sm font-semibold text-base-content">
+          <div {...stylex.props()} data-sx="space-y-2">
+            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+              <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                 Data Menunggu Sinkronisasi ({unsyncedOutboxItems.length})
               </h4>
               {failedCount > 0 && (
@@ -280,15 +279,15 @@ export function OfflineQueueModal({
                 </Badge>
               )}
             </div>
-            <div className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
               {unsyncedOutboxItems.map((item) => (
                 <div
                   key={item.id}
-                  className="px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                  {...stylex.props(u.px_3_5, u.py_2_5, u.flex, u.items_start, u.justify_between, u.gap_3, u.text_xs)}
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-semibold text-base-content">
+                  <div {...stylex.props(u.min_w_0)} data-sx="space-y-0.5">
+                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                      <span {...stylex.props(u.font_semibold, u.text_base_content)}>
                         {formatOutboxEntityLabel(item.entity_type)}
                       </span>
                       <Badge
@@ -298,13 +297,13 @@ export function OfflineQueueModal({
                         {item.status === 'failed' ? 'Gagal Kirim' : 'Menunggu Sinkronisasi'}
                       </Badge>
                     </div>
-                    <p className="text-base-content/60">
+                    <p {...stylex.props(u.text_base_content_60)}>
                       Dibuat {formatDateTimeId(item.created_at)}
                       {item.attempt_count > 0 ? ` · Percobaan ke-${item.attempt_count}` : ''}
                     </p>
                     {item.last_error && (
-                      <p className="text-error inline-flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <p {...stylex.props(u.text_error, u.inline_flex, u.items_center, u.gap_1)}>
+                        <AlertTriangle {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
                         <span>{item.last_error}</span>
                       </p>
                     )}
@@ -316,69 +315,69 @@ export function OfflineQueueModal({
         )}
 
         {/* Status Kesiapan PWA & Penyimpanan */}
-        <div className="rounded-box border border-base-300 bg-base-100 divide-y divide-base-300/80 text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-              <span className="font-medium">Mode Aplikasi (PWA)</span>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.text_sm)} data-sx="divide-y divide-base-300/80">
+          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}>
+            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+              <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+              <span {...stylex.props(u.font_medium)}>Mode Aplikasi (PWA)</span>
             </div>
             <PWAInstallButton showManualGuideFallback showInstalledBadge />
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-base-content/65 shrink-0" aria-hidden="true" />
-              <span className="font-medium">Cache Tampilan Offline</span>
+          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}>
+            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+              <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
+              <span {...stylex.props(u.font_medium)}>Cache Tampilan Offline</span>
             </div>
             <Badge variant={swMeta.variant} size="sm">
               {swMeta.label}
             </Badge>
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
-            <div className="flex items-center gap-2">
-              <HardDrive className="w-4 h-4 text-base-content/65 shrink-0" aria-hidden="true" />
-              <span className="font-medium">Penyimpanan Lokal</span>
+          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}>
+            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+              <HardDrive {...stylex.props(u.w_4, u.h_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
+              <span {...stylex.props(u.font_medium)}>Penyimpanan Lokal</span>
             </div>
-            <div className="text-right text-xs">
-              <span className="font-money font-semibold text-base-content">
+            <div {...stylex.props(u.text_right, u.text_xs)}>
+              <span {...stylex.props(u.font_money, u.font_semibold, u.text_base_content)}>
                 {storageStatus ? formatStorageBytes(storageStatus.usageBytes) : 'Aktif'}
               </span>
-              <span className="text-base-content/60 ml-1.5">
+              <span {...stylex.props(u.text_base_content_60, u.ml_1_5)}>
                 · {storageStatus?.isPersistent ? 'Permanen' : 'Standar'}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-base-content/65">
+          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2, u.text_xs, u.text_base_content_65)}>
             <span>Versi Aplikasi & Cache</span>
-            <span className="font-money">
+            <span {...stylex.props(u.font_money)}>
               v{APP_VERSION} · {SW_CACHE_VERSION}
             </span>
           </div>
         </div>
 
         {/* Transaksi Lokal Terbaru */}
-        <div className="space-y-2">
-          <h4 className="text-sm font-semibold text-base-content">
+        <div {...stylex.props()} data-sx="space-y-2">
+          <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
             Transaksi Tersimpan Lokal Terbaru
           </h4>
           {recentTransactions.length === 0 ? (
             <EmptyState
-              icon={<ReceiptText className="w-5 h-5" aria-hidden="true" />}
+              icon={<ReceiptText {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
               title="Belum ada transaksi lokal"
               description="Selesaikan transaksi di layar Kasir (online atau offline) untuk melihat bukti penyimpanan di sini."
             />
           ) : (
-            <div className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
               {recentTransactions.map((tx) => (
                 <div
                   key={tx.id}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                  {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.px_3_5, u.py_2_5)}
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-bold font-money truncate">
+                  <div {...stylex.props(u.min_w_0)}>
+                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                      <span {...stylex.props(u.text_xs, u.font_bold, u.font_money, u.truncate)}>
                         {tx.receipt_number}
                       </span>
                       <Badge
@@ -388,12 +387,12 @@ export function OfflineQueueModal({
                         {tx.sync_status === 'synced' ? 'Tersinkron' : 'Menunggu Sinkronisasi'}
                       </Badge>
                     </div>
-                    <p className="text-xs text-base-content/65 mt-0.5">
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
                       {formatDateTimeId(tx.created_at)} · {formatPaymentMethodLabel(tx.payment_method)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <MoneyText amount={tx.grand_total} className="text-sm font-bold" />
+                  <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>
+                    <MoneyText amount={tx.grand_total} className={[u.text_sm, u.font_bold]} />
                     <Button
                       size="xs"
                       variant="outline"

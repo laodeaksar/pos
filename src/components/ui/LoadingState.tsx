@@ -1,20 +1,23 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 export interface LoadingStateProps {
   label?: string;
-  className?: string;
+  className?: SxStyles;
 }
 
 export function LoadingState({
   label = 'Memuat data lokal...',
-  className = '',
+  className,
 }: LoadingStateProps) {
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`flex flex-col items-center justify-center gap-3 py-12 text-base-content/70 ${className}`.trim()}
+      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.gap_3, u.py_12, u.text_base_content_70, className as StyleXStyles)}
     >
-      <span className="loading loading-spinner loading-md text-primary" aria-hidden="true" />
-      <p className="text-sm font-medium">{label}</p>
+      <span {...stylex.props(u.loading, u.loading_spinner, u.loading_md, u.text_primary)} aria-hidden="true" />
+      <p {...stylex.props(u.text_sm, u.font_medium)}>{label}</p>
     </div>
   );
 }

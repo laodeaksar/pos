@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { createFileRoute } from '@tanstack/react-router';
 import { useAppRuntime } from '@/components/layout/AppRuntimeProvider';
 import { Alert, LoadingState, ThemeToggle } from '@/components/ui';
@@ -11,18 +14,18 @@ function LoginRouteComponent() {
   const { dbReady, dbError, theme, setTheme } = useAppRuntime();
 
   return (
-    <div className="min-h-[100dvh] bg-base-200 text-base-content">
-      <div className="fixed top-3 right-3 z-20">
+    <div {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content)}>
+      <div {...stylex.props(u.fixed, u.top_3, u.right_3, u.z_20)}>
         <ThemeToggle value={theme} onChange={setTheme} />
       </div>
       {dbError ? (
-        <div className="max-w-md mx-auto pt-12 px-4">
+        <div {...stylex.props(u.max_w_md, u.mx_auto, u.pt_12, u.px_4)}>
           <Alert variant="error" title="Penyimpanan Lokal Bermasalah">
             {dbError}
           </Alert>
         </div>
       ) : !dbReady ? (
-        <div className="min-h-[100dvh] flex items-center justify-center">
+        <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center)}>
           <LoadingState label="Membuka database lokal perangkat..." />
         </div>
       ) : (

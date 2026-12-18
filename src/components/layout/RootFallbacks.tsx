@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { Link, useRouter } from '@tanstack/react-router';
 import { AlertTriangle, Compass, Package, RefreshCw, ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui';
@@ -19,38 +22,38 @@ export function RootError({ reset }: RootErrorProps) {
   };
 
   return (
-    <main className="min-h-[100dvh] bg-base-200 text-base-content flex items-center justify-center p-4">
+    <main {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content, u.flex, u.items_center, u.justify_center, u.p_4)}>
       <section
         role="alert"
         aria-live="assertive"
-        className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 sm:p-7 shadow-sm text-center space-y-5"
+        {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.sm_p_7, u.shadow_sm, u.text_center, u.combo_p_6_sm_p_7)} data-sx="space-y-5"
       >
-        <div className="mx-auto h-14 w-14 rounded-2xl bg-error/10 text-error flex items-center justify-center">
-          <AlertTriangle className="w-7 h-7" aria-hidden="true" />
+        <div {...stylex.props(u.mx_auto, u.h_14, u.w_14, u.rounded_2xl, u.bg_error_10, u.text_error, u.flex, u.items_center, u.justify_center)}>
+          <AlertTriangle {...stylex.props(u.w_7, u.h_7)} aria-hidden="true" />
         </div>
 
-        <div className="space-y-2">
-          <h1 className="text-xl font-bold text-base-content">Terjadi Kendala Sementara</h1>
-          <p className="text-sm text-base-content/75 leading-relaxed">
+        <div {...stylex.props()} data-sx="space-y-2">
+          <h1 {...stylex.props(u.text_xl, u.font_bold, u.text_base_content)}>Terjadi Kendala Sementara</h1>
+          <p {...stylex.props(u.text_sm, u.text_base_content_75, u.leading_relaxed)}>
             Halaman mengalami gangguan tak terduga. Data produk, stok, dan transaksi offline Anda
             tetap tersimpan aman di perangkat ini.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+        <div {...stylex.props(u.flex, u.flex_col, u.sm_flex_row, u.items_stretch, u.sm_items_center, u.justify_center, u.gap_2_5, u.pt_1, u.combo_flex_col_sm_flex_row_items_stretch_sm_items_center)}>
           <Button
             variant="primary"
             onClick={handleRetry}
-            leftIcon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
+            leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
           >
             Coba Lagi
           </Button>
           <Link
             to="/kasir"
             onClick={() => reset()}
-            className="btn btn-outline min-h-11 gap-2 whitespace-nowrap"
+            {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap, u.combo_btn_btn_outline)}
           >
-            <ShoppingCart className="w-4 h-4" aria-hidden="true" />
+            <ShoppingCart {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             <span>Kembali ke Kasir</span>
           </Link>
         </div>
@@ -64,30 +67,30 @@ export function RootError({ reset }: RootErrorProps) {
  */
 export function RootNotFound() {
   return (
-    <main className="min-h-[100dvh] bg-base-200 text-base-content flex items-center justify-center p-4">
-      <section className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 sm:p-7 shadow-sm text-center space-y-5">
-        <div className="mx-auto h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
-          <Compass className="w-7 h-7" aria-hidden="true" />
+    <main {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content, u.flex, u.items_center, u.justify_center, u.p_4)}>
+      <section {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.sm_p_7, u.shadow_sm, u.text_center, u.combo_p_6_sm_p_7)} data-sx="space-y-5">
+        <div {...stylex.props(u.mx_auto, u.h_14, u.w_14, u.rounded_2xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center)}>
+          <Compass {...stylex.props(u.w_7, u.h_7)} aria-hidden="true" />
         </div>
 
-        <div className="space-y-2">
-          <p className="text-xs font-mono font-semibold uppercase tracking-widest text-primary">
+        <div {...stylex.props()} data-sx="space-y-2">
+          <p {...stylex.props(u.text_xs, u.font_mono, u.font_semibold, u.uppercase, u.tracking_widest, u.text_primary)}>
             Error 404
           </p>
-          <h1 className="text-xl font-bold text-base-content">Halaman Tidak Ditemukan</h1>
-          <p className="text-sm text-base-content/75 leading-relaxed">
+          <h1 {...stylex.props(u.text_xl, u.font_bold, u.text_base_content)}>Halaman Tidak Ditemukan</h1>
+          <p {...stylex.props(u.text_sm, u.text_base_content_75, u.leading_relaxed)}>
             Alamat halaman yang Anda buka tidak tersedia di POS Kasir Offline. Silakan kembali ke
             layar kasir atau daftar produk.
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
-          <Link to="/kasir" className="btn btn-primary min-h-11 gap-2 whitespace-nowrap">
-            <ShoppingCart className="w-4 h-4" aria-hidden="true" />
+        <div {...stylex.props(u.flex, u.flex_col, u.sm_flex_row, u.items_stretch, u.sm_items_center, u.justify_center, u.gap_2_5, u.pt_1, u.combo_flex_col_sm_flex_row_items_stretch_sm_items_center)}>
+          <Link to="/kasir" {...stylex.props(u.btn, u.btn_primary, u.min_h_11, u.gap_2, u.whitespace_nowrap)}>
+            <ShoppingCart {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             <span>Kembali ke Kasir</span>
           </Link>
-          <Link to="/produk" className="btn btn-outline min-h-11 gap-2 whitespace-nowrap">
-            <Package className="w-4 h-4" aria-hidden="true" />
+          <Link to="/produk" {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap, u.combo_btn_btn_outline)}>
+            <Package {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             <span>Produk &amp; Stok</span>
           </Link>
         </div>

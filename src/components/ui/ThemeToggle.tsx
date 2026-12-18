@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ThemePreference } from '@/lib/theme';
 
@@ -24,16 +27,14 @@ export function ThemeToggle({
   showLabels = false,
   fullWidth = false,
 }: ThemeToggleProps) {
-  const sizeClass = size === 'sm' ? 'btn-sm' : 'btn-xs';
-  const iconClass = size === 'sm' ? 'w-4 h-4 shrink-0' : 'w-3.5 h-3.5 shrink-0';
+  const sizeClass = size === 'sm' ? [u.btn_sm] : [u.btn_xs];
+  const iconClass = size === 'sm' ? [u.w_4, u.h_4, u.shrink_0] : [u.w_3_5, u.h_3_5, u.shrink_0];
 
   return (
     <div
       role="group"
       aria-label="Pilihan tema tampilan"
-      className={`join border border-base-300 bg-base-200 p-0.5 rounded-lg shrink-0 ${
-        fullWidth ? 'w-full grid grid-cols-3' : ''
-      }`}
+      {...stylex.props(u.join, u.border, u.border_base_300, u.bg_base_200, u.p_0_5, u.rounded_lg, u.shrink_0, (fullWidth) && u.w_full, (fullWidth) && u.grid, (fullWidth) && u.grid_cols_3)}
     >
       {options.map((opt) => {
         const Icon = opt.icon;
@@ -45,17 +46,11 @@ export function ThemeToggle({
             aria-pressed={active}
             title={`Tema ${opt.label}`}
             onClick={() => onChange(opt.value)}
-            className={`btn ${sizeClass} join-item border-0 gap-1.5 whitespace-nowrap ${
-              fullWidth ? 'min-h-10' : size === 'sm' ? 'min-h-9' : 'min-h-8'
-            } ${
-              active
-                ? 'bg-base-100 text-primary shadow-xs font-semibold'
-                : 'bg-transparent text-base-content/70 hover:text-base-content'
-            }`}
+            {...stylex.props(u.btn, sizeClass, u.join_item, u.border_0, u.gap_1_5, u.whitespace_nowrap, (fullWidth) && u.min_h_10, (!fullWidth && size === 'sm') && u.min_h_9, (!fullWidth && size !== 'sm') && u.min_h_8, (active) && u.bg_base_100, (active) && u.text_primary, (active) && u.shadow_xs, (active) && u.font_semibold, !(active) && u.bg_transparent, !(active) && u.text_base_content_70, !(active) && u.hover_text_base_content, !(active) && u.combo_text_base_content_70_hover)}
           >
-            <Icon className={iconClass} aria-hidden="true" />
+            <Icon {...stylex.props(iconClass)} aria-hidden="true" />
             {!compact && (
-              <span className={showLabels ? 'inline' : 'hidden md:inline'}>{opt.label}</span>
+              <span {...stylex.props((showLabels) && u.inline, !(showLabels) && u.hidden, !(showLabels) && u.md_inline, (!(showLabels)) && u.combo_inline_hidden_md_inline)}>{opt.label}</span>
             )}
           </button>
         );

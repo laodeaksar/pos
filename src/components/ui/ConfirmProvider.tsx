@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import {
   createContext,
   useCallback,
@@ -145,7 +148,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         }
       >
         {display?.message ?? (
-          <p className="text-sm text-base-content/80">
+          <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
             Pastikan tindakan ini sudah sesuai sebelum melanjutkan.
           </p>
         )}

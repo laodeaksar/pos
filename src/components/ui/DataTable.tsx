@@ -1,10 +1,13 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 
 export interface DataTableColumn<T> {
   key: string;
   header: string;
   align?: 'left' | 'right' | 'center';
-  className?: string;
+  className?: SxStyles;
   render: (row: T) => ReactNode;
 }
 
@@ -15,13 +18,13 @@ export interface DataTableProps<T> {
   emptyState?: ReactNode;
   caption?: string;
   onRowClick?: (row: T) => void;
-  className?: string;
+  className?: SxStyles;
 }
 
 const alignClass = {
-  left: 'text-left',
-  right: 'text-right',
-  center: 'text-center',
+  left: [u.text_left],
+  right: [u.text_right],
+  center: [u.text_center],
 };
 
 export function DataTable<T>({
@@ -31,7 +34,7 @@ export function DataTable<T>({
   emptyState,
   caption,
   onRowClick,
-  className = '',
+  className,
 }: DataTableProps<T>) {
   if (rows.length === 0 && emptyState) {
     return <>{emptyState}</>;
@@ -39,33 +42,33 @@ export function DataTable<T>({
 
   return (
     <div
-      className={`overflow-x-auto rounded-box border border-base-300 bg-base-100 ${className}`.trim()}
+      {...stylex.props(u.overflow_x_auto, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, className as StyleXStyles)}
     >
-      <table className="table table-sm sm:table-md w-full">
-        {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className="bg-base-200/80 text-base-content/75">
+      <table {...stylex.props(u.table, u.table_sm, u.sm_table_md, u.w_full, u.combo_table_table_sm_sm_table_md)}>
+        {caption && <caption {...stylex.props(u.sr_only)}>{caption}</caption>}
+        <thead {...stylex.props(u.bg_base_200_80, u.text_base_content_75)}>
           <tr>
             {columns.map((col) => (
               <th
                 key={col.key}
-                className={`font-semibold text-xs ${alignClass[col.align ?? 'left']} ${col.className ?? ''}`.trim()}
+                {...stylex.props(u.font_semibold, u.text_xs, alignClass[col.align ?? 'left'], col.className as StyleXStyles)}
               >
                 {col.header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-base-300/70">
+        <tbody {...stylex.props()} data-sx="divide-y divide-base-300/70">
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`hover:bg-base-200/45 transition-colors ${onRowClick ? 'cursor-pointer' : ''}`.trim()}
+              {...stylex.props(u.hover_bg_base_200_45, u.transition_colors, (onRowClick) && u.cursor_pointer)}
             >
               {columns.map((col) => (
                 <td
                   key={col.key}
-                  className={`${alignClass[col.align ?? 'left']} ${col.className ?? ''}`.trim()}
+                  {...stylex.props(alignClass[col.align ?? 'left'], col.className as StyleXStyles)}
                 >
                   {col.render(row)}
                 </td>

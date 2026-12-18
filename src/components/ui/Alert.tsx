@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 
@@ -8,21 +11,21 @@ export interface AlertProps {
   title?: string;
   children: ReactNode;
   action?: ReactNode;
-  className?: string;
+  className?: SxStyles;
 }
 
-const variantClasses: Record<AlertVariant, string> = {
-  info: 'alert-info alert-soft',
-  success: 'alert-success alert-soft',
-  warning: 'alert-warning alert-soft',
-  error: 'alert-error alert-soft',
+const variantClasses = {
+  info: [u.alert_info, u.alert_soft],
+  success: [u.alert_success, u.alert_soft],
+  warning: [u.alert_warning, u.alert_soft],
+  error: [u.alert_error, u.alert_soft],
 };
 
 const icons: Record<AlertVariant, ReactNode> = {
-  info: <Info className="w-5 h-5 shrink-0" aria-hidden="true" />,
-  success: <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />,
-  warning: <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />,
-  error: <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />,
+  info: <Info {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
+  success: <CheckCircle2 {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
+  warning: <AlertTriangle {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
+  error: <AlertCircle {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
 };
 
 export function Alert({
@@ -30,19 +33,19 @@ export function Alert({
   title,
   children,
   action,
-  className = '',
+  className,
 }: AlertProps) {
   return (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
-      className={`alert ${variantClasses[variant]} items-start text-sm ${className}`.trim()}
+      {...stylex.props(u.alert, variantClasses[variant], u.items_start, u.text_sm, className as StyleXStyles)}
     >
       {icons[variant]}
-      <div className="min-w-0 flex-1">
-        {title && <p className="font-semibold leading-snug">{title}</p>}
-        <div className={title ? 'mt-0.5 leading-relaxed' : 'leading-relaxed'}>{children}</div>
+      <div {...stylex.props(u.min_w_0, u.flex_1)}>
+        {title && <p {...stylex.props(u.font_semibold, u.leading_snug)}>{title}</p>}
+        <div {...stylex.props((!!title) && u.mt_0_5, (!!title) && u.leading_relaxed, !(!!title) && u.leading_relaxed)}>{children}</div>
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div {...stylex.props(u.shrink_0)}>{action}</div>}
     </div>
   );
 }

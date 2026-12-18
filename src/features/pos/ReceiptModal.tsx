@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { CheckCircle2, Printer } from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
@@ -37,7 +40,7 @@ export function ReceiptModal({
         <>
           <Button
             variant="outline"
-            leftIcon={<Printer className="w-4 h-4" aria-hidden="true" />}
+            leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={handlePrint}
           >
             Cetak / Simpan PDF
@@ -48,10 +51,10 @@ export function ReceiptModal({
         </>
       }
     >
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-success">
-            <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+      <div {...stylex.props()} data-sx="space-y-3">
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.rounded_lg, u.border, u.border_success_30, u.bg_success_10, u.px_3, u.py_2, u.text_xs)}>
+          <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.font_semibold, u.text_success)}>
+            <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
             <span>Tersimpan di perangkat & stok berkurang</span>
           </span>
           <Badge

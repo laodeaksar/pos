@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { Plus } from 'lucide-react';
 import { MoneyText, StockBadge } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
@@ -21,35 +24,31 @@ export function ProductCard({
     <button
       type="button"
       onClick={() => onAdd(product)}
-      className={`group relative flex flex-col justify-between text-left rounded-box border p-3.5 min-h-[126px] transition-all active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-primary ${
-        quantityInCart > 0
-          ? 'border-primary bg-primary/5 shadow-xs'
-          : 'border-base-300 bg-base-100 hover:border-primary/50 hover:bg-base-100'
-      } ${isOutOfStock ? 'opacity-80' : ''}`}
+      {...stylex.props(u.relative, u.flex, u.flex_col, u.justify_between, u.text_left, u.rounded_box, u.border, u.p_3_5, u.min_h_126px, u.transition_all, u.active_scale_0_99, u.focus_visible_outline_2, u.focus_visible_outline_primary, (quantityInCart > 0) && u.border_primary, (quantityInCart > 0) && u.bg_primary_5, (quantityInCart > 0) && u.shadow_xs, !(quantityInCart > 0) && u.border_base_300, !(quantityInCart > 0) && u.bg_base_100, !(quantityInCart > 0) && u.hover_border_primary_50, !(quantityInCart > 0) && u.hover_bg_base_100, (isOutOfStock) && u.opacity_80, (!(quantityInCart > 0)) && u.combo_border_primary_border_base_300_hover_border_primary_50_bg_primary_5_bg)} data-sx="group"
     >
-      <div className="space-y-1.5">
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-xs text-base-content/60 font-money truncate">
+      <div {...stylex.props()} data-sx="space-y-1.5">
+        <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+          <span {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.truncate)}>
             {product.sku}
             {categoryName ? ` · ${categoryName}` : ''}
           </span>
           {quantityInCart > 0 && (
-            <span className="inline-flex items-center justify-center min-w-6 h-6 px-1.5 rounded-md bg-primary text-primary-content text-xs font-bold font-money tabular-nums shrink-0">
+            <span {...stylex.props(u.inline_flex, u.items_center, u.justify_center, u.min_w_6, u.h_6, u.px_1_5, u.rounded_md, u.bg_primary, u.text_primary_content, u.text_xs, u.font_bold, u.font_money, u.tabular_nums, u.shrink_0)}>
               {quantityInCart}
             </span>
           )}
         </div>
 
-        <h3 className="text-sm sm:text-[15px] font-semibold leading-snug text-base-content line-clamp-2">
+        <h3 {...stylex.props(u.text_sm, u.sm_text_15px, u.font_semibold, u.leading_snug, u.text_base_content, u.line_clamp_2, u.combo_text_sm_sm_text_15px)}>
           {product.name}
         </h3>
       </div>
 
-      <div className="mt-3 pt-2.5 border-t border-base-300/70 flex items-end justify-between gap-2">
-        <div className="space-y-1 min-w-0">
+      <div {...stylex.props(u.mt_3, u.pt_2_5, u.border_t, u.border_base_300_70, u.flex, u.items_end, u.justify_between, u.gap_2)}>
+        <div {...stylex.props(u.min_w_0)} data-sx="space-y-1">
           <MoneyText
             amount={product.price}
-            className="block text-sm sm:text-base font-bold text-base-content"
+            className={[u.block, u.text_sm, u.sm_text_base, u.font_bold, u.text_base_content]}
           />
           <StockBadge
             stock={product.stock_on_hand}
@@ -59,9 +58,9 @@ export function ProductCard({
 
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 items-center justify-center rounded-lg bg-base-200 text-base-content/80 group-hover:bg-primary group-hover:text-primary-content transition-colors shrink-0"
+          {...stylex.props(u.flex, u.h_9, u.w_9, u.items_center, u.justify_center, u.rounded_lg, u.bg_base_200, u.text_base_content_80, u.transition_colors, u.shrink_0)} data-sx="group-hover:bg-primary group-hover:text-primary-content"
         >
-          <Plus className="w-4 h-4" />
+          <Plus {...stylex.props(u.w_4, u.h_4)} />
         </span>
       </div>
     </button>

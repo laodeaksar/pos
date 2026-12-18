@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -218,7 +221,7 @@ export function TransactionsPage() {
   const refundTargetRow = refundTargetId ? rowById.get(refundTargetId) ?? null : null;
 
   return (
-    <div className="space-y-5">
+    <div {...stylex.props()} data-sx="space-y-5">
       <PageHeader
         title="Riwayat Transaksi"
         description={
@@ -229,8 +232,8 @@ export function TransactionsPage() {
       />
 
       {/* Pemilih Tanggal & Pintasan Hari */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+      <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.lg_flex_row, u.lg_items_center, u.lg_justify_between, u.combo_flex_col_lg_flex_row)}>
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
           <Tabs
             ariaLabel="Rentang tanggal riwayat"
             size="sm"
@@ -253,7 +256,7 @@ export function TransactionsPage() {
             ]}
           />
 
-          <div className="inline-flex items-center gap-1 rounded-box border border-base-300 bg-base-100 p-1">
+          <div {...stylex.props(u.inline_flex, u.items_center, u.gap_1, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_1)}>
             <IconButton
               size="sm"
               label="Hari sebelumnya"
@@ -261,10 +264,10 @@ export function TransactionsPage() {
                 setDateScope('day');
                 setSelectedDate((prev) => shiftLocalDateKey(prev, -1));
               }}
-              icon={<ChevronLeft className="w-4 h-4" aria-hidden="true" />}
+              icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             />
-            <label className="inline-flex items-center gap-1.5 px-2 text-xs sm:text-sm font-medium text-base-content">
-              <Calendar className="w-3.5 h-3.5 text-base-content/60 shrink-0" aria-hidden="true" />
+            <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.px_2, u.text_xs, u.sm_text_sm, u.font_medium, u.text_base_content, u.combo_text_xs_sm_text_sm)}>
+              <Calendar {...stylex.props(u.w_3_5, u.h_3_5, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />
               <input
                 type="date"
                 aria-label="Pilih tanggal transaksi"
@@ -275,7 +278,7 @@ export function TransactionsPage() {
                     setSelectedDate(e.target.value);
                   }
                 }}
-                className="bg-transparent outline-none text-xs sm:text-sm font-money cursor-pointer"
+                {...stylex.props(u.bg_transparent, u.outline_none, u.text_xs, u.sm_text_sm, u.font_money, u.cursor_pointer, u.combo_text_xs_sm_text_sm)}
               />
             </label>
             <IconButton
@@ -286,12 +289,12 @@ export function TransactionsPage() {
                 setDateScope('day');
                 setSelectedDate((prev) => shiftLocalDateKey(prev, 1));
               }}
-              icon={<ChevronRight className="w-4 h-4" aria-hidden="true" />}
+              icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             />
           </div>
         </div>
 
-        <div className="w-full lg:max-w-sm">
+        <div {...stylex.props(u.w_full, u.lg_max_w_sm)}>
           <SearchInput
             value={search}
             onChange={setSearch}
@@ -301,31 +304,29 @@ export function TransactionsPage() {
       </div>
 
       {/* Ringkasan KPI Ringkas */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Jumlah Transaksi</p>
-          <p className="mt-1 text-2xl font-bold font-money tabular-nums text-base-content">
+      <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Jumlah Transaksi</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(summary.count)}
           </p>
         </div>
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Penjualan Bersih</p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold text-primary truncate">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_primary, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText amount={summary.netTotal} />
           </p>
         </div>
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Total Refund</p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold text-error truncate">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Refund</p>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_error, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText amount={summary.refundTotal} />
           </p>
         </div>
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Menunggu Sinkronisasi</p>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Menunggu Sinkronisasi</p>
           <p
-            className={`mt-1 text-2xl font-bold font-money tabular-nums ${
-              summary.pendingSyncCount > 0 ? 'text-warning' : 'text-success'
-            }`}
+            {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, (summary.pendingSyncCount > 0) && u.text_warning, !(summary.pendingSyncCount > 0) && u.text_success)}
           >
             {formatNumberId(summary.pendingSyncCount)}
           </p>
@@ -333,7 +334,7 @@ export function TransactionsPage() {
       </div>
 
       {/* Filter Metode Pembayaran & Status */}
-      <div className="flex flex-wrap items-center gap-3">
+      <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_3)}>
         <Tabs
           ariaLabel="Filter metode pembayaran"
           size="sm"
@@ -361,7 +362,7 @@ export function TransactionsPage() {
       </div>
 
       {/* Tabel Desktop */}
-      <div className="hidden md:block">
+      <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
         <DataTable
           caption="Daftar riwayat transaksi lokal"
           rows={filteredRows}
@@ -369,7 +370,7 @@ export function TransactionsPage() {
           onRowClick={(row) => setSelectedTxId(row.transaction.id)}
           emptyState={
             <EmptyState
-              icon={<ReceiptText className="w-6 h-6" aria-hidden="true" />}
+              icon={<ReceiptText {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
               title="Belum ada transaksi"
               description={
                 dateScope === 'day'
@@ -383,11 +384,11 @@ export function TransactionsPage() {
               key: 'receipt',
               header: 'Nomor Struk & Waktu',
               render: (row) => (
-                <div className="min-w-0">
-                  <p className="font-semibold font-money text-base-content">
+                <div {...stylex.props(u.min_w_0)}>
+                  <p {...stylex.props(u.font_semibold, u.font_money, u.text_base_content)}>
                     {row.transaction.receipt_number}
                   </p>
-                  <p className="text-xs text-base-content/65">
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                     {dateScope === 'day'
                       ? formatTimeOnlyId(row.transaction.created_at)
                       : formatDateTimeId(row.transaction.created_at)}{' '}
@@ -401,11 +402,11 @@ export function TransactionsPage() {
               header: 'Pembayaran',
               render: (row) => (
                 <div>
-                  <span className="text-sm text-base-content">
+                  <span {...stylex.props(u.text_sm, u.text_base_content)}>
                     {formatPaymentMethodLabel(row.transaction.payment_method)}
                   </span>
                   {row.transaction.payment_reference && (
-                    <p className="text-xs text-base-content/60 font-money truncate max-w-[180px]">
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.truncate, u.max_w_180px)}>
                       Ref: {row.transaction.payment_reference}
                     </p>
                   )}
@@ -416,7 +417,7 @@ export function TransactionsPage() {
               key: 'status',
               header: 'Status',
               render: (row) => (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
                   <Badge variant={getStatusBadgeVariant(row.transaction.status)} size="xs">
                     {formatTransactionStatusLabel(row.transaction.status)}
                   </Badge>
@@ -431,10 +432,10 @@ export function TransactionsPage() {
               header: 'Total',
               align: 'right',
               render: (row) => (
-                <div className="text-right">
-                  <MoneyText amount={row.netTotal} className="font-bold text-base-content" />
+                <div {...stylex.props(u.text_right)}>
+                  <MoneyText amount={row.netTotal} className={[u.font_bold, u.text_base_content]} />
                   {row.refundTotal > 0 && (
-                    <p className="text-[11px] text-error font-money">
+                    <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
                       Refund -<MoneyText amount={row.refundTotal} />
                     </p>
                   )}
@@ -447,28 +448,28 @@ export function TransactionsPage() {
               align: 'right',
               render: (row) => (
                 <div
-                  className="flex items-center justify-end gap-1"
+                  {...stylex.props(u.flex, u.items_center, u.justify_end, u.gap_1)}
                   onClick={(e) => e.stopPropagation()}
                 >
                   <IconButton
                     size="sm"
                     label={`Lihat detail ${row.transaction.receipt_number}`}
                     onClick={() => setSelectedTxId(row.transaction.id)}
-                    icon={<Eye className="w-4 h-4" aria-hidden="true" />}
+                    icon={<Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
                     label={`Lihat struk ${row.transaction.receipt_number}`}
                     onClick={() => void handleOpenReceipt(row.transaction.id)}
-                    icon={<Printer className="w-4 h-4" aria-hidden="true" />}
+                    icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   />
                   {canRefund && row.transaction.status !== 'refunded' && (
                     <IconButton
                       size="sm"
                       label={`Refund ${row.transaction.receipt_number}`}
-                      className="text-error hover:bg-error/10"
+                      className={[u.text_error, u.hover_bg_error_10]}
                       onClick={() => setRefundTargetId(row.transaction.id)}
-                      icon={<RotateCcw className="w-4 h-4" aria-hidden="true" />}
+                      icon={<RotateCcw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                     />
                   )}
                 </div>
@@ -479,10 +480,10 @@ export function TransactionsPage() {
       </div>
 
       {/* Daftar Kartu Mobile */}
-      <div className="md:hidden space-y-2.5">
+      <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
         {filteredRows.length === 0 ? (
           <EmptyState
-            icon={<ReceiptText className="w-6 h-6" aria-hidden="true" />}
+            icon={<ReceiptText {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
             title="Belum ada transaksi"
             description="Tidak ada transaksi yang cocok pada tanggal atau filter ini."
           />
@@ -490,18 +491,18 @@ export function TransactionsPage() {
           filteredRows.map((row) => (
             <div
               key={row.transaction.id}
-              className="rounded-box border border-base-300 bg-base-100 p-3.5 space-y-2.5"
+              {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
             >
-              <div className="flex items-start justify-between gap-2">
+              <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                 <button
                   type="button"
                   onClick={() => setSelectedTxId(row.transaction.id)}
-                  className="min-w-0 text-left flex-1"
+                  {...stylex.props(u.min_w_0, u.text_left, u.flex_1)}
                 >
-                  <p className="font-semibold font-money text-sm text-base-content truncate">
+                  <p {...stylex.props(u.font_semibold, u.font_money, u.text_sm, u.text_base_content, u.truncate)}>
                     {row.transaction.receipt_number}
                   </p>
-                  <p className="text-xs text-base-content/65 mt-0.5">
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
                     {dateScope === 'day'
                       ? formatTimeOnlyId(row.transaction.created_at)
                       : formatDateTimeId(row.transaction.created_at)}{' '}
@@ -509,18 +510,18 @@ export function TransactionsPage() {
                     item
                   </p>
                 </button>
-                <div className="text-right shrink-0">
-                  <MoneyText amount={row.netTotal} className="text-base font-bold text-base-content" />
+                <div {...stylex.props(u.text_right, u.shrink_0)}>
+                  <MoneyText amount={row.netTotal} className={[u.text_base, u.font_bold, u.text_base_content]} />
                   {row.refundTotal > 0 && (
-                    <p className="text-[11px] text-error font-money">
+                    <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
                       -<MoneyText amount={row.refundTotal} />
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-base-300/70">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.pt_2, u.border_t, u.border_base_300_70)}>
+                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
                   <Badge variant={getStatusBadgeVariant(row.transaction.status)} size="xs">
                     {formatTransactionStatusLabel(row.transaction.status)}
                   </Badge>
@@ -529,7 +530,7 @@ export function TransactionsPage() {
                   </Badge>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
                   <Button
                     size="xs"
                     variant="outline"
@@ -541,7 +542,7 @@ export function TransactionsPage() {
                     size="sm"
                     label={`Struk ${row.transaction.receipt_number}`}
                     onClick={() => void handleOpenReceipt(row.transaction.id)}
-                    icon={<Printer className="w-4 h-4" aria-hidden="true" />}
+                    icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   />
                 </div>
               </div>

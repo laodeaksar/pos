@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { AlertTriangle, CheckCircle2, Cloud, Laptop } from 'lucide-react';
@@ -124,7 +127,7 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
         </Button>
       }
     >
-      <div className="space-y-4">
+      <div {...stylex.props()} data-sx="space-y-4">
         {error && <Alert variant="error">{error}</Alert>}
 
         {!isAdmin && (
@@ -142,12 +145,12 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
 
         {!openConflicts || openConflicts.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle2 className="w-6 h-6 text-success" aria-hidden="true" />}
+            icon={<CheckCircle2 {...stylex.props(u.w_6, u.h_6, u.text_success)} aria-hidden="true" />}
             title="Tidak ada konflik terbuka"
             description="Seluruh data produk, kategori, dan pengaturan sudah selaras."
           />
         ) : (
-          <div className="space-y-4">
+          <div {...stylex.props()} data-sx="space-y-4">
             {openConflicts.map((conflict) => {
               const localFields = renderVersionDetails(conflict, conflict.local_data);
               const serverFields = renderVersionDetails(conflict, conflict.server_data);
@@ -156,26 +159,26 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
               return (
                 <div
                   key={conflict.id}
-                  className="rounded-box border border-warning/50 bg-base-100 p-4 space-y-3"
+                  {...stylex.props(u.rounded_box, u.border, u.border_warning_50, u.bg_base_100, u.p_4)} data-sx="space-y-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <AlertTriangle className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
-                      <h4 className="font-bold text-sm text-base-content truncate">
+                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}>
+                    <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.min_w_0)}>
+                      <AlertTriangle {...stylex.props(u.w_4, u.h_4, u.text_warning, u.shrink_0)} aria-hidden="true" />
+                      <h4 {...stylex.props(u.font_bold, u.text_sm, u.text_base_content, u.truncate)}>
                         {conflict.entity_label}
                       </h4>
                     </div>
-                    <span className="text-xs text-base-content/60">
+                    <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
                       Terdeteksi {formatDateTimeId(conflict.detected_at)}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
                     {/* Versi Lokal Perangkat */}
-                    <div className="rounded-xl border border-base-300 bg-base-200/50 p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content">
-                          <Laptop className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                    <div {...stylex.props(u.rounded_xl, u.border, u.border_base_300, u.bg_base_200_50, u.p_3)} data-sx="space-y-2">
+                      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                        <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_xs, u.font_semibold, u.text_base_content)}>
+                          <Laptop {...stylex.props(u.w_3_5, u.h_3_5, u.text_primary)} aria-hidden="true" />
                           Versi Perangkat Ini
                         </span>
                         <Badge variant="info" size="xs">
@@ -183,11 +186,11 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
                         </Badge>
                       </div>
 
-                      <dl className="space-y-1 text-xs">
+                      <dl {...stylex.props(u.text_xs)} data-sx="space-y-1">
                         {localFields.map((row) => (
-                          <div key={row.label} className="flex justify-between gap-2">
-                            <dt className="text-base-content/65">{row.label}</dt>
-                            <dd className="font-medium text-base-content text-right">{row.value}</dd>
+                          <div key={row.label} {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+                            <dt {...stylex.props(u.text_base_content_65)}>{row.label}</dt>
+                            <dd {...stylex.props(u.font_medium, u.text_base_content, u.text_right)}>{row.value}</dd>
                           </div>
                         ))}
                       </dl>
@@ -207,10 +210,10 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
                     </div>
 
                     {/* Versi Server */}
-                    <div className="rounded-xl border border-base-300 bg-base-200/50 p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content">
-                          <Cloud className="w-3.5 h-3.5 text-success" aria-hidden="true" />
+                    <div {...stylex.props(u.rounded_xl, u.border, u.border_base_300, u.bg_base_200_50, u.p_3)} data-sx="space-y-2">
+                      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                        <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_xs, u.font_semibold, u.text_base_content)}>
+                          <Cloud {...stylex.props(u.w_3_5, u.h_3_5, u.text_success)} aria-hidden="true" />
                           Versi Server
                         </span>
                         <Badge variant="success" size="xs">
@@ -218,11 +221,11 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
                         </Badge>
                       </div>
 
-                      <dl className="space-y-1 text-xs">
+                      <dl {...stylex.props(u.text_xs)} data-sx="space-y-1">
                         {serverFields.map((row) => (
-                          <div key={row.label} className="flex justify-between gap-2">
-                            <dt className="text-base-content/65">{row.label}</dt>
-                            <dd className="font-medium text-base-content text-right">{row.value}</dd>
+                          <div key={row.label} {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+                            <dt {...stylex.props(u.text_base_content_65)}>{row.label}</dt>
+                            <dd {...stylex.props(u.font_medium, u.text_base_content, u.text_right)}>{row.value}</dd>
                           </div>
                         ))}
                       </dl>

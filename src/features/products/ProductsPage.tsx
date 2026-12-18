@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -131,7 +134,7 @@ export function ProductsPage() {
     const confirmed = await confirm({
       title: 'Hapus Produk?',
       message: (
-        <p className="text-sm text-base-content/80">
+        <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
           Produk <strong>{product.name}</strong> akan dihapus dari katalog kasir. Riwayat penjualan
           dan riwayat stok lama tetap tersimpan utuh.
         </p>
@@ -155,7 +158,7 @@ export function ProductsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div {...stylex.props()} data-sx="space-y-5">
       <PageHeader
         title="Produk & Stok"
         description={
@@ -169,7 +172,7 @@ export function ProductsPage() {
               {canManageCategories && (
                 <Button
                   variant="outline"
-                  leftIcon={<FolderCog className="w-4 h-4" aria-hidden="true" />}
+                  leftIcon={<FolderCog {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   onClick={() => setCategoryModalOpen(true)}
                 >
                   Kategori ({formatNumberId(metrics.categoryCount)})
@@ -177,7 +180,7 @@ export function ProductsPage() {
               )}
               <Button
                 variant="primary"
-                leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                 onClick={() => {
                   setEditingProduct(null);
                   setProductModalOpen(true);
@@ -198,37 +201,37 @@ export function ProductsPage() {
       )}
 
       {/* Ringkasan stok */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Produk Aktif</p>
-          <p className="mt-1 text-2xl font-bold font-money tabular-nums text-base-content">
+      <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Produk Aktif</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(metrics.totalActive)}
           </p>
         </div>
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Stok Menipis</p>
-          <p className="mt-1 text-2xl font-bold font-money tabular-nums text-warning">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Menipis</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_warning)}>
             {formatNumberId(metrics.lowCount)}
           </p>
         </div>
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Stok Habis</p>
-          <p className="mt-1 text-2xl font-bold font-money tabular-nums text-error">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Habis</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_error)}>
             {formatNumberId(metrics.outCount)}
           </p>
         </div>
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Kategori</p>
-          <p className="mt-1 text-2xl font-bold font-money tabular-nums text-base-content">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Kategori</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(metrics.categoryCount)}
           </p>
         </div>
       </div>
 
       {/* Pencarian & Filter */}
-      <div className="space-y-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="w-full lg:max-w-md">
+      <div {...stylex.props()} data-sx="space-y-3">
+        <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.lg_flex_row, u.lg_items_center, u.lg_justify_between, u.combo_flex_col_lg_flex_row)}>
+          <div {...stylex.props(u.w_full, u.lg_max_w_md)}>
             <SearchInput
               value={search}
               onChange={setSearch}
@@ -261,21 +264,21 @@ export function ProductsPage() {
       </div>
 
       {/* Desktop Table */}
-      <div className="hidden md:block">
+      <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
         <DataTable
           caption="Daftar produk dan stok lokal"
           rows={filteredProducts}
           rowKey={(row) => row.id}
           emptyState={
             <EmptyState
-              icon={<Package className="w-6 h-6" aria-hidden="true" />}
+              icon={<Package {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
               title="Produk tidak ditemukan"
               description="Ubah kata kunci pencarian atau tambahkan produk baru ke toko Anda."
               action={
                 canManageProducts ? (
                   <Button
                     variant="primary"
-                    leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                     onClick={() => {
                       setEditingProduct(null);
                       setProductModalOpen(true);
@@ -292,16 +295,16 @@ export function ProductsPage() {
               key: 'name',
               header: 'Produk',
               render: (p) => (
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-base-content">{p.name}</span>
+                <div {...stylex.props(u.min_w_0)}>
+                  <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+                    <span {...stylex.props(u.font_semibold, u.text_base_content)}>{p.name}</span>
                     {!p.is_active && (
                       <Badge variant="ghost" size="xs">
                         Nonaktif
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-base-content/60 font-money">
+                  <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money)}>
                     {p.sku}
                     {p.barcode ? ` · ${p.barcode}` : ''}
                   </p>
@@ -312,7 +315,7 @@ export function ProductsPage() {
               key: 'category',
               header: 'Kategori',
               render: (p) => (
-                <span className="text-sm text-base-content/75">
+                <span {...stylex.props(u.text_sm, u.text_base_content_75)}>
                   {p.category_id ? categoryNameById.get(p.category_id) ?? '-' : '-'}
                 </span>
               ),
@@ -321,7 +324,7 @@ export function ProductsPage() {
               key: 'price',
               header: 'Harga Jual',
               align: 'right',
-              render: (p) => <MoneyText amount={p.price} className="font-semibold" />,
+              render: (p) => <MoneyText amount={p.price} className={[u.font_semibold]} />,
             },
             {
               key: 'stock',
@@ -336,12 +339,12 @@ export function ProductsPage() {
               header: 'Aksi',
               align: 'right',
               render: (p) => (
-                <div className="flex items-center justify-end gap-1">
+                <div {...stylex.props(u.flex, u.items_center, u.justify_end, u.gap_1)}>
                   {canAdjustStock && (
                     <Button
                       size="xs"
                       variant="outline"
-                      leftIcon={<ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />}
+                      leftIcon={<ArrowUpDown {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                       onClick={() => setAdjustingProduct(p)}
                     >
                       Stok
@@ -351,7 +354,7 @@ export function ProductsPage() {
                     size="sm"
                     label={`Riwayat stok ${p.name}`}
                     onClick={() => setHistoryProduct(p)}
-                    icon={<History className="w-4 h-4" aria-hidden="true" />}
+                    icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   />
                   {canManageProducts && (
                     <>
@@ -362,14 +365,14 @@ export function ProductsPage() {
                           setEditingProduct(p);
                           setProductModalOpen(true);
                         }}
-                        icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
                       <IconButton
                         size="sm"
                         label={`Hapus produk ${p.name}`}
-                        className="text-error hover:bg-error/10"
+                        className={[u.text_error, u.hover_bg_error_10]}
                         onClick={() => void handleDeleteProduct(p)}
-                        icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
                     </>
                   )}
@@ -381,10 +384,10 @@ export function ProductsPage() {
       </div>
 
       {/* Mobile Cards */}
-      <div className="md:hidden space-y-2.5">
+      <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
         {filteredProducts.length === 0 ? (
           <EmptyState
-            icon={<Package className="w-6 h-6" aria-hidden="true" />}
+            icon={<Package {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
             title="Produk tidak ditemukan"
             description="Coba kata kunci lain atau tambah produk baru."
           />
@@ -392,21 +395,21 @@ export function ProductsPage() {
           filteredProducts.map((p) => (
             <div
               key={p.id}
-              className="rounded-box border border-base-300 bg-base-100 p-3.5 space-y-2.5"
+              {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-base-content leading-snug">{p.name}</p>
-                  <p className="text-xs text-base-content/65 mt-0.5">
+              <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                <div {...stylex.props(u.min_w_0)}>
+                  <p {...stylex.props(u.font_semibold, u.text_base_content, u.leading_snug)}>{p.name}</p>
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
                     {p.sku} · {p.category_id ? categoryNameById.get(p.category_id) ?? 'Umum' : 'Umum'}
                   </p>
                 </div>
                 <StockBadge stock={p.stock_on_hand} lowStockThreshold={p.low_stock_threshold} />
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-base-300/70">
-                <MoneyText amount={p.price} className="text-base font-bold text-base-content" />
-                <div className="flex items-center gap-1">
+              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.pt_1, u.border_t, u.border_base_300_70)}>
+                <MoneyText amount={p.price} className={[u.text_base, u.font_bold, u.text_base_content]} />
+                <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
                   {canAdjustStock && (
                     <Button
                       size="xs"
@@ -420,7 +423,7 @@ export function ProductsPage() {
                     size="sm"
                     label={`Riwayat stok ${p.name}`}
                     onClick={() => setHistoryProduct(p)}
-                    icon={<History className="w-4 h-4" aria-hidden="true" />}
+                    icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   />
                   {canManageProducts && (
                     <>
@@ -431,14 +434,14 @@ export function ProductsPage() {
                           setEditingProduct(p);
                           setProductModalOpen(true);
                         }}
-                        icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
                       <IconButton
                         size="sm"
                         label={`Hapus ${p.name}`}
-                        className="text-error"
+                        className={[u.text_error]}
                         onClick={() => void handleDeleteProduct(p)}
-                        icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
                     </>
                   )}

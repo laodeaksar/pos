@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Lock, LogOut, ShieldCheck, UserRound } from 'lucide-react';
@@ -48,31 +51,31 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="pin-lock-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-base-200/95 backdrop-blur-sm p-4"
+      {...stylex.props(u.fixed, u.inset_0, u.z_50, u.flex, u.items_center, u.justify_center, u.bg_base_200_95, u.backdrop_blur_sm, u.p_4)}
     >
-      <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 shadow-xl space-y-5">
-        <div className="flex items-start gap-3">
-          <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Lock className="w-5 h-5" aria-hidden="true" />
+      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.shadow_xl)} data-sx="space-y-5">
+        <div {...stylex.props(u.flex, u.items_start, u.gap_3)}>
+          <div {...stylex.props(u.h_11, u.w_11, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
+            <Lock {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <h1 id="pin-lock-title" className="text-lg font-bold text-base-content">
+          <div {...stylex.props(u.min_w_0)}>
+            <h1 id="pin-lock-title" {...stylex.props(u.text_lg, u.font_bold, u.text_base_content)}>
               Layar Kasir Terkunci
             </h1>
-            <p className="text-sm text-base-content/70 mt-0.5">
+            <p {...stylex.props(u.text_sm, u.text_base_content_70, u.mt_0_5)}>
               Masukkan PIN untuk membuka kembali aplikasi dengan cepat.
             </p>
           </div>
         </div>
 
-        <div className="rounded-box border border-base-300 bg-base-200/50 p-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-lg bg-base-100 border border-base-300 flex items-center justify-center text-base-content/70 shrink-0">
-              <UserRound className="w-4 h-4" aria-hidden="true" />
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_50, u.p_3_5, u.flex, u.items_center, u.justify_between, u.gap_3)}>
+          <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
+            <div {...stylex.props(u.h_9, u.w_9, u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.flex, u.items_center, u.justify_center, u.text_base_content_70, u.shrink_0)}>
+              <UserRound {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-base-content truncate">{user.name}</p>
-              <p className="text-xs text-base-content/65">
+            <div {...stylex.props(u.min_w_0)}>
+              <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>{user.name}</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                 {offlineSession.status === 'expired'
                   ? 'Sesi offline 7 hari berakhir'
                   : `Sesi offline tersisa ${offlineSession.remainingDays} hari`}
@@ -100,7 +103,7 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
             void form.handleSubmit();
           }}
           noValidate
-          className="space-y-4"
+          {...stylex.props()} data-sx="space-y-4"
         >
           <form.Field name="pin">
             {(field) => (
@@ -134,16 +137,16 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
           </Button>
         </form>
 
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-base-300 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-base-content/65">
-            <ShieldCheck className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.pt_2, u.border_t, u.border_base_300, u.text_xs)}>
+          <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_base_content_65)}>
+            <ShieldCheck {...stylex.props(u.w_3_5, u.h_3_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
             PIN terenkripsi lokal di perangkat
           </span>
           <Button
             type="button"
             variant="ghost"
             size="xs"
-            leftIcon={<LogOut className="w-3.5 h-3.5" aria-hidden="true" />}
+            leftIcon={<LogOut {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
             onClick={() => void handleSwitch()}
           >
             Ganti Akun

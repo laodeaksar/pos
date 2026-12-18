@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 
 export interface CardProps {
@@ -5,8 +8,8 @@ export interface CardProps {
   subtitle?: string;
   actions?: ReactNode;
   children: ReactNode;
-  className?: string;
-  bodyClassName?: string;
+  className?: SxStyles;
+  bodyClassName?: SxStyles;
 }
 
 export function Card({
@@ -14,23 +17,23 @@ export function Card({
   subtitle,
   actions,
   children,
-  className = '',
-  bodyClassName = '',
+  className,
+  bodyClassName,
 }: CardProps) {
   return (
     <section
-      className={`card bg-base-100 text-base-content border border-base-300 shadow-xs ${className}`.trim()}
+      {...stylex.props(u.card, u.bg_base_100, u.text_base_content, u.border, u.border_base_300, u.shadow_xs, className as StyleXStyles)}
     >
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-base-300 px-4 py-3.5 sm:px-5">
-          <div className="min-w-0">
-            {title && <h2 className="text-base font-semibold text-base-content truncate">{title}</h2>}
-            {subtitle && <p className="text-xs text-base-content/65 mt-0.5">{subtitle}</p>}
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_3, u.border_b, u.border_base_300, u.px_4, u.py_3_5, u.sm_px_5, u.combo_px_4_sm_px_5)}>
+          <div {...stylex.props(u.min_w_0)}>
+            {title && <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content, u.truncate)}>{title}</h2>}
+            {subtitle && <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>{subtitle}</p>}
           </div>
-          {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+          {actions && <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>{actions}</div>}
         </div>
       )}
-      <div className={`card-body p-4 sm:p-5 ${bodyClassName}`.trim()}>{children}</div>
+      <div {...stylex.props(u.card_body, u.p_4, u.sm_p_5, u.combo_card_body_p_4_sm_p_5, bodyClassName as StyleXStyles)}>{children}</div>
     </section>
   );
 }

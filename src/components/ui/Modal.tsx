@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import {
   useEffect,
   useId,
@@ -26,32 +29,44 @@ export interface ModalProps {
   renderFormWrapper?: (content: ReactNode) => ReactNode;
 }
 
-const responsiveSizeClasses: Record<ModalSize, string> = {
-  sm: 'sm:max-w-sm',
-  md: 'sm:max-w-lg',
-  lg: 'sm:max-w-2xl',
-  xl: 'sm:max-w-4xl',
+const responsiveSizeClasses = {
+  sm: [u.sm_max_w_sm],
+  md: [u.sm_max_w_lg],
+  lg: [u.sm_max_w_2xl],
+  xl: [u.sm_max_w_4xl],
 };
 
-const centeredSizeClasses: Record<ModalSize, string> = {
-  sm: 'max-w-sm',
-  md: 'max-w-lg',
-  lg: 'max-w-2xl',
-  xl: 'max-w-4xl',
+const centeredSizeClasses = {
+  sm: [u.max_w_sm],
+  md: [u.max_w_lg],
+  lg: [u.max_w_2xl],
+  xl: [u.max_w_4xl],
 };
 
-export function getModalDialogClassName(placement: ModalPlacement = 'responsive'): string {
-  return placement === 'center' ? 'modal modal-middle' : 'modal modal-bottom sm:modal-middle';
+export function getModalDialogStyles(placement: ModalPlacement = 'responsive') {
+  return placement === 'center'
+    ? [u.modal, u.modal_middle]
+    : [u.modal, u.modal_bottom, u.sm_modal_middle, u.combo_modal_bottom_middle];
 }
 
-export function getModalBoxClassName(
+export function getModalBoxStyles(
   placement: ModalPlacement = 'responsive',
   size: ModalSize = 'md',
-): string {
+) {
   if (placement === 'center') {
-    return `modal-box w-[calc(100vw-2rem)] sm:w-full ${centeredSizeClasses[size]} flex flex-col max-h-[min(88dvh,760px)] overflow-hidden p-0 bg-base-100 text-base-content border border-base-300 rounded-2xl shadow-xl`;
+    return [
+      u.modal_box, u.w_calc_100vw_2rem, u.sm_w_full, centeredSizeClasses[size],
+      u.flex, u.flex_col, u.max_h_min_88dvh_760px, u.overflow_hidden, u.p_0,
+      u.bg_base_100, u.text_base_content, u.border, u.border_base_300, u.rounded_2xl, u.shadow_xl, u.combo_modal_box_width_center,
+    ];
   }
-  return `modal-box w-full ${responsiveSizeClasses[size]} flex flex-col max-h-[calc(100dvh-0.75rem)] sm:max-h-[min(88dvh,760px)] overflow-hidden p-0 bg-base-100 text-base-content border border-base-300 rounded-t-2xl sm:rounded-2xl shadow-xl`;
+  return [
+    u.modal_box, u.w_full, responsiveSizeClasses[size],
+    u.flex, u.flex_col, u.max_h_calc_100dvh_0_75rem, u.sm_max_h_min_88dvh_760px,
+    u.overflow_hidden, u.p_0, u.bg_base_100, u.text_base_content, u.border,
+    u.border_base_300, u.rounded_t_2xl, u.sm_rounded_2xl, u.shadow_xl,
+      u.combo_modal_box_max_h, u.combo_modal_box_rounded,
+  ];
 }
 
 interface ViewportMetrics {
@@ -180,16 +195,14 @@ export function Modal({
       <div
         ref={bodyRef}
         onFocusCapture={handleBodyFocusCapture}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4"
+        {...stylex.props(u.flex_1, u.min_h_0, u.overflow_y_auto, u.overscroll_contain, u.px_5, u.py_4)}
       >
         {children}
       </div>
 
       {footer && (
         <div
-          className={`modal-action shrink-0 m-0 border-t border-base-300 bg-base-100 px-5 ${
-            isCentered ? 'py-3.5' : 'pt-3 pb-safe-action'
-          } flex flex-wrap items-center justify-end gap-2`}
+          {...stylex.props(u.modal_action, u.shrink_0, u.m_0, u.border_t, u.border_base_300, u.bg_base_100, u.px_5, (isCentered) && u.py_3_5, !(isCentered) && u.pt_3, !(isCentered) && u.pb_safe_action, u.flex, u.flex_wrap, u.items_center, u.justify_end, u.gap_2)}
         >
           {footer}
         </div>
@@ -208,7 +221,7 @@ export function Modal({
           ? { paddingBottom: `${viewport.keyboardInset}px` }
           : undefined
       }
-      className={getModalDialogClassName(placement)}
+      {...stylex.props(getModalDialogStyles(placement))}
     >
       <div
         style={
@@ -216,23 +229,23 @@ export function Modal({
             ? { maxHeight: `${viewport.maxBoxHeight}px` }
             : undefined
         }
-        className={getModalBoxClassName(placement, size)}
+        {...stylex.props(getModalBoxStyles(placement, size))}
       >
         {/* Mobile grab affordance bar (hanya untuk bottom sheet responsif) */}
         {!isCentered && (
-          <div className="sm:hidden flex justify-center pt-2 shrink-0" aria-hidden="true">
-            <div className="h-1 w-10 rounded-full bg-base-300" />
+          <div {...stylex.props(u.sm_hidden, u.flex, u.justify_center, u.pt_2, u.shrink_0, u.combo_sm_hidden_flex)} aria-hidden="true">
+            <div {...stylex.props(u.h_1, u.w_10, u.rounded_full, u.bg_base_300)} />
           </div>
         )}
 
         {/* Sticky Modal Header */}
-        <div className="shrink-0 flex items-start justify-between gap-3 border-b border-base-300 px-5 py-3.5">
-          <div className="min-w-0">
-            <h3 id={titleId} className="text-base sm:text-lg font-semibold leading-snug text-base-content">
+        <div {...stylex.props(u.shrink_0, u.flex, u.items_start, u.justify_between, u.gap_3, u.border_b, u.border_base_300, u.px_5, u.py_3_5)}>
+          <div {...stylex.props(u.min_w_0)}>
+            <h3 id={titleId} {...stylex.props(u.text_base, u.sm_text_lg, u.font_semibold, u.leading_snug, u.text_base_content, u.combo_text_base_sm_text_lg_leading_snug)}>
               {title}
             </h3>
             {description && (
-              <p id={descriptionId} className="mt-0.5 text-xs sm:text-sm text-base-content/70">
+              <p id={descriptionId} {...stylex.props(u.mt_0_5, u.text_xs, u.sm_text_sm, u.text_base_content_70, u.combo_text_xs_sm_text_sm)}>
                 {description}
               </p>
             )}
@@ -242,9 +255,9 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Tutup dialog"
-              className="btn btn-ghost btn-sm btn-square min-h-9 min-w-9 shrink-0 -mr-1.5 -mt-0.5"
+              {...stylex.props(u.btn, u.btn_ghost, u.btn_sm, u.btn_square, u.min_h_9, u.min_w_9, u.shrink_0, u.neg_mr_1_5, u.neg_mt_0_5, u.combo_btn_btn_ghost)}
             >
-              <X className="w-4 h-4" aria-hidden="true" />
+              <X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             </button>
           )}
         </div>
@@ -252,14 +265,14 @@ export function Modal({
         {renderFormWrapper ? (
           renderFormWrapper(innerContent)
         ) : (
-          <div className="flex flex-col flex-1 min-h-0">{innerContent}</div>
+          <div {...stylex.props(u.flex, u.flex_col, u.flex_1, u.min_h_0)}>{innerContent}</div>
         )}
       </div>
 
       {/* Backdrop click closes modal unless preventClose is true */}
       <form
         method="dialog"
-        className="modal-backdrop bg-neutral/50 backdrop-blur-[1px]"
+        {...stylex.props(u.modal_backdrop, u.bg_neutral_50, u.backdrop_blur_1px)}
         onSubmit={(e) => {
           e.preventDefault();
           if (!preventClose) onClose();

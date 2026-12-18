@@ -1,7 +1,7 @@
 import { cloudflare } from '@cloudflare/vite-plugin';
-import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
+import stylex from '@stylexjs/unplugin';
 import fs from 'fs';
 import path from 'path';
 import { defineConfig } from 'vite';
@@ -11,8 +11,8 @@ export default defineConfig(() => {
     plugins: [
       cloudflare({ viteEnvironment: { name: 'ssr' } }),
       tanstackStart(),
+      stylex.vite({ useCSSLayers: true }),
       react(),
-      tailwindcss(),
       {
         name: 'precache-manifest',
         apply: 'build',

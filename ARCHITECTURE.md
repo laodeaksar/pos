@@ -53,7 +53,7 @@ Prinsip utama:
 | Routing | TanStack Router (file-based, `src/routes/`) | Bawaan ekosistem TanStack Start |
 | Build tool | Vite | Jalur resmi TanStack Start dan Cloudflare |
 | Bahasa | TypeScript mode strict | Mengurangi kesalahan data uang/stok |
-| UI / styling | Tailwind CSS + daisyUI | Utility layout dari Tailwind, komponen siap pakai dari daisyUI, tema konsisten |
+| UI / styling | StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, dipin 0.19.2) | Satu-satunya sistem gaya sejak migrasi 18 Desember 2026; token tema `pos`/`pos-dark` dipertahankan persis, tampilan sama seperti sebelumnya |
 | Komponen | Komponen React reusable di `src/components/ui/` | Satu pola untuk tombol, input, modal, tabel, dan status di seluruh aplikasi |
 | Database lokal | IndexedDB via Dexie.js | Tetap bekerja offline, transaksi besar, query terindeks |
 | Cache aplikasi | PWA manifest + service worker manual | Aplikasi dapat dipasang dan dibuka offline |
@@ -143,7 +143,8 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   ├── routeTree.gen.ts       # dihasilkan otomatis, jangan diedit manual
 │   ├── styles.css
 │   └── styles/
-│       └── theme.css          # tema daisyUI pos + pos-dark
+│       ├── tokens.stylex.ts   # token warna/radius tema pos + pos-dark (defineVars light-dark)
+│       └── utilities.ts       # gaya StyleX komponen/utilitas (salinan deklarasi terhitung tampilan lama)
 ├── supabase/
 │   └── migrations/            # migrasi Postgres dan RLS
 ├── tests/
@@ -335,7 +336,9 @@ Karena TanStack Start memakai SSR (halaman awal dibuat server), halaman kasir ha
 
 ## 11. Komponen UI Reusable dan Modal
 
-- Gunakan **Tailwind CSS** untuk layout, jarak, dan responsivitas. Gunakan **daisyUI** untuk komponen dasar seperti button, input, select, badge, alert, table, card, dan modal.
+- Gunakan **StyleX** untuk layout, jarak, responsivitas, dan komponen dasar seperti button, input, select, badge, alert, table, card, dan modal. Gaya bersama ada di `src/styles/utilities.ts` (objek `u`) dan token di `src/styles/tokens.stylex.ts`; CSS global minimal di `src/styles.css` hanya untuk reset, skema warna, selector anak (`data-sx`), validator, modal terbuka, tabel, dan cetak.
+- **Peringatan cascade layer:** StyleX dikompilasi ke `@layer priority1..9`. Aturan global tanpa layer akan mengalahkan semua utilitas StyleX, jadi reset/aturan dasar wajib dibungkus `@layer base` (dideklarasikan sebelum layer StyleX) dan hanya aturan penimpa yang sengaja tanpa layer.
+- **Peringatan merge kondisional:** `stylex.props` membuang nilai dasar bila entri kondisional (`sm:`/`hover:`/dll) menimpa properti yang sama. Untuk pasangan dasar+kondisional wajib memakai entri `combo_*` di `utilities.ts` yang menggabungkan nilai `default` dan kondisinya dalam satu entri.
 - Semua pola UI yang dipakai lebih dari sekali wajib menjadi komponen reusable di `src/components/ui/`, bukan disalin antar-halaman.
 - Komponen reusable minimum untuk MVP:
   - `Button`, `IconButton`
@@ -347,41 +350,41 @@ Karena TanStack Start memakai SSR (halaman awal dibuat server), halaman kasir ha
   - `PageHeader`, `AppShell`
 - Komponen fitur seperti `ProductCard`, `CartItem`, dan `ReceiptPreview` tinggal di folder fiturnya, tetapi harus memakai komponen `ui/` di dalamnya.
 - Komponen reusable menerima data dan aksi melalui props yang jelas. Komponen `ui/` tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
-- Semua form (autentikasi, produk/stok/kategori, pembayaran/diskon/refund, dan pengaturan) wajib memakai `@tanstack/react-form` dengan `validationLogic: revalidateLogic()` dan skema Zod melalui `validators: { onDynamic: schema }`. Komponen input (`TextInput`, `NumberInput`, `PasswordInput`, `Select`) menampilkan pesan error Zod dari TanStack Form secara langsung sambil mempertahankan kelas `validator` dan `validator-hint` milik daisyUI tanpa duplikasi pesan.
-- Gunakan tema daisyUI resmi proyek dari `src/styles/theme.css`:
-  - `pos` — tema terang bawaan (`default: true`, `color-scheme: light`).
-  - `pos-dark` — tema gelap (`prefersdark: true`, `color-scheme: dark`).
+- Semua form (autentikasi, produk/stok/kategori, pembayaran/diskon/refund, dan pengaturan) wajib memakai `@tanstack/react-form` dengan `validationLogic: revalidateLogic()` dan skema Zod melalui `validators: { onDynamic: schema }`. Komponen input (`TextInput`, `NumberInput`, `PasswordInput`, `Select`) menampilkan pesan error Zod dari TanStack Form secara langsung sambil mempertahankan perilaku validator (`data-sx="validator"` / `data-sx="validator-hint"`, diatur di `src/styles.css`) tanpa duplikasi pesan.
+- Gunakan token tema resmi proyek dari `src/styles/tokens.stylex.ts` (nilai oklch dan radius sama persis dengan tema lama):
+  - `pos` — tema terang bawaan (`color-scheme: light`).
+  - `pos-dark` — tema gelap (`color-scheme: dark`).
+  - Token memakai `light-dark(...)` sehingga satu token melayani kedua tema mengikuti `color-scheme` aktif.
 - **Dark mode wajib didukung** dengan tiga pilihan pengguna: **Sistem**, **Terang**, dan **Gelap**.
   - Pilihan Sistem mengikuti `prefers-color-scheme` perangkat, sehingga `pos-dark` aktif otomatis saat perangkat dalam mode gelap.
   - Pilihan Terang memasang `data-theme="pos"` pada elemen `<html>`.
   - Pilihan Gelap memasang `data-theme="pos-dark"` pada elemen `<html>`.
   - Pilihan pengguna disimpan lokal di perangkat dan diterapkan sebelum halaman pertama digambar, agar tidak ada kedipan tema yang salah.
   - Sediakan komponen reusable `ThemeToggle` di header/pengaturan.
-- Komponen harus memakai warna semantik daisyUI (`base-100`, `base-200`, `base-content`, `primary`, `success`, `warning`, `error`, dan seterusnya). Jangan mengunci warna putih/hitam/abu secara langsung di komponen, karena akan rusak di dark mode.
-- Bila memakai varian Tailwind `dark:`, arahkan varian itu ke tema `pos-dark`, bukan hanya ke pengaturan sistem, agar pilihan manual Gelap/Terang tetap benar.
+- Komponen harus memakai warna semantik dari token (`base100`, `base200`, `baseContent`, `primary`, `success`, `warning`, `error`, dan seterusnya di `tokens.stylex.ts`). Jangan mengunci warna putih/hitam/abu secara langsung di komponen, karena akan rusak di dark mode.
 - Warna status harus tetap sama maknanya di kedua tema: sukses, peringatan stok, offline, dan kesalahan. Jangan membuat warna acak per halaman.
 - Struk cetak dan PDF selalu memakai tampilan terang agar hasil cetak jelas, walaupun aplikasi sedang dalam dark mode.
 - Uji layar kasir, modal, tabel, dan struk layar dalam tema terang dan gelap.
 
 ### Aturan modal responsif
 
-Semua modal memakai satu komponen reusable `Modal` berbasis elemen `<dialog>` dan kelas daisyUI:
+Semua modal memakai satu komponen reusable `Modal` berbasis elemen `<dialog>` dan gaya StyleX (`getModalDialogStyles` / `getModalBoxStyles`):
 
 - **Modal umum & form (`placement="responsive"`, bawaan):**
-  - **HP / layar kecil:** modal muncul dari bawah (*bottom sheet*) dengan `modal-bottom`.
-  - **PC / layar `sm` ke atas:** modal muncul di tengah dengan `sm:modal-middle`.
-  - Pola kelas dasarnya: `modal modal-bottom sm:modal-middle`.
+  - **HP / layar kecil:** modal muncul dari bawah (*bottom sheet*).
+  - **PC / layar `sm` ke atas:** modal muncul di tengah.
+  - Pola gayanya: `u.modal` + `u.modal_bottom` + `u.sm_modal_middle` + `u.combo_modal_bottom_middle`.
 - **Dialog konfirmasi (`ConfirmProvider` + hook `useConfirm`):**
   - Menggantikan komponen deklaratif `ConfirmModal` di seluruh aplikasi; `ConfirmProvider` dipasang satu kali di root aplikasi bersama `ToastProvider`.
-  - Memakai fondasi komponen `Modal` yang sama dengan `placement="center"` (`modal modal-middle`), sehingga **selalu muncul di tengah layar** baik di HP maupun PC.
+  - Memakai fondasi komponen `Modal` yang sama dengan `placement="center"` (`u.modal` + `u.modal_middle`), sehingga **selalu muncul di tengah layar** baik di HP maupun PC.
   - Memakai pola imperatif `const confirmed = await confirm({ ... })` yang mengembalikan `Promise<boolean>` sederhana (`true` saat disetujui, `false` saat dibatalkan).
   - Klik tombol Batal, tombol tutup, klik latar belakang (backdrop), atau tombol `Esc` otomatis membatalkan dan mengembalikan `false`.
-- Isi modal memakai `modal-box`; tombol aksi memakai `modal-action`.
+- Isi modal memakai gaya `u.modal_box`; tombol aksi memakai `u.modal_action`.
 - Modal harus dapat ditutup dengan tombol tutup, tombol Batal, klik backdrop, dan tombol Esc, kecuali modal yang memang wajib diselesaikan.
 - Fokus keyboard harus masuk ke modal saat dibuka dan kembali ke tombol pembuka saat ditutup.
 - Di HP, **tombol aksi modal berisi input wajib selalu berada di atas keyboard layar** dan tetap terlihat saat pengguna mengetik. Tombol tidak boleh tertutup keyboard, hilang ke bawah layar, atau mengharuskan pengguna menutup keyboard dulu untuk menekan Simpan/Bayar/Batal.
 - Untuk menjamin itu, komponen reusable `Modal` harus:
-  - Memakai struktur kolom: judul tetap di atas, isi modal dapat digulir, dan `modal-action` menempel (*sticky*) di bagian bawah modal.
+  - Memakai struktur kolom: judul tetap di atas, isi modal dapat digulir, dan area tombol aksi menempel (*sticky*) di bagian bawah modal.
   - Membatasi tinggi modal mengikuti area yang benar-benar terlihat, memakai satuan `dvh` dan bukan `vh` biasa.
   - Memakai viewport meta `interactive-widget=resizes-content` agar di Android area halaman menyusut saat keyboard muncul dan tombol naik ke atas keyboard.
   - Memakai `window.visualViewport` sebagai cadangan di browser yang tidak menghormati `interactive-widget` (terutama iOS Safari), dengan menghitung tinggi keyboard dan menggeser/mengecilkan modal sesuai area terlihat.
@@ -477,10 +480,10 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 5. **Uang memakai bilangan bulat Rupiah** untuk menghindari selisih desimal.
 6. **Service worker manual** dipakai agar perilaku cache PWA jelas dan tidak bertabrakan dengan build SSR TanStack Start.
 7. **QRIS/transfer manual** dipakai pada MVP untuk menghindari biaya dan integrasi penyedia pembayaran.
-8. **Tailwind CSS + daisyUI dengan komponen reusable** dipakai agar UI cepat dibangun dan konsisten. Modal umum memakai pola HP dari bawah dan PC di tengah, sedangkan dialog konfirmasi melalui `ConfirmProvider` / `useConfirm` selalu muncul di tengah layar.
+8. **StyleX dengan komponen reusable** dipakai sebagai satu-satunya sistem gaya sejak migrasi 18 Desember 2026 dari Tailwind CSS + daisyUI (tampilan dan token tema dipertahankan sama persis) agar UI konsisten dan CSS hasil build lebih kecil. Modal umum memakai pola HP dari bawah dan PC di tengah, sedangkan dialog konfirmasi melalui `ConfirmProvider` / `useConfirm` selalu muncul di tengah layar.
 9. **Satu toko pada MVP**, tetapi `store_id` disiapkan di server agar pengembangan berikutnya tidak mengharuskan perubahan total.
 10. **Hono menggantikan Express untuk layer API `/api/*`** yang dipasang melalui catch-all server route TanStack Start (`/api/$`), karena berbasis Web Standard Fetch sehingga berjalan langsung di Cloudflare Workers free tier tanpa dependensi Node khusus.
-11. **TanStack Form (`@tanstack/react-form`) + Zod Standard Schema (`revalidateLogic()` + `onDynamic`)** dipakai pada seluruh form agar validasi awal tidak mengganggu saat mengetik pertama kali, langsung revalidasi saat diubah pasca-submit, dan menyatu bersih dengan kelas `validator` daisyUI.
+11. **TanStack Form (`@tanstack/react-form`) + Zod Standard Schema (`revalidateLogic()` + `onDynamic`)** dipakai pada seluruh form agar validasi awal tidak mengganggu saat mengetik pertama kali, langsung revalidasi saat diubah pasca-submit, dan menyatu bersih dengan perilaku validator `data-sx` di `src/styles.css`.
 12. **Pathless layout route `_app` + `WorkspaceShell` terpisah** memisahkan shell kasir terautentikasi dan `SyncProvider` dari root document (`__root.tsx`), rute `/login`, redirect `/`, dan API `/api/*`, sambil mempertahankan seluruh URL publik dan cache PWA tanpa perubahan.
 
 ## 19. Di Luar MVP

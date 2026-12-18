@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { Minus, Plus, Tag, Trash2 } from 'lucide-react';
 import { IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
@@ -30,70 +33,70 @@ export function CartItemRow({
   const isExceedingStock = item.quantity > product.stock_on_hand;
 
   return (
-    <div className="py-3 first:pt-1 last:pb-1 space-y-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-base-content leading-snug">{product.name}</p>
-          <p className="text-xs text-base-content/65 mt-0.5">
+    <div {...stylex.props(u.py_3, u.first_pt_1, u.last_pb_1)} data-sx="space-y-2">
+      <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+        <div {...stylex.props(u.min_w_0)}>
+          <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>{product.name}</p>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
             <MoneyText amount={product.price} /> × {item.quantity}
             {calc.discountAmount > 0 && (
-              <span className="text-success font-medium ml-1.5">
+              <span {...stylex.props(u.text_success, u.font_medium, u.ml_1_5)}>
                 (Diskon -<MoneyText amount={calc.discountAmount} />)
               </span>
             )}
           </p>
           {isExceedingStock && (
-            <p className="text-xs text-warning font-medium mt-0.5">
+            <p {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.mt_0_5)}>
               Melebihi stok tercatat ({product.stock_on_hand}) — override Admin aktif
             </p>
           )}
         </div>
 
-        <div className="text-right shrink-0">
-          <MoneyText amount={calc.lineTotal} className="text-sm font-bold text-base-content" />
+        <div {...stylex.props(u.text_right, u.shrink_0)}>
+          <MoneyText amount={calc.lineTotal} className={[u.text_sm, u.font_bold, u.text_base_content]} />
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
+      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+        <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
           <IconButton
             size="sm"
             variant="outline"
-            className="border-base-300"
+            className={[u.border_base_300]}
             label={`Kurangi jumlah ${product.name}`}
             onClick={onDecrement}
-            icon={<Minus className="w-3.5 h-3.5" aria-hidden="true" />}
+            icon={<Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />
-          <span className="min-w-9 text-center text-sm font-bold font-money tabular-nums">
+          <span {...stylex.props(u.min_w_9, u.text_center, u.text_sm, u.font_bold, u.font_money, u.tabular_nums)}>
             {item.quantity}
           </span>
           <IconButton
             size="sm"
             variant="outline"
-            className="border-base-300"
+            className={[u.border_base_300]}
             label={`Tambah jumlah ${product.name}`}
             onClick={onIncrement}
-            icon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+            icon={<Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />
         </div>
 
-        <div className="flex items-center gap-1">
+        <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
           <button
             type="button"
             onClick={onRequestItemDiscount}
-            className="btn btn-ghost btn-xs min-h-9 gap-1 text-base-content/75 hover:text-primary"
+            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.min_h_9, u.gap_1, u.text_base_content_75, u.hover_text_primary, u.combo_btn_btn_ghost_text_base_content_75_hover_text_primary)}
             title="Berikan diskon item (memerlukan PIN Admin)"
           >
-            <Tag className="w-3.5 h-3.5" aria-hidden="true" />
+            <Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
             <span>Diskon</span>
           </button>
           <IconButton
             size="sm"
             variant="ghost"
-            className="text-error hover:bg-error/10"
+            className={[u.text_error, u.hover_bg_error_10]}
             label={`Hapus ${product.name} dari keranjang`}
             onClick={onRemove}
-            icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+            icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
           />
         </div>
       </div>

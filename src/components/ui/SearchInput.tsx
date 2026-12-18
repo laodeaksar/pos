@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, type KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
 
@@ -7,7 +10,7 @@ export interface SearchInputProps {
   onSubmitEnter?: (value: string) => void;
   placeholder?: string;
   ariaLabel?: string;
-  className?: string;
+  className?: SxStyles;
   autoFocus?: boolean;
 }
 
@@ -18,7 +21,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     onSubmitEnter,
     placeholder = 'Cari nama produk, SKU, atau pindai barcode...',
     ariaLabel = 'Pencarian produk',
-    className = '',
+    className,
     autoFocus = false,
   },
   ref,
@@ -32,9 +35,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
 
   return (
     <label
-      className={`input flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${className}`.trim()}
+      {...stylex.props(u.input, u.flex, u.items_center, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
     >
-      <Search className="w-4 h-4 text-base-content/55 shrink-0" aria-hidden="true" />
+      <Search {...stylex.props(u.w_4, u.h_4, u.text_base_content_55, u.shrink_0)} aria-hidden="true" />
       <input
         ref={ref}
         type="search"
@@ -44,16 +47,16 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={handleKeyDown}
-        className="grow min-w-0"
+        {...stylex.props(u.grow, u.min_w_0)}
       />
       {value && (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="Hapus pencarian"
-          className="btn btn-ghost btn-xs btn-circle shrink-0"
+          {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_circle, u.shrink_0, u.combo_btn_btn_ghost)}
         >
-          <X className="w-3.5 h-3.5" aria-hidden="true" />
+          <X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
         </button>
       )}
     </label>

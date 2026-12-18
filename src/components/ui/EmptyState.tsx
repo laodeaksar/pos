@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 
 export interface EmptyStateProps {
@@ -5,7 +8,7 @@ export interface EmptyStateProps {
   title: string;
   description?: string;
   action?: ReactNode;
-  className?: string;
+  className?: SxStyles;
 }
 
 export function EmptyState({
@@ -13,22 +16,22 @@ export function EmptyState({
   title,
   description,
   action,
-  className = '',
+  className,
 }: EmptyStateProps) {
   return (
     <div
-      className={`flex flex-col items-center justify-center text-center rounded-box border border-dashed border-base-300 bg-base-100 px-6 py-10 ${className}`.trim()}
+      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.rounded_box, u.border, u.border_dashed, u.border_base_300, u.bg_base_100, u.px_6, u.py_10, className as StyleXStyles)}
     >
       {icon && (
-        <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-base-200 text-base-content/60">
+        <div {...stylex.props(u.mb_3, u.flex, u.h_12, u.w_12, u.items_center, u.justify_center, u.rounded_xl, u.bg_base_200, u.text_base_content_60)}>
           {icon}
         </div>
       )}
-      <h3 className="text-base font-semibold text-base-content">{title}</h3>
+      <h3 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content)}>{title}</h3>
       {description && (
-        <p className="mt-1 max-w-sm text-sm text-base-content/65 leading-relaxed">{description}</p>
+        <p {...stylex.props(u.mt_1, u.max_w_sm, u.text_sm, u.text_base_content_65, u.leading_relaxed)}>{description}</p>
       )}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div {...stylex.props(u.mt_4)}>{action}</div>}
     </div>
   );
 }

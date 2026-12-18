@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
@@ -111,19 +114,19 @@ export function PaymentModal({
       submitting={isBusy}
       submitDisabled={isBusy}
     >
-      <div className="space-y-4">
+      <div {...stylex.props()} data-sx="space-y-4">
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         {/* Total Tagihan */}
-        <div className="rounded-box border border-base-300 bg-base-200/70 px-4 py-3 flex items-center justify-between gap-3">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_70, u.px_4, u.py_3, u.flex, u.items_center, u.justify_between, u.gap_3)}>
           <div>
-            <p className="text-xs font-medium text-base-content/65">Total yang Harus Dibayar</p>
-            <p className="text-2xl sm:text-3xl font-bold text-primary mt-0.5">
+            <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total yang Harus Dibayar</p>
+            <p {...stylex.props(u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_primary, u.mt_0_5, u.combo_text_2xl_sm_text_3xl)}>
               <MoneyText amount={grandTotal} />
             </p>
           </div>
           {!isOnline && (
-            <span className="badge badge-warning badge-soft badge-sm font-medium shrink-0">
+            <span {...stylex.props(u.badge, u.badge_warning, u.badge_soft, u.badge_sm, u.font_medium, u.shrink_0)}>
               Offline
             </span>
           )}
@@ -132,9 +135,9 @@ export function PaymentModal({
         {/* Pilihan Metode Pembayaran */}
         <form.Field name="paymentMethod">
           {(field) => (
-            <div className="space-y-1.5">
-              <p className="text-xs font-semibold text-base-content/75">Metode Pembayaran</p>
-              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Metode pembayaran">
+            <div {...stylex.props()} data-sx="space-y-1.5">
+              <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_75)}>Metode Pembayaran</p>
+              <div {...stylex.props(u.grid, u.grid_cols_3, u.gap_2)} role="radiogroup" aria-label="Metode pembayaran">
                 {methodOptions.map((opt) => {
                   const Icon = opt.icon;
                   const selected = field.state.value === opt.id;
@@ -145,14 +148,10 @@ export function PaymentModal({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => field.handleChange(opt.id)}
-                      className={`flex flex-col items-center justify-center text-center rounded-box border p-2.5 min-h-[76px] transition-colors ${
-                        selected
-                          ? 'border-primary bg-primary/10 text-primary font-semibold'
-                          : 'border-base-300 bg-base-100 text-base-content/80 hover:bg-base-200/60'
-                      }`}
+                      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.rounded_box, u.border, u.p_2_5, u.min_h_76px, u.transition_colors, (selected) && u.border_primary, (selected) && u.bg_primary_10, (selected) && u.text_primary, (selected) && u.font_semibold, !(selected) && u.border_base_300, !(selected) && u.bg_base_100, !(selected) && u.text_base_content_80, !(selected) && u.hover_bg_base_200_60, (!(selected)) && u.combo_bg_primary_8_bg_base_100_hover_bg_base_200_60)}
                     >
-                      <Icon className="w-5 h-5 mb-1 shrink-0" aria-hidden="true" />
-                      <span className="text-xs sm:text-sm leading-tight">{opt.label}</span>
+                      <Icon {...stylex.props(u.w_5, u.h_5, u.mb_1, u.shrink_0)} aria-hidden="true" />
+                      <span {...stylex.props(u.text_xs, u.sm_text_sm, u.leading_tight, u.combo_text_xs_sm_text_sm_leading_tight)}>{opt.label}</span>
                     </button>
                   );
                 })}
@@ -163,7 +162,7 @@ export function PaymentModal({
 
         {/* Detail Tunai */}
         {values.paymentMethod === 'cash' ? (
-          <div className="space-y-3">
+          <div {...stylex.props()} data-sx="space-y-3">
             <form.Field name="cashReceived">
               {(field) => (
                 <NumberInput
@@ -188,17 +187,13 @@ export function PaymentModal({
             </form.Field>
 
             {/* Tombol nominal cepat */}
-            <div className="flex flex-wrap gap-1.5">
+            <div {...stylex.props(u.flex, u.flex_wrap, u.gap_1_5)}>
               {quickCashValues.map((val) => (
                 <button
                   key={val}
                   type="button"
                   onClick={() => form.setFieldValue('cashReceived', val)}
-                  className={`btn btn-xs min-h-9 font-money tabular-nums ${
-                    numericCash === val
-                      ? 'btn-primary'
-                      : 'btn-outline border-base-300 text-base-content'
-                  }`}
+                  {...stylex.props(u.btn, u.btn_xs, u.min_h_9, u.font_money, u.tabular_nums, (numericCash === val) && u.btn_primary, !(numericCash === val) && u.btn_outline, !(numericCash === val) && u.border_base_300, !(numericCash === val) && u.text_base_content)}
                 >
                   {val === grandTotal ? `Pas (${formatRupiah(val)})` : formatRupiah(val)}
                 </button>
@@ -207,19 +202,13 @@ export function PaymentModal({
 
             {/* Ringkasan Kembalian */}
             <div
-              className={`rounded-box border px-4 py-3 flex items-center justify-between ${
-                isCashInsufficient
-                  ? 'border-error/40 bg-error/10 text-error'
-                  : 'border-success/40 bg-success/10 text-base-content'
-              }`}
+              {...stylex.props(u.rounded_box, u.border, u.px_4, u.py_3, u.flex, u.items_center, u.justify_between, (isCashInsufficient) && u.border_error_40, (isCashInsufficient) && u.bg_error_10, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.border_success_40, !(isCashInsufficient) && u.bg_success_10, !(isCashInsufficient) && u.text_base_content)}
             >
-              <span className="text-sm font-medium">
+              <span {...stylex.props(u.text_sm, u.font_medium)}>
                 {isCashInsufficient ? 'Uang Kurang' : 'Kembalian'}
               </span>
               <span
-                className={`text-xl font-bold font-money tabular-nums ${
-                  isCashInsufficient ? 'text-error' : 'text-success'
-                }`}
+                {...stylex.props(u.text_xl, u.font_bold, u.font_money, u.tabular_nums, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.text_success)}
               >
                 {formatRupiah(Math.abs(changeAmount))}
               </span>
@@ -227,7 +216,7 @@ export function PaymentModal({
           </div>
         ) : (
           /* Detail Transfer Bank Manual / QRIS Manual */
-          <div className="space-y-3">
+          <div {...stylex.props()} data-sx="space-y-3">
             <Alert
               variant="info"
               title={values.paymentMethod === 'qris_manual' ? 'QRIS Manual' : 'Transfer Bank Manual'}
@@ -260,30 +249,26 @@ export function PaymentModal({
                 return (
                   <div>
                     <label
-                      className={`flex items-start gap-3 rounded-box border p-3.5 cursor-pointer ${
-                        proofError
-                          ? 'border-error bg-error/5'
-                          : 'border-base-300 bg-base-200/50'
-                      }`}
+                      {...stylex.props(u.flex, u.items_start, u.gap_3, u.rounded_box, u.border, u.p_3_5, u.cursor_pointer, (!!proofError) && u.border_error, (!!proofError) && u.bg_error_5, !(!!proofError) && u.border_base_300, !(!!proofError) && u.bg_base_200_50)}
                     >
                       <input
                         type="checkbox"
-                        className="checkbox checkbox-primary mt-0.5 shrink-0"
+                        {...stylex.props(u.checkbox, u.checkbox_primary, u.mt_0_5, u.shrink_0)}
                         checked={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(e) => field.handleChange(e.target.checked)}
                       />
-                      <span className="text-sm leading-snug text-base-content">
+                      <span {...stylex.props(u.text_sm, u.leading_snug, u.text_base_content)}>
                         Saya sudah memeriksa bukti pembayaran{' '}
                         <strong>
                           {values.paymentMethod === 'qris_manual' ? 'QRIS' : 'transfer bank'}
                         </strong>{' '}
-                        dan nominal <strong className="font-money">{formatRupiah(grandTotal)}</strong>{' '}
+                        dan nominal <strong {...stylex.props(u.font_money)}>{formatRupiah(grandTotal)}</strong>{' '}
                         sudah sesuai.
                       </span>
                     </label>
                     {proofError && (
-                      <p className="mt-1 text-xs text-error" role="alert">
+                      <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
                         {proofError}
                       </p>
                     )}

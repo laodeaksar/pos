@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -34,29 +37,29 @@ const BASE_NAV_ITEMS: AppNavItem[] = [
   {
     to: '/kasir',
     label: 'Kasir',
-    icon: <ShoppingCart className="w-4 h-4 shrink-0" aria-hidden="true" />,
+    icon: <ShoppingCart {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
   },
   {
     to: '/produk',
     label: 'Produk & Stok',
-    icon: <Package className="w-4 h-4 shrink-0" aria-hidden="true" />,
+    icon: <Package {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
   },
   {
     to: '/riwayat',
     label: 'Riwayat',
-    icon: <ReceiptText className="w-4 h-4 shrink-0" aria-hidden="true" />,
+    icon: <ReceiptText {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
   },
   {
     to: '/laporan',
     label: 'Laporan',
-    icon: <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />,
+    icon: <BarChart3 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
   },
 ];
 
 const ADMIN_SETTINGS_NAV_ITEM: AppNavItem = {
   to: '/pengaturan',
   label: 'Pengaturan',
-  icon: <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />,
+  icon: <Settings {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
@@ -127,7 +130,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const topBanner = (() => {
     if (applySwUpdate) {
       return (
-        <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6">
+        <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
           <Alert
             variant="info"
             title="Versi baru tersedia"
@@ -136,7 +139,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 size="xs"
                 variant="primary"
                 disabled={hasActiveCart}
-                leftIcon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                 onClick={applySwUpdate}
               >
                 Perbarui Sekarang
@@ -153,12 +156,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
     if (offlineSession.status === 'expired' && isAuthenticated) {
       return (
-        <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6">
+        <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
           <Alert
             variant="error"
             title="Sesi Offline 7 Hari Berakhir"
             action={
-              <Link to="/login" className="btn btn-primary btn-xs">
+              <Link to="/login" {...stylex.props(u.btn, u.btn_primary, u.btn_xs)}>
                 Masuk Ulang
               </Link>
             }
@@ -172,12 +175,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
     if (offlineSession.status === 'expiring_soon' && isAuthenticated) {
       return (
-        <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6">
+        <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
           <Alert
             variant="warning"
             title="Sesi Offline Segera Berakhir"
             action={
-              <Link to="/login" className="btn btn-outline btn-xs">
+              <Link to="/login" {...stylex.props(u.btn, u.btn_outline, u.btn_xs, u.combo_btn_btn_outline)}>
                 Perbarui Sesi
               </Link>
             }
@@ -190,7 +193,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
     if (openConflictCount > 0 && isAdmin && isAuthenticated) {
       return (
-        <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6">
+        <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
           <Alert
             variant="warning"
             title={`${openConflictCount} Konflik Data Sinkronisasi`}
@@ -209,7 +212,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
     if (storageStatus?.isCritical) {
       return (
-        <div className="mx-auto w-full max-w-[1440px] px-3 pt-3 sm:px-6">
+        <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
           <Alert variant="error" title="Penyimpanan Perangkat Hampir Penuh">
             Ruang penyimpanan lokal hampir penuh. Hubungi Admin untuk membuat cadangan data agar
             transaksi tidak terganggu.
@@ -236,11 +239,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       menuAccount={
         user
           ? (closeMenu) => (
-              <div className="space-y-1.5">
-                <div className="px-2.5 py-1 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-base-content truncate">{user.name}</p>
-                    <p className="text-xs text-base-content/60">
+              <div {...stylex.props()} data-sx="space-y-1.5">
+                <div {...stylex.props(u.px_2_5, u.py_1, u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>{user.name}</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
                       {offlineSession.status === 'expired'
                         ? 'Sesi offline 7 hari berakhir'
                         : `Sesi offline tersisa ${offlineSession.remainingDays} hari`}
@@ -251,7 +254,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   </Badge>
                 </div>
 
-                <div className="space-y-0.5">
+                <div {...stylex.props()} data-sx="space-y-0.5">
                   <button
                     type="button"
                     role="menuitem"
@@ -259,9 +262,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                       closeMenu();
                       lockScreen();
                     }}
-                    className="flex items-center gap-3 w-full min-h-11 rounded-xl px-3 text-sm font-medium text-base-content/85 hover:bg-base-200 transition-colors"
+                    {...stylex.props(u.flex, u.items_center, u.gap_3, u.w_full, u.min_h_11, u.rounded_xl, u.px_3, u.text_sm, u.font_medium, u.text_base_content_85, u.hover_bg_base_200, u.transition_colors)}
                   >
-                    <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <Lock {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
                     <span>Kunci Layar (PIN)</span>
                   </button>
 
@@ -272,9 +275,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                       closeMenu();
                       void handleLogout();
                     }}
-                    className="flex items-center gap-3 w-full min-h-11 rounded-xl px-3 text-sm font-medium text-error hover:bg-error/10 transition-colors"
+                    {...stylex.props(u.flex, u.items_center, u.gap_3, u.w_full, u.min_h_11, u.rounded_xl, u.px_3, u.text_sm, u.font_medium, u.text_error, u.hover_bg_error_10, u.transition_colors)}
                   >
-                    <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <LogOut {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
                     <span>Ganti Akun / Keluar</span>
                   </button>
                 </div>

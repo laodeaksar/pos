@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { generateId } from '@/lib/ids';
@@ -17,11 +20,11 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const alertTypeClass: Record<ToastType, string> = {
-  success: 'alert-success',
-  error: 'alert-error',
-  warning: 'alert-warning',
-  info: 'alert-info',
+const alertTypeClass = {
+  success: [u.alert_success],
+  error: [u.alert_error],
+  warning: [u.alert_warning],
+  info: [u.alert_info],
 };
 
 export function ToastList({
@@ -36,26 +39,26 @@ export function ToastList({
   return (
     <div
       aria-live="polite"
-      className="toast toast-top toast-end z-[60] max-w-sm w-[calc(100vw-2rem)] sm:w-auto pointer-events-none"
+      {...stylex.props(u.toast, u.toast_top, u.toast_end, u.z_60, u.max_w_sm, u.w_calc_100vw_2rem, u.sm_w_auto, u.pointer_events_none, u.combo_toast_w_calc_100vw_2rem_sm_w_auto)}
     >
       {items.map((item) => (
         <div
           key={item.id}
-          className={`alert ${alertTypeClass[item.type]} shadow-md pointer-events-auto text-sm py-3 px-4`}
+          {...stylex.props(u.alert, alertTypeClass[item.type], u.shadow_md, u.pointer_events_auto, u.text_sm, u.py_3, u.px_4)}
         >
-          {item.type === 'success' && <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
+          {item.type === 'success' && <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
           {(item.type === 'error' || item.type === 'warning') && (
-            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <AlertCircle {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
           )}
-          {item.type === 'info' && <Info className="w-4 h-4 shrink-0" aria-hidden="true" />}
-          <span className="flex-1 leading-snug">{item.message}</span>
+          {item.type === 'info' && <Info {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+          <span {...stylex.props(u.flex_1, u.leading_snug)}>{item.message}</span>
           <button
             type="button"
             onClick={() => onDismiss(item.id)}
             aria-label="Tutup notifikasi"
-            className="btn btn-ghost btn-xs btn-square shrink-0"
+            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.shrink_0, u.combo_btn_btn_ghost)}
           >
-            <X className="w-3.5 h-3.5" aria-hidden="true" />
+            <X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
           </button>
         </div>
       ))}

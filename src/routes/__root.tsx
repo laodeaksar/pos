@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   HeadContent,
@@ -13,6 +16,7 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 import type { RouterContext } from '@/lib/router-context';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import appCss from '../styles.css?url';
+import '../styles.css';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({
@@ -108,7 +112,7 @@ function RootRouteComponent() {
             <RuntimeAuthOutlet />
           </AppRuntimeProvider>
         ) : (
-          <div className="min-h-[100dvh] flex items-center justify-center bg-base-200 text-base-content">
+          <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
             <LoadingState label="Memuat POS Kasir Offline..." />
           </div>
         )}

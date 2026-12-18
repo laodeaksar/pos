@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { formatNumberId } from '@/lib/format';
 import { Badge } from './Badge';
@@ -15,9 +18,9 @@ export function StockBadge({
 }: StockBadgeProps) {
   if (stock <= 0) {
     return (
-      <Badge variant="error" className="gap-1">
-        <XCircle className="w-3 h-3 shrink-0" aria-hidden="true" />
-        <span className="tabular-nums">
+      <Badge variant="error" className={[u.gap_1]}>
+        <XCircle {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
+        <span {...stylex.props(u.tabular_nums)}>
           {showLabel ? `Habis (${formatNumberId(stock)})` : formatNumberId(stock)}
         </span>
       </Badge>
@@ -26,9 +29,9 @@ export function StockBadge({
 
   if (stock <= lowStockThreshold) {
     return (
-      <Badge variant="warning" className="gap-1">
-        <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
-        <span className="tabular-nums">
+      <Badge variant="warning" className={[u.gap_1]}>
+        <AlertTriangle {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
+        <span {...stylex.props(u.tabular_nums)}>
           {showLabel ? `Menipis (${formatNumberId(stock)})` : formatNumberId(stock)}
         </span>
       </Badge>
@@ -36,9 +39,9 @@ export function StockBadge({
   }
 
   return (
-    <Badge variant="success" className="gap-1">
-      <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
-      <span className="tabular-nums">
+    <Badge variant="success" className={[u.gap_1]}>
+      <CheckCircle2 {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
+      <span {...stylex.props(u.tabular_nums)}>
         {showLabel ? `Stok ${formatNumberId(stock)}` : formatNumberId(stock)}
       </span>
     </Badge>

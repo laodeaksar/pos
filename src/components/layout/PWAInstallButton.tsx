@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useState } from 'react';
 import { CheckCircle2, Download, Smartphone } from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui';
@@ -22,8 +25,8 @@ export function PWAInstallButton({
   if (isInstalled) {
     if (!showInstalledBadge) return null;
     return (
-      <Badge variant="success" className="gap-1">
-        <CheckCircle2 className="w-3 h-3 shrink-0" aria-hidden="true" />
+      <Badge variant="success" className={[u.gap_1]}>
+        <CheckCircle2 {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
         <span>Terpasang (PWA)</span>
       </Badge>
     );
@@ -34,7 +37,7 @@ export function PWAInstallButton({
       <Button
         size="sm"
         variant="primary"
-        leftIcon={<Download className="w-3.5 h-3.5" aria-hidden="true" />}
+        leftIcon={<Download {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
         onClick={() => {
           void install();
         }}
@@ -50,7 +53,7 @@ export function PWAInstallButton({
         <Button
           size="sm"
           variant="outline"
-          leftIcon={<Smartphone className="w-3.5 h-3.5" aria-hidden="true" />}
+          leftIcon={<Smartphone {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           onClick={() => setShowGuide(true)}
         >
           {isIOS ? (compact ? 'Pasang iOS' : 'Pasang di iOS') : 'Cara Pasang PWA'}
@@ -69,7 +72,7 @@ export function PWAInstallButton({
           }
         >
           {isIOS ? (
-            <ol className="list-decimal pl-5 space-y-2 text-sm text-base-content/85">
+            <ol {...stylex.props(u.list_decimal, u.pl_5, u.text_sm, u.text_base_content_85)} data-sx="space-y-2">
               <li>
                 Ketuk tombol <strong>Bagikan (Share)</strong> pada bilah Safari.
               </li>
@@ -81,10 +84,10 @@ export function PWAInstallButton({
               </li>
             </ol>
           ) : (
-            <div className="space-y-3 text-sm text-base-content/85">
+            <div {...stylex.props(u.text_sm, u.text_base_content_85)} data-sx="space-y-3">
               <div>
-                <p className="font-semibold text-base-content">HP Android (Chrome / Edge):</p>
-                <ol className="list-decimal pl-5 mt-1 space-y-1">
+                <p {...stylex.props(u.font_semibold, u.text_base_content)}>HP Android (Chrome / Edge):</p>
+                <ol {...stylex.props(u.list_decimal, u.pl_5, u.mt_1)} data-sx="space-y-1">
                   <li>
                     Ketuk ikon menu <strong>⋮</strong> di pojok kanan atas browser.
                   </li>
@@ -95,8 +98,8 @@ export function PWAInstallButton({
                 </ol>
               </div>
               <div>
-                <p className="font-semibold text-base-content">Laptop / PC (Chrome / Edge):</p>
-                <ol className="list-decimal pl-5 mt-1 space-y-1">
+                <p {...stylex.props(u.font_semibold, u.text_base_content)}>Laptop / PC (Chrome / Edge):</p>
+                <ol {...stylex.props(u.list_decimal, u.pl_5, u.mt_1)} data-sx="space-y-1">
                   <li>
                     Klik ikon <strong>Pasang / Instal</strong> di sisi kanan bilah alamat browser.
                   </li>

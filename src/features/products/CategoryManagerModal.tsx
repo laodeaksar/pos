@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
@@ -94,7 +97,7 @@ export function CategoryManagerModal({
     const confirmed = await confirm({
       title: 'Hapus Kategori?',
       message: (
-        <p className="text-sm text-base-content/80">
+        <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
           Kategori <strong>{cat.name}</strong> akan dihapus. Produk yang sudah ada tetap tersimpan
           dan dapat dipindahkan ke kategori lain.
         </p>
@@ -130,7 +133,7 @@ export function CategoryManagerModal({
         </Button>
       }
     >
-      <div className="space-y-4">
+      <div {...stylex.props()} data-sx="space-y-4">
         {error && <Alert variant="error">{error}</Alert>}
 
         <form
@@ -140,9 +143,9 @@ export function CategoryManagerModal({
             void addForm.handleSubmit();
           }}
           noValidate
-          className="flex items-start gap-2"
+          {...stylex.props(u.flex, u.items_start, u.gap_2)}
         >
-          <div className="flex-1">
+          <div {...stylex.props(u.flex_1)}>
             <addForm.Field name="name">
               {(field) => (
                 <TextInput
@@ -160,22 +163,22 @@ export function CategoryManagerModal({
               )}
             </addForm.Field>
           </div>
-          <div className="pt-8">
+          <div {...stylex.props(u.pt_8)}>
             <Button
               type="submit"
               variant="primary"
               loading={adding}
               disabled={busy}
-              leftIcon={<Plus className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             >
               Tambah
             </Button>
           </div>
         </form>
 
-        <div className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
           {categories.length === 0 ? (
-            <p className="p-4 text-center text-sm text-base-content/65">
+            <p {...stylex.props(u.p_4, u.text_center, u.text_sm, u.text_base_content_65)}>
               Belum ada kategori. Tambahkan kategori pertama di atas.
             </p>
           ) : (
@@ -184,7 +187,7 @@ export function CategoryManagerModal({
               return (
                 <div
                   key={cat.id}
-                  className="flex items-center justify-between gap-2 px-3.5 py-2.5"
+                  {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}
                 >
                   {isEditing ? (
                     <form
@@ -194,9 +197,9 @@ export function CategoryManagerModal({
                         void editForm.handleSubmit();
                       }}
                       noValidate
-                      className="flex items-start gap-2 flex-1"
+                      {...stylex.props(u.flex, u.items_start, u.gap_2, u.flex_1)}
                     >
-                      <div className="flex-1">
+                      <div {...stylex.props(u.flex_1)}>
                         <editForm.Field name="name">
                           {(field) => (
                             <TextInput
@@ -209,7 +212,7 @@ export function CategoryManagerModal({
                               onChange={(e) => field.handleChange(e.target.value)}
                               error={getFieldError(field.state.meta.errors)}
                               disabled={busy}
-                              className="input-sm min-h-10"
+                              className={[u.input_sm, u.min_h_10]}
                               autoFocus
                             />
                           )}
@@ -221,7 +224,7 @@ export function CategoryManagerModal({
                         variant="success"
                         size="sm"
                         disabled={busy}
-                        icon={<Check className="w-4 h-4" aria-hidden="true" />}
+                        icon={<Check {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
                       <IconButton
                         label="Batal ubah"
@@ -231,15 +234,15 @@ export function CategoryManagerModal({
                           setEditingId(null);
                           editForm.reset({ name: '' });
                         }}
-                        icon={<X className="w-4 h-4" aria-hidden="true" />}
+                        icon={<X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
                     </form>
                   ) : (
                     <>
-                      <span className="text-sm font-medium text-base-content truncate">
+                      <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content, u.truncate)}>
                         {cat.name}
                       </span>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
                         <IconButton
                           label={`Ubah kategori ${cat.name}`}
                           size="sm"
@@ -249,16 +252,16 @@ export function CategoryManagerModal({
                             editForm.reset({ name: cat.name });
                             setError(null);
                           }}
-                          icon={<Pencil className="w-4 h-4" aria-hidden="true" />}
+                          icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                         />
                         <IconButton
                           label={`Hapus kategori ${cat.name}`}
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          className="text-error hover:bg-error/10"
+                          className={[u.text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDelete(cat)}
-                          icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
+                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                         />
                       </div>
                     </>
