@@ -1,6 +1,10 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, type InputHTMLAttributes } from 'react';
 
-export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
+export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'className'> {
+  className?: SxStyles;
   label?: string;
   helperText?: string;
   validatorHint?: string;
@@ -18,7 +22,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
     requiredMark,
     validator = true,
     id,
-    className = '',
+    className,
     ...rest
   },
   ref,
@@ -28,12 +32,12 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   const hintMessage = error ?? validatorHint ?? 'Periksa kembali isian ini.';
 
   return (
-    <div className="form-control w-full">
+    <div {...stylex.props(u.form_control, u.w_full)}>
       {label && (
-        <label htmlFor={inputId} className="label py-1">
-          <span className="label-text font-medium text-base-content">
+        <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
+          <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
-            {requiredMark && <span className="text-error ml-0.5">*</span>}
+            {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
         </label>
       )}
@@ -41,21 +45,19 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         ref={ref}
         id={inputId}
         aria-invalid={error ? true : undefined}
-        className={`input ${validator ? 'validator' : ''} w-full min-h-11 bg-base-100 text-base-content ${
-          error ? 'input-error' : ''
-        } ${className}`.trim()}
+        {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
         {...rest}
       />
       {error ? (
-        <p className="mt-1 text-xs text-error" role="alert">
+        <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
           {error}
         </p>
       ) : validator ? (
-        <p className="validator-hint hidden mt-1 text-xs" role="alert">
+        <p {...stylex.props(u.hidden, u.mt_1, u.text_xs)} data-sx="validator-hint" role="alert">
           {hintMessage}
         </p>
       ) : null}
-      {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
+      {helperText && <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>{helperText}</p>}
     </div>
   );
 });

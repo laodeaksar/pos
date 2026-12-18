@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -171,7 +174,7 @@ export function BackupRestoreSection() {
   };
 
   return (
-    <div className="space-y-5">
+    <div {...stylex.props()} data-sx="space-y-5">
       {/* Peringatan keamanan file cadangan */}
       <Alert variant="warning" title="Simpan File Cadangan di Tempat Aman">
         File cadangan JSON berisi data usaha toko (produk, harga, riwayat stok, dan transaksi).
@@ -180,68 +183,68 @@ export function BackupRestoreSection() {
         disertakan di dalam file cadangan.
       </Alert>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_2, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_2)}>
         {/* Kartu 1: Unduh Cadangan Lokal */}
-        <section className="rounded-box border border-base-300 bg-base-100 p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Download className="w-5 h-5" aria-hidden="true" />
+        <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.flex, u.flex_col, u.justify_between, u.gap_4)}>
+          <div {...stylex.props()} data-sx="space-y-3">
+            <div {...stylex.props(u.flex, u.items_center, u.gap_2_5)}>
+              <div {...stylex.props(u.h_10, u.w_10, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
+                <Download {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-base-content">Unduh Cadangan Lokal</h2>
-                <p className="text-xs text-base-content/65">
+                <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Unduh Cadangan Lokal</h2>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                   Bekerja 100% offline. Disarankan dilakukan rutin di akhir hari.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
-              <div className="rounded-lg bg-base-200/70 px-3 py-2">
-                <p className="text-[11px] text-base-content/65">Produk</p>
-                <p className="text-base font-bold font-money tabular-nums">
+            <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.gap_2, u.pt_1, u.combo_grid_cols_2_sm_grid_cols_3)}>
+              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Produk</p>
+                <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.productsCount ?? 0}
                 </p>
               </div>
-              <div className="rounded-lg bg-base-200/70 px-3 py-2">
-                <p className="text-[11px] text-base-content/65">Kategori</p>
-                <p className="text-base font-bold font-money tabular-nums">
+              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Kategori</p>
+                <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.categoriesCount ?? 0}
                 </p>
               </div>
-              <div className="rounded-lg bg-base-200/70 px-3 py-2">
-                <p className="text-[11px] text-base-content/65">Transaksi</p>
-                <p className="text-base font-bold font-money tabular-nums">
+              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Transaksi</p>
+                <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.transactionsCount ?? 0}
                 </p>
               </div>
-              <div className="rounded-lg bg-base-200/70 px-3 py-2">
-                <p className="text-[11px] text-base-content/65">Riwayat Stok</p>
-                <p className="text-base font-bold font-money tabular-nums">
+              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Riwayat Stok</p>
+                <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.stockMovementsCount ?? 0}
                 </p>
               </div>
-              <div className="rounded-lg bg-base-200/70 px-3 py-2">
-                <p className="text-[11px] text-base-content/65">Refund</p>
-                <p className="text-base font-bold font-money tabular-nums">
+              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Refund</p>
+                <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.refundsCount ?? 0}
                 </p>
               </div>
-              <div className="rounded-lg bg-base-200/70 px-3 py-2">
-                <p className="text-[11px] text-base-content/65">Menunggu Sinkron</p>
-                <p className="text-base font-bold font-money tabular-nums">
+              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Menunggu Sinkron</p>
+                <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.unsyncedOutboxCount ?? 0}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="pt-2 border-t border-base-300">
+          <div {...stylex.props(u.pt_2, u.border_t, u.border_base_300)}>
             <Button
               variant="primary"
               fullWidth
               loading={exporting}
-              leftIcon={<Download className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={handleDownloadBackup}
             >
               Unduh File Cadangan (.json)
@@ -250,15 +253,15 @@ export function BackupRestoreSection() {
         </section>
 
         {/* Kartu 2: Pulihkan dari File Cadangan */}
-        <section className="rounded-box border border-base-300 bg-base-100 p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2.5">
-              <div className="h-10 w-10 rounded-xl bg-warning/15 text-warning flex items-center justify-center shrink-0">
-                <Upload className="w-5 h-5" aria-hidden="true" />
+        <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.flex, u.flex_col, u.justify_between, u.gap_4)}>
+          <div {...stylex.props()} data-sx="space-y-3">
+            <div {...stylex.props(u.flex, u.items_center, u.gap_2_5)}>
+              <div {...stylex.props(u.h_10, u.w_10, u.rounded_xl, u.bg_warning_15, u.text_warning, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
+                <Upload {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-base-content">Pulihkan dari Cadangan</h2>
-                <p className="text-xs text-base-content/65">
+                <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Pulihkan dari Cadangan</h2>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                   File divalidasi terlebih dahulu dan selalu meminta konfirmasi Admin sebelum menulis.
                 </p>
               </div>
@@ -268,7 +271,7 @@ export function BackupRestoreSection() {
               ref={fileInputRef}
               type="file"
               accept=".json,application/json"
-              className="hidden"
+              {...stylex.props(u.hidden)}
               onChange={handleFileChange}
               aria-label="Pilih file cadangan JSON"
             />
@@ -280,14 +283,14 @@ export function BackupRestoreSection() {
             )}
 
             {candidate ? (
-              <div className="rounded-xl border border-warning/40 bg-warning/5 p-3.5 space-y-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-base-content flex items-center gap-1.5 truncate">
-                      <FileJson className="w-4 h-4 text-warning shrink-0" aria-hidden="true" />
-                      <span className="truncate">{candidate.filename}</span>
+              <div {...stylex.props(u.rounded_xl, u.border, u.border_warning_40, u.bg_warning_5, u.p_3_5)} data-sx="space-y-2.5">
+                <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.flex, u.items_center, u.gap_1_5, u.truncate)}>
+                      <FileJson {...stylex.props(u.w_4, u.h_4, u.text_warning, u.shrink_0)} aria-hidden="true" />
+                      <span {...stylex.props(u.truncate)}>{candidate.filename}</span>
                     </p>
-                    <p className="text-xs text-base-content/70 mt-0.5">
+                    <p {...stylex.props(u.text_xs, u.text_base_content_70, u.mt_0_5)}>
                       Toko: <strong>{candidate.summary.storeName}</strong> · Dibuat{' '}
                       {formatDateTimeId(candidate.summary.exportedAt)}
                     </p>
@@ -297,28 +300,28 @@ export function BackupRestoreSection() {
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div className="rounded-md bg-base-100 px-2.5 py-1.5 border border-base-300">
-                    <span className="text-base-content/60 block">Produk</span>
-                    <strong className="font-money tabular-nums">
+                <div {...stylex.props(u.grid, u.grid_cols_3, u.gap_2, u.text_xs)}>
+                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
+                    <span {...stylex.props(u.text_base_content_60, u.block)}>Produk</span>
+                    <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.productsCount}
                     </strong>
                   </div>
-                  <div className="rounded-md bg-base-100 px-2.5 py-1.5 border border-base-300">
-                    <span className="text-base-content/60 block">Transaksi</span>
-                    <strong className="font-money tabular-nums">
+                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
+                    <span {...stylex.props(u.text_base_content_60, u.block)}>Transaksi</span>
+                    <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.transactionsCount}
                     </strong>
                   </div>
-                  <div className="rounded-md bg-base-100 px-2.5 py-1.5 border border-base-300">
-                    <span className="text-base-content/60 block">Antrean</span>
-                    <strong className="font-money tabular-nums">
+                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
+                    <span {...stylex.props(u.text_base_content_60, u.block)}>Antrean</span>
+                    <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.unsyncedOutboxCount}
                     </strong>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_end, u.gap_2, u.pt_1)}>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -334,7 +337,7 @@ export function BackupRestoreSection() {
                     size="sm"
                     variant="error"
                     loading={restoring}
-                    leftIcon={<ShieldAlert className="w-4 h-4" aria-hidden="true" />}
+                    leftIcon={<ShieldAlert {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                     onClick={handleConfirmRestore}
                   >
                     Pulihkan Sekarang
@@ -342,21 +345,21 @@ export function BackupRestoreSection() {
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-base-300 bg-base-200/35 p-4 text-center space-y-2">
-                <p className="text-sm text-base-content/80">
-                  Pilih file <code className="text-xs font-mono">.json</code> hasil unduhan dari POS
+              <div {...stylex.props(u.rounded_xl, u.border, u.border_dashed, u.border_base_300, u.bg_base_200_35, u.p_4, u.text_center)} data-sx="space-y-2">
+                <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
+                  Pilih file <code {...stylex.props(u.text_xs, u.font_mono)}>.json</code> hasil unduhan dari POS
                   Kasir Offline untuk memeriksa isinya terlebih dahulu.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="pt-2 border-t border-base-300">
+          <div {...stylex.props(u.pt_2, u.border_t, u.border_base_300)}>
             <Button
               variant="outline"
               fullWidth
               disabled={restoring}
-              leftIcon={<Upload className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<Upload {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={() => fileInputRef.current?.click()}
             >
               {candidate ? 'Pilih File Cadangan Lain' : 'Pilih File Cadangan (.json)'}
@@ -367,11 +370,11 @@ export function BackupRestoreSection() {
 
       {/* Ringkasan Setelah Pemulihan */}
       {lastRestoreResult && (
-        <div className="rounded-box border border-success/40 bg-success/5 p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-success shrink-0" aria-hidden="true" />
-              <h3 className="text-base font-bold text-base-content">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_success_40, u.bg_success_5, u.p_5)} data-sx="space-y-3">
+          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}>
+            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+              <CheckCircle2 {...stylex.props(u.w_5, u.h_5, u.text_success, u.shrink_0)} aria-hidden="true" />
+              <h3 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
                 Pemulihan Cadangan Berhasil
               </h3>
             </div>
@@ -385,52 +388,52 @@ export function BackupRestoreSection() {
             </Badge>
           </div>
 
-          <p className="text-xs text-base-content/75">
+          <p {...stylex.props(u.text_xs, u.text_base_content_75)}>
             Dipulihkan pada {formatDateTimeId(lastRestoreResult.restoredAt)} untuk toko{' '}
             <strong>{lastRestoreResult.summary.storeName}</strong>. Seluruh tindakan ini telah
             dicatat pada Riwayat Audit.
           </p>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-            <div className="rounded-lg bg-base-100 border border-base-300 px-3 py-2">
-              <span className="text-base-content/60 block">Kategori</span>
-              <strong className="text-sm font-money tabular-nums">
+          <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_5, u.gap_2, u.text_xs, u.combo_grid_cols_2_sm_grid_cols_5)}>
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+              <span {...stylex.props(u.text_base_content_60, u.block)}>Kategori</span>
+              <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.categoriesCount}
               </strong>
             </div>
-            <div className="rounded-lg bg-base-100 border border-base-300 px-3 py-2">
-              <span className="text-base-content/60 block">Produk</span>
-              <strong className="text-sm font-money tabular-nums">
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+              <span {...stylex.props(u.text_base_content_60, u.block)}>Produk</span>
+              <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.productsCount}
               </strong>
             </div>
-            <div className="rounded-lg bg-base-100 border border-base-300 px-3 py-2">
-              <span className="text-base-content/60 block">Transaksi</span>
-              <strong className="text-sm font-money tabular-nums">
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+              <span {...stylex.props(u.text_base_content_60, u.block)}>Transaksi</span>
+              <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.transactionsCount}
               </strong>
             </div>
-            <div className="rounded-lg bg-base-100 border border-base-300 px-3 py-2">
-              <span className="text-base-content/60 block">Riwayat Stok</span>
-              <strong className="text-sm font-money tabular-nums">
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+              <span {...stylex.props(u.text_base_content_60, u.block)}>Riwayat Stok</span>
+              <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.stockMovementsCount}
               </strong>
             </div>
-            <div className="rounded-lg bg-base-100 border border-base-300 px-3 py-2">
-              <span className="text-base-content/60 block">Refund</span>
-              <strong className="text-sm font-money tabular-nums">
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+              <span {...stylex.props(u.text_base_content_60, u.block)}>Refund</span>
+              <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.refundsCount}
               </strong>
             </div>
           </div>
 
           {lastRestoreResult.pendingSyncCount > 0 && isOnline && (
-            <div className="pt-1 flex justify-end">
+            <div {...stylex.props(u.pt_1, u.flex, u.justify_end)}>
               <Button
                 size="sm"
                 variant="primary"
                 loading={isSyncing}
-                leftIcon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
+                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                 onClick={() => void syncNow({ retryFailed: true, silent: false })}
               >
                 Sinkronkan Sekarang
@@ -441,56 +444,54 @@ export function BackupRestoreSection() {
       )}
 
       {/* Info Versi Aplikasi & Kapasitas Penyimpanan Perangkat */}
-      <section className="rounded-box border border-base-300 bg-base-100 p-5 space-y-4">
-        <div className="flex items-center gap-2.5 border-b border-base-300 pb-3">
-          <Info className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+      <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5)} data-sx="space-y-4">
+        <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.border_b, u.border_base_300, u.pb_3)}>
+          <Info {...stylex.props(u.w_5, u.h_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
           <div>
-            <h2 className="text-base font-bold text-base-content">
+            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
               Versi Aplikasi & Penyimpanan Perangkat
             </h2>
-            <p className="text-xs text-base-content/65">
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
               Membantu penelusuran cepat jika terjadi kendala di perangkat kasir.
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-lg border border-base-300 bg-base-200/40 p-3.5">
-            <p className="text-xs text-base-content/65">Versi Aplikasi</p>
-            <p className="mt-1 text-base font-bold font-mono text-base-content">v{APP_VERSION}</p>
-            <p className="mt-0.5 text-[11px] text-base-content/60">
+        <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_3)}>
+          <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Versi Aplikasi</p>
+            <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.font_mono, u.text_base_content)}>v{APP_VERSION}</p>
+            <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
               Cache offline: {SW_CACHE_VERSION}
             </p>
           </div>
 
-          <div className="rounded-lg border border-base-300 bg-base-200/40 p-3.5">
-            <p className="text-xs text-base-content/65 flex items-center gap-1">
-              <Database className="w-3.5 h-3.5" aria-hidden="true" />
+          <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.flex, u.items_center, u.gap_1)}>
+              <Database {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
               Database Lokal
             </p>
-            <p className="mt-1 text-base font-bold text-base-content">IndexedDB (Dexie v3)</p>
-            <p className="mt-0.5 text-[11px] text-base-content/60">
+            <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.text_base_content)}>IndexedDB (Dexie v3)</p>
+            <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
               {storageInfo?.isPersistent
                 ? 'Penyimpanan persisten aktif'
                 : 'Penyimpanan standar browser'}
             </p>
           </div>
 
-          <div className="rounded-lg border border-base-300 bg-base-200/40 p-3.5">
-            <p className="text-xs text-base-content/65 flex items-center gap-1">
-              <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+          <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.flex, u.items_center, u.gap_1)}>
+              <HardDrive {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
               Kapasitas Terpakai
             </p>
             <p
-              className={`mt-1 text-base font-bold font-money tabular-nums ${
-                storageInfo?.isCritical ? 'text-error' : 'text-base-content'
-              }`}
+              {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.font_money, u.tabular_nums, (storageInfo?.isCritical) && u.text_error, !(storageInfo?.isCritical) && u.text_base_content)}
             >
               {storageInfo
                 ? `${formatStorageBytes(storageInfo.usageBytes)} / ${formatStorageBytes(storageInfo.quotaBytes)}`
                 : 'Memeriksa...'}
             </p>
-            <p className="mt-0.5 text-[11px] text-base-content/60">
+            <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
               {storageInfo?.isCritical
                 ? 'Hampir penuh — segera unduh cadangan'
                 : 'Kapasitas aman untuk transaksi offline'}

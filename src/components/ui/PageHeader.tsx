@@ -1,32 +1,35 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 
 export interface PageHeaderProps {
   title: string;
   description?: string;
   actions?: ReactNode;
-  className?: string;
+  className?: SxStyles;
 }
 
 export function PageHeader({
   title,
   description,
   actions,
-  className = '',
+  className,
 }: PageHeaderProps) {
   return (
     <div
-      className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${className}`.trim()}
+      {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row, className as StyleXStyles)}
     >
-      <div className="min-w-0">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-base-content text-balance">
+      <div {...stylex.props(u.min_w_0)}>
+        <h1 {...stylex.props(u.text_xl, u.sm_text_2xl, u.font_bold, u.tracking_tight, u.text_base_content, u.text_balance, u.combo_text_xl_sm_text_2xl)}>
           {title}
         </h1>
         {description && (
-          <p className="mt-0.5 text-sm text-base-content/70 leading-relaxed">{description}</p>
+          <p {...stylex.props(u.mt_0_5, u.text_sm, u.text_base_content_70, u.leading_relaxed)}>{description}</p>
         )}
       </div>
       {actions && (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.shrink_0)}>{actions}</div>
       )}
     </div>
   );

@@ -27,7 +27,7 @@ Keputusan berikut sudah disetujui Project Owner pada 16 Desember 2026 agar MVP s
 - **Format ekspor laporan:** CSV (file tabel sederhana yang dapat dibuka di spreadsheet) dan PDF untuk laporan harian.
 - **Bahasa dan mata uang:** Bahasa Indonesia dan Rupiah, dengan format angka Indonesia.
 - **Hosting:** Cloudflare Workers free tier untuk aplikasi, Supabase free tier untuk database online dan login.
-- **Tampilan:** Tailwind CSS + daisyUI, dengan komponen reusable. Modal umum di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai hook `useConfirm` (`ConfirmProvider`) dan selalu muncul di tengah layar di HP maupun PC. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
+- **Tampilan:** StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, versi dipin persis), dengan komponen reusable. Migrasi dari Tailwind CSS + daisyUI dilakukan 18 Desember 2026 atas arahan Project Owner dengan tampilan yang sama: token warna/radius tema `pos`/`pos-dark` dipertahankan persis di `src/styles/tokens.stylex.ts`. Modal umum di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai hook `useConfirm` (`ConfirmProvider`) dan selalu muncul di tengah layar di HP maupun PC. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
 
 ## 1. Ringkasan Produk
 
@@ -190,7 +190,7 @@ Jangan kerjakan pada MVP:
 - **TanStack Start** (`@tanstack/react-start`, framework React full-stack yang diminta Project Owner): untuk aplikasi web, halaman, dan fungsi server saat online.
   - Catatan penting: TanStack Start saja tidak membuat aplikasi otomatis offline. Kemampuan offline harus dibangun khusus dengan PWA, service worker, dan IndexedDB seperti pada bagian 5.3.
 - **TanStack Router** (pengatur halaman): mengikuti ekosistem TanStack Start.
-- **Tailwind CSS + daisyUI:** Tailwind untuk layout dan responsivitas, daisyUI untuk komponen siap pakai seperti tombol, input, dan modal. Komponen yang dipakai berulang wajib dibuat reusable agar tampilan konsisten.
+- **StyleX:** satu-satunya sistem gaya (layout, responsivitas, dan komponen seperti tombol, input, dan modal) dengan token tema `pos`/`pos-dark`. Komponen yang dipakai berulang wajib dibuat reusable agar tampilan konsisten.
 - **TanStack Query** (pengatur pengambilan data online): hanya untuk data online dan sinkronisasi; jangan jadikan satu-satunya tempat menyimpan transaksi kasir.
 - **IndexedDB** melalui library lokal gratis seperti Dexie.js: database utama di perangkat kasir.
 - **PWA + service worker:** agar aplikasi dapat dipasang dan dibuka tanpa internet.

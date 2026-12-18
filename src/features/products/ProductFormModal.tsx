@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Alert, FormModal, NumberInput, Select, TextInput } from '@/components/ui';
@@ -129,7 +132,7 @@ export function ProductFormModal({
       submitLabel={isEdit ? 'Simpan Perubahan' : 'Simpan Produk'}
       submitting={submitting}
     >
-      <div className="space-y-3.5">
+      <div {...stylex.props()} data-sx="space-y-3.5">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
         <form.Field name="name">
@@ -150,7 +153,7 @@ export function ProductFormModal({
           )}
         </form.Field>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
           <form.Field name="sku">
             {(field) => (
               <TextInput
@@ -196,7 +199,7 @@ export function ProductFormModal({
           )}
         </form.Field>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
           <form.Field name="price">
             {(field) => (
               <NumberInput
@@ -256,16 +259,16 @@ export function ProductFormModal({
 
         <form.Field name="is_active">
           {(field) => (
-            <label className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-200/50 px-3.5 py-2.5 cursor-pointer">
+            <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_50, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
               <div>
-                <p className="text-sm font-medium text-base-content">Produk Aktif di Kasir</p>
-                <p className="text-xs text-base-content/65">
+                <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>Produk Aktif di Kasir</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                   Jika nonaktif, produk disembunyikan dari layar kasir tanpa menghapus riwayat.
                 </p>
               </div>
               <input
                 type="checkbox"
-                className="toggle toggle-primary"
+                {...stylex.props(u.toggle, u.toggle_primary, u.combo_toggle_primary)}
                 checked={field.state.value}
                 onChange={(e) => field.handleChange(e.target.checked)}
               />

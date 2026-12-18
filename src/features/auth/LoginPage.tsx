@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useNavigate } from '@tanstack/react-router';
@@ -152,18 +155,18 @@ export function LoginPage() {
   }, [activeUsers.length]);
 
   return (
-    <div className="min-h-[calc(100dvh-2rem)] flex items-center justify-center py-6 px-3">
-      <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-100 p-6 shadow-sm space-y-5">
+    <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex, u.items_center, u.justify_center, u.py_6, u.px_3)}>
+      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.shadow_sm)} data-sx="space-y-5">
         {/* Header Brand */}
-        <div className="flex items-start gap-3">
-          <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <Store className="w-5 h-5" aria-hidden="true" />
+        <div {...stylex.props(u.flex, u.items_start, u.gap_3)}>
+          <div {...stylex.props(u.h_11, u.w_11, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
+            <Store {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-base-content">
+          <div {...stylex.props(u.min_w_0)}>
+            <h1 {...stylex.props(u.text_xl, u.font_bold, u.tracking_tight, u.text_base_content)}>
               Masuk POS Kasir Offline
             </h1>
-            <p className="text-sm text-base-content/70 mt-0.5">
+            <p {...stylex.props(u.text_sm, u.text_base_content_70, u.mt_0_5)}>
               Setelah masuk online sekali, kasir tetap dapat bekerja offline hingga 7 hari.
             </p>
           </div>
@@ -179,8 +182,8 @@ export function LoginPage() {
 
         {!isOnline && (
           <Alert variant="info" title="Sedang Offline">
-            <span className="inline-flex items-center gap-1.5">
-              <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5)}>
+              <WifiOff {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />
               Gunakan tab Masuk PIN Lokal untuk mengakses akun yang sudah tersimpan di perangkat ini.
             </span>
           </Alert>
@@ -217,7 +220,7 @@ export function LoginPage() {
               void onlineForm.handleSubmit();
             }}
             noValidate
-            className="space-y-4"
+            {...stylex.props()} data-sx="space-y-4"
           >
             {supabaseConfigured === false && (
               <Alert variant="info" title="Login Online Belum Dikonfigurasi">
@@ -304,7 +307,7 @@ export function LoginPage() {
               fullWidth
               loading={onlineSubmitting}
               disabled={!isOnline}
-              leftIcon={<Cloud className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<Cloud {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             >
               Masuk Online
             </Button>
@@ -317,7 +320,7 @@ export function LoginPage() {
               void localForm.handleSubmit();
             }}
             noValidate
-            className="space-y-4"
+            {...stylex.props()} data-sx="space-y-4"
           >
             {localError && <Alert variant="error">{localError}</Alert>}
 
@@ -325,11 +328,11 @@ export function LoginPage() {
               {(field) => {
                 const accountError = getFieldError(field.state.meta.errors);
                 return (
-                  <div className="space-y-2">
-                    <span className="text-sm font-medium text-base-content">
+                  <div {...stylex.props()} data-sx="space-y-2">
+                    <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
                       Pilih Akun Perangkat
                     </span>
-                    <div className="space-y-2">
+                    <div {...stylex.props()} data-sx="space-y-2">
                       {activeUsers.map((account) => {
                         const selected = account.id === field.state.value;
                         return (
@@ -340,18 +343,14 @@ export function LoginPage() {
                               field.handleChange(account.id);
                               setLocalError(null);
                             }}
-                            className={`w-full text-left rounded-xl border px-3.5 py-3 transition-colors flex items-center justify-between gap-3 ${
-                              selected
-                                ? 'border-primary bg-primary/8'
-                                : 'border-base-300 bg-base-100 hover:bg-base-200/60'
-                            }`}
+                            {...stylex.props(u.w_full, u.text_left, u.rounded_xl, u.border, u.px_3_5, u.py_3, u.transition_colors, u.flex, u.items_center, u.justify_between, u.gap_3, (selected) && u.border_primary, (selected) && u.bg_primary_8, !(selected) && u.border_base_300, !(selected) && u.bg_base_100, !(selected) && u.hover_bg_base_200_60, (!(selected)) && u.combo_bg_primary_8_bg_base_100_hover_bg_base_200_60)}
                           >
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-base-content truncate">
+                            <div {...stylex.props(u.min_w_0)}>
+                              <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>
                                 {account.name}
                               </p>
                               {account.email && (
-                                <p className="text-xs text-base-content/65 truncate">
+                                <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
                                   {account.email}
                                 </p>
                               )}
@@ -364,7 +363,7 @@ export function LoginPage() {
                       })}
                     </div>
                     {accountError && (
-                      <p className="text-xs text-error" role="alert">
+                      <p {...stylex.props(u.text_xs, u.text_error)} role="alert">
                         {accountError}
                       </p>
                     )}
@@ -406,15 +405,15 @@ export function LoginPage() {
               size="lg"
               fullWidth
               loading={localSubmitting}
-              leftIcon={<KeyRound className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<KeyRound {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             >
               Masuk ke Layar Kasir
             </Button>
           </form>
         )}
 
-        <div className="pt-3 border-t border-base-300 flex items-center gap-2 text-xs text-base-content/65">
-          <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+        <div {...stylex.props(u.pt_3, u.border_t, u.border_base_300, u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
+          <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
           <span>
             Kata sandi tidak pernah disimpan di browser. PIN hanya disimpan dalam bentuk hash aman.
           </span>

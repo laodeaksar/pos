@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 import {
@@ -25,62 +28,62 @@ export function ReceiptPreview({
     settings?.receipt_footer ?? 'Terima kasih sudah berbelanja di toko kami.';
 
   return (
-    <div className="flex justify-center py-1">
+    <div {...stylex.props(u.flex, u.justify_center, u.py_1)}>
       <article
         id="thermal-receipt-print-area"
         aria-label="Pratinjau struk 58 mm"
-        className="receipt-paper rounded-lg border border-neutral-300 shadow-sm px-3.5 py-4 text-[11px] leading-relaxed"
+        {...stylex.props(u.receipt_paper, u.rounded_lg, u.border, u.border_neutral_300, u.shadow_sm, u.px_3_5, u.py_4, u.text_11px, u.leading_relaxed)}
       >
         {/* Header Toko */}
-        <div className="text-center border-b border-dashed border-neutral-400 pb-2.5">
-          <h4 className="text-sm font-bold tracking-tight uppercase">{storeName}</h4>
-          {storeAddress && <p className="mt-0.5 text-[10px] leading-snug">{storeAddress}</p>}
-          {storePhone && <p className="text-[10px]">Telp: {storePhone}</p>}
+        <div {...stylex.props(u.text_center, u.border_b, u.border_dashed, u.border_neutral_400, u.pb_2_5)}>
+          <h4 {...stylex.props(u.text_sm, u.font_bold, u.tracking_tight, u.uppercase)}>{storeName}</h4>
+          {storeAddress && <p {...stylex.props(u.mt_0_5, u.text_10px, u.leading_snug)}>{storeAddress}</p>}
+          {storePhone && <p {...stylex.props(u.text_10px)}>Telp: {storePhone}</p>}
         </div>
 
         {/* Info Transaksi */}
-        <div className="py-2 border-b border-dashed border-neutral-400 space-y-0.5 text-[10px]">
-          <div className="flex justify-between gap-2">
+        <div {...stylex.props(u.py_2, u.border_b, u.border_dashed, u.border_neutral_400, u.text_10px)} data-sx="space-y-0.5">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>No. Struk</span>
-            <span className="font-semibold text-right break-all">{transaction.receipt_number}</span>
+            <span {...stylex.props(u.font_semibold, u.text_right, u.break_all)}>{transaction.receipt_number}</span>
           </div>
-          <div className="flex justify-between gap-2">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>Waktu</span>
-            <span className="text-right">{formatReceiptDateTimeId(transaction.created_at)}</span>
+            <span {...stylex.props(u.text_right)}>{formatReceiptDateTimeId(transaction.created_at)}</span>
           </div>
-          <div className="flex justify-between gap-2">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>Kasir</span>
-            <span className="text-right">{cashierName}</span>
+            <span {...stylex.props(u.text_right)}>{cashierName}</span>
           </div>
-          <div className="flex justify-between gap-2">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>Bayar</span>
-            <span className="text-right">{formatPaymentMethodLabel(transaction.payment_method)}</span>
+            <span {...stylex.props(u.text_right)}>{formatPaymentMethodLabel(transaction.payment_method)}</span>
           </div>
           {transaction.payment_reference && (
-            <div className="flex justify-between gap-2">
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
               <span>Ref</span>
-              <span className="text-right break-all">{transaction.payment_reference}</span>
+              <span {...stylex.props(u.text_right, u.break_all)}>{transaction.payment_reference}</span>
             </div>
           )}
         </div>
 
         {/* Daftar Item */}
-        <div className="py-2 border-b border-dashed border-neutral-400 space-y-2">
+        <div {...stylex.props(u.py_2, u.border_b, u.border_dashed, u.border_neutral_400)} data-sx="space-y-2">
           {items.map((item) => (
-            <div key={item.id} className="space-y-0.5">
-              <p className="font-semibold leading-tight">{item.product_name_snapshot}</p>
-              <div className="flex justify-between gap-2 text-[10px]">
-                <span className="tabular-nums">
+            <div key={item.id} {...stylex.props()} data-sx="space-y-0.5">
+              <p {...stylex.props(u.font_semibold, u.leading_tight)}>{item.product_name_snapshot}</p>
+              <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
+                <span {...stylex.props(u.tabular_nums)}>
                   {item.quantity} × {formatRupiah(item.unit_price_snapshot)}
                 </span>
-                <span className="font-semibold tabular-nums">
+                <span {...stylex.props(u.font_semibold, u.tabular_nums)}>
                   {formatRupiah(item.line_total)}
                 </span>
               </div>
               {item.discount_amount > 0 && (
-                <div className="flex justify-between gap-2 text-[10px] text-neutral-600">
+                <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px, u.text_neutral_600)}>
                   <span>Diskon item</span>
-                  <span className="tabular-nums">-{formatRupiah(item.discount_amount)}</span>
+                  <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(item.discount_amount)}</span>
                 </div>
               )}
             </div>
@@ -88,46 +91,46 @@ export function ReceiptPreview({
         </div>
 
         {/* Ringkasan Total */}
-        <div className="py-2 border-b border-dashed border-neutral-400 space-y-1 text-[11px]">
-          <div className="flex justify-between gap-2">
+        <div {...stylex.props(u.py_2, u.border_b, u.border_dashed, u.border_neutral_400, u.text_11px)} data-sx="space-y-1">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>Subtotal</span>
-            <span className="tabular-nums">{formatRupiah(transaction.subtotal)}</span>
+            <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.subtotal)}</span>
           </div>
 
           {transaction.discount_total > 0 && (
-            <div className="flex justify-between gap-2">
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
               <span>Total Diskon</span>
-              <span className="tabular-nums">-{formatRupiah(transaction.discount_total)}</span>
+              <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(transaction.discount_total)}</span>
             </div>
           )}
 
           {transaction.tax_total > 0 && (
-            <div className="flex justify-between gap-2">
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
               <span>Pajak</span>
-              <span className="tabular-nums">{formatRupiah(transaction.tax_total)}</span>
+              <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.tax_total)}</span>
             </div>
           )}
 
-          <div className="flex justify-between gap-2 text-xs font-bold pt-1 border-t border-neutral-300">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_xs, u.font_bold, u.pt_1, u.border_t, u.border_neutral_300)}>
             <span>TOTAL</span>
-            <span className="tabular-nums">{formatRupiah(transaction.grand_total)}</span>
+            <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.grand_total)}</span>
           </div>
 
-          <div className="flex justify-between gap-2 pt-1">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.pt_1)}>
             <span>Diterima</span>
-            <span className="tabular-nums">{formatRupiah(transaction.amount_received)}</span>
+            <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.amount_received)}</span>
           </div>
 
-          <div className="flex justify-between gap-2 font-semibold">
+          <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.font_semibold)}>
             <span>Kembalian</span>
-            <span className="tabular-nums">{formatRupiah(transaction.change_amount)}</span>
+            <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.change_amount)}</span>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="pt-2.5 text-center space-y-1 text-[10px]">
-          <p className="leading-snug">{receiptFooter}</p>
-          <p className="text-[9px] text-neutral-500">
+        <div {...stylex.props(u.pt_2_5, u.text_center, u.text_10px)} data-sx="space-y-1">
+          <p {...stylex.props(u.leading_snug)}>{receiptFooter}</p>
+          <p {...stylex.props(u.text_9px, u.text_neutral_500)}>
             Status: {transaction.sync_status === 'synced' ? 'Tersinkron' : 'Tersimpan Lokal'}
           </p>
         </div>

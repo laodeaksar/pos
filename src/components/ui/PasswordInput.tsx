@@ -1,8 +1,12 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, useState, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
 
 export interface PasswordInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type'> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'className'> {
+  className?: SxStyles;
   label?: string;
   helperText?: string;
   validatorHint?: string;
@@ -23,7 +27,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       validator = true,
       monospace = false,
       id,
-      className = '',
+      className,
       disabled,
       ...rest
     },
@@ -36,29 +40,27 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
     const hintMessage = error ?? validatorHint ?? 'Periksa kembali kata sandi atau PIN Anda.';
 
     return (
-      <div className="form-control w-full">
+      <div {...stylex.props(u.form_control, u.w_full)}>
         {label && (
-          <label htmlFor={inputId} className="label py-1">
-            <span className="label-text font-medium text-base-content">
+          <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
+            <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
               {label}
-              {requiredMark && <span className="text-error ml-0.5">*</span>}
+              {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
             </span>
           </label>
         )}
         <label
           htmlFor={inputId}
-          className={`input ${validator ? 'validator' : ''} flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${
-            error ? 'input-error' : ''
-          } ${className}`.trim()}
+          {...stylex.props(u.input, u.flex, u.items_center, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
         >
-          <KeyRound className="w-4 h-4 text-base-content/55 shrink-0" aria-hidden="true" />
+          <KeyRound {...stylex.props(u.w_4, u.h_4, u.text_base_content_55, u.shrink_0)} aria-hidden="true" />
           <input
             ref={ref}
             id={inputId}
             type={visible ? 'text' : 'password'}
             disabled={disabled}
             aria-invalid={error ? true : undefined}
-            className={`grow min-w-0 ${monospace ? 'font-money tabular-nums tracking-wider' : ''}`.trim()}
+            {...stylex.props(u.grow, u.min_w_0, (monospace) && u.font_money, (monospace) && u.tabular_nums, (monospace) && u.tracking_wider)}
             {...rest}
           />
           <button
@@ -67,25 +69,25 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             onClick={() => setVisible((prev) => !prev)}
             aria-label={visible ? 'Sembunyikan' : 'Tampilkan'}
             title={visible ? 'Sembunyikan' : 'Tampilkan'}
-            className="btn btn-ghost btn-xs btn-circle shrink-0 text-base-content/65 hover:text-base-content"
+            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_circle, u.shrink_0, u.text_base_content_65, u.hover_text_base_content, u.combo_btn_btn_ghost_text_base_content_65_hover_text_base_content)}
           >
             {visible ? (
-              <EyeOff className="w-4 h-4" aria-hidden="true" />
+              <EyeOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             ) : (
-              <Eye className="w-4 h-4" aria-hidden="true" />
+              <Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
             )}
           </button>
         </label>
         {error ? (
-          <p className="mt-1 text-xs text-error" role="alert">
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
             {error}
           </p>
         ) : validator ? (
-          <p className="validator-hint hidden mt-1 text-xs" role="alert">
+          <p {...stylex.props(u.hidden, u.mt_1, u.text_xs)} data-sx="validator-hint" role="alert">
             {hintMessage}
           </p>
         ) : null}
-        {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
+        {helperText && <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>{helperText}</p>}
       </div>
     );
   },

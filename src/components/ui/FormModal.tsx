@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import type { FormEvent, ReactNode } from 'react';
 import { Button, type ButtonVariant } from './Button';
 import { Modal, type ModalSize } from './Modal';
@@ -49,7 +52,7 @@ export function FormModal({
       size={size}
       preventClose={preventClose || submitting}
       renderFormWrapper={(content) => (
-        <form onSubmit={handleFormSubmit} noValidate className="flex flex-col flex-1 min-h-0">
+        <form onSubmit={handleFormSubmit} noValidate {...stylex.props(u.flex, u.flex_col, u.flex_1, u.min_h_0)}>
           {content}
         </form>
       )}

@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -52,11 +55,11 @@ import {
 function getPaymentIcon(method: PaymentMethod) {
   switch (method) {
     case 'cash':
-      return <Banknote className="w-4 h-4 text-success shrink-0" aria-hidden="true" />;
+      return <Banknote {...stylex.props(u.w_4, u.h_4, u.text_success, u.shrink_0)} aria-hidden="true" />;
     case 'bank_transfer_manual':
-      return <Landmark className="w-4 h-4 text-info shrink-0" aria-hidden="true" />;
+      return <Landmark {...stylex.props(u.w_4, u.h_4, u.text_info, u.shrink_0)} aria-hidden="true" />;
     case 'qris_manual':
-      return <QrCode className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />;
+      return <QrCode {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />;
   }
 }
 
@@ -135,7 +138,7 @@ export function ReportsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div {...stylex.props()} data-sx="space-y-5">
       <PageHeader
         title="Laporan Harian"
         description={`Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`}
@@ -143,14 +146,14 @@ export function ReportsPage() {
           <>
             <Button
               variant="outline"
-              leftIcon={<Download className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={handleExportCsv}
             >
               Ekspor CSV
             </Button>
             <Button
               variant="primary"
-              leftIcon={<FileText className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<FileText {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={handleExportPdf}
             >
               Simpan PDF / Cetak
@@ -160,17 +163,17 @@ export function ReportsPage() {
       />
 
       {/* Navigasi Tanggal & Indikator Sinkronisasi Harian */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 rounded-box border border-base-300 bg-base-100 p-1">
+      <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row)}>
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+          <div {...stylex.props(u.inline_flex, u.items_center, u.gap_1, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_1)}>
             <IconButton
               size="sm"
               label="Hari sebelumnya"
               onClick={() => setSelectedDate((prev) => shiftLocalDateKey(prev, -1))}
-              icon={<ChevronLeft className="w-4 h-4" aria-hidden="true" />}
+              icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             />
-            <label className="inline-flex items-center gap-1.5 px-2 text-xs sm:text-sm font-medium text-base-content">
-              <Calendar className="w-3.5 h-3.5 text-base-content/60 shrink-0" aria-hidden="true" />
+            <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.px_2, u.text_xs, u.sm_text_sm, u.font_medium, u.text_base_content, u.combo_text_xs_sm_text_sm)}>
+              <Calendar {...stylex.props(u.w_3_5, u.h_3_5, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />
               <input
                 type="date"
                 aria-label="Pilih tanggal laporan"
@@ -178,7 +181,7 @@ export function ReportsPage() {
                 onChange={(e) => {
                   if (e.target.value) setSelectedDate(e.target.value);
                 }}
-                className="bg-transparent outline-none text-xs sm:text-sm font-money cursor-pointer"
+                {...stylex.props(u.bg_transparent, u.outline_none, u.text_xs, u.sm_text_sm, u.font_money, u.cursor_pointer, u.combo_text_xs_sm_text_sm)}
               />
             </label>
             <IconButton
@@ -186,7 +189,7 @@ export function ReportsPage() {
               label="Hari berikutnya"
               disabled={selectedDate >= todayKey}
               onClick={() => setSelectedDate((prev) => shiftLocalDateKey(prev, 1))}
-              icon={<ChevronRight className="w-4 h-4" aria-hidden="true" />}
+              icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             />
           </div>
 
@@ -197,7 +200,7 @@ export function ReportsPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.text_xs)}>
           <Badge variant={summary.syncSummary.pending > 0 ? 'warning' : 'success'} size="sm">
             {summary.syncSummary.pending > 0
               ? `${summary.syncSummary.pending} Menunggu Sinkronisasi`
@@ -212,83 +215,83 @@ export function ReportsPage() {
       </div>
 
       {/* Ringkasan KPI Harian */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Penjualan Bersih</p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold text-primary truncate">
+      <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_primary, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText amount={summary.netSales} />
           </p>
-          <p className="mt-0.5 text-[11px] text-base-content/60">
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
             Kotor: <MoneyText amount={summary.grossSales} />
           </p>
         </div>
 
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Jumlah Transaksi</p>
-          <p className="mt-1 text-2xl font-bold font-money tabular-nums text-base-content">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Jumlah Transaksi</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(summary.transactionCount)}
           </p>
-          <p className="mt-0.5 text-[11px] text-base-content/60">
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
             {formatNumberId(summary.totalItemsSold)} item bersih terjual
           </p>
         </div>
 
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Total Diskon</p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold text-warning truncate">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Diskon</p>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_warning, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText amount={summary.discountTotal} />
           </p>
-          <p className="mt-0.5 text-[11px] text-base-content/60">
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
             Pajak: <MoneyText amount={summary.taxTotal} />
           </p>
         </div>
 
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Total Refund</p>
-          <p className="mt-1 text-xl sm:text-2xl font-bold text-error truncate">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Refund</p>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_error, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText amount={summary.refundTotal} />
           </p>
-          <p className="mt-0.5 text-[11px] text-base-content/60">
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
             {summary.partiallyRefundedCount + summary.refundedCount} transaksi terdampak
           </p>
         </div>
       </div>
 
       {/* Grid: Rincian per Metode Pembayaran & Produk Terlaris */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7">
+      <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_12, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_12)}>
+        <div {...stylex.props(u.lg_col_span_7)}>
           <Card
             title="Total per Metode Pembayaran"
             subtitle="Rekap penerimaan Tunai, Transfer Bank Manual, dan QRIS Manual pada tanggal terpilih."
           >
-            <div className="divide-y divide-base-300">
+            <div {...stylex.props()} data-sx="divide-y divide-base-300">
               {summary.paymentBreakdown.map((pm) => {
                 const sharePercent =
                   summary.netSales > 0 ? Math.round((pm.netTotal / summary.netSales) * 100) : 0;
                 return (
                   <div
                     key={pm.method}
-                    className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                    {...stylex.props(u.py_3, u.first_pt_0, u.last_pb_0, u.flex, u.items_center, u.justify_between, u.gap_3)}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-lg bg-base-200 flex items-center justify-center shrink-0">
+                    <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
+                      <div {...stylex.props(u.w_9, u.h_9, u.rounded_lg, u.bg_base_200, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
                         {getPaymentIcon(pm.method)}
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-base-content truncate">
+                      <div {...stylex.props(u.min_w_0)}>
+                        <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>
                           {pm.label}
                         </p>
-                        <p className="text-xs text-base-content/65 font-money">
+                        <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
                           {formatNumberId(pm.transactionCount)} transaksi
                           {summary.netSales > 0 ? ` · ${sharePercent}%` : ''}
                         </p>
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <MoneyText amount={pm.netTotal} className="text-base font-bold text-base-content" />
+                    <div {...stylex.props(u.text_right, u.shrink_0)}>
+                      <MoneyText amount={pm.netTotal} className={[u.text_base, u.font_bold, u.text_base_content]} />
                       {pm.refundTotal > 0 && (
-                        <p className="text-[11px] text-error font-money">
+                        <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
                           Refund -<MoneyText amount={pm.refundTotal} />
                         </p>
                       )}
@@ -300,36 +303,36 @@ export function ReportsPage() {
           </Card>
         </div>
 
-        <div className="lg:col-span-5">
+        <div {...stylex.props(u.lg_col_span_5)}>
           <Card
             title="Produk Terlaris Hari Ini"
             subtitle="Berdasarkan jumlah satuan bersih yang terjual."
           >
             {summary.topProducts.length === 0 ? (
-              <p className="text-sm text-base-content/65 py-4 text-center">
+              <p {...stylex.props(u.text_sm, u.text_base_content_65, u.py_4, u.text_center)}>
                 Belum ada penjualan produk pada tanggal ini.
               </p>
             ) : (
-              <div className="divide-y divide-base-300">
+              <div {...stylex.props()} data-sx="divide-y divide-base-300">
                 {summary.topProducts.map((item, idx) => (
                   <div
                     key={item.productId}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                    {...stylex.props(u.py_2_5, u.first_pt_0, u.last_pb_0, u.flex, u.items_center, u.justify_between, u.gap_3)}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="w-6 h-6 rounded-md bg-base-200 text-xs font-bold font-money flex items-center justify-center shrink-0 text-base-content/75">
+                    <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
+                      <span {...stylex.props(u.w_6, u.h_6, u.rounded_md, u.bg_base_200, u.text_xs, u.font_bold, u.font_money, u.flex, u.items_center, u.justify_center, u.shrink_0, u.text_base_content_75)}>
                         {idx + 1}
                       </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-base-content truncate">
+                      <div {...stylex.props(u.min_w_0)}>
+                        <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content, u.truncate)}>
                           {item.productName}
                         </p>
-                        <p className="text-xs text-base-content/60 font-money">
+                        <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money)}>
                           {formatNumberId(item.quantitySold)} terjual
                         </p>
                       </div>
                     </div>
-                    <MoneyText amount={item.revenueTotal} className="text-sm font-semibold shrink-0" />
+                    <MoneyText amount={item.revenueTotal} className={[u.text_sm, u.font_semibold, u.shrink_0]} />
                   </div>
                 ))}
               </div>
@@ -339,12 +342,12 @@ export function ReportsPage() {
       </div>
 
       {/* Daftar Transaksi Hari Ini */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-base-content">
+      <div {...stylex.props()} data-sx="space-y-2.5">
+        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+          <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content)}>
             Rincian Transaksi ({formatNumberId(summary.transactionCount)})
           </h2>
-          <span className="text-xs text-base-content/65">
+          <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
             Total bersih harus sama dengan penjumlahan seluruh transaksi hari ini
           </span>
         </div>
@@ -355,7 +358,7 @@ export function ReportsPage() {
           rowKey={(r) => r.transaction.id}
           emptyState={
             <EmptyState
-              icon={<BarChart3 className="w-6 h-6" aria-hidden="true" />}
+              icon={<BarChart3 {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
               title="Belum ada transaksi pada tanggal ini"
               description="Selesaikan transaksi di layar Kasir agar angka penjualan harian muncul di sini."
             />
@@ -366,10 +369,10 @@ export function ReportsPage() {
               header: 'Nomor Struk',
               render: (r) => (
                 <div>
-                  <p className="font-semibold font-money text-base-content">
+                  <p {...stylex.props(u.font_semibold, u.font_money, u.text_base_content)}>
                     {r.transaction.receipt_number}
                   </p>
-                  <p className="text-xs text-base-content/60">
+                  <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
                     {formatTimeOnlyId(r.transaction.created_at)} · {r.itemCount} item
                   </p>
                 </div>
@@ -379,14 +382,14 @@ export function ReportsPage() {
               key: 'method',
               header: 'Pembayaran',
               render: (r) => (
-                <span className="text-sm">{formatPaymentMethodLabel(r.transaction.payment_method)}</span>
+                <span {...stylex.props(u.text_sm)}>{formatPaymentMethodLabel(r.transaction.payment_method)}</span>
               ),
             },
             {
               key: 'status',
               header: 'Status',
               render: (r) => (
-                <div className="flex flex-wrap gap-1">
+                <div {...stylex.props(u.flex, u.flex_wrap, u.gap_1)}>
                   <Badge
                     variant={
                       r.transaction.status === 'completed'
@@ -413,10 +416,10 @@ export function ReportsPage() {
               header: 'Total Bersih',
               align: 'right',
               render: (r) => (
-                <div className="text-right">
-                  <MoneyText amount={r.netTotal} className="font-semibold" />
+                <div {...stylex.props(u.text_right)}>
+                  <MoneyText amount={r.netTotal} className={[u.font_semibold]} />
                   {r.refundTotal > 0 && (
-                    <p className="text-[11px] text-error font-money">
+                    <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
                       Refund -<MoneyText amount={r.refundTotal} />
                     </p>
                   )}
@@ -432,7 +435,7 @@ export function ReportsPage() {
                   size="sm"
                   label={`Lihat struk ${r.transaction.receipt_number}`}
                   onClick={() => void handleOpenReceipt(r.transaction.id)}
-                  icon={<Printer className="w-4 h-4" aria-hidden="true" />}
+                  icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                 />
               ),
             },

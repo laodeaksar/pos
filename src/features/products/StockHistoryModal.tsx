@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useState } from 'react';
 import { History } from 'lucide-react';
 import { Badge, Button, DataTable, EmptyState, LoadingState, Modal } from '@/components/ui';
@@ -55,7 +58,7 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
           rowKey={(row) => row.id}
           emptyState={
             <EmptyState
-              icon={<History className="w-6 h-6" aria-hidden="true" />}
+              icon={<History {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
               title="Belum ada riwayat stok"
               description="Setiap penjualan dan penyesuaian stok akan tercatat otomatis di sini."
             />
@@ -65,14 +68,14 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
               key: 'created_at',
               header: 'Waktu',
               render: (row) => (
-                <span className="text-xs whitespace-nowrap">{formatDateTimeId(row.created_at)}</span>
+                <span {...stylex.props(u.text_xs, u.whitespace_nowrap)}>{formatDateTimeId(row.created_at)}</span>
               ),
             },
             {
               key: 'reason',
               header: 'Jenis',
               render: (row) => (
-                <span className="text-xs font-medium">{formatStockReasonLabel(row.reason)}</span>
+                <span {...stylex.props(u.text_xs, u.font_medium)}>{formatStockReasonLabel(row.reason)}</span>
               ),
             },
             {
@@ -81,9 +84,7 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
               align: 'right',
               render: (row) => (
                 <span
-                  className={`font-money tabular-nums font-semibold ${
-                    row.delta >= 0 ? 'text-success' : 'text-error'
-                  }`}
+                  {...stylex.props(u.font_money, u.tabular_nums, u.font_semibold, (row.delta >= 0) && u.text_success, !(row.delta >= 0) && u.text_error)}
                 >
                   {row.delta > 0 ? `+${formatNumberId(row.delta)}` : formatNumberId(row.delta)}
                 </span>
@@ -94,7 +95,7 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
               header: 'Stok Akhir',
               align: 'right',
               render: (row) => (
-                <span className="font-money tabular-nums font-semibold">
+                <span {...stylex.props(u.font_money, u.tabular_nums, u.font_semibold)}>
                   {formatNumberId(row.balance_after)}
                 </span>
               ),
@@ -103,7 +104,7 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
               key: 'note',
               header: 'Catatan',
               render: (row) => (
-                <span className="text-xs text-base-content/75">{row.note ?? '-'}</span>
+                <span {...stylex.props(u.text_xs, u.text_base_content_75)}>{row.note ?? '-'}</span>
               ),
             },
             {

@@ -5,24 +5,27 @@ import {
   createConfirmController,
   type ConfirmOptions,
 } from '@/components/ui/ConfirmProvider';
-import {
-  getModalBoxClassName,
-  getModalDialogClassName,
-} from '@/components/ui/Modal';
+import { getModalBoxStyles, getModalDialogStyles } from '@/components/ui/Modal';
+import { u } from '@/styles/utilities';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
 describe('Modal placement & ConfirmProvider / useConfirm', () => {
   it('merender kelas modal responsif untuk modal umum dan modal-middle untuk dialog terpusat', () => {
-    expect(getModalDialogClassName('responsive')).toBe('modal modal-bottom sm:modal-middle');
-    expect(getModalDialogClassName('center')).toBe('modal modal-middle');
-    expect(getModalDialogClassName('center')).not.toContain('modal-bottom');
+    expect(getModalDialogStyles('responsive')).toEqual([
+      u.modal,
+      u.modal_bottom,
+      u.sm_modal_middle,
+      u.combo_modal_bottom_middle,
+    ]);
+    expect(getModalDialogStyles('center')).toEqual([u.modal, u.modal_middle]);
+    expect(getModalDialogStyles('center')).not.toContain(u.modal_bottom);
 
-    const centeredBox = getModalBoxClassName('center', 'sm');
-    expect(centeredBox).toContain('rounded-2xl');
-    expect(centeredBox).toContain('max-w-sm');
-    expect(centeredBox).toContain('w-[calc(100vw-2rem)]');
-    expect(centeredBox).not.toContain('rounded-t-2xl');
+    const centeredBox = getModalBoxStyles('center', 'sm') as unknown[];
+    expect(centeredBox).toContain(u.rounded_2xl);
+    expect(centeredBox.flat()).toContain(u.max_w_sm);
+    expect(centeredBox).toContain(u.w_calc_100vw_2rem);
+    expect(centeredBox).not.toContain(u.rounded_t_2xl);
   });
 
   it('mengembalikan true saat pengguna menyetujui konfirmasi dan false saat batal/backdrop/Esc', async () => {

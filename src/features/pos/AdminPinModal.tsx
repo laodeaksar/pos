@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ShieldCheck } from 'lucide-react';
@@ -130,11 +133,11 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
       submitLabel="Setujui dengan PIN"
       submitting={verifying}
     >
-      <div className="space-y-3.5">
+      <div {...stylex.props()} data-sx="space-y-3.5">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
         {isDiscount && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
             <form.Field name="discountType">
               {(field) => (
                 <Select
@@ -225,8 +228,8 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
           )}
         </form.Field>
 
-        <div className="flex items-center gap-2 text-xs text-base-content/65">
-          <ShieldCheck className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+        <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
+          <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
           <span>Tindakan ini otomatis dicatat ke riwayat audit lokal.</span>
         </div>
       </div>

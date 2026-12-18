@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
@@ -89,22 +92,20 @@ export function StockAdjustmentModal({
       submitting={submitting}
       submitDisabled={projectedStock < 0}
     >
-      <div className="space-y-4">
+      <div {...stylex.props()} data-sx="space-y-4">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
-        <div className="grid grid-cols-2 gap-3 rounded-box border border-base-300 bg-base-200/60 p-3 text-center">
+        <div {...stylex.props(u.grid, u.grid_cols_2, u.gap_3, u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>
           <div>
-            <p className="text-xs text-base-content/65">Stok Saat Ini</p>
-            <p className="mt-0.5 text-lg font-bold font-money tabular-nums">
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Stok Saat Ini</p>
+            <p {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
               {formatNumberId(product.stock_on_hand)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-base-content/65">Stok Setelah Diubah</p>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Stok Setelah Diubah</p>
             <p
-              className={`mt-0.5 text-lg font-bold font-money tabular-nums ${
-                projectedStock < 0 ? 'text-error' : 'text-primary'
-              }`}
+              {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, (projectedStock < 0) && u.text_error, !(projectedStock < 0) && u.text_primary)}
             >
               {formatNumberId(projectedStock)}
             </p>
@@ -113,25 +114,21 @@ export function StockAdjustmentModal({
 
         <form.Field name="direction">
           {(field) => (
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Arah penyesuaian stok">
+            <div {...stylex.props(u.grid, u.grid_cols_2, u.gap_2)} role="group" aria-label="Arah penyesuaian stok">
               <button
                 type="button"
                 onClick={() => field.handleChange('in')}
-                className={`btn min-h-11 gap-2 ${
-                  field.state.value === 'in' ? 'btn-success' : 'btn-outline border-base-300'
-                }`}
+                {...stylex.props(u.btn, u.min_h_11, u.gap_2, (field.state.value === 'in') && u.btn_success, !(field.state.value === 'in') && u.btn_outline, !(field.state.value === 'in') && u.border_base_300)}
               >
-                <ArrowUpCircle className="w-4 h-4" aria-hidden="true" />
+                <ArrowUpCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
                 <span>Tambah Stok</span>
               </button>
               <button
                 type="button"
                 onClick={() => field.handleChange('out')}
-                className={`btn min-h-11 gap-2 ${
-                  field.state.value === 'out' ? 'btn-error' : 'btn-outline border-base-300'
-                }`}
+                {...stylex.props(u.btn, u.min_h_11, u.gap_2, (field.state.value === 'out') && u.btn_error, !(field.state.value === 'out') && u.btn_outline, !(field.state.value === 'out') && u.border_base_300)}
               >
-                <ArrowDownCircle className="w-4 h-4" aria-hidden="true" />
+                <ArrowDownCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
                 <span>Kurangi Stok</span>
               </button>
             </div>

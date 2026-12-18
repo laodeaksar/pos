@@ -1,7 +1,11 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, type InputHTMLAttributes } from 'react';
 
 export interface NumberInputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'size'> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'size' | 'className'> {
+  className?: SxStyles;
   label?: string;
   helperText?: string;
   validatorHint?: string;
@@ -29,7 +33,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     value,
     onValueChange,
     id,
-    className = '',
+    className,
     ...rest
   },
   ref,
@@ -63,23 +67,21 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   const hintMessage = error ?? validatorHint ?? 'Masukkan angka bulat yang valid.';
 
   return (
-    <div className="form-control w-full">
+    <div {...stylex.props(u.form_control, u.w_full)}>
       {label && (
-        <label htmlFor={inputId} className="label py-1">
-          <span className="label-text font-medium text-base-content">
+        <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
+          <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
-            {requiredMark && <span className="text-error ml-0.5">*</span>}
+            {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
         </label>
       )}
       <label
         htmlFor={inputId}
-        className={`input ${validator ? 'validator' : ''} flex items-center gap-2 w-full min-h-11 bg-base-100 text-base-content ${
-          error ? 'input-error' : ''
-        } ${className}`.trim()}
+        {...stylex.props(u.input, u.flex, u.items_center, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
       >
         {prefixText && (
-          <span className="text-sm font-medium text-base-content/65 select-none shrink-0">
+          <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content_65, u.select_none, u.shrink_0)}>
             {prefixText}
           </span>
         )}
@@ -92,25 +94,25 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           aria-invalid={error ? true : undefined}
           value={value === '' ? '' : String(value)}
           onChange={(e) => handleChange(e.target.value)}
-          className="grow min-w-0 font-money tabular-nums"
+          {...stylex.props(u.grow, u.min_w_0, u.font_money, u.tabular_nums)}
           {...rest}
         />
         {suffixText && (
-          <span className="text-sm font-medium text-base-content/65 select-none shrink-0">
+          <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content_65, u.select_none, u.shrink_0)}>
             {suffixText}
           </span>
         )}
       </label>
       {error ? (
-        <p className="mt-1 text-xs text-error" role="alert">
+        <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
           {error}
         </p>
       ) : validator ? (
-        <p className="validator-hint hidden mt-1 text-xs" role="alert">
+        <p {...stylex.props(u.hidden, u.mt_1, u.text_xs)} data-sx="validator-hint" role="alert">
           {hintMessage}
         </p>
       ) : null}
-      {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
+      {helperText && <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>{helperText}</p>}
     </div>
   );
 });

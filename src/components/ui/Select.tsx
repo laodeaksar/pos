@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u, type SxStyles } from '@/styles/utilities';
 import { useId, type SelectHTMLAttributes } from 'react';
 
 export interface SelectOption {
@@ -6,7 +9,8 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
-export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> {
+export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size' | 'className'> {
+  className?: SxStyles;
   label?: string;
   helperText?: string;
   validatorHint?: string;
@@ -27,7 +31,7 @@ export function Select({
   options,
   placeholder,
   id,
-  className = '',
+  className,
   ...rest
 }: SelectProps) {
   const generatedId = useId();
@@ -35,21 +39,19 @@ export function Select({
   const hintMessage = error ?? validatorHint ?? 'Pilih salah satu opsi yang valid.';
 
   return (
-    <div className="form-control w-full">
+    <div {...stylex.props(u.form_control, u.w_full)}>
       {label && (
-        <label htmlFor={selectId} className="label py-1">
-          <span className="label-text font-medium text-base-content">
+        <label htmlFor={selectId} {...stylex.props(u.label, u.py_1)}>
+          <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
-            {requiredMark && <span className="text-error ml-0.5">*</span>}
+            {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
         </label>
       )}
       <select
         id={selectId}
         aria-invalid={error ? true : undefined}
-        className={`select ${validator ? 'validator' : ''} w-full min-h-11 bg-base-100 text-base-content ${
-          error ? 'select-error' : ''
-        } ${className}`.trim()}
+        {...stylex.props(u.select, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.select_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
         {...rest}
       >
         {placeholder && <option value="">{placeholder}</option>}
@@ -60,15 +62,15 @@ export function Select({
         ))}
       </select>
       {error ? (
-        <p className="mt-1 text-xs text-error" role="alert">
+        <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
           {error}
         </p>
       ) : validator ? (
-        <p className="validator-hint hidden mt-1 text-xs" role="alert">
+        <p {...stylex.props(u.hidden, u.mt_1, u.text_xs)} data-sx="validator-hint" role="alert">
           {hintMessage}
         </p>
       ) : null}
-      {helperText && <p className="mt-1 text-xs text-base-content/65">{helperText}</p>}
+      {helperText && <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>{helperText}</p>}
     </div>
   );
 }

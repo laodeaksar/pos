@@ -1,3 +1,6 @@
+import * as stylex from '@stylexjs/stylex';
+import type { StyleXStyles } from '@stylexjs/stylex';
+import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
@@ -272,21 +275,21 @@ export function SettingsPage() {
 
   if (!isAdmin) {
     return (
-      <div className="max-w-lg mx-auto py-10">
-        <div className="rounded-2xl border border-base-300 bg-base-100 p-6 text-center space-y-4">
-          <div className="mx-auto h-12 w-12 rounded-xl bg-error/10 text-error flex items-center justify-center">
-            <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+      <div {...stylex.props(u.max_w_lg, u.mx_auto, u.py_10)}>
+        <div {...stylex.props(u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.text_center)} data-sx="space-y-4">
+          <div {...stylex.props(u.mx_auto, u.h_12, u.w_12, u.rounded_xl, u.bg_error_10, u.text_error, u.flex, u.items_center, u.justify_center)}>
+            <ShieldAlert {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
           </div>
-          <div className="space-y-1">
-            <h1 className="text-lg font-bold text-base-content">
+          <div {...stylex.props()} data-sx="space-y-1">
+            <h1 {...stylex.props(u.text_lg, u.font_bold, u.text_base_content)}>
               Halaman Pengaturan Khusus Admin
             </h1>
-            <p className="text-sm text-base-content/70">
+            <p {...stylex.props(u.text_sm, u.text_base_content_70)}>
               Akun Kasir tidak memiliki izin untuk mengubah profil toko, pajak, akun pengguna, atau
               PIN. Hubungi Admin toko jika diperlukan perubahan.
             </p>
           </div>
-          <Link to="/kasir" className="btn btn-primary min-h-11">
+          <Link to="/kasir" {...stylex.props(u.btn, u.btn_primary, u.min_h_11)}>
             Kembali ke Layar Kasir
           </Link>
         </div>
@@ -325,14 +328,14 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div {...stylex.props()} data-sx="space-y-5">
       <PageHeader
         title="Pengaturan Toko"
         description="Atur identitas struk 58 mm, pajak opsional, akun Admin/Kasir, PIN perangkat, dan lihat riwayat aktivitas sensitif."
         actions={
           <Button
             variant="outline"
-            leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+            leftIcon={<Lock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={lockScreen}
           >
             Kunci Layar
@@ -341,37 +344,35 @@ export function SettingsPage() {
       />
 
       {/* Ringkasan Sesi & Keamanan Perangkat */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Pengguna Aktif</p>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="text-base font-bold text-base-content truncate">{user?.name}</span>
+      <div {...stylex.props(u.grid, u.grid_cols_1, u.md_grid_cols_3, u.gap_3, u.combo_grid_cols_1_md_grid_cols_3)}>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Pengguna Aktif</p>
+          <div {...stylex.props(u.mt_1, u.flex, u.items_center, u.gap_2)}>
+            <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content, u.truncate)}>{user?.name}</span>
             <Badge variant="primary" size="xs">
               Admin
             </Badge>
           </div>
-          <p className="mt-1 text-xs text-base-content/60">
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
             Mode:{' '}
             {session?.auth_mode === 'supabase' ? 'Login Online (Supabase)' : 'PIN Lokal Perangkat'}
           </p>
         </div>
 
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Sesi Offline (Maks. 7 Hari)</p>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Sesi Offline (Maks. 7 Hari)</p>
           <p
-            className={`mt-1 text-base font-bold ${
-              offlineSession.status === 'expired'
+            {...stylex.props(u.mt_1, u.text_base, u.font_bold, (offlineSession.status === 'expired'
                 ? 'text-error'
-                : offlineSession.status === 'expiring_soon'
-                  ? 'text-warning'
-                  : 'text-success'
-            }`}
+                : offlineSession.status === 'expiring_soon') && u.text_warning, !(offlineSession.status === 'expired'
+                ? 'text-error'
+                : offlineSession.status === 'expiring_soon') && u.text_success)}
           >
             {offlineSession.status === 'expired'
               ? 'Berakhir — Perlu Login Online'
               : `Aktif · Sisa ${offlineSession.remainingDays} hari`}
           </p>
-          <p className="mt-1 text-xs text-base-content/60">
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
             Login terakhir:{' '}
             {session?.last_online_login_at
               ? formatDateTimeId(session.last_online_login_at)
@@ -379,12 +380,12 @@ export function SettingsPage() {
           </p>
         </div>
 
-        <div className="rounded-box border border-base-300 bg-base-100 p-4">
-          <p className="text-xs font-medium text-base-content/65">Akun Perangkat</p>
-          <p className="mt-1 text-base font-bold font-money tabular-nums text-base-content">
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Akun Perangkat</p>
+          <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {liveData.users.filter((u) => u.is_active).length} aktif / {liveData.users.length} total
           </p>
-          <p className="mt-1 text-xs text-base-content/60">
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
             PIN disimpan dalam hash aman + salt per pengguna
           </p>
         </div>
@@ -413,13 +414,13 @@ export function SettingsPage() {
             void storeForm.handleSubmit();
           }}
           noValidate
-          className="rounded-box border border-base-300 bg-base-100 p-5 space-y-5 max-w-2xl"
+          {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.max_w_2xl)} data-sx="space-y-5"
         >
-          <div className="flex items-center gap-2.5 border-b border-base-300 pb-3">
-            <Store className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
+          <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.border_b, u.border_base_300, u.pb_3)}>
+            <Store {...stylex.props(u.w_5, u.h_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
             <div>
-              <h2 className="text-base font-bold text-base-content">Identitas Toko & Struk 58 mm</h2>
-              <p className="text-xs text-base-content/65">
+              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Identitas Toko & Struk 58 mm</h2>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                 Informasi ini otomatis tampil di struk belanja 58 mm dan lembar laporan harian.
               </p>
             </div>
@@ -427,7 +428,7 @@ export function SettingsPage() {
 
           {storeError && <Alert variant="error">{storeError}</Alert>}
 
-          <div className="space-y-4">
+          <div {...stylex.props()} data-sx="space-y-4">
             <storeForm.Field name="store_name">
               {(field) => (
                 <TextInput
@@ -484,7 +485,7 @@ export function SettingsPage() {
               )}
             </storeForm.Field>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-base-300">
+            <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_4, u.pt_2, u.border_t, u.border_base_300, u.combo_grid_cols_1_sm_grid_cols_2)}>
               <storeForm.Field name="default_low_stock_threshold">
                 {(field) => (
                   <NumberInput
@@ -502,17 +503,17 @@ export function SettingsPage() {
                 )}
               </storeForm.Field>
 
-              <div className="space-y-2">
+              <div {...stylex.props()} data-sx="space-y-2">
                 <storeForm.Field name="tax_enabled">
                   {(field) => (
-                    <label className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-200/40 px-3.5 py-2.5 cursor-pointer">
+                    <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
                       <div>
-                        <p className="text-sm font-medium text-base-content">Aktifkan Pajak</p>
-                        <p className="text-xs text-base-content/65">Bawaan nonaktif (0%)</p>
+                        <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>Aktifkan Pajak</p>
+                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Bawaan nonaktif (0%)</p>
                       </div>
                       <input
                         type="checkbox"
-                        className="toggle toggle-primary"
+                        {...stylex.props(u.toggle, u.toggle_primary, u.combo_toggle_primary)}
                         checked={field.state.value}
                         onChange={(e) => {
                           const next = e.target.checked;
@@ -547,12 +548,12 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-base-300">
+          <div {...stylex.props(u.flex, u.justify_end, u.pt_2, u.border_t, u.border_base_300)}>
             <Button
               type="submit"
               variant="primary"
               loading={storeSaving}
-              leftIcon={<Save className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<Save {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             >
               Simpan Pengaturan
             </Button>
@@ -562,34 +563,34 @@ export function SettingsPage() {
 
       {/* Tab 2: Pengguna & PIN */}
       {activeTab === 'users' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div {...stylex.props()} data-sx="space-y-4">
+          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_3)}>
             <div>
-              <h2 className="text-base font-bold text-base-content">Daftar Pengguna & PIN</h2>
-              <p className="text-xs text-base-content/65">
+              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Daftar Pengguna & PIN</h2>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                 Kasir dapat melakukan transaksi dan melihat stok, sedangkan Admin memiliki kendali
                 penuh atas harga, stok manual, refund, dan pengaturan.
               </p>
             </div>
             <Button
               variant="primary"
-              leftIcon={<UserPlus className="w-4 h-4" aria-hidden="true" />}
+              leftIcon={<UserPlus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={openAddUserModal}
             >
               Tambah Pengguna
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div {...stylex.props(u.grid, u.grid_cols_1, u.md_grid_cols_2, u.gap_3, u.combo_grid_cols_1_md_grid_cols_2)}>
             {liveData.users.map((account) => (
               <div
                 key={account.id}
-                className="rounded-box border border-base-300 bg-base-100 p-4 flex flex-col justify-between gap-3"
+                {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4, u.flex, u.flex_col, u.justify_between, u.gap_3)}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-base-content truncate">{account.name}</p>
+                <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_3)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.flex_wrap)}>
+                      <p {...stylex.props(u.font_semibold, u.text_base_content, u.truncate)}>{account.name}</p>
                       <Badge variant={account.role === 'admin' ? 'primary' : 'info'} size="xs">
                         {formatUserRoleLabel(account.role)}
                       </Badge>
@@ -600,22 +601,22 @@ export function SettingsPage() {
                       )}
                     </div>
                     {account.email && (
-                      <p className="text-xs text-base-content/65 mt-0.5 truncate">
+                      <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5, u.truncate)}>
                         {account.email}
                       </p>
                     )}
-                    <p className="text-xs text-base-content/60 mt-1 inline-flex items-center gap-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" aria-hidden="true" />
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_1, u.inline_flex, u.items_center, u.gap_1)}>
+                      <ShieldCheck {...stylex.props(u.w_3_5, u.h_3_5, u.text_success, u.shrink_0)} aria-hidden="true" />
                       {account.pin_hash ? 'PIN perangkat aktif' : 'PIN belum diatur'}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-base-300/70">
+                <div {...stylex.props(u.flex, u.items_center, u.justify_end, u.gap_2, u.pt_2, u.border_t, u.border_base_300_70)}>
                   <Button
                     size="xs"
                     variant="outline"
-                    leftIcon={<KeyRound className="w-3.5 h-3.5" aria-hidden="true" />}
+                    leftIcon={<KeyRound {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                     onClick={() => openPinModal(account)}
                   >
                     Atur PIN
@@ -623,7 +624,7 @@ export function SettingsPage() {
                   <Button
                     size="xs"
                     variant="ghost"
-                    leftIcon={<Pencil className="w-3.5 h-3.5" aria-hidden="true" />}
+                    leftIcon={<Pencil {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                     onClick={() => openEditUserModal(account)}
                   >
                     Ubah
@@ -640,32 +641,32 @@ export function SettingsPage() {
 
       {/* Tab 4: Riwayat Audit */}
       {activeTab === 'audit' && (
-        <div className="space-y-3">
+        <div {...stylex.props()} data-sx="space-y-3">
           {liveData.auditLogs.length === 0 ? (
             <EmptyState
-              icon={<Users className="w-6 h-6" aria-hidden="true" />}
+              icon={<Users {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
               title="Belum ada catatan audit"
               description="Tindakan penting seperti diskon, override stok, perubahan harga, refund, dan perubahan pengaturan akan tercatat otomatis di sini."
             />
           ) : (
-            <div className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
               {liveData.auditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"
+                  {...stylex.props(u.px_4, u.py_3, u.flex, u.flex_col, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.gap_1_5, u.combo_flex_col_sm_flex_row)}
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div {...stylex.props(u.min_w_0)} data-sx="space-y-0.5">
+                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
                       <Badge variant="neutral" size="xs">
                         {formatAuditActionLabel(log.action)}
                       </Badge>
-                      <span className="text-xs text-base-content/65">
+                      <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
                         oleh {userNameById.get(log.actor_id) ?? 'Admin'}
                       </span>
                     </div>
-                    <p className="text-sm text-base-content">{log.reason}</p>
+                    <p {...stylex.props(u.text_sm, u.text_base_content)}>{log.reason}</p>
                   </div>
-                  <span className="text-xs font-money text-base-content/60 shrink-0">
+                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60, u.shrink_0)}>
                     {formatDateTimeId(log.created_at)}
                   </span>
                 </div>
@@ -690,7 +691,7 @@ export function SettingsPage() {
         submitLabel={editingUser ? 'Simpan Perubahan' : 'Tambah Pengguna'}
         submitting={userSaving}
       >
-        <div className="space-y-3.5">
+        <div {...stylex.props()} data-sx="space-y-3.5">
           {userError && <Alert variant="error">{userError}</Alert>}
 
           <userForm.Field name="name">
@@ -771,16 +772,16 @@ export function SettingsPage() {
           {editingUser && (
             <userForm.Field name="is_active">
               {(field) => (
-                <label className="flex items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-200/40 px-3.5 py-2.5 cursor-pointer">
+                <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
                   <div>
-                    <p className="text-sm font-medium text-base-content">Akun Aktif</p>
-                    <p className="text-xs text-base-content/65">
+                    <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>Akun Aktif</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                       Nonaktifkan jika kasir tidak lagi bertugas di perangkat ini.
                     </p>
                   </div>
                   <input
                     type="checkbox"
-                    className="toggle toggle-primary"
+                    {...stylex.props(u.toggle, u.toggle_primary, u.combo_toggle_primary)}
                     checked={field.state.value}
                     onChange={(e) => field.handleChange(e.target.checked)}
                   />
@@ -806,7 +807,7 @@ export function SettingsPage() {
         submitLabel="Simpan PIN Baru"
         submitting={pinSaving}
       >
-        <div className="space-y-3.5">
+        <div {...stylex.props()} data-sx="space-y-3.5">
           {pinError && <Alert variant="error">{pinError}</Alert>}
 
           <pinForm.Field name="newPin">
