@@ -319,7 +319,7 @@ export const u = stylex.create({
     "--tw-outline-style": "none",
     outlineStyle: {
       default: "none",
-      ":focusVisible": "solid",
+      ":focus-visible": "solid",
     },
     boxShadow: "var(--btn-inset) inset, var(--btn-shadow)",
     "--size": "calc(.25rem * 10)",
@@ -381,11 +381,11 @@ export const u = stylex.create({
     },
     isolation: {
       default: null,
-      ":focusVisible": "isolate",
+      ":focus-visible": "isolate",
     },
     outlineWidth: {
       default: null,
-      ":focusVisible": "2px",
+      ":focus-visible": "2px",
     },
   },
   btn_accent: {
@@ -480,7 +480,7 @@ export const u = stylex.create({
     outline: "2px solid #0000",
     outlineColor: {
       default: null,
-      ":focusVisible": "currentColor",
+      ":focus-visible": "currentColor",
     },
   },
   card_body: {
@@ -555,11 +555,11 @@ export const u = stylex.create({
     },
     outline: {
       default: null,
-      ":focusVisible": "2px solid var(--input-color,currentColor)",
+      ":focus-visible": "2px solid var(--input-color,currentColor)",
     },
     outlineOffset: {
       default: null,
-      ":focusVisible": "2px",
+      ":focus-visible": "2px",
     },
     "::before": {
       opacity: "0",
@@ -634,23 +634,23 @@ export const u = stylex.create({
   focus_visible_outline_2: {
     outlineStyle: {
       default: null,
-      ":focusVisible": "var(--tw-outline-style)",
+      ":focus-visible": "var(--tw-outline-style)",
     },
     outlineWidth: {
       default: null,
-      ":focusVisible": "2px",
+      ":focus-visible": "2px",
     },
   },
   focus_visible_outline_offset_2: {
     outlineOffset: {
       default: null,
-      ":focusVisible": "2px",
+      ":focus-visible": "2px",
     },
   },
   focus_visible_outline_primary: {
     outlineColor: {
       default: null,
-      ":focusVisible": `${colors.primary}`,
+      ":focus-visible": `${colors.primary}`,
     },
   },
   font_bold: {
@@ -810,7 +810,7 @@ export const u = stylex.create({
     "--input-color": {
       default: `color-mix(in oklab, ${colors.baseContent} 20%, #0000)`,
       ":focus": `${colors.baseContent}`,
-      ":focusWithin": `${colors.baseContent}`,
+      ":focus-within": `${colors.baseContent}`,
     },
     flexShrink: "1",
     alignItems: "center",
@@ -829,7 +829,7 @@ export const u = stylex.create({
     boxShadow: {
       default: "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000) inset, 0 -1px oklch(100% 0 0 / calc(0 * .1)) inset",
       ":focus": "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000)",
-      ":focusWithin": "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000)",
+      ":focus-within": "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000)",
     },
     borderStartStartRadius: `var(--join-ss,${radii.field})`,
     borderStartEndRadius: `var(--join-se,${radii.field})`,
@@ -844,12 +844,12 @@ export const u = stylex.create({
     outline: {
       default: null,
       ":focus": "2px solid var(--input-color)",
-      ":focusWithin": "2px solid var(--input-color)",
+      ":focus-within": "2px solid var(--input-color)",
     },
     outlineOffset: {
       default: null,
       ":focus": "2px",
-      ":focusWithin": "2px",
+      ":focus-within": "2px",
     },
     "--font-size": {
       default: null,
@@ -1550,7 +1550,7 @@ export const u = stylex.create({
     },
     outline: {
       default: null,
-      ":focusVisible": "2px solid",
+      ":focus-visible": "2px solid",
     },
     backgroundColor: {
       default: null,
@@ -1626,7 +1626,7 @@ export const u = stylex.create({
     "--size": "calc(.25rem * var(--sl-size-mul,10))",
     "--input-color": {
       default: `color-mix(in oklab, ${colors.baseContent} 20%, #0000)`,
-      ":focusWithin": `${colors.baseContent}`,
+      ":focus-within": `${colors.baseContent}`,
     },
     flexShrink: "1",
     alignItems: "center",
@@ -1645,7 +1645,7 @@ export const u = stylex.create({
     borderColor: "var(--input-color,#0000)",
     boxShadow: {
       default: "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000) inset, 0 -1px oklch(100% 0 0 / calc(0 * .1)) inset",
-      ":focusWithin": "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000)",
+      ":focus-within": "0 1px color-mix(in oklab, var(--input-color) calc(0 * 10%), #0000)",
     },
     backgroundImage: "linear-gradient(45deg,#0000 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,#0000 50%)",
     backgroundPosition: "calc(100% - 20px) calc(1px + 50%),calc(100% - 16.1px) calc(1px + 50%)",
@@ -1658,11 +1658,11 @@ export const u = stylex.create({
     overflow: "hidden",
     outline: {
       default: null,
-      ":focusWithin": "2px solid var(--input-color)",
+      ":focus-within": "2px solid var(--input-color)",
     },
     outlineOffset: {
       default: null,
-      ":focusWithin": "2px",
+      ":focus-within": "2px",
     },
   },
   select_none: {
@@ -2257,11 +2257,11 @@ export const u = stylex.create({
     },
     outlineOffset: {
       default: null,
-      ":focusVisible": "2px",
+      ":focus-visible": "2px",
     },
     outline: {
       default: null,
-      ":focusVisible": "2px solid",
+      ":focus-visible": "2px solid",
     },
     opacity: {
       default: null,
