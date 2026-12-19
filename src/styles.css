@@ -467,24 +467,52 @@ input[type="checkbox"]:checked::before {
   color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
 
-/* Modal <dialog> terbuka: backdrop tunggal dikelola elemen form.modal-backdrop */
-dialog[open] {
+/* Modal <dialog>: geometri layar penuh terkunci & transisi pudar 150ms serentak */
+dialog {
   margin: 0 !important;
   inset: 0;
+  width: 100vw;
+  height: 100dvh;
   max-width: none;
   max-height: none;
+  border: 0;
+  padding: 0;
+  background-color: transparent;
+}
+dialog:not([open]) {
+  display: none;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+}
+dialog:not([open]) > div {
+  opacity: 0;
+  scale: 0.96;
+}
+dialog[open] {
+  display: grid;
   pointer-events: auto;
   visibility: visible;
   opacity: 1;
-  background-color: transparent;
 }
 dialog[open] > div {
   opacity: 1;
   scale: 1;
   translate: 0;
 }
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+  }
+  dialog[open] > div {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
 dialog::backdrop {
   display: none;
+  background: transparent;
+  opacity: 0;
 }
 
 /* Input bagian dalam pembungkus berikon (Search/Password/Number) */
