@@ -3,6 +3,7 @@ import type { StyleXStyles } from '@stylexjs/stylex';
 import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, type KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
+import { IconButton } from './IconButton';
 
 export interface SearchInputProps {
   value: string;
@@ -50,14 +51,14 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
         {...stylex.props(u.grow, u.min_w_0)} data-sx="input-inner"
       />
       {value && (
-        <button
-          type="button"
+        <IconButton
+          shape="circle"
+          variant="ghost"
+          size="xs"
+          label="Hapus pencarian"
           onClick={() => onChange('')}
-          aria-label="Hapus pencarian"
-          {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_circle, u.shrink_0)}
-        >
-          <X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-        </button>
+          icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+        />
       )}
     </label>
   );

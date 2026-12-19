@@ -12,7 +12,7 @@ export {
 export { DataTable, type DataTableColumn, type DataTableProps } from './DataTable';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FormModal, type FormModalProps } from './FormModal';
-export { IconButton, type IconButtonProps } from './IconButton';
+export { IconButton, type IconButtonProps, type IconButtonShape } from './IconButton';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
 export {
   Modal,
@@ -27,7 +27,13 @@ export { NumberInput, type NumberInputProps } from './NumberInput';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { PasswordInput, type PasswordInputProps } from './PasswordInput';
 export { SearchInput, type SearchInputProps } from './SearchInput';
-export { Select, type SelectOption, type SelectProps } from './Select';
+export {
+  Select,
+  computeSelectMenuPosition,
+  type SelectMenuPosition,
+  type SelectOption,
+  type SelectProps,
+} from './Select';
 export { StockBadge, type StockBadgeProps } from './StockBadge';
 export { SyncStatusBadge, type SyncStatusBadgeProps } from './SyncStatusBadge';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';

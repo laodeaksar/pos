@@ -50,6 +50,22 @@ import { PaymentModal, type PaymentConfirmPayload } from './PaymentModal';
 import { ProductCard } from './ProductCard';
 import { ReceiptModal } from './ReceiptModal';
 
+const styles = stylex.create({
+  discountTriggerBtn: {
+    height: 'auto',
+    minHeight: '1.75rem',
+    paddingLeft: '0.25rem',
+    paddingRight: '0.25rem',
+    fontWeight: '500',
+  },
+  mobileCartBarBtn: {
+    borderStartStartRadius: 'var(--radius-2xl)',
+    borderStartEndRadius: 'var(--radius-2xl)',
+    borderEndEndRadius: 'var(--radius-2xl)',
+    borderEndStartRadius: 'var(--radius-2xl)',
+  },
+});
+
 export function CashierPage() {
   const { showToast } = useToast();
   const confirm = useConfirm();
@@ -481,16 +497,15 @@ export function CashierPage() {
             </div>
 
             <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={handleOpenTransactionDiscount}
-                {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_xs, u.font_medium, u.text_primary, u.hover_underline)}
+                leftIcon={<Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                className={[u.gap_1_5, u.text_xs, u.text_primary, u.hover_underline, styles.discountTriggerBtn]}
               >
-                <Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                <span>
-                  {totals.discountTotal > 0 ? 'Ubah Diskon (PIN Admin)' : 'Tambah Diskon (PIN Admin)'}
-                </span>
-              </button>
+                {totals.discountTotal > 0 ? 'Ubah Diskon (PIN Admin)' : 'Tambah Diskon (PIN Admin)'}
+              </Button>
               <MoneyText
                 amount={-totals.discountTotal}
                 className={[(totals.discountTotal > 0) && u.text_success, (totals.discountTotal > 0) && u.font_semibold, !(totals.discountTotal > 0) && u.text_base_content_50]}
@@ -648,22 +663,37 @@ export function CashierPage() {
       {/* Mobile Floating Cart Summary Bar (mengambang tepat di atas menu bar bawah floating) */}
       {cartItems.length > 0 && (
         <div {...stylex.props(u.lg_hidden, u.fixed, u.inset_x_3, u.bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_375rem, u.sm_bottom_4, u.z_20, u.pointer_events_none, u.flex, u.justify_center, u.combo_lg_hidden_flex_bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_37)}>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
             onClick={() => setMobileCartOpen(true)}
-            {...stylex.props(u.pointer_events_auto, u.w_full, u.max_w_md, u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_2xl, u.bg_primary, u.text_primary_content, u.px_4, u.py_3, u.shadow_lg, u.active_scale_0_99, u.transition_transform, u.min_h_12)}
+            leftIcon={
+              <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_sm, u.font_semibold, u.whitespace_nowrap)}>
+                <ShoppingBag {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+                <span>{totalItemUnits} barang</span>
+              </span>
+            }
+            className={[
+              u.pointer_events_auto,
+              u.max_w_md,
+              u.justify_between,
+              u.gap_3,
+              u.px_4,
+              u.py_3,
+              u.shadow_lg,
+              u.active_scale_0_99,
+              u.transition_transform,
+              styles.mobileCartBarBtn,
+            ]}
           >
-            <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_sm, u.font_semibold, u.whitespace_nowrap)}>
-              <ShoppingBag {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
-              <span>{totalItemUnits} barang</span>
-            </span>
             <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.whitespace_nowrap)}>
               <MoneyText amount={totals.grandTotal} className={[u.text_base, u.font_bold]} />
               <span {...stylex.props(u.text_xs, u.font_semibold, u.underline, u.underline_offset_2)}>
                 Bayar
               </span>
             </span>
-          </button>
+          </Button>
         </div>
       )}
 

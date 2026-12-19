@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { Minus, Plus, Tag, Trash2 } from 'lucide-react';
-import { IconButton, MoneyText } from '@/components/ui';
+import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
 import { colors } from '../../styles/tokens.stylex';
@@ -90,15 +90,16 @@ export function CartItemRow({
         </div>
 
         <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={onRequestItemDiscount}
-            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.min_h_9, u.gap_1, styles.discountBtn)}
+            leftIcon={<Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+            className={[u.min_h_9, u.gap_1, styles.discountBtn]}
             title="Berikan diskon item (memerlukan PIN Admin)"
           >
-            <Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-            <span>Diskon</span>
-          </button>
+            Diskon
+          </Button>
           <IconButton
             size="sm"
             variant="ghost"

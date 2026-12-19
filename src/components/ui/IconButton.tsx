@@ -4,12 +4,15 @@ import { u, type SxStyles } from '@/styles/utilities';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import type { ButtonSize, ButtonVariant } from './Button';
 
+export type IconButtonShape = 'square' | 'circle';
+
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className'> {
   className?: SxStyles;
   label: string;
   icon: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  shape?: IconButtonShape;
 }
 
 const variantClasses = {
@@ -31,11 +34,17 @@ const sizeClasses = {
   lg: [u.btn_lg, u.h_12, u.w_12, u.min_h_12],
 };
 
+const shapeClasses = {
+  square: u.btn_square,
+  circle: u.btn_circle,
+};
+
 export function IconButton({
   label,
   icon,
   variant = 'ghost',
   size = 'md',
+  shape = 'square',
   className,
   type = 'button',
   ...rest
@@ -45,7 +54,14 @@ export function IconButton({
       type={type}
       aria-label={label}
       title={label}
-      {...stylex.props(u.btn, u.btn_square, variantClasses[variant], sizeClasses[size], u.shrink_0, className as StyleXStyles)}
+      {...stylex.props(
+        u.btn,
+        shapeClasses[shape],
+        variantClasses[variant],
+        sizeClasses[size],
+        u.shrink_0,
+        className as StyleXStyles,
+      )}
       {...rest}
     >
       {icon}

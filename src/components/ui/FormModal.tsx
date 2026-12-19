@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import type { FormEvent, ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Button, type ButtonVariant } from './Button';
 import { Modal, type ModalSize } from './Modal';
 
@@ -37,6 +37,17 @@ export function FormModal({
   extraFooterActions,
   children,
 }: FormModalProps) {
+  // Naikkan kunci sesi <form> secara sinkron saat modal beralih tertutup -> terbuka
+  // agar DOM <form> & <input> baru terpasang bersih tanpa status :user-invalid sisa,
+  // sementara saat menutup kunci tetap sama supaya animasi pudar 150ms tetap mulus.
+  const [formSession, setFormSession] = useState({ prevOpen: open, key: 0 });
+  if (open !== formSession.prevOpen) {
+    setFormSession({
+      prevOpen: open,
+      key: open ? formSession.key + 1 : formSession.key,
+    });
+  }
+
   const handleFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     void onSubmit(e);
@@ -51,7 +62,12 @@ export function FormModal({
       size={size}
       preventClose={preventClose || submitting}
       renderFormWrapper={(content) => (
-        <form onSubmit={handleFormSubmit} noValidate {...stylex.props(u.flex, u.flex_col, u.flex_1, u.min_h_0)}>
+        <form
+          key={formSession.key}
+          onSubmit={handleFormSubmit}
+          noValidate
+          {...stylex.props(u.flex, u.flex_col, u.flex_1, u.min_h_0)}
+        >
           {content}
         </form>
       )}

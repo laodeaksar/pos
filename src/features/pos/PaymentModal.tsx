@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
-import { Alert, Checkbox, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
+import { Alert, Button, Checkbox, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
 import type { PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
@@ -110,7 +110,9 @@ export function PaymentModal({
   const values = useSelector(form.store, (s) => s.values);
   const formSubmitting = useSelector(form.store, (s) => s.isSubmitting);
 
-  useEffect(() => {
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     if (!open) return;
     form.reset(defaultValues);
   }, [open, defaultValues, form]);
@@ -212,14 +214,21 @@ export function PaymentModal({
             {/* Tombol nominal cepat */}
             <div {...stylex.props(u.flex, u.flex_wrap, u.gap_1_5)}>
               {quickCashValues.map((val) => (
-                <button
+                <Button
                   key={val}
-                  type="button"
+                  variant={numericCash === val ? 'primary' : 'outline'}
+                  size="xs"
                   onClick={() => form.setFieldValue('cashReceived', val)}
-                  {...stylex.props(u.btn, u.btn_xs, u.min_h_9, u.font_money, u.tabular_nums, (numericCash === val) && u.btn_primary, !(numericCash === val) && u.btn_outline, !(numericCash === val) && u.border_base_300, !(numericCash === val) && u.text_base_content)}
+                  className={[
+                    u.min_h_9,
+                    u.font_money,
+                    u.tabular_nums,
+                    !(numericCash === val) && u.border_base_300,
+                    !(numericCash === val) && u.text_base_content,
+                  ]}
                 >
                   {val === grandTotal ? `Pas (${formatRupiah(val)})` : formatRupiah(val)}
-                </button>
+                </Button>
               ))}
             </div>
 

@@ -35,6 +35,13 @@ export function CategoryManagerModal({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [addFormSession, setAddFormSession] = useState({ prevOpen: open, key: 0 });
+  if (open !== addFormSession.prevOpen) {
+    setAddFormSession({
+      prevOpen: open,
+      key: open ? addFormSession.key + 1 : addFormSession.key,
+    });
+  }
 
   const addForm = useForm({
     defaultValues: {
@@ -50,6 +57,7 @@ export function CategoryManagerModal({
         const trimmed = value.name.trim();
         await createCategory(trimmed, db, user?.role);
         addForm.reset({ name: '' });
+        setAddFormSession((prev) => ({ ...prev, key: prev.key + 1 }));
         onChanged(`Kategori "${trimmed}" ditambahkan.`);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal menambah kategori.');
@@ -136,6 +144,7 @@ export function CategoryManagerModal({
         {error && <Alert variant="error">{error}</Alert>}
 
         <form
+          key={addFormSession.key}
           onSubmit={(e) => {
             e.preventDefault();
             e.stopPropagation();

@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
-import { Alert, FormModal, NumberInput, TextInput } from '@/components/ui';
+import { Alert, Button, FormModal, NumberInput, TextInput } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { adjustProductStock } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
@@ -67,7 +67,9 @@ export function StockAdjustmentModal({
   const values = useSelector(form.store, (s) => s.values);
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
-  useEffect(() => {
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     if (!open) return;
     setSubmitError(null);
     form.reset(initialValues);
@@ -114,22 +116,24 @@ export function StockAdjustmentModal({
         <form.Field name="direction">
           {(field) => (
             <div {...stylex.props(u.grid, u.grid_cols_2, u.gap_2)} role="group" aria-label="Arah penyesuaian stok">
-              <button
-                type="button"
+              <Button
+                variant={field.state.value === 'in' ? 'success' : 'outline'}
+                size="md"
                 onClick={() => field.handleChange('in')}
-                {...stylex.props(u.btn, u.min_h_11, u.gap_2, (field.state.value === 'in') && u.btn_success, !(field.state.value === 'in') && u.btn_outline, !(field.state.value === 'in') && u.border_base_300)}
+                leftIcon={<ArrowUpCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                className={[u.gap_2, !(field.state.value === 'in') && u.border_base_300]}
               >
-                <ArrowUpCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
-                <span>Tambah Stok</span>
-              </button>
-              <button
-                type="button"
+                Tambah Stok
+              </Button>
+              <Button
+                variant={field.state.value === 'out' ? 'error' : 'outline'}
+                size="md"
                 onClick={() => field.handleChange('out')}
-                {...stylex.props(u.btn, u.min_h_11, u.gap_2, (field.state.value === 'out') && u.btn_error, !(field.state.value === 'out') && u.btn_outline, !(field.state.value === 'out') && u.border_base_300)}
+                leftIcon={<ArrowDownCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                className={[u.gap_2, !(field.state.value === 'out') && u.border_base_300]}
               >
-                <ArrowDownCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
-                <span>Kurangi Stok</span>
-              </button>
+                Kurangi Stok
+              </Button>
             </div>
           )}
         </form.Field>

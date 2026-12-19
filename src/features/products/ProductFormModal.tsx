@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Alert, FormModal, NumberInput, Select, TextInput, ToggleField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -9,6 +9,8 @@ import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { createProductFormSchema, type ProductFormValues } from './schemas';
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export interface ProductFormModalProps {
   open: boolean;
   onClose: () => void;
@@ -16,6 +18,35 @@ export interface ProductFormModalProps {
   editingProduct: ProductRecord | null;
   defaultLowStockThreshold?: number;
   onSaved: (product: ProductRecord, isEdit: boolean) => void;
+}
+
+export function buildProductFormDefaults(
+  editingProduct: ProductRecord | null,
+  categories: ReadonlyArray<Pick<CategoryRecord, 'id'>>,
+  defaultLowStockThreshold = 5,
+): ProductFormValues {
+  if (editingProduct) {
+    return {
+      name: editingProduct.name,
+      sku: editingProduct.sku,
+      barcode: editingProduct.barcode ?? '',
+      category_id: editingProduct.category_id ?? '',
+      price: editingProduct.price,
+      initial_stock: editingProduct.stock_on_hand,
+      low_stock_threshold: editingProduct.low_stock_threshold,
+      is_active: editingProduct.is_active,
+    };
+  }
+  return {
+    name: '',
+    sku: '',
+    barcode: '',
+    category_id: categories[0]?.id ?? '',
+    price: '',
+    initial_stock: '',
+    low_stock_threshold: defaultLowStockThreshold,
+    is_active: true,
+  };
 }
 
 export function ProductFormModal({
@@ -33,28 +64,7 @@ export function ProductFormModal({
   const schema = useMemo(() => createProductFormSchema(isEdit), [isEdit]);
 
   const defaultValues = useMemo<ProductFormValues>(
-    () =>
-      editingProduct
-        ? {
-            name: editingProduct.name,
-            sku: editingProduct.sku,
-            barcode: editingProduct.barcode ?? '',
-            category_id: editingProduct.category_id ?? '',
-            price: editingProduct.price,
-            initial_stock: editingProduct.stock_on_hand,
-            low_stock_threshold: editingProduct.low_stock_threshold,
-            is_active: editingProduct.is_active,
-          }
-        : {
-            name: '',
-            sku: '',
-            barcode: '',
-            category_id: categories[0]?.id ?? '',
-            price: '',
-            initial_stock: 0,
-            low_stock_threshold: defaultLowStockThreshold,
-            is_active: true,
-          },
+    () => buildProductFormDefaults(editingProduct, categories, defaultLowStockThreshold),
     [editingProduct, categories, defaultLowStockThreshold],
   );
 
@@ -111,11 +121,45 @@ export function ProductFormModal({
 
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
-  useEffect(() => {
+  // Reset form hanya saat modal dibuka (false -> true) atau target produk yang disunting berubah.
+  // Jangan ikut mereset ketika referensi array `categories` dari useLiveQuery berubah saat pengguna mengetik.
+  const latestDefaultsRef = useRef(defaultValues);
+  latestDefaultsRef.current = defaultValues;
+  const lastSessionRef = useRef<{ open: boolean; targetKey: string }>({
+    open: false,
+    targetKey: '__new__',
+  });
+  const targetKey = editingProduct?.id ?? '__new__';
+
+  useIsomorphicLayoutEffect(() => {
+    const prev = lastSessionRef.current;
+    lastSessionRef.current = { open, targetKey };
     if (!open) return;
-    setSubmitError(null);
-    form.reset(defaultValues);
-  }, [open, defaultValues, form]);
+    if (!prev.open || prev.targetKey !== targetKey) {
+      setSubmitError(null);
+      form.reset(latestDefaultsRef.current);
+    }
+  }, [open, targetKey, form]);
+
+  const lowStockField = (
+    <form.Field name="low_stock_threshold">
+      {(field) => (
+        <NumberInput
+          label="Batas Stok Menipis"
+          required
+          requiredMark
+          suffixText="pcs"
+          placeholder={String(defaultLowStockThreshold)}
+          value={field.state.value}
+          onBlur={field.handleBlur}
+          onValueChange={field.handleChange}
+          error={getFieldError(field.state.meta.errors)}
+          validatorHint="Masukkan angka batas stok menipis (0 atau lebih)."
+          helperText={`Hanya penanda peringatan stok menipis (bukan jumlah stok). Bawaan toko: ${defaultLowStockThreshold} pcs.`}
+        />
+      )}
+    </form.Field>
+  );
 
   return (
     <FormModal
@@ -217,44 +261,30 @@ export function ProductFormModal({
             )}
           </form.Field>
 
-          <form.Field name="low_stock_threshold">
-            {(field) => (
-              <NumberInput
-                label="Batas Stok Menipis"
-                required
-                requiredMark
-                suffixText="pcs"
-                placeholder="5"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onValueChange={field.handleChange}
-                error={getFieldError(field.state.meta.errors)}
-                validatorHint="Masukkan angka batas stok menipis (0 atau lebih)."
-                helperText={`Bawaan toko: ${defaultLowStockThreshold} satuan.`}
-              />
-            )}
-          </form.Field>
+          {!isEdit ? (
+            <form.Field name="initial_stock">
+              {(field) => (
+                <NumberInput
+                  label="Stok Awal"
+                  required
+                  requiredMark
+                  suffixText="pcs"
+                  placeholder="0"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                  error={getFieldError(field.state.meta.errors)}
+                  validatorHint="Masukkan jumlah stok awal (0 atau lebih)."
+                  helperText="Otomatis dicatat sebagai riwayat stok awal."
+                />
+              )}
+            </form.Field>
+          ) : (
+            lowStockField
+          )}
         </div>
 
-        {!isEdit && (
-          <form.Field name="initial_stock">
-            {(field) => (
-              <NumberInput
-                label="Stok Awal"
-                required
-                requiredMark
-                suffixText="pcs"
-                placeholder="0"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onValueChange={field.handleChange}
-                error={getFieldError(field.state.meta.errors)}
-                validatorHint="Masukkan jumlah stok awal (0 atau lebih)."
-                helperText="Otomatis dicatat sebagai riwayat stok awal."
-              />
-            )}
-          </form.Field>
-        )}
+        {!isEdit && lowStockField}
 
         <form.Field name="is_active">
           {(field) => (

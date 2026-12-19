@@ -216,7 +216,10 @@ export const controls = stylex.create({
   btn_circle: {
     width: "var(--size)",
     height: "var(--size)",
-    borderRadius: "2147483647px",
+    borderStartStartRadius: "9999px",
+    borderStartEndRadius: "9999px",
+    borderEndEndRadius: "9999px",
+    borderEndStartRadius: "9999px",
     paddingLeft: "0",
     paddingRight: "0",
   },

@@ -36,7 +36,7 @@ const AppRuntimeContext = createContext<AppRuntimeContextValue | null>(null);
 export function AppRuntimeProvider({ children }: { children: ReactNode }) {
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
-  const [theme, setThemeState] = useState<ThemePreference>('system');
+  const [theme, setThemeState] = useState<ThemePreference>(() => getStoredThemePreference());
   const [swStatus, setSwStatus] = useState<ServiceWorkerReadiness>('checking');
   const [storageStatus, setStorageStatus] = useState<StorageStatusInfo | null>(null);
   const [applySwUpdate, setApplySwUpdate] = useState<(() => void) | null>(null);
@@ -44,7 +44,7 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const stored = getStoredThemePreference();
     setThemeState(stored);
-    applyThemePreference(stored);
+    applyThemePreference(stored, { suppressTransitions: false });
 
     registerServiceWorker({
       onStatusChange: (status) => setSwStatus(status),
@@ -65,8 +65,8 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setTheme = useCallback((next: ThemePreference) => {
+    applyThemePreference(next, { suppressTransitions: true });
     setThemeState(next);
-    applyThemePreference(next);
   }, []);
 
   const value = useMemo<AppRuntimeContextValue>(

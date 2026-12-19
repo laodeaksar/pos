@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Menu, ShoppingCart, X } from 'lucide-react';
 import type { ThemePreference } from '@/lib/theme';
+import { Button } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/IconButton';
 import { SyncStatusBadge } from '@/components/ui/SyncStatusBadge';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 
@@ -44,6 +46,10 @@ const styles = stylex.create({
     borderLeftColor: colors.primary,
     backgroundColor: colors.primary,
     color: colors.primaryContent,
+    borderStartStartRadius: 'var(--radius-2xl)',
+    borderStartEndRadius: 'var(--radius-2xl)',
+    borderEndEndRadius: 'var(--radius-2xl)',
+    borderEndStartRadius: 'var(--radius-2xl)',
   },
   desktopMenuBtnClosed: {
     borderTopColor: colors.base300,
@@ -55,6 +61,10 @@ const styles = stylex.create({
       ':hover': `color-mix(in oklab, ${colors.base200} 90%, transparent)`,
     },
     color: colors.baseContent,
+    borderStartStartRadius: 'var(--radius-2xl)',
+    borderStartEndRadius: 'var(--radius-2xl)',
+    borderEndEndRadius: 'var(--radius-2xl)',
+    borderEndStartRadius: 'var(--radius-2xl)',
   },
   navItemActive: {
     backgroundColor: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
@@ -67,6 +77,12 @@ const styles = stylex.create({
       ':hover': colors.base200,
     },
     color: `color-mix(in oklab, ${colors.baseContent} 85%, transparent)`,
+  },
+  mobileNavBtnRadius: {
+    borderStartStartRadius: 'var(--radius-xl)',
+    borderStartEndRadius: 'var(--radius-xl)',
+    borderEndEndRadius: 'var(--radius-xl)',
+    borderEndStartRadius: 'var(--radius-xl)',
   },
   mobileNavBtnActive: {
     backgroundColor: colors.primary,
@@ -187,48 +203,41 @@ export function AppShell({
 
       {/* Tombol Menu Melayang di Pojok Kanan Atas + Daftar Menu Vertikal (Tablet/Desktop) */}
       <div {...stylex.props(u.combo_hidden_sm_flex_right_3_sm_right_6, u.fixed, u.top_2, u.z_40, u.flex_col, u.items_end)}>
-        <button
-          type="button"
+        <Button
+          variant={desktopMenuOpen ? 'primary' : 'ghost'}
+          size="sm"
           aria-expanded={desktopMenuOpen}
           aria-controls="desktop-floating-menu-list"
           aria-haspopup="menu"
           onClick={() => setDesktopMenuOpen((prev) => !prev)}
-          {...stylex.props(
-            u.inline_flex,
-            u.items_center,
-            u.justify_center,
+          leftIcon={
+            desktopMenuOpen ? (
+              <X {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+            ) : (
+              <Menu {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+            )
+          }
+          className={[
             u.gap_2,
             u.h_10,
-            u.rounded_2xl,
             u.border,
             u.px_3_5,
             u.text_sm,
             u.font_semibold,
-            u.whitespace_nowrap,
             u.shadow_lg,
             u.backdrop_blur_md,
-            u.transition_colors,
-            u.cursor_pointer,
-            u.focus_visible_outline_2,
-            u.focus_visible_outline_offset_2,
-            u.focus_visible_outline_primary,
             desktopMenuOpen ? styles.desktopMenuBtnOpen : styles.desktopMenuBtnClosed,
-          )}
+          ]}
         >
-          {desktopMenuOpen ? (
-            <X {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
-          ) : (
-            <Menu {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
-          )}
-          <span>Menu</span>
-        </button>
+          Menu
+        </Button>
 
         {desktopMenuOpen && (
           <nav
             id="desktop-floating-menu-list"
             role="menu"
             aria-label="Navigasi utama"
-            {...stylex.props(u.mt_2, u.w_80, u.max_h_calc_100dvh_5rem, u.overflow_y_auto, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5, u.transition_all, u.duration_150)}
+            {...stylex.props(u.mt_2, u.w_80, u.max_h_calc_100dvh_5rem, u.overflow_y_auto, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
             data-sx="space-y-2.5"
           >
             {/* Daftar Menu Halaman */}
@@ -331,7 +340,7 @@ export function AppShell({
               id="mobile-floating-menu-list"
               role="menu"
               aria-label="Daftar menu aplikasi"
-              {...stylex.props(u.absolute, u.bottom_calc_100_0_625rem, u.w_min_calc_100vw_1_5rem_20rem, u.max_h_calc_100dvh_9rem, u.overflow_y_auto, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5, u.transition_all, u.duration_150)}
+              {...stylex.props(u.absolute, u.bottom_calc_100_0_625rem, u.w_min_calc_100vw_1_5rem_20rem, u.max_h_calc_100dvh_9rem, u.overflow_y_auto, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
               data-sx="space-y-2.5"
             >
               {/* Navigasi Halaman Lain */}
@@ -407,38 +416,28 @@ export function AppShell({
 
           {/* Bilah Bawah Ringkas: Ikon Saja (Menu di Kiri, Kasir di Kanan) */}
           <div {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_lg, u.p_1_5)}>
-            <button
-              type="button"
-              aria-label={mobileMenuOpen ? 'Tutup menu' : 'Menu'}
-              title={mobileMenuOpen ? 'Tutup menu' : 'Menu'}
+            <IconButton
+              variant={mobileMenuOpen || isSecondaryActive ? 'primary' : 'ghost'}
+              size="md"
+              label={mobileMenuOpen ? 'Tutup menu' : 'Menu'}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-floating-menu-list"
               aria-haspopup="menu"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              {...stylex.props(
-                u.flex,
-                u.items_center,
-                u.justify_center,
-                u.h_11,
-                u.w_11,
-                u.rounded_xl,
-                u.transition_colors,
-                u.cursor_pointer,
-                u.focus_visible_outline_2,
-                u.focus_visible_outline_offset_2,
-                u.focus_visible_outline_primary,
+              className={[
+                styles.mobileNavBtnRadius,
                 mobileMenuOpen || isSecondaryActive
                   ? [styles.mobileNavBtnActive, u.shadow_xs]
                   : styles.mobileNavBtnInactive,
-              )}
-            >
-              {mobileMenuOpen ? (
-                <X {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />
-              ) : (
-                <Menu {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />
-              )}
-              <span {...stylex.props(u.sr_only)}>Menu</span>
-            </button>
+              ]}
+              icon={
+                mobileMenuOpen ? (
+                  <X {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />
+                ) : (
+                  <Menu {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />
+                )
+              }
+            />
 
             <Link
               to="/kasir"

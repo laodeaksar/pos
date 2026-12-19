@@ -9,6 +9,7 @@ import {
   createProductFormSchema,
   createStockAdjustmentSchema,
 } from '@/features/products/schemas';
+import { buildProductFormDefaults } from '@/features/products/ProductFormModal';
 import {
   changePinFormSchema,
   createUserFormSchema,
@@ -265,5 +266,56 @@ describe('Skema Zod seluruh form aplikasi', () => {
       );
       expect(content, `${relPath} harus memakai validators onDynamic`).toContain('onDynamic:');
     }
+  });
+
+  it('memulai Stok Awal produk baru dalam keadaan kosong (tidak diam-diam 0) dan menyegarkan sesi DOM <form> saat modal dibuka ulang', () => {
+    const newDefaults = buildProductFormDefaults(null, [{ id: 'cat-1' }], 5);
+    expect(newDefaults.initial_stock).toBe('');
+    expect(newDefaults.price).toBe('');
+    expect(newDefaults.low_stock_threshold).toBe(5);
+    expect(newDefaults.category_id).toBe('cat-1');
+
+    const editDefaults = buildProductFormDefaults(
+      {
+        id: 'prod-1',
+        sku: 'SKU-1',
+        barcode: null,
+        name: 'Kopi',
+        category_id: 'cat-1',
+        price: 12000,
+        stock_on_hand: 24,
+        low_stock_threshold: 5,
+        is_active: true,
+        version: 1,
+        created_at: '2026-01-01T00:00:00.000Z',
+        updated_at: '2026-01-01T00:00:00.000Z',
+        deleted_at: null,
+      },
+      [{ id: 'cat-1' }],
+      5,
+    );
+    expect(editDefaults.initial_stock).toBe(24);
+
+    // FormModal dan CategoryManagerModal wajib menggunakan key sesi pada <form>
+    // agar status :user-invalid browser tidak terbawa saat modal dibuka kembali.
+    const formModalSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/ui/FormModal.tsx'),
+      'utf-8',
+    );
+    expect(formModalSrc).toContain('key={formSession.key}');
+
+    const categoryModalSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/products/CategoryManagerModal.tsx'),
+      'utf-8',
+    );
+    expect(categoryModalSrc).toContain('key={addFormSession.key}');
+
+    // ProductFormModal tidak boleh bergantung pada defaultValues/categories dalam efek resetnya
+    const productModalSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/products/ProductFormModal.tsx'),
+      'utf-8',
+    );
+    expect(productModalSrc).toContain('[open, targetKey, form]');
+    expect(productModalSrc).not.toContain('[open, defaultValues, form]');
   });
 });

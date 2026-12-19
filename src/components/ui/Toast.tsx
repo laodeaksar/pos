@@ -3,6 +3,7 @@ import { u } from '@/styles/utilities';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { generateId } from '@/lib/ids';
+import { IconButton } from './IconButton';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -51,14 +52,14 @@ export function ToastList({
           )}
           {item.type === 'info' && <Info {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
           <span {...stylex.props(u.flex_1, u.leading_snug)}>{item.message}</span>
-          <button
-            type="button"
+          <IconButton
+            shape="circle"
+            variant="ghost"
+            size="xs"
+            label="Tutup notifikasi"
             onClick={() => onDismiss(item.id)}
-            aria-label="Tutup notifikasi"
-            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.shrink_0)}
-          >
-            <X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-          </button>
+            icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+          />
         </div>
       ))}
     </div>

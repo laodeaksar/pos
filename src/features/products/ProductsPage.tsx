@@ -462,7 +462,7 @@ export function ProductsPage() {
           showToast(
             isEdit
               ? `Produk "${saved.name}" diperbarui.`
-              : `Produk "${saved.name}" berhasil ditambahkan.`,
+              : `Produk "${saved.name}" berhasil ditambahkan (stok awal: ${formatNumberId(saved.stock_on_hand)} pcs).`,
             'success',
           );
         }}

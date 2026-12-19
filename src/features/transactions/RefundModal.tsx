@@ -1,12 +1,13 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Minus, Plus, RotateCcw, ShieldCheck } from 'lucide-react';
 import {
   Alert,
   Button,
   FormModal,
+  IconButton,
   MoneyText,
   PasswordInput,
   TextInput,
@@ -157,11 +158,25 @@ export function RefundModal({
   const qtyByItemId = useSelector(form.store, (s) => s.values.qtyByItemId);
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
-  useEffect(() => {
-    if (!open || !transaction) return;
-    setSubmitError(null);
-    form.reset(defaultValues);
-  }, [open, transaction, defaultValues, form]);
+  const latestDefaultsRef = useRef(defaultValues);
+  latestDefaultsRef.current = defaultValues;
+  const lastSessionRef = useRef<{ open: boolean; txId: string | null }>({
+    open: false,
+    txId: null,
+  });
+
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
+    const txId = transaction?.id ?? null;
+    const prev = lastSessionRef.current;
+    lastSessionRef.current = { open, txId };
+    if (!open || !txId) return;
+    if (!prev.open || prev.txId !== txId) {
+      setSubmitError(null);
+      form.reset(latestDefaultsRef.current);
+    }
+  }, [open, transaction?.id, form]);
 
   const preview = useMemo(() => {
     if (!transaction) return null;
@@ -277,9 +292,10 @@ export function RefundModal({
 
                         <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>
                           <div {...stylex.props(u.inline_flex, u.items_center, u.gap_1, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_60, u.p_0_5)}>
-                            <button
-                              type="button"
-                              aria-label={`Kurangi refund ${item.productName}`}
+                            <IconButton
+                              variant="ghost"
+                              size="xs"
+                              label={`Kurangi refund ${item.productName}`}
                               disabled={disabledRow || item.requestedQty <= 0}
                               onClick={() =>
                                 handleSetQty(
@@ -288,16 +304,15 @@ export function RefundModal({
                                   item.remainingQty,
                                 )
                               }
-                              {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.min_h_8, u.min_w_8)}
-                            >
-                              <Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                            </button>
+                              icon={<Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                            />
                             <span {...stylex.props(u.min_w_8, u.text_center, u.text_sm, u.font_bold, u.font_money, u.tabular_nums)}>
                               {item.requestedQty}
                             </span>
-                            <button
-                              type="button"
-                              aria-label={`Tambah refund ${item.productName}`}
+                            <IconButton
+                              variant="ghost"
+                              size="xs"
+                              label={`Tambah refund ${item.productName}`}
                               disabled={disabledRow || item.requestedQty >= item.remainingQty}
                               onClick={() =>
                                 handleSetQty(
@@ -306,10 +321,8 @@ export function RefundModal({
                                   item.remainingQty,
                                 )
                               }
-                              {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_square, u.min_h_8, u.min_w_8)}
-                            >
-                              <Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                            </button>
+                              icon={<Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                            />
                           </div>
 
                           <div {...stylex.props(u.w_24, u.text_right)}>

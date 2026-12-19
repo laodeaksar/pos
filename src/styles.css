@@ -111,10 +111,14 @@
     color-scheme: dark;
   }
 
+  html,
   body {
-    min-height: 100dvh;
     background-color: light-dark(oklch(98.5% 0.002 247), oklch(17% 0.015 257));
     color: light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257));
+  }
+
+  body {
+    min-height: 100dvh;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -355,6 +359,15 @@
   button:disabled {
     cursor: not-allowed;
   }
+}
+
+/* Bekukan transisi sementara selama 1 frame saat ganti tema agar tidak berkedip */
+html[data-theme-switching="true"],
+html[data-theme-switching="true"] *,
+html[data-theme-switching="true"] *::before,
+html[data-theme-switching="true"] *::after {
+  transition: none !important;
+  animation: none !important;
 }
 
 /* Selector turunan & relasi saudara (tidak dapat dinyatakan langsung di StyleX) */

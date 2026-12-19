@@ -32,6 +32,16 @@ import {
 } from '@/lib/db/transactions.repo';
 import { useOnlineStatus } from '@/lib/pwa';
 
+const styles = stylex.create({
+  menuActionBtn: {
+    justifyContent: 'flex-start',
+    borderStartStartRadius: 'var(--radius-xl)',
+    borderStartEndRadius: 'var(--radius-xl)',
+    borderEndEndRadius: 'var(--radius-xl)',
+    borderEndStartRadius: 'var(--radius-xl)',
+  },
+});
+
 const BASE_NAV_ITEMS: AppNavItem[] = [
   {
     to: '/kasir',
@@ -254,31 +264,51 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 </div>
 
                 <div data-sx="space-y-0.5">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    fullWidth
                     role="menuitem"
                     onClick={() => {
                       closeMenu();
                       lockScreen();
                     }}
-                    {...stylex.props(u.flex, u.items_center, u.gap_3, u.w_full, u.min_h_11, u.rounded_xl, u.px_3, u.text_sm, u.font_medium, u.text_base_content_85, u.hover_bg_base_200, u.transition_colors)}
+                    leftIcon={<Lock {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+                    className={[
+                      u.gap_3,
+                      u.px_3,
+                      u.text_sm,
+                      u.font_medium,
+                      u.text_base_content_85,
+                      u.hover_bg_base_200,
+                      styles.menuActionBtn,
+                    ]}
                   >
-                    <Lock {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
-                    <span>Kunci Layar (PIN)</span>
-                  </button>
+                    Kunci Layar (PIN)
+                  </Button>
 
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="md"
+                    fullWidth
                     role="menuitem"
                     onClick={() => {
                       closeMenu();
                       void handleLogout();
                     }}
-                    {...stylex.props(u.flex, u.items_center, u.gap_3, u.w_full, u.min_h_11, u.rounded_xl, u.px_3, u.text_sm, u.font_medium, u.text_error, u.hover_bg_error_10, u.transition_colors)}
+                    leftIcon={<LogOut {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+                    className={[
+                      u.gap_3,
+                      u.px_3,
+                      u.text_sm,
+                      u.font_medium,
+                      u.text_error,
+                      u.hover_bg_error_10,
+                      styles.menuActionBtn,
+                    ]}
                   >
-                    <LogOut {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
-                    <span>Ganti Akun / Keluar</span>
-                  </button>
+                    Ganti Akun / Keluar
+                  </Button>
                 </div>
               </div>
             )

@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { X } from 'lucide-react';
+import { IconButton } from './IconButton';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
 export type ModalPlacement = 'responsive' | 'center';
@@ -255,14 +256,15 @@ export function Modal({
             )}
           </div>
           {!preventClose && (
-            <button
-              type="button"
+            <IconButton
+              shape="circle"
+              variant="ghost"
+              size="sm"
+              label="Tutup dialog"
               onClick={onClose}
-              aria-label="Tutup dialog"
-              {...stylex.props(u.btn, u.btn_ghost, u.btn_sm, u.btn_square, u.min_h_9, u.min_w_9, u.shrink_0, u.neg_mr_1_5, u.neg_mt_0_5)}
-            >
-              <X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
-            </button>
+              className={[u.h_9, u.w_9, u.min_h_9, u.min_w_9, u.neg_mr_1_5, u.neg_mt_0_5]}
+              icon={<X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            />
           )}
         </div>
 

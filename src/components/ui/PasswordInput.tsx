@@ -4,6 +4,7 @@ import { colors } from '../../styles/tokens.stylex';
 import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, useState, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
+import { IconButton } from './IconButton';
 
 const styles = stylex.create({
   eyeBtn: {
@@ -73,20 +74,22 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             {...stylex.props(u.grow, u.min_w_0, (monospace) && u.font_money, (monospace) && u.tabular_nums, (monospace) && u.tracking_wider)} data-sx="input-inner"
             {...rest}
           />
-          <button
-            type="button"
+          <IconButton
+            shape="circle"
+            variant="ghost"
+            size="xs"
             disabled={disabled}
             onClick={() => setVisible((prev) => !prev)}
-            aria-label={visible ? 'Sembunyikan' : 'Tampilkan'}
-            title={visible ? 'Sembunyikan' : 'Tampilkan'}
-            {...stylex.props(u.btn, u.btn_ghost, u.btn_xs, u.btn_circle, u.shrink_0, styles.eyeBtn)}
-          >
-            {visible ? (
-              <EyeOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
-            ) : (
-              <Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
-            )}
-          </button>
+            label={visible ? 'Sembunyikan' : 'Tampilkan'}
+            className={styles.eyeBtn}
+            icon={
+              visible ? (
+                <EyeOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+              ) : (
+                <Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+              )
+            }
+          />
         </label>
         {error ? (
           <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">

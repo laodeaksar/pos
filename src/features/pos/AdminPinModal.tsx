@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ShieldCheck } from 'lucide-react';
 import { Alert, FormModal, NumberInput, PasswordInput, Select, TextInput } from '@/components/ui';
@@ -99,7 +99,9 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
   const discountType = useSelector(form.store, (s) => s.values.discountType);
   const verifying = useSelector(form.store, (s) => s.isSubmitting);
 
-  useEffect(() => {
+  const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     if (!mode) return;
     setSubmitError(null);
     form.reset(defaultValues);
