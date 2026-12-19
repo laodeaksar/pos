@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useEffect, useMemo } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
-import { Alert, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
+import { Alert, Checkbox, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
 import type { PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
@@ -274,9 +274,8 @@ export function PaymentModal({
                     <label
                       {...stylex.props(u.flex, u.items_start, u.gap_3, u.rounded_box, u.border, u.p_3_5, u.cursor_pointer, (!!proofError) && u.border_error, (!!proofError) && u.bg_error_5, !(!!proofError) && u.border_base_300, !(!!proofError) && u.bg_base_200_50)}
                     >
-                      <input
-                        type="checkbox"
-                        {...stylex.props(u.checkbox, u.checkbox_primary, u.mt_0_5, u.shrink_0)}
+                      <Checkbox
+                        className={[u.mt_0_5, u.shrink_0]}
                         checked={field.state.value}
                         onBlur={field.handleBlur}
                         onChange={(e) => field.handleChange(e.target.checked)}

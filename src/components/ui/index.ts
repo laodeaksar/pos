@@ -2,6 +2,7 @@ export { Alert, type AlertProps, type AlertVariant } from './Alert';
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Card, type CardProps } from './Card';
+export { Checkbox, type CheckboxProps } from './Checkbox';
 export {
   ConfirmProvider,
   useConfirm,
@@ -32,5 +33,6 @@ export { SyncStatusBadge, type SyncStatusBadgeProps } from './SyncStatusBadge';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { TextInput, type TextInputProps } from './TextInput';
 export { ThemeToggle, type ThemeToggleProps } from './ThemeToggle';
+export { Toggle, ToggleField, type ToggleFieldProps, type ToggleProps } from './Toggle';
 export { ToastList, ToastProvider, useToast, type ToastItem, type ToastType } from './Toast';
 export { AppShell, type AppNavItem, type AppShellProps } from '@/components/layout/AppShell';
