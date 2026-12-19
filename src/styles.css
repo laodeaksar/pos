@@ -440,8 +440,10 @@
   --join-ee: 0.5rem;
 }
 
-/* Centang checkbox saat dicentang (:checked::before tidak dapat ditulis di StyleX) */
-input[type="checkbox"]:checked::before {
+/* Centang checkbox saat dicentang (:checked::before tidak dapat ditulis di StyleX).
+   Dibatasi ke komponen Checkbox (data-sx="checkbox") agar kenop Toggle,
+   yang juga input type="checkbox", tidak ikut terpotong bentuk centang saat aktif. */
+[data-sx~="checkbox"]:checked::before {
   opacity: 1;
   clip-path: polygon(20% 100%, 20% 80%, 50% 80%, 50% 0%, 70% 0%, 70% 100%);
 }

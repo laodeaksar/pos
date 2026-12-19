@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Alert, FormModal, NumberInput, Select, TextInput } from '@/components/ui';
+import { Alert, FormModal, NumberInput, Select, TextInput, ToggleField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { createProduct, updateProduct } from '@/lib/db/products.repo';
 import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
@@ -258,20 +258,14 @@ export function ProductFormModal({
 
         <form.Field name="is_active">
           {(field) => (
-            <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_50, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
-              <div>
-                <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>Produk Aktif di Kasir</p>
-                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                  Jika nonaktif, produk disembunyikan dari layar kasir tanpa menghapus riwayat.
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                {...stylex.props(u.toggle, u.toggle_primary)}
-                checked={field.state.value}
-                onChange={(e) => field.handleChange(e.target.checked)}
-              />
-            </label>
+            <ToggleField
+              label="Produk Aktif di Kasir"
+              description="Jika nonaktif, produk disembunyikan dari layar kasir tanpa menghapus riwayat."
+              checked={field.state.value}
+              onBlur={field.handleBlur}
+              onCheckedChange={field.handleChange}
+              wrapperClassName={u.bg_base_200_50}
+            />
           )}
         </form.Field>
       </div>

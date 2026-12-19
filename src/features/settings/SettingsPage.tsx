@@ -28,6 +28,7 @@ import {
   Select,
   Tabs,
   TextInput,
+  ToggleField,
   useToast,
 } from '@/components/ui';
 import { formatUserRoleLabel } from '@/features/auth/auth.logic';
@@ -505,24 +506,18 @@ export function SettingsPage() {
               <div data-sx="space-y-2">
                 <storeForm.Field name="tax_enabled">
                   {(field) => (
-                    <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
-                      <div>
-                        <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>Aktifkan Pajak</p>
-                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Bawaan nonaktif (0%)</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        {...stylex.props(u.toggle, u.toggle_primary)}
-                        checked={field.state.value}
-                        onChange={(e) => {
-                          const next = e.target.checked;
-                          field.handleChange(next);
-                          if (!next) {
-                            storeForm.setFieldValue('tax_rate_percent', 0);
-                          }
-                        }}
-                      />
-                    </label>
+                    <ToggleField
+                      label="Aktifkan Pajak"
+                      description="Bawaan nonaktif (0%)"
+                      checked={field.state.value}
+                      onBlur={field.handleBlur}
+                      onCheckedChange={(next) => {
+                        field.handleChange(next);
+                        if (!next) {
+                          storeForm.setFieldValue('tax_rate_percent', 0);
+                        }
+                      }}
+                    />
                   )}
                 </storeForm.Field>
 
@@ -771,20 +766,13 @@ export function SettingsPage() {
           {editingUser && (
             <userForm.Field name="is_active">
               {(field) => (
-                <label {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.px_3_5, u.py_2_5, u.cursor_pointer)}>
-                  <div>
-                    <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>Akun Aktif</p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                      Nonaktifkan jika kasir tidak lagi bertugas di perangkat ini.
-                    </p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    {...stylex.props(u.toggle, u.toggle_primary)}
-                    checked={field.state.value}
-                    onChange={(e) => field.handleChange(e.target.checked)}
-                  />
-                </label>
+                <ToggleField
+                  label="Akun Aktif"
+                  description="Nonaktifkan jika kasir tidak lagi bertugas di perangkat ini."
+                  checked={field.state.value}
+                  onBlur={field.handleBlur}
+                  onCheckedChange={field.handleChange}
+                />
               )}
             </userForm.Field>
           )}
