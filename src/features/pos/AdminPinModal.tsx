@@ -210,7 +210,7 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
               requiredMark
               monospace
               inputMode="numeric"
-              autoComplete="one-time-code"
+              autoComplete="off"
               minLength={4}
               maxLength={8}
               pattern="[0-9]{4,8}"

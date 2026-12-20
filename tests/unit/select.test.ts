@@ -67,13 +67,12 @@ describe('Custom Select dropdown & footer ringkas OfflineQueueModal', () => {
     expect(src).toContain('createPortal(');
   });
 
-  it('menyusun footer modal Status Offline, Sinkronisasi & PWA menjadi satu baris 50/50 ringkas', () => {
+  it('menyusun footer modal Status Offline, Sinkronisasi & PWA seperti modal lain, tanpa grid', () => {
     const modalSrc = readProjectFile('src/features/pos/OfflineQueueModal.tsx');
-    expect(modalSrc).toContain('showCacheButton ? u.grid_cols_2 : u.grid_cols_1');
-    expect(modalSrc).toContain('u.w_full');
-    expect(modalSrc).toContain('size="sm"');
-    expect(modalSrc).toContain('fullWidth');
-    expect(modalSrc).toContain('Cache Offline');
-    expect(modalSrc).toContain("failedCount > 0 ? 'Coba Lagi' : 'Sinkronkan'");
+    const footerSrc = modalSrc.slice(modalSrc.indexOf('footer={'), modalSrc.indexOf('>\n      <div data-sx="space-y-4">'));
+    expect(footerSrc).not.toContain('u.grid');
+    expect(footerSrc).not.toContain('fullWidth');
+    expect(footerSrc).toContain('Cache Offline');
+    expect(footerSrc).toContain("failedCount > 0 ? 'Coba Lagi' : 'Sinkronkan'");
   });
 });

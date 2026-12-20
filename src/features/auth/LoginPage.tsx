@@ -326,7 +326,7 @@ export function LoginPage() {
                   minLength={4}
                   maxLength={8}
                   pattern="[0-9]{4,8}"
-                  autoComplete="one-time-code"
+                  autoComplete="off"
                   placeholder="Buat PIN lokal perangkat ini"
                   validatorHint="PIN harus 4 sampai 8 digit angka."
                   helperText="Dipakai untuk membuka layar dengan cepat saat aplikasi dibuka ulang."
@@ -422,7 +422,7 @@ export function LoginPage() {
                   requiredMark
                   monospace
                   inputMode="numeric"
-                  autoComplete="one-time-code"
+                  autoComplete="off"
                   minLength={4}
                   maxLength={8}
                   pattern="[0-9]{4,8}"
