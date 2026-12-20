@@ -92,7 +92,7 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
 
   // Picu sinkronisasi manual, produk hasil unduhan muncul di kasir.
   await page.getByRole('button', { name: /Online/ }).first().click();
-  await page.getByRole('button', { name: 'Sinkronkan Sekarang' }).click();
+  await page.getByRole('button', { name: 'Sinkronkan' }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByText('Beras E2E 5 kg').first()).toBeVisible({ timeout: 15_000 });
 
@@ -146,7 +146,7 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
   // Online lagi: transaksi terkirim ke server tepat sekali.
   await context.setOffline(false);
   await page.getByRole('button', { name: /Online/ }).first().click();
-  await page.getByRole('button', { name: 'Sinkronkan Sekarang' }).click();
+  await page.getByRole('button', { name: 'Sinkronkan' }).click();
   await page.keyboard.press('Escape');
   await expect
     .poll(() => pushedEntityTypes.filter((type) => type === 'transaction').length, {

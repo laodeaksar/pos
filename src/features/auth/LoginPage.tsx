@@ -48,7 +48,7 @@ export function LoginPage() {
   const navigate = useNavigate({ from: '/login' });
   const isOnline = useOnlineStatus();
   const { showToast } = useToast();
-  const { users, offlineSession, loginLocalWithPin, completeOnlineLogin } = useAuth();
+  const { users, offlineSession, isAuthenticated, loginLocalWithPin, completeOnlineLogin } = useAuth();
 
   const [supabaseConfigured, setSupabaseConfigured] = useState<boolean | null>(null);
   const activeTab: LoginTab = routeSearch.tab ?? 'online';
@@ -184,7 +184,7 @@ export function LoginPage() {
       .then((res) => {
         if (!active) return;
         setSupabaseConfigured(res.supabaseConfigured);
-        if (!res.supabaseConfigured && activeUsers.length > 0) {
+        if (!res.supabaseConfigured && activeUsers.length > 0 && !isAuthenticated) {
           setActiveTab('local');
         }
       })
@@ -194,7 +194,7 @@ export function LoginPage() {
     return () => {
       active = false;
     };
-  }, [activeUsers.length, setActiveTab]);
+  }, [activeUsers.length, isAuthenticated, setActiveTab]);
 
   return (
     <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex, u.items_center, u.justify_center, u.py_6, u.px_3)}>

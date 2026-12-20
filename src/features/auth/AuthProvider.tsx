@@ -82,6 +82,11 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [lockState, setLockState] = useState<'pending' | 'locked' | 'unlocked'>('pending');
   const [hasOnlineSession, setHasOnlineSession] = useState(false);
+  // Pengguna yang baru saja login, sebelum useLiveQuery sempat membaca sesi
+  // baru dari Dexie. Tanpa ini, navigasi ke /kasir berlomba dengan pembacaan
+  // sesi: WorkspaceShell melihat "belum masuk" dan mengembalikan ke /login,
+  // sehingga pengguna harus login dua kali.
+  const [justLoggedInUser, setJustLoggedInUser] = useState<ActiveAuthUser | null>(null);
 
   // Perbarui evaluasi sesi offline 7 hari secara berkala tiap 60 detik
   useEffect(() => {
@@ -127,17 +132,25 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
     void touchOnlineLogin(user.id, db);
   }, [authMeQuery.data, db]);
 
-  const isAuthenticated = Boolean(session && session.is_authenticated !== false);
+  const isAuthenticated = Boolean((session && session.is_authenticated !== false) || justLoggedInUser);
   const isLocked = isAuthenticated && lockState === 'locked';
 
   const user = useMemo<ActiveAuthUser | null>(() => {
-    if (!session || !isAuthenticated) return null;
-    return {
-      id: session.last_user_id,
-      name: session.last_user_name,
-      role: session.last_user_role,
-    };
-  }, [session, isAuthenticated]);
+    if (session && session.is_authenticated !== false) {
+      return {
+        id: session.last_user_id,
+        name: session.last_user_name,
+        role: session.last_user_role,
+      };
+    }
+    return justLoggedInUser;
+  }, [session, justLoggedInUser]);
+
+  useEffect(() => {
+    if (justLoggedInUser && session?.last_user_id === justLoggedInUser.id && session.is_authenticated !== false) {
+      setJustLoggedInUser(null);
+    }
+  }, [justLoggedInUser, session]);
 
   const offlineSession = useMemo(
     () => evaluateOfflineSession(session, nowTick),
@@ -182,7 +195,8 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   const loginLocalWithPin = useCallback(
     async (userId: string, pin: string): Promise<PinUnlockResult> => {
       const res = await verifyUserPinAndUnlock(userId, pin, { switchActiveUser: true }, db);
-      if (res.valid) {
+      if (res.valid && res.user) {
+        setJustLoggedInUser({ id: res.user.id, name: res.user.name, role: res.user.role });
         writeTabUnlockedFlag(true);
         setLockState('unlocked');
         setNowTick(Date.now());
@@ -212,6 +226,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
         },
         db,
       );
+      setJustLoggedInUser({ id: input.userId, name: input.name, role: input.role });
       setHasOnlineSession(true);
       writeTabUnlockedFlag(true);
       setLockState('unlocked');
@@ -227,6 +242,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
       // Offline: sesi lokal tetap diakhiri; cookie kedaluwarsa sendiri di server.
     }
     await logoutSession(db);
+    setJustLoggedInUser(null);
     setHasOnlineSession(false);
     writeTabUnlockedFlag(false);
     setLockState('unlocked');
