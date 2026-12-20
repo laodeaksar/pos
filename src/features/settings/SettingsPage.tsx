@@ -760,7 +760,7 @@ export function SettingsPage() {
                   requiredMark
                   monospace
                   inputMode="numeric"
-                  autoComplete="new-password"
+                  autoComplete="off"
                   minLength={4}
                   maxLength={8}
                   pattern="[0-9]{4,8}"
@@ -817,7 +817,7 @@ export function SettingsPage() {
                 requiredMark
                 monospace
                 inputMode="numeric"
-                autoComplete="new-password"
+                autoComplete="off"
                 minLength={4}
                 maxLength={8}
                 pattern="[0-9]{4,8}"
@@ -840,7 +840,7 @@ export function SettingsPage() {
                 requiredMark
                 monospace
                 inputMode="numeric"
-                autoComplete="new-password"
+                autoComplete="off"
                 minLength={4}
                 maxLength={8}
                 pattern="[0-9]{4,8}"

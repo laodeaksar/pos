@@ -160,38 +160,27 @@ export function OfflineQueueModal({
       description="Pantau koneksi, antrean data menunggu, konflik versi, kesiapan offline, dan transaksi lokal."
       size="md"
       footer={
-        <div
-          {...stylex.props(
-            u.grid,
-            showCacheButton ? u.grid_cols_2 : u.grid_cols_1,
-            u.w_full,
-            u.gap_2,
-          )}
-        >
+        <>
           {showCacheButton && (
             <Button
-              size="sm"
               variant="outline"
-              fullWidth
               loading={cachingBusy}
-              leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />}
+              leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
               onClick={() => void handlePrepareOfflineCache()}
             >
               Cache Offline
             </Button>
           )}
           <Button
-            size="sm"
             variant="primary"
-            fullWidth
             loading={isSyncing}
             disabled={!isOnline}
-            leftIcon={<CloudUpload {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />}
+            leftIcon={<CloudUpload {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
             onClick={() => void syncNow({ retryFailed: failedCount > 0, silent: false })}
           >
             {failedCount > 0 ? 'Coba Lagi' : 'Sinkronkan'}
           </Button>
-        </div>
+        </>
       }
     >
       <div data-sx="space-y-4">
