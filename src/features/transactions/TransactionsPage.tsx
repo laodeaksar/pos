@@ -3,9 +3,6 @@ import { u } from '@/styles/utilities';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   Printer,
   ReceiptText,
@@ -14,6 +11,7 @@ import {
 import {
   Badge,
   Button,
+  Calendar,
   DataTable,
   EmptyState,
   IconButton,
@@ -255,42 +253,18 @@ export function TransactionsPage() {
             ]}
           />
 
-          <div {...stylex.props(u.inline_flex, u.items_center, u.gap_1, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_1)}>
-            <IconButton
-              size="sm"
-              label="Hari sebelumnya"
-              onClick={() => {
-                setDateScope('day');
-                setSelectedDate((prev) => shiftLocalDateKey(prev, -1));
-              }}
-              icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-            />
-            <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.px_2, u.text_xs, u.sm_text_sm, u.font_medium, u.text_base_content, u.combo_text_xs_sm_text_sm)}>
-              <Calendar {...stylex.props(u.w_3_5, u.h_3_5, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />
-              <input
-                type="date"
-                aria-label="Pilih tanggal transaksi"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    setDateScope('day');
-                    setSelectedDate(e.target.value);
-                  }
-                }}
-                {...stylex.props(u.bg_transparent, u.outline_none, u.text_xs, u.sm_text_sm, u.font_money, u.cursor_pointer, u.combo_text_xs_sm_text_sm)}
-              />
-            </label>
-            <IconButton
-              size="sm"
-              label="Hari berikutnya"
-              disabled={dateScope === 'day' && selectedDate >= todayKey}
-              onClick={() => {
-                setDateScope('day');
-                setSelectedDate((prev) => shiftLocalDateKey(prev, 1));
-              }}
-              icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-            />
-          </div>
+          <Calendar
+            value={selectedDate}
+            onChange={(nextDate) => {
+              setDateScope('day');
+              setSelectedDate(nextDate);
+            }}
+            maxDate={todayKey}
+            todayKey={todayKey}
+            showDayNavigation
+            disableNextDay={dateScope === 'day' && selectedDate >= todayKey}
+            ariaLabel="Pilih tanggal transaksi"
+          />
         </div>
 
         <div {...stylex.props(u.w_full, u.lg_max_w_sm)}>

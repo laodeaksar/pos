@@ -15,188 +15,9 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
-import { colors, radii } from '../../styles/tokens.stylex';
 import { u, type SxStyles } from '@/styles/utilities';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
-
-const styles = stylex.create({
-  trigger: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-    width: '100%',
-    minHeight: '2.75rem',
-    paddingLeft: '0.75rem',
-    paddingRight: '0.75rem',
-    backgroundColor: colors.base100,
-    color: colors.baseContent,
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    textAlign: 'left',
-    cursor: 'pointer',
-    touchAction: 'manipulation',
-    borderTopWidth: '1px',
-    borderRightWidth: '1px',
-    borderBottomWidth: '1px',
-    borderLeftWidth: '1px',
-    borderTopStyle: 'solid',
-    borderRightStyle: 'solid',
-    borderBottomStyle: 'solid',
-    borderLeftStyle: 'solid',
-    borderTopColor: 'var(--input-color)',
-    borderRightColor: 'var(--input-color)',
-    borderBottomColor: 'var(--input-color)',
-    borderLeftColor: 'var(--input-color)',
-    borderStartStartRadius: radii.field,
-    borderStartEndRadius: radii.field,
-    borderEndEndRadius: radii.field,
-    borderEndStartRadius: radii.field,
-    '--input-color': {
-      default: `color-mix(in oklab, ${colors.baseContent} 20%, transparent)`,
-      ':hover': `color-mix(in oklab, ${colors.baseContent} 32%, transparent)`,
-      ':focus-visible': colors.baseContent,
-    },
-    outlineStyle: {
-      default: 'none',
-      ':focus-visible': 'solid',
-    },
-    outlineWidth: {
-      default: null,
-      ':focus-visible': '2px',
-    },
-    outlineColor: {
-      default: null,
-      ':focus-visible': 'var(--input-color)',
-    },
-    outlineOffset: {
-      default: null,
-      ':focus-visible': '2px',
-    },
-    transitionProperty: 'border-color, background-color, color, box-shadow',
-    transitionDuration: '150ms',
-  },
-  triggerOpen: {
-    '--input-color': colors.primary,
-    outlineStyle: 'solid',
-    outlineWidth: '2px',
-    outlineColor: `color-mix(in oklab, ${colors.primary} 30%, transparent)`,
-    outlineOffset: '1px',
-  },
-  triggerError: {
-    '--input-color': colors.error,
-  },
-  triggerDisabled: {
-    cursor: 'not-allowed',
-    opacity: '0.6',
-    backgroundColor: `color-mix(in oklab, ${colors.base200} 70%, transparent)`,
-  },
-  triggerText: {
-    minWidth: '0',
-    flex: '1 1 0%',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  triggerPlaceholder: {
-    color: `color-mix(in oklab, ${colors.baseContent} 50%, transparent)`,
-  },
-  chevron: {
-    width: '1rem',
-    height: '1rem',
-    flexShrink: '0',
-    color: `color-mix(in oklab, ${colors.baseContent} 55%, transparent)`,
-    transitionProperty: 'transform, color',
-    transitionDuration: '150ms',
-  },
-  chevronOpen: {
-    transform: 'rotate(180deg)',
-    color: colors.primary,
-  },
-  menu: {
-    position: 'fixed',
-    zIndex: '70',
-    margin: '0',
-    padding: '0.25rem',
-    listStyleType: 'none',
-    overflowY: 'auto',
-    overscrollBehavior: 'contain',
-    backgroundColor: colors.base100,
-    color: colors.baseContent,
-    borderTopWidth: '1px',
-    borderRightWidth: '1px',
-    borderBottomWidth: '1px',
-    borderLeftWidth: '1px',
-    borderTopStyle: 'solid',
-    borderRightStyle: 'solid',
-    borderBottomStyle: 'solid',
-    borderLeftStyle: 'solid',
-    borderTopColor: colors.base300,
-    borderRightColor: colors.base300,
-    borderBottomColor: colors.base300,
-    borderLeftColor: colors.base300,
-    borderStartStartRadius: 'var(--radius-xl)',
-    borderStartEndRadius: 'var(--radius-xl)',
-    borderEndEndRadius: 'var(--radius-xl)',
-    borderEndStartRadius: 'var(--radius-xl)',
-    boxShadow:
-      '0 12px 28px -6px color-mix(in oklab, #000000 18%, transparent), 0 4px 10px -2px color-mix(in oklab, #000000 10%, transparent)',
-  },
-  option: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-    width: '100%',
-    minHeight: '2.375rem',
-    paddingTop: '0.45rem',
-    paddingBottom: '0.45rem',
-    paddingLeft: '0.625rem',
-    paddingRight: '0.625rem',
-    borderStartStartRadius: 'var(--radius-lg)',
-    borderStartEndRadius: 'var(--radius-lg)',
-    borderEndEndRadius: 'var(--radius-lg)',
-    borderEndStartRadius: 'var(--radius-lg)',
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    color: colors.baseContent,
-    cursor: 'pointer',
-    userSelect: 'none',
-    transitionProperty: 'background-color, color',
-    transitionDuration: '120ms',
-  },
-  optionHighlighted: {
-    backgroundColor: colors.base200,
-  },
-  optionSelected: {
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 12%, transparent)`,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  optionSelectedHighlighted: {
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  optionDisabled: {
-    opacity: '0.45',
-    cursor: 'not-allowed',
-  },
-  optionLabel: {
-    minWidth: '0',
-    flex: '1 1 0%',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  checkIcon: {
-    width: '1rem',
-    height: '1rem',
-    flexShrink: '0',
-    color: colors.primary,
-  },
-});
 
 export interface SelectOption {
   value: string;
@@ -559,7 +380,7 @@ export function Select({
   const displayLabel = selectedOption ? selectedOption.label : placeholder ?? 'Pilih opsi...';
   const isShowingPlaceholder = !selectedOption || Boolean(selectedOption.isPlaceholder);
 
-  const menuStylex = stylex.props(styles.menu);
+  const menuStylex = stylex.props(u.select_menu);
 
   return (
     <div {...stylex.props(u.form_control, u.w_full)}>
@@ -602,24 +423,24 @@ export function Select({
         onKeyDown={handleTriggerKeyDown}
         onBlur={handleTriggerBlur}
         {...stylex.props(
-          styles.trigger,
-          open && styles.triggerOpen,
-          !!error && styles.triggerError,
-          disabled && styles.triggerDisabled,
+          u.select_trigger,
+          open && u.select_trigger_open,
+          !!error && u.select_trigger_error,
+          disabled && u.select_trigger_disabled,
           className as StyleXStyles,
         )}
         data-autofocus={(rest as Record<string, unknown>)['data-autofocus'] as string | undefined}
       >
         <span
           {...stylex.props(
-            styles.triggerText,
-            isShowingPlaceholder && styles.triggerPlaceholder,
+            u.select_trigger_text,
+            isShowingPlaceholder && u.select_trigger_placeholder,
           )}
         >
           {displayLabel}
         </span>
         <ChevronDown
-          {...stylex.props(styles.chevron, open && styles.chevronOpen)}
+          {...stylex.props(u.select_chevron, open && u.select_chevron_open)}
           aria-hidden="true"
         />
       </button>
@@ -667,19 +488,19 @@ export function Select({
                   }}
                   onClick={() => handleSelectOption(opt)}
                   {...stylex.props(
-                    styles.option,
+                    u.select_option,
                     isSelected && isHighlighted
-                      ? styles.optionSelectedHighlighted
+                      ? u.select_option_selected_highlighted
                       : isSelected
-                        ? styles.optionSelected
+                        ? u.select_option_selected
                         : isHighlighted
-                          ? styles.optionHighlighted
+                          ? u.select_option_highlighted
                           : null,
-                    opt.disabled && styles.optionDisabled,
+                    opt.disabled && u.select_option_disabled,
                   )}
                 >
-                  <span {...stylex.props(styles.optionLabel)}>{opt.label}</span>
-                  {isSelected && <Check {...stylex.props(styles.checkIcon)} aria-hidden="true" />}
+                  <span {...stylex.props(u.select_option_label)}>{opt.label}</span>
+                  {isSelected && <Check {...stylex.props(u.select_check_icon)} aria-hidden="true" />}
                 </li>
               );
             })}

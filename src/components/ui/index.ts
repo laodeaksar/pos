@@ -1,6 +1,18 @@
 export { Alert, type AlertProps, type AlertVariant } from './Alert';
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
+export {
+  Calendar,
+  buildCalendarMonthGrid,
+  computeCalendarPopoverPosition,
+  formatLocalDateKey,
+  getLocalTodayDateKey,
+  parseLocalDateKey,
+  shiftCalendarDateKey,
+  type CalendarGridCell,
+  type CalendarPopoverPosition,
+  type CalendarProps,
+} from './Calendar';
 export { Card, type CardProps } from './Card';
 export { Checkbox, type CheckboxProps } from './Checkbox';
 export {

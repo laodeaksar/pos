@@ -1,0 +1,57 @@
+import * as stylex from "@stylexjs/stylex";
+import { colors, radii } from "../tokens.stylex";
+
+export const alertStyles = stylex.create({
+  alert: {
+    "--alert-border-color": `${colors.base200}`,
+    borderRadius: `${radii.box}`,
+    color: `${colors.baseContent}`,
+    backgroundColor: `var(--alert-color,${colors.base200})`,
+    textAlign: "start",
+    backgroundSize: "auto, calc(0 * 33%)",
+    backgroundImage: "none, none",
+    boxShadow: `0 3px 0 -2px oklch(100% 0 0 / calc(0 * .08)) inset, 0 1px color-mix(in oklab, color-mix(in oklab, #000 20%, var(--alert-color,${colors.base200})) calc(0 * 20%), #0000), 0 4px 3px -2px oklch(0% 0 0 / calc(0 * .08))`,
+    borderStyle: "solid",
+    gridTemplateColumns: "auto",
+    gridAutoFlow: "column",
+    justifyContent: "start",
+    placeItems: "center start",
+    gap: "1rem",
+    paddingTop: ".75rem",
+    paddingBottom: ".75rem",
+    paddingLeft: "1rem",
+    paddingRight: "1rem",
+    fontSize: ".875rem",
+    lineHeight: "1.25rem",
+    display: "grid",
+    borderWidth: "1px",
+    borderColor: `var(--alert-border-color,${colors.base200})`,
+  },
+  alert_error: {
+    color: `${colors.errorContent}`,
+    "--alert-border-color": `${colors.error}`,
+    "--alert-color": `${colors.error}`,
+  },
+  alert_info: {
+    color: `${colors.infoContent}`,
+    "--alert-border-color": `${colors.info}`,
+    "--alert-color": `${colors.info}`,
+  },
+  alert_soft: {
+    color: `var(--alert-color,${colors.baseContent})`,
+    backgroundColor: `color-mix(in oklab, var(--alert-color,${colors.baseContent}) 8%, ${colors.base100})`,
+    "--alert-border-color": `color-mix(in oklab, var(--alert-color,${colors.baseContent}) 10%, ${colors.base100})`,
+    boxShadow: "none",
+    backgroundImage: "none",
+  },
+  alert_success: {
+    color: `${colors.successContent}`,
+    "--alert-border-color": `${colors.success}`,
+    "--alert-color": `${colors.success}`,
+  },
+  alert_warning: {
+    color: `${colors.warningContent}`,
+    "--alert-border-color": `${colors.warning}`,
+    "--alert-color": `${colors.warning}`,
+  },
+});

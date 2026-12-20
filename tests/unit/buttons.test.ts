@@ -20,7 +20,7 @@ describe('IconButton shape (square/circle) & standardisasi tombol aplikasi', () 
     const barrelSrc = readProjectFile('src/components/ui/index.ts');
     expect(barrelSrc).toContain('IconButtonShape');
 
-    const controlsSrc = readProjectFile('src/styles/controls.ts');
+    const controlsSrc = readProjectFile('src/styles/controls/button.ts');
     expect(controlsSrc).toContain('borderStartStartRadius: "9999px"');
     expect(controlsSrc).toContain('borderEndEndRadius: "9999px"');
     expect(u.btn_circle).toBeDefined();

@@ -5,9 +5,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Banknote,
   BarChart3,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
   Download,
   FileText,
   Landmark,
@@ -17,6 +14,7 @@ import {
 import {
   Badge,
   Button,
+  Calendar,
   Card,
   DataTable,
   EmptyState,
@@ -48,7 +46,6 @@ import {
   buildDailyReportSummary,
   generateDailyReportCsv,
   getLocalDateKey,
-  shiftLocalDateKey,
 } from './reports.logic';
 
 function getPaymentIcon(method: PaymentMethod) {
@@ -164,33 +161,14 @@ export function ReportsPage() {
       {/* Navigasi Tanggal & Indikator Sinkronisasi Harian */}
       <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row)}>
         <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
-          <div {...stylex.props(u.inline_flex, u.items_center, u.gap_1, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_1)}>
-            <IconButton
-              size="sm"
-              label="Hari sebelumnya"
-              onClick={() => setSelectedDate((prev) => shiftLocalDateKey(prev, -1))}
-              icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-            />
-            <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.px_2, u.text_xs, u.sm_text_sm, u.font_medium, u.text_base_content, u.combo_text_xs_sm_text_sm)}>
-              <Calendar {...stylex.props(u.w_3_5, u.h_3_5, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />
-              <input
-                type="date"
-                aria-label="Pilih tanggal laporan"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) setSelectedDate(e.target.value);
-                }}
-                {...stylex.props(u.bg_transparent, u.outline_none, u.text_xs, u.sm_text_sm, u.font_money, u.cursor_pointer, u.combo_text_xs_sm_text_sm)}
-              />
-            </label>
-            <IconButton
-              size="sm"
-              label="Hari berikutnya"
-              disabled={selectedDate >= todayKey}
-              onClick={() => setSelectedDate((prev) => shiftLocalDateKey(prev, 1))}
-              icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-            />
-          </div>
+          <Calendar
+            value={selectedDate}
+            onChange={setSelectedDate}
+            maxDate={todayKey}
+            todayKey={todayKey}
+            showDayNavigation
+            ariaLabel="Pilih tanggal laporan"
+          />
 
           {selectedDate !== todayKey && (
             <Button size="sm" variant="ghost" onClick={() => setSelectedDate(todayKey)}>
