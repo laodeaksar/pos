@@ -21,7 +21,15 @@ export {
   type ConfirmFunction,
   type ConfirmOptions,
 } from './ConfirmProvider';
-export { DataTable, type DataTableColumn, type DataTableProps } from './DataTable';
+export {
+  DataTable,
+  columnHelperFor,
+  dataTableFeatures,
+  type DataTableColumnMeta,
+  type DataTableColumns,
+  type DataTableFeatures,
+  type DataTableProps,
+} from './DataTable';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FormModal, type FormModalProps } from './FormModal';
 export { IconButton, type IconButtonProps, type IconButtonShape } from './IconButton';

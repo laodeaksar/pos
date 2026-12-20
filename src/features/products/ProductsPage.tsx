@@ -4,7 +4,6 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowUpDown,
   FolderCog,
   History,
   Package,
@@ -39,6 +38,7 @@ import { CategoryManagerModal } from './CategoryManagerModal';
 import { ProductFormModal } from './ProductFormModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockHistoryModal } from './StockHistoryModal';
+import { createProductColumns } from './products.columns';
 
 type StockFilter = 'all' | 'low' | 'out';
 
@@ -195,6 +195,26 @@ export function ProductsPage() {
     }
   };
 
+  const productColumns = useMemo(
+    () =>
+      createProductColumns({
+        categoryNameById,
+        canManageProducts,
+        canAdjustStock,
+        onAdjustStock: setAdjustingProduct,
+        onShowHistory: setHistoryProduct,
+        onEdit: (product) => {
+          setEditingProduct(product);
+          setProductModalOpen(true);
+        },
+        onDelete: (product) => void handleDeleteProduct(product),
+      }),
+    // handleDeleteProduct membaca state terbaru lewat closure; kolom dibuat
+    // ulang saat dependensi tampilannya berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [categoryNameById, canManageProducts, canAdjustStock],
+  );
+
   if (!data) {
     return <LoadingState label="Memuat daftar produk & stok dari penyimpanan lokal..." />;
   }
@@ -308,6 +328,8 @@ export function ProductsPage() {
       {/* Desktop Table */}
       <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
         <DataTable
+          key={`${search}|${selectedCategory}|${stockFilter}`}
+          pageSize={25}
           caption="Daftar produk dan stok lokal"
           rows={filteredProducts}
           rowKey={(row) => row.id}
@@ -332,96 +354,7 @@ export function ProductsPage() {
               }
             />
           }
-          columns={[
-            {
-              key: 'name',
-              header: 'Produk',
-              render: (p) => (
-                <div {...stylex.props(u.min_w_0)}>
-                  <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
-                    <span {...stylex.props(u.font_semibold, u.text_base_content)}>{p.name}</span>
-                    {!p.is_active && (
-                      <Badge variant="ghost" size="xs">
-                        Nonaktif
-                      </Badge>
-                    )}
-                  </div>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money)}>
-                    {p.sku}
-                    {p.barcode ? ` · ${p.barcode}` : ''}
-                  </p>
-                </div>
-              ),
-            },
-            {
-              key: 'category',
-              header: 'Kategori',
-              render: (p) => (
-                <span {...stylex.props(u.text_sm, u.text_base_content_75)}>
-                  {p.category_id ? categoryNameById.get(p.category_id) ?? '-' : '-'}
-                </span>
-              ),
-            },
-            {
-              key: 'price',
-              header: 'Harga Jual',
-              align: 'right',
-              render: (p) => <MoneyText amount={p.price} className={[u.font_semibold]} />,
-            },
-            {
-              key: 'stock',
-              header: 'Stok',
-              align: 'center',
-              render: (p) => (
-                <StockBadge stock={p.stock_on_hand} lowStockThreshold={p.low_stock_threshold} />
-              ),
-            },
-            {
-              key: 'actions',
-              header: 'Aksi',
-              align: 'right',
-              render: (p) => (
-                <div {...stylex.props(u.flex, u.items_center, u.justify_end, u.gap_1)}>
-                  {canAdjustStock && (
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      leftIcon={<ArrowUpDown {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                      onClick={() => setAdjustingProduct(p)}
-                    >
-                      Stok
-                    </Button>
-                  )}
-                  <IconButton
-                    size="sm"
-                    label={`Riwayat stok ${p.name}`}
-                    onClick={() => setHistoryProduct(p)}
-                    icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  />
-                  {canManageProducts && (
-                    <>
-                      <IconButton
-                        size="sm"
-                        label={`Ubah produk ${p.name}`}
-                        onClick={() => {
-                          setEditingProduct(p);
-                          setProductModalOpen(true);
-                        }}
-                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                      />
-                      <IconButton
-                        size="sm"
-                        label={`Hapus produk ${p.name}`}
-                        className={[u.text_error, u.hover_bg_error_10]}
-                        onClick={() => void handleDeleteProduct(p)}
-                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                      />
-                    </>
-                  )}
-                </div>
-              ),
-            },
-          ]}
+          columns={productColumns}
         />
       </div>
 

@@ -1,24 +1,78 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import {
+  createColumnHelper,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  metaHelper,
+  rowPaginationFeature,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_basic,
+  sortFn_datetime,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+  type ColumnDef,
+  type PaginationState,
+  type RowData,
+  type SortingState,
+} from '@tanstack/react-table';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { u, type SxStyles } from '@/styles/utilities';
-import type { ReactNode } from 'react';
+import { Button } from './Button';
+import { Select } from './Select';
 
-export interface DataTableColumn<T> {
-  key: string;
-  header: string;
+export interface DataTableColumnMeta {
   align?: 'left' | 'right' | 'center';
   className?: SxStyles;
-  render: (row: T) => ReactNode;
+  /** Lebar maksimum cell (px); teks biasa yang melebihi dipotong tiga titik. */
+  maxWidth?: number;
 }
 
-export interface DataTableProps<T> {
-  columns: DataTableColumn<T>[];
-  rows: T[];
-  rowKey: (row: T) => string;
+/**
+ * Satu set fitur TanStack Table v9 untuk semua DataTable: sorting dan
+ * pagination client-side atas data lokal (Dexie). Fitur lain (selection,
+ * grouping, pinning, resizing, virtualisasi, filter per kolom) sengaja
+ * tidak didaftarkan agar tidak ikut ter-bundle.
+ */
+export const dataTableFeatures = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    basic: sortFn_basic,
+    datetime: sortFn_datetime,
+    text: sortFn_text,
+  },
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+  columnMeta: metaHelper<DataTableColumnMeta>(),
+});
+
+export type DataTableFeatures = typeof dataTableFeatures;
+
+/** Helper kolom bertipe untuk file `*.columns.tsx` di masing-masing fitur. */
+export function columnHelperFor<TData extends RowData>() {
+  return createColumnHelper<DataTableFeatures, TData>();
+}
+
+export type DataTableColumns<TData extends RowData> = ColumnDef<DataTableFeatures, TData>[];
+
+export interface DataTableProps<TData extends RowData> {
+  columns: DataTableColumns<TData>;
+  rows: TData[];
+  rowKey: (row: TData) => string;
   emptyState?: ReactNode;
   caption?: string;
-  onRowClick?: (row: T) => void;
+  onRowClick?: (row: TData) => void;
   className?: SxStyles;
+  /**
+   * Jumlah baris per halaman. Tanpa props ini semua baris ditampilkan dan
+   * kaki pagination tidak dirender.
+   */
+  pageSize?: number;
 }
 
 const alignClass = {
@@ -27,7 +81,9 @@ const alignClass = {
   center: [u.text_center],
 };
 
-export function DataTable<T>({
+const PAGE_SIZE_OPTIONS = [10, 25, 50];
+
+export function DataTable<TData extends RowData>({
   columns,
   rows,
   rowKey,
@@ -35,48 +91,174 @@ export function DataTable<T>({
   caption,
   onRowClick,
   className,
-}: DataTableProps<T>) {
+  pageSize,
+}: DataTableProps<TData>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [pagination, setPagination] = useState<PaginationState>({
+    pageIndex: 0,
+    pageSize: pageSize ?? Number.POSITIVE_INFINITY,
+  });
+
+  const table = useTable({
+    features: dataTableFeatures,
+    columns,
+    data: rows,
+    getRowId: (row) => rowKey(row),
+    state: { sorting, pagination },
+    onSortingChange: setSorting,
+    onPaginationChange: setPagination,
+    // Klik header: naik, turun, lalu kembali ke urutan awal.
+    enableSortingRemoval: true,
+    autoResetPageIndex: false,
+  });
+
+  const pageCount = table.getPageCount();
+  const { pageIndex } = pagination;
+
+  // Data menyusut (filter/pencarian/sinkronisasi): halaman aktif dijaga valid.
+  useEffect(() => {
+    if (pageCount > 0 && pageIndex > pageCount - 1) {
+      setPagination((old) => ({ ...old, pageIndex: pageCount - 1 }));
+    }
+  }, [pageCount, pageIndex]);
+
   if (rows.length === 0 && emptyState) {
     return <>{emptyState}</>;
   }
 
+  const pageRows = table.getRowModel().rows;
+  const showPagination = pageSize !== undefined;
+  const firstShown = rows.length === 0 ? 0 : pageIndex * pagination.pageSize + 1;
+  const lastShown = pageIndex * pagination.pageSize + pageRows.length;
+
   return (
-    <div
-      {...stylex.props(u.overflow_x_auto, u.rounded_box, u.border, u.border_base_300, u.bg_base_100, className as StyleXStyles)}
-    >
-      <table data-sx="data-table" {...stylex.props(u.table, u.w_full, u.combo_table_table_sm_sm_table_md)}>
-        {caption && <caption {...stylex.props(u.sr_only)}>{caption}</caption>}
-        <thead {...stylex.props(u.bg_base_200_80, u.text_base_content_75)}>
-          <tr>
-            {columns.map((col) => (
-              <th
-                key={col.key}
-                {...stylex.props(u.font_semibold, u.text_xs, alignClass[col.align ?? 'left'], col.className as StyleXStyles)}
-              >
-                {col.header}
-              </th>
+    <div>
+      <div
+        {...stylex.props(
+          u.overflow_x_auto,
+          u.rounded_box,
+          u.border,
+          u.border_base_300,
+          u.bg_base_100,
+          className as StyleXStyles,
+        )}
+      >
+        <table data-sx="data-table" {...stylex.props(u.table, u.w_full, u.combo_table_table_sm_sm_table_md)}>
+          {caption && <caption {...stylex.props(u.sr_only)}>{caption}</caption>}
+          <thead {...stylex.props(u.bg_base_200_80, u.text_base_content_75)}>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const meta = header.column.columnDef.meta;
+                  const sorted = header.column.getIsSorted();
+                  const canSort = header.column.getCanSort();
+                  return (
+                    <th
+                      key={header.id}
+                      aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : undefined}
+                      style={meta?.maxWidth ? { maxWidth: meta.maxWidth } : undefined}
+                      {...stylex.props(
+                        u.font_semibold,
+                        u.text_xs,
+                        u.whitespace_nowrap,
+                        alignClass[meta?.align ?? 'left'],
+                        meta?.className as StyleXStyles,
+                      )}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          onClick={header.column.getToggleSortingHandler()}
+                          {...stylex.props(
+                            u.inline_flex,
+                            u.items_center,
+                            u.gap_1,
+                            u.cursor_pointer,
+                            u.whitespace_nowrap,
+                            meta?.align === 'right' && u.flex_row_reverse,
+                          )}
+                        >
+                          <table.FlexRender header={header} />
+                          {sorted === 'asc' ? (
+                            <ArrowUp {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />
+                          ) : sorted === 'desc' ? (
+                            <ArrowDown {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />
+                          ) : (
+                            <ArrowUpDown
+                              {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0, u.opacity_70)}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      ) : (
+                        <table.FlexRender header={header} />
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
             ))}
-          </tr>
-        </thead>
-        <tbody data-sx="divide-y divide-base-300/70">
-          {rows.map((row) => (
-            <tr
-              key={rowKey(row)}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              {...stylex.props(u.hover_bg_base_200_45, u.transition_colors, (onRowClick) && u.cursor_pointer)}
+          </thead>
+          <tbody data-sx="divide-y divide-base-300/70">
+            {pageRows.map((row) => (
+              <tr
+                key={row.id}
+                onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+                {...stylex.props(u.hover_bg_base_200_45, u.transition_colors, onRowClick && u.cursor_pointer)}
+              >
+                {row.getAllCells().map((cell) => {
+                  const meta = cell.column.columnDef.meta;
+                  return (
+                    <td
+                      key={cell.id}
+                      style={meta?.maxWidth ? { maxWidth: meta.maxWidth } : undefined}
+                      {...stylex.props(alignClass[meta?.align ?? 'left'], meta?.className as StyleXStyles)}
+                    >
+                      {meta?.maxWidth ? (
+                        <div style={{ maxWidth: meta.maxWidth }} {...stylex.props(u.min_w_0)}>
+                          <table.FlexRender cell={cell} />
+                        </div>
+                      ) : (
+                        <table.FlexRender cell={cell} />
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showPagination && (
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.px_1, u.py_2)}>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65, u.whitespace_nowrap)}>
+            Menampilkan {firstShown}–{lastShown} dari {rows.length}
+          </p>
+          <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+            <Select
+              aria-label="Baris per halaman"
+              value={String(pagination.pageSize)}
+              onChange={(event) => table.setPageSize(Number(event.target.value))}
+              options={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: `${size} / halaman` }))}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!table.getCanPreviousPage()}
+              onClick={() => table.previousPage()}
             >
-              {columns.map((col) => (
-                <td
-                  key={col.key}
-                  {...stylex.props(alignClass[col.align ?? 'left'], col.className as StyleXStyles)}
-                >
-                  {col.render(row)}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              Sebelumnya
+            </Button>
+            <span {...stylex.props(u.text_xs, u.text_base_content_65, u.whitespace_nowrap)}>
+              {pageCount === 0 ? 0 : pageIndex + 1} / {pageCount}
+            </span>
+            <Button size="sm" variant="outline" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+              Berikutnya
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

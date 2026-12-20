@@ -40,6 +40,9 @@ export const layout = stylex.create({
   flex_nowrap: {
     flexWrap: "nowrap",
   },
+  flex_row_reverse: {
+    flexDirection: "row-reverse",
+  },
   flex_wrap: {
     flexWrap: "wrap",
   },

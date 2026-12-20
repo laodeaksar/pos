@@ -58,6 +58,7 @@ Prinsip utama:
 | Database lokal | IndexedDB via Dexie.js | Tetap bekerja offline, transaksi besar, query terindeks |
 | Cache aplikasi | PWA manifest + service worker manual | Aplikasi dapat dipasang dan dibuka offline |
 | Data online di UI | TanStack Query + `@tanstack/react-router-ssr-query` | Jembatan query/mutasi online (status server, sesi online, sinkronisasi) dengan dehidrasi/hidrasi SSR; bukan penyimpan transaksi lokal |
+| Mesin tabel | TanStack Table v9 (`@tanstack/react-table`, dipin 9.3.1) | Mesin headless DataTable: sorting dan pagination client-side atas data lokal Dexie; tampilan tetap StyleX/token tema |
 | Database online | Supabase Postgres free tier | Cadangan dan sinkronisasi |
 | Login online | Supabase Auth | Admin/Kasir, tanpa membuat sistem kata sandi sendiri |
 | Hosting | Cloudflare Workers free tier | Hosting resmi yang didukung TanStack Start |
@@ -525,7 +526,8 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 13. **StyleX modular per kontrol (`src/styles/controls/*`)** memisahkan definisi gaya komponen (`button`, `input`, `select`, `calendar`, `modal`, `table`, dsb.) dan utilitas layout/spacing/surface agar mudah dirawat sambil tetap diekspor lewat satu objek `u` di `src/styles/utilities.ts`.
 14. **Scroll lock terpusat berbasis stack (`src/lib/scroll-lock.ts`)** memastikan `PinLockScreen`, menu melayang `AppShell` (mobile & desktop), `Modal`, serta popover `Select` dan `Calendar` mengunci scroll halaman belakang secara konsisten tanpa konflik saat overlay bertumpuk.
 15. **Struk 58 mm pasca-refund bersifat aditif** (`computeReceiptRefundSummary`): data transaksi awal tetap utuh untuk keperluan audit, lalu ditambah ringkasan status refund, qty item direfund, potongan nominal Refund, dan Total Bersih.
-16. **Validasi URL search params (`validateSearch`) berbasis Zod v4** diterapkan di seluruh 6 rute halaman dengan penghapusan parameter default, `replace: true` untuk pembaruan filter/pencarian, serta whitelist `sanitizeInternalRedirect` pada `/login`.
+16. **DataTable memakai TanStack Table v9** (`useTable` + satu `dataTableFeatures` bersama di `src/components/ui/DataTable.tsx`, hanya fitur sorting + pagination yang didaftarkan). Kolom dibuat lewat `columnHelperFor<TData>()` dan disimpan di file `*.columns.tsx` pada fitur masing-masing (`products`, `transactions`, `reports`, riwayat stok); kolom data memakai `accessor`, kolom aksi memakai `display`, `align`/`className`/`maxWidth` di `meta`. Sorting memakai accessor sebagai nilai pembanding (klik header: naik, turun, urutan awal; kolom tak terurut diberi `enableSorting: false`). Pagination opt-in lewat props `pageSize` (Produk dan Transaksi 25; modal Riwayat Stok dan Laporan tanpa pagination). Isi cell: teks biasa satu baris terpotong tiga titik bila kepanjangan (dengan `title` untuk teks penuh), badge selalu sebaris dan tidak terpisah ke bawah.
+17. **Validasi URL search params (`validateSearch`) berbasis Zod v4** diterapkan di seluruh 6 rute halaman dengan penghapusan parameter default, `replace: true` untuk pembaruan filter/pencarian, serta whitelist `sanitizeInternalRedirect` pada `/login`.
 
 ## 19. Di Luar MVP
 

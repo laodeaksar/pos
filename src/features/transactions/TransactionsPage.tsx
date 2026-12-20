@@ -4,10 +4,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  Eye,
   Printer,
   ReceiptText,
-  RotateCcw,
 } from 'lucide-react';
 import {
   Badge,
@@ -51,12 +49,13 @@ import {
 } from '@/lib/format';
 import { RefundModal } from './RefundModal';
 import { TransactionDetailModal } from './TransactionDetailModal';
+import { createTransactionColumns } from './transactions.columns';
 
 type DateScope = 'day' | 'all';
 type PaymentFilter = 'all' | PaymentMethod;
 type StatusFilter = 'all' | TransactionStatus;
 
-interface EnrichedTransactionRow {
+export interface EnrichedTransactionRow {
   transaction: TransactionRecord;
   items: TransactionItemRecord[];
   refunds: RefundRecord[];
@@ -275,6 +274,20 @@ export function TransactionsPage() {
     }
   };
 
+  const transactionColumns = useMemo(
+    () =>
+      createTransactionColumns({
+        dateScope,
+        canRefund,
+        onShowDetail: setSelectedTxId,
+        onOpenReceipt: (transactionId) => void handleOpenReceipt(transactionId),
+        onRefund: setRefundTargetId,
+      }),
+    // handleOpenReceipt membaca state terbaru lewat closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dateScope, canRefund],
+  );
+
   if (!data) {
     return <LoadingState label="Memuat riwayat transaksi dari penyimpanan lokal..." />;
   }
@@ -399,6 +412,8 @@ export function TransactionsPage() {
       {/* Tabel Desktop */}
       <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
         <DataTable
+          key={`${search}|${dateScope}|${selectedDate}|${paymentFilter}|${statusFilter}`}
+          pageSize={25}
           caption="Daftar riwayat transaksi lokal"
           rows={filteredRows}
           rowKey={(row) => row.transaction.id}
@@ -414,103 +429,7 @@ export function TransactionsPage() {
               }
             />
           }
-          columns={[
-            {
-              key: 'receipt',
-              header: 'Nomor Struk & Waktu',
-              render: (row) => (
-                <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.font_semibold, u.font_money, u.text_base_content)}>
-                    {row.transaction.receipt_number}
-                  </p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                    {dateScope === 'day'
-                      ? formatTimeOnlyId(row.transaction.created_at)
-                      : formatDateTimeId(row.transaction.created_at)}{' '}
-                    · {row.itemUnits} item
-                  </p>
-                </div>
-              ),
-            },
-            {
-              key: 'payment',
-              header: 'Pembayaran',
-              render: (row) => (
-                <div>
-                  <span {...stylex.props(u.text_sm, u.text_base_content)}>
-                    {formatPaymentMethodLabel(row.transaction.payment_method)}
-                  </span>
-                  {row.transaction.payment_reference && (
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.truncate, u.max_w_180px)}>
-                      Ref: {row.transaction.payment_reference}
-                    </p>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: 'status',
-              header: 'Status',
-              render: (row) => (
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
-                  <Badge variant={getStatusBadgeVariant(row.transaction.status)} size="xs">
-                    {formatTransactionStatusLabel(row.transaction.status)}
-                  </Badge>
-                  <Badge variant={getSyncBadgeVariant(row.transaction.sync_status)} size="xs">
-                    {formatSyncStatusLabel(row.transaction.sync_status)}
-                  </Badge>
-                </div>
-              ),
-            },
-            {
-              key: 'total',
-              header: 'Total',
-              align: 'right',
-              render: (row) => (
-                <div {...stylex.props(u.text_right)}>
-                  <MoneyText amount={row.netTotal} className={[u.font_bold, u.text_base_content]} />
-                  {row.refundTotal > 0 && (
-                    <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
-                      Refund -<MoneyText amount={row.refundTotal} />
-                    </p>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: 'actions',
-              header: 'Aksi',
-              align: 'right',
-              render: (row) => (
-                <div
-                  {...stylex.props(u.flex, u.items_center, u.justify_end, u.gap_1)}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <IconButton
-                    size="sm"
-                    label={`Lihat detail ${row.transaction.receipt_number}`}
-                    onClick={() => setSelectedTxId(row.transaction.id)}
-                    icon={<Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  />
-                  <IconButton
-                    size="sm"
-                    label={`Lihat struk ${row.transaction.receipt_number}`}
-                    onClick={() => void handleOpenReceipt(row.transaction.id)}
-                    icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  />
-                  {canRefund && row.transaction.status !== 'refunded' && (
-                    <IconButton
-                      size="sm"
-                      label={`Refund ${row.transaction.receipt_number}`}
-                      className={[u.text_error, u.hover_bg_error_10]}
-                      onClick={() => setRefundTargetId(row.transaction.id)}
-                      icon={<RotateCcw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    />
-                  )}
-                </div>
-              ),
-            },
-          ]}
+          columns={transactionColumns}
         />
       </div>
 

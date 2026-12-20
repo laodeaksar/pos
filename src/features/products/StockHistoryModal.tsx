@@ -2,10 +2,11 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useState } from 'react';
 import { History } from 'lucide-react';
-import { Badge, Button, DataTable, EmptyState, LoadingState, Modal } from '@/components/ui';
+import { Button, DataTable, EmptyState, LoadingState, Modal } from '@/components/ui';
 import { listStockMovementsByProduct } from '@/lib/db/products.repo';
 import type { ProductRecord, StockMovementRecord } from '@/lib/db/schema';
-import { formatDateTimeId, formatNumberId, formatStockReasonLabel } from '@/lib/format';
+import { formatNumberId } from '@/lib/format';
+import { stockHistoryColumns } from './stock-history.columns';
 
 export interface StockHistoryModalProps {
   open: boolean;
@@ -62,61 +63,7 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
               description="Setiap penjualan dan penyesuaian stok akan tercatat otomatis di sini."
             />
           }
-          columns={[
-            {
-              key: 'created_at',
-              header: 'Waktu',
-              render: (row) => (
-                <span {...stylex.props(u.text_xs, u.whitespace_nowrap)}>{formatDateTimeId(row.created_at)}</span>
-              ),
-            },
-            {
-              key: 'reason',
-              header: 'Jenis',
-              render: (row) => (
-                <span {...stylex.props(u.text_xs, u.font_medium)}>{formatStockReasonLabel(row.reason)}</span>
-              ),
-            },
-            {
-              key: 'delta',
-              header: 'Perubahan',
-              align: 'right',
-              render: (row) => (
-                <span
-                  {...stylex.props(u.font_money, u.tabular_nums, u.font_semibold, (row.delta >= 0) && u.text_success, !(row.delta >= 0) && u.text_error)}
-                >
-                  {row.delta > 0 ? `+${formatNumberId(row.delta)}` : formatNumberId(row.delta)}
-                </span>
-              ),
-            },
-            {
-              key: 'balance_after',
-              header: 'Stok Akhir',
-              align: 'right',
-              render: (row) => (
-                <span {...stylex.props(u.font_money, u.tabular_nums, u.font_semibold)}>
-                  {formatNumberId(row.balance_after)}
-                </span>
-              ),
-            },
-            {
-              key: 'note',
-              header: 'Catatan',
-              render: (row) => (
-                <span {...stylex.props(u.text_xs, u.text_base_content_75)}>{row.note ?? '-'}</span>
-              ),
-            },
-            {
-              key: 'sync_status',
-              header: 'Sinkron',
-              align: 'center',
-              render: (row) => (
-                <Badge variant={row.sync_status === 'synced' ? 'success' : 'warning'} size="xs">
-                  {row.sync_status === 'synced' ? 'Tersinkron' : 'Menunggu'}
-                </Badge>
-              ),
-            },
-          ]}
+          columns={stockHistoryColumns}
         />
       )}
     </Modal>

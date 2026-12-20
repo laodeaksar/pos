@@ -9,7 +9,6 @@ import {
   Download,
   FileText,
   Landmark,
-  Printer,
   QrCode,
 } from 'lucide-react';
 import {
@@ -19,7 +18,6 @@ import {
   Card,
   DataTable,
   EmptyState,
-  IconButton,
   LoadingState,
   MoneyText,
   PageHeader,
@@ -37,12 +35,9 @@ import {
 import {
   formatDateOnlyId,
   formatNumberId,
-  formatPaymentMethodLabel,
-  formatSyncStatusLabel,
-  formatTimeOnlyId,
-  formatTransactionStatusLabel,
 } from '@/lib/format';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
+import { createReportColumns } from './reports.columns';
 import {
   buildDailyReportSummary,
   generateDailyReportCsv,
@@ -98,6 +93,16 @@ export function ReportsPage() {
       data.refunds,
     );
   }, [data, selectedDate]);
+
+  const reportColumns = useMemo(
+    () =>
+      createReportColumns({
+        onOpenReceipt: (transactionId) => void handleOpenReceipt(transactionId),
+      }),
+    // handleOpenReceipt membaca state terbaru lewat closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   if (!data || !summary) {
     return <LoadingState label="Menghitung laporan harian dari database lokal..." />;
@@ -361,83 +366,7 @@ export function ReportsPage() {
               description="Selesaikan transaksi di layar Kasir agar angka penjualan harian muncul di sini."
             />
           }
-          columns={[
-            {
-              key: 'receipt',
-              header: 'Nomor Struk',
-              render: (r) => (
-                <div>
-                  <p {...stylex.props(u.font_semibold, u.font_money, u.text_base_content)}>
-                    {r.transaction.receipt_number}
-                  </p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
-                    {formatTimeOnlyId(r.transaction.created_at)} · {r.itemCount} item
-                  </p>
-                </div>
-              ),
-            },
-            {
-              key: 'method',
-              header: 'Pembayaran',
-              render: (r) => (
-                <span {...stylex.props(u.text_sm)}>{formatPaymentMethodLabel(r.transaction.payment_method)}</span>
-              ),
-            },
-            {
-              key: 'status',
-              header: 'Status',
-              render: (r) => (
-                <div {...stylex.props(u.flex, u.flex_wrap, u.gap_1)}>
-                  <Badge
-                    variant={
-                      r.transaction.status === 'completed'
-                        ? 'success'
-                        : r.transaction.status === 'partially_refunded'
-                          ? 'warning'
-                          : 'error'
-                    }
-                    size="xs"
-                  >
-                    {formatTransactionStatusLabel(r.transaction.status)}
-                  </Badge>
-                  <Badge
-                    variant={r.transaction.sync_status === 'synced' ? 'success' : 'warning'}
-                    size="xs"
-                  >
-                    {formatSyncStatusLabel(r.transaction.sync_status)}
-                  </Badge>
-                </div>
-              ),
-            },
-            {
-              key: 'net',
-              header: 'Total Bersih',
-              align: 'right',
-              render: (r) => (
-                <div {...stylex.props(u.text_right)}>
-                  <MoneyText amount={r.netTotal} className={[u.font_semibold]} />
-                  {r.refundTotal > 0 && (
-                    <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
-                      Refund -<MoneyText amount={r.refundTotal} />
-                    </p>
-                  )}
-                </div>
-              ),
-            },
-            {
-              key: 'receipt_btn',
-              header: 'Struk',
-              align: 'right',
-              render: (r) => (
-                <IconButton
-                  size="sm"
-                  label={`Lihat struk ${r.transaction.receipt_number}`}
-                  onClick={() => void handleOpenReceipt(r.transaction.id)}
-                  icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                />
-              ),
-            },
-          ]}
+          columns={reportColumns}
         />
       </div>
 
