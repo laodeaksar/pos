@@ -1,7 +1,13 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
 import { u, type SxStyles } from '@/styles/utilities';
-import { forwardRef, useId, type InputHTMLAttributes } from 'react';
+import { forwardRef, useId, useRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
+
+/** Format ribuan Indonesia: 10000 -> "10.000", -1500000 -> "-1.500.000". */
+export function formatThousands(value: number | ''): string {
+  if (value === '') return '';
+  return new Intl.NumberFormat('id-ID').format(value);
+}
 
 export interface NumberInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'size' | 'className'> {
@@ -40,8 +46,26 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
 ) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const innerRef = useRef<HTMLInputElement | null>(null);
 
-  const handleChange = (raw: string) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value;
+    // Jaga posisi kursor berdasarkan jumlah digit di kiri kursor, karena
+    // titik ribuan yang muncul/hilang menggeser teks.
+    const caret = e.target.selectionStart ?? raw.length;
+    const digitsBeforeCaret = raw.slice(0, caret).replace(/[^\d-]/g, '').length;
+    requestAnimationFrame(() => {
+      const el = innerRef.current;
+      if (!el || document.activeElement !== el) return;
+      let seen = 0;
+      let pos = el.value.length;
+      for (let i = 0; i < el.value.length; i++) {
+        if (seen >= digitsBeforeCaret) { pos = i; break; }
+        if (/[\d-]/.test(el.value[i]!)) seen++;
+        if (seen >= digitsBeforeCaret) { pos = i + 1; break; }
+      }
+      el.setSelectionRange(pos, pos);
+    });
     const trimmed = raw.trim();
     if (trimmed === '') {
       onValueChange('');
@@ -86,14 +110,18 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           </span>
         )}
         <input
-          ref={ref}
+          ref={(el) => {
+            innerRef.current = el;
+            if (typeof ref === 'function') ref(el);
+            else if (ref) (ref as { current: HTMLInputElement | null }).current = el;
+          }}
           id={inputId}
           type="text"
           inputMode={allowNegative ? 'text' : 'numeric'}
-          pattern={allowNegative ? '-?[0-9]+' : '[0-9]+'}
+          pattern={allowNegative ? '-?[0-9.]+' : '[0-9.]+'}
           aria-invalid={error ? true : undefined}
-          value={value === '' ? '' : String(value)}
-          onChange={(e) => handleChange(e.target.value)}
+          value={formatThousands(value)}
+          onChange={handleChange}
           {...stylex.props(u.grow, u.min_w_0, u.font_money, u.tabular_nums)} data-sx="input-inner"
           {...rest}
         />

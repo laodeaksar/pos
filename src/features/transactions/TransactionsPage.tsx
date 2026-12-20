@@ -347,6 +347,7 @@ export function TransactionsPage() {
             value={search}
             onChange={setSearch}
             placeholder="Cari nomor struk, produk, atau referensi..."
+            suggestions={enrichedRows.map((row) => row.transaction.receipt_number)}
           />
         </div>
       </div>

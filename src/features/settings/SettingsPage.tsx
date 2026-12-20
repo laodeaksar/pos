@@ -756,6 +756,7 @@ export function SettingsPage() {
               {(field) => (
                 <PasswordInput
                   label="PIN Awal (4–8 digit)"
+                pin
                   required
                   requiredMark
                   monospace
@@ -813,6 +814,7 @@ export function SettingsPage() {
             {(field) => (
               <PasswordInput
                 label="PIN Baru (4–8 digit angka)"
+                pin
                 required
                 requiredMark
                 monospace
@@ -836,6 +838,7 @@ export function SettingsPage() {
             {(field) => (
               <PasswordInput
                 label="Ulangi PIN Baru"
+                pin
                 required
                 requiredMark
                 monospace

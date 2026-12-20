@@ -113,6 +113,7 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
             {(field) => (
               <PasswordInput
                 label="PIN Pengguna"
+                pin
                 required
                 requiredMark
                 monospace

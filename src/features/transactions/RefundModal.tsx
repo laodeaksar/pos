@@ -389,6 +389,7 @@ export function RefundModal({
             {(field) => (
               <PasswordInput
                 label="PIN Admin"
+                pin
                 required
                 requiredMark
                 monospace

@@ -590,6 +590,7 @@ export function CashierPage() {
                 onChange={setSearch}
                 onSubmitEnter={handleBarcodeOrSearchEnter}
                 placeholder="Cari produk, SKU, atau pindai barcode lalu Enter..."
+                suggestions={products.flatMap((p) => [p.name, p.sku])}
               />
             </div>
 

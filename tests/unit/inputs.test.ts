@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { formatThousands } from '@/components/ui/NumberInput';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -22,7 +23,10 @@ describe('StyleX validator & grow pada komponen input reusable', () => {
     expect(passwordSrc).toContain('validator');
     expect(passwordSrc).toContain('validator-hint');
     expect(passwordSrc).toContain('u.grow');
-    expect(passwordSrc).toContain("type={visible ? 'text' : 'password'}");
+    expect(passwordSrc).toContain("type={pin || visible ? 'text' : 'password'}");
+    // PIN bukan type=password agar browser tidak menawarkan rekomendasi sandi.
+    expect(passwordSrc).toContain("autoComplete={pin ? 'off' : autoComplete}");
+    expect(passwordSrc).toContain('pin-masked');
   });
 
   it('menerapkan kelas validator, validator-hint hidden, dan tampilan error Zod eksplisit pada TextInput, NumberInput, PasswordInput, dan Select', () => {
@@ -36,6 +40,16 @@ describe('StyleX validator & grow pada komponen input reusable', () => {
 
     const numberSrc = readUiFile('NumberInput.tsx');
     expect(numberSrc).toContain('u.grow');
+    expect(numberSrc).toContain('formatThousands(value)');
+  });
+
+  it('memformat ribuan NumberInput dengan titik', () => {
+    expect(formatThousands('')).toBe('');
+    expect(formatThousands(500)).toBe('500');
+    expect(formatThousands(1000)).toBe('1.000');
+    expect(formatThousands(10000)).toBe('10.000');
+    expect(formatThousands(1500000)).toBe('1.500.000');
+    expect(formatThousands(-25000)).toBe('-25.000');
   });
 
   it('mengekspor PasswordInput di barrel UI dan memakainya pada AdminPinModal serta RefundModal', () => {

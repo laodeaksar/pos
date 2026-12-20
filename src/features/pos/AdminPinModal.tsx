@@ -206,6 +206,7 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
           {(field) => (
             <PasswordInput
               label="PIN Admin"
+                pin
               required
               requiredMark
               monospace

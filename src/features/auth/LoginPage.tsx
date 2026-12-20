@@ -321,6 +321,7 @@ export function LoginPage() {
               {(field) => (
                 <PasswordInput
                   label="PIN Buka Cepat (4–8 digit)"
+                  pin
                   monospace
                   inputMode="numeric"
                   minLength={4}
@@ -418,6 +419,7 @@ export function LoginPage() {
               {(field) => (
                 <PasswordInput
                   label="PIN Pengguna"
+                  pin
                   required
                   requiredMark
                   monospace
