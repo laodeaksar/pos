@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowUpDown,
@@ -59,9 +60,51 @@ export function ProductsPage() {
     return { products, categories, settings };
   }, []);
 
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const routeSearch = useSearch({ from: '/_app/produk' });
+  const navigate = useNavigate({ from: '/produk' });
+
+  const search = routeSearch.q ?? '';
+  const selectedCategory = routeSearch.category ?? 'all';
+  const stockFilter: StockFilter = routeSearch.stock ?? 'all';
+
+  const setSearch = useCallback(
+    (next: string) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          q: next.trim().length > 0 ? next : undefined,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const setSelectedCategory = useCallback(
+    (next: string) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          category: next === 'all' ? undefined : next,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const setStockFilter = useCallback(
+    (next: StockFilter) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          stock: next === 'all' ? undefined : next,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
 
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);

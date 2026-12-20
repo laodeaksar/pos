@@ -12,6 +12,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatShortDateId } from '@/lib/format';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { u, type SxStyles } from '@/styles/utilities';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
@@ -223,6 +224,8 @@ export function Calendar({
   const barRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const popoverRef = useRef<HTMLElement | null>(null);
+
+  useScrollLock(open, popoverRef);
 
   // Sinkronkan bulan tampilan saat prop value berubah dari luar (mis. klik panah hari / Hari Ini)
   useEffect(() => {

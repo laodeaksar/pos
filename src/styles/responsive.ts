@@ -468,6 +468,13 @@ export const responsive = stylex.create({
     flexDirection: { default: "column", "@media (min-width: 40rem)": "row" },
     alignItems: { default: "stretch", "@media (min-width: 40rem)": "center" },
   },
+  combo_flex_col_sm_flex_row_items_start_sm_items_center: {
+    flexDirection: { default: "column", "@media (min-width: 40rem)": "row" },
+    alignItems: { default: "flex-start", "@media (min-width: 40rem)": "center" },
+  },
+  combo_gap_1_sm_gap_3: {
+    gap: { default: "calc(.25rem * 1)", "@media (min-width: 40rem)": "calc(.25rem * 3)" },
+  },
   combo_p_6_sm_p_7: {
     paddingTop: { default: "calc(.25rem * 6)", "@media (min-width: 40rem)": "calc(.25rem * 7)" },
     paddingRight: { default: "calc(.25rem * 6)", "@media (min-width: 40rem)": "calc(.25rem * 7)" },

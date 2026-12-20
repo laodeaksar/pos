@@ -1,9 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { CheckCircle2, Printer } from 'lucide-react';
+import { CheckCircle2, Printer, RotateCcw } from 'lucide-react';
 import { Badge, Button, Modal } from '@/components/ui';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
+import { formatRupiah } from '@/lib/format';
+import { computeReceiptRefundSummary } from './receipt.logic';
 import { ReceiptPreview } from './ReceiptPreview';
 
 export interface ReceiptModalProps {
@@ -22,6 +24,8 @@ export function ReceiptModal({
   isNewCheckout = false,
 }: ReceiptModalProps) {
   if (!detail) return null;
+
+  const refundSummary = computeReceiptRefundSummary(detail);
 
   const handlePrint = () => {
     delete document.body.dataset.printMode;
@@ -51,11 +55,47 @@ export function ReceiptModal({
       }
     >
       <div data-sx="space-y-3">
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.rounded_lg, u.border, u.border_success_30, u.bg_success_10, u.px_3, u.py_2, u.text_xs)}>
-          <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.font_semibold, u.text_success)}>
-            <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
-            <span>Tersimpan di perangkat & stok berkurang</span>
-          </span>
+        <div
+          {...stylex.props(
+            u.flex,
+            u.flex_wrap,
+            u.items_center,
+            u.justify_between,
+            u.gap_2,
+            u.rounded_lg,
+            u.border,
+            u.px_3,
+            u.py_2,
+            u.text_xs,
+            refundSummary.isFullRefund
+              ? [u.border_error_30, u.bg_error_10]
+              : refundSummary.hasRefund
+                ? [u.border_warning_40, u.bg_warning_15]
+                : [u.border_success_30, u.bg_success_10],
+          )}
+        >
+          {refundSummary.hasRefund ? (
+            <span
+              {...stylex.props(
+                u.inline_flex,
+                u.items_center,
+                u.gap_1_5,
+                u.font_semibold,
+                refundSummary.isFullRefund ? u.text_error : u.text_warning,
+              )}
+            >
+              <RotateCcw {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+              <span>
+                {refundSummary.isFullRefund ? 'Direfund penuh' : 'Direfund sebagian'} · Total bersih{' '}
+                {formatRupiah(refundSummary.netTotal)}
+              </span>
+            </span>
+          ) : (
+            <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.font_semibold, u.text_success)}>
+              <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+              <span>Tersimpan di perangkat & stok berkurang</span>
+            </span>
+          )}
           <Badge
             variant={detail.transaction.sync_status === 'synced' ? 'success' : 'warning'}
             size="xs"

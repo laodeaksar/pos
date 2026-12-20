@@ -1,10 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Lock, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { Alert, Badge, Button, PasswordInput } from '@/components/ui';
 import { getFieldError } from '@/lib/form';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { formatUserRoleLabel } from './auth.logic';
 import { useAuth } from './AuthProvider';
 import { pinUnlockSchema } from './schemas';
@@ -16,6 +17,9 @@ export interface PinLockScreenProps {
 export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
   const { user, offlineSession, unlockWithPin, logout } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
+
+  useScrollLock(Boolean(user), overlayRef);
 
   const form = useForm({
     defaultValues: {
@@ -47,12 +51,13 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
 
   return (
     <div
+      ref={overlayRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="pin-lock-title"
-      {...stylex.props(u.fixed, u.inset_0, u.z_50, u.flex, u.items_center, u.justify_center, u.bg_base_200_95, u.backdrop_blur_sm, u.p_4)}
+      {...stylex.props(u.fixed, u.inset_0, u.z_50, u.flex, u.flex_col, u.items_center, u.overflow_y_auto, u.overscroll_contain, u.bg_base_200_95, u.backdrop_blur_sm, u.p_4)}
     >
-      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.shadow_xl)} data-sx="space-y-5">
+      <div {...stylex.props(u.my_auto, u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.shadow_xl, u.shrink_0)} data-sx="space-y-5">
         <div {...stylex.props(u.flex, u.items_start, u.gap_3)}>
           <div {...stylex.props(u.h_11, u.w_11, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
             <Lock {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />

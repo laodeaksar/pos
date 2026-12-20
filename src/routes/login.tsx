@@ -4,8 +4,10 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useAppRuntime } from '@/components/layout/AppRuntimeProvider';
 import { Alert, LoadingState, ThemeToggle } from '@/components/ui';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { validateLoginSearch } from '@/lib/route-search';
 
 export const Route = createFileRoute('/login')({
+  validateSearch: validateLoginSearch,
   component: LoginRouteComponent,
 });
 

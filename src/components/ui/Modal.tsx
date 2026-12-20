@@ -10,6 +10,7 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { X } from 'lucide-react';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { IconButton } from './IconButton';
 
 export type ModalSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -87,11 +88,14 @@ export function Modal({
   renderFormWrapper,
 }: ModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
   const descriptionId = useId();
   const isCentered = placement === 'center';
+
+  useScrollLock(open, boxRef);
 
   const [viewport, setViewport] = useState<ViewportMetrics>({
     keyboardInset: 0,
@@ -228,6 +232,7 @@ export function Modal({
       }}
     >
       <div
+        ref={boxRef}
         {...boxStylex}
         style={{
           ...boxStylex.style,
@@ -278,7 +283,7 @@ export function Modal({
       {/* Backdrop tunggal penutup modal saat area luar diklik */}
       <form
         method="dialog"
-        {...stylex.props(u.modal_backdrop, u.bg_neutral_50, u.backdrop_blur_1px)}
+        {...stylex.props(u.modal_backdrop, u.bg_neutral_50, u.backdrop_blur_1px, u.touch_none)}
         onSubmit={(e) => {
           e.preventDefault();
           if (!preventClose) onClose();

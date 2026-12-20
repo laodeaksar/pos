@@ -31,6 +31,7 @@ import {
   type CompletedTransactionDetail,
 } from '@/lib/db/transactions.repo';
 import { useOnlineStatus } from '@/lib/pwa';
+import { sanitizeInternalRedirect } from '@/lib/route-search';
 
 const styles = stylex.create({
   menuActionBtn: {
@@ -84,6 +85,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   } = useAppRuntime();
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const currentHref = useRouterState({
+    select: (s) => `${s.location.pathname}${s.location.searchStr}`,
+  });
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
   const {
@@ -102,12 +106,17 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const [conflictModalOpen, setConflictModalOpen] = useState(false);
   const [inspectReceipt, setInspectReceipt] = useState<CompletedTransactionDetail | null>(null);
 
-  // Arahkan pengguna yang belum masuk ke halaman /login
+  // Arahkan pengguna yang belum masuk ke halaman /login sambil menyimpan tujuan asal yang aman
   useEffect(() => {
     if (authReady && !isAuthenticated) {
-      void navigate({ to: '/login', replace: true });
+      const safeRedirect = sanitizeInternalRedirect(currentHref);
+      void navigate({
+        to: '/login',
+        search: safeRedirect && safeRedirect !== '/kasir' ? { redirect: safeRedirect } : {},
+        replace: true,
+      });
     }
-  }, [authReady, isAuthenticated, navigate]);
+  }, [authReady, isAuthenticated, currentHref, navigate]);
 
   const liveMeta = useLiveQuery(async () => {
     if (!dbReady) return null;

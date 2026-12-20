@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { u, type SxStyles } from '@/styles/utilities';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -154,6 +155,8 @@ export function Select({
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLUListElement | null>(null);
+
+  useScrollLock(open, menuRef);
 
   const findFirstEnabledIndex = useCallback(
     (startIndex: number, step: 1 | -1): number => {

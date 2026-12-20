@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CreditCard,
@@ -90,8 +91,41 @@ export function CashierPage() {
     };
   }, []);
 
-  const [search, setSearch] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const routeSearch = useSearch({ from: '/_app/kasir' });
+  const navigate = useNavigate({ from: '/kasir' });
+
+  const search = routeSearch.q ?? '';
+  const selectedCategory = routeSearch.category ?? 'all';
+
+  const setSearch = useCallback(
+    (next: string) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          q: next.trim().length > 0 ? next : undefined,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const setSelectedCategory = useCallback(
+    (next: string) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          category: next === 'all' ? undefined : next,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const resetFilters = useCallback(() => {
+    void navigate({ search: {}, replace: true });
+  }, [navigate]);
 
   // Cart state (hydrated from IndexedDB cart_draft)
   const [cartHydrated, setCartHydrated] = useState(false);
@@ -588,13 +622,7 @@ export function CashierPage() {
               description="Periksa ejaan nama/SKU atau hapus filter pencarian untuk melihat semua barang."
               action={
                 search || selectedCategory !== 'all' ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSearch('');
-                      setSelectedCategory('all');
-                    }}
-                  >
+                  <Button variant="outline" onClick={resetFilters}>
                     Tampilkan Semua Produk
                   </Button>
                 ) : undefined

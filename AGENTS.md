@@ -24,10 +24,10 @@ Jika menemukan konflik, berhenti pada bagian yang konflik, jelaskan dengan bahas
 
 POS Kasir Offline adalah aplikasi kasir PWA offline-first untuk toko retail kecil, termasuk sembako.
 
-- Framework: TanStack Start (`@tanstack/react-start`), TanStack Router, Vite, TypeScript strict.
+- Framework: TanStack Start (`@tanstack/react-start`), TanStack Router (dengan `validateSearch` Zod v4 di seluruh rute), Vite, TypeScript strict.
 - API Server: Hono (`hono`) untuk rute `/api/*` di dalam TanStack Start (berbasis Web Fetch, menggantikan Express, siap Cloudflare Workers).
-- UI: StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, versi dipin persis), dengan komponen React reusable. Token di `src/styles/tokens.stylex.ts`, gaya bersama di `src/styles/utilities.ts`, CSS global minimal di `src/styles.css`.
-- Form & Validasi: TanStack Form (`@tanstack/react-form`) dengan `validationLogic: revalidateLogic()` dan `validators: { onDynamic: schema }` (Zod Standard Schema), dipadukan dengan perilaku validator `data-sx="validator"` / `data-sx="validator-hint"` di `src/styles.css`.
+- UI: StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, versi dipin persis) modular per domain/kontrol, dengan komponen React reusable. Token di `src/styles/tokens.stylex.ts`, modul kontrol di `src/styles/controls/*`, aggregator utilitas `u` di `src/styles/utilities.ts`, CSS global minimal di `src/styles.css`.
+- Form & Validasi: TanStack Form (`@tanstack/react-form`) dengan `validationLogic: revalidateLogic()` dan `validators: { onDynamic: schema }` (Zod v4 Standard Schema), dipadukan dengan perilaku validator `data-sx="validator"` / `data-sx="validator-hint"` di `src/styles.css`, serta `src/lib/route-search.ts` untuk `validateSearch`.
 - Database lokal: IndexedDB via Dexie.js.
 - Database online dan login: Supabase free tier.
 - Hosting: Cloudflare Workers free tier.
@@ -48,12 +48,14 @@ Keputusan berikut disetujui Project Owner pada 16 Desember 2026. Jangan ubah tan
 - Kasir tidak dapat menjual melebihi stok. Override hanya Admin/PIN Admin dengan alasan wajib.
 - Batas stok menipis bawaan 5 satuan, dapat diubah per produk oleh Admin.
 - Sesi offline paling lama 7 hari, dilindungi PIN pengguna.
-- Refund hanya Admin, wajib alasan, stok kembali, transaksi asli tidak dihapus.
+- Refund hanya Admin, wajib alasan, stok kembali, transaksi asli tidak dihapus, dan struk 58 mm menampilkan nilai awal plus status refund, qty direfund, nominal potongan Refund, dan Total Bersih.
 - Konflik produk dipilih Admin; perubahan stok dijumlahkan dari riwayat movement.
 - Ekspor laporan CSV dan PDF.
-- UI memakai StyleX sebagai satu-satunya sistem gaya (migrasi dari Tailwind CSS + daisyUI pada 18 Desember 2026 atas arahan Project Owner, tampilan sama). Komponen yang dipakai berulang wajib reusable.
+- UI memakai StyleX sebagai satu-satunya sistem gaya (migrasi dari Tailwind CSS + daisyUI pada 18 Desember 2026 atas arahan Project Owner, tampilan sama). Komponen yang dipakai berulang wajib reusable, termasuk popover `Select` dan `Calendar`.
 - Tema resmi adalah `pos` (terang, bawaan) dan `pos-dark` (gelap), didefinisikan sebagai token `light-dark(...)` di `src/styles/tokens.stylex.ts` dengan nilai warna/radius yang sama persis seperti tema lama. Dark mode wajib didukung dengan pilihan Sistem/Terang/Gelap.
 - Modal umum responsif: di HP muncul dari bawah, di PC/layar `sm` ke atas muncul di tengah. Khusus dialog konfirmasi menggunakan `ConfirmProvider` dan hook `useConfirm` (mengembalikan `Promise<boolean>`) yang selalu muncul di tengah layar di semua ukuran layar, dan otomatis batal (`false`) bila backdrop diklik atau `Esc` ditekan.
+- Scroll halaman belakang wajib terkunci saat layar kasir terkunci (PIN), menu melayang (mobile maupun desktop), modal, serta popover `Select`/`Calendar` terbuka (`src/lib/scroll-lock.ts`).
+- Parameter URL (`validateSearch`) aktif di seluruh 6 halaman (`Kasir`, `Produk`, `Riwayat`, `Laporan`, `Pengaturan`, `Login`), menghapus parameter bawaan agar URL bersih, dan memakai `replace: true` agar riwayat tombol Back tetap rapi.
 - Hosting Cloudflare Workers free tier dan Supabase free tier.
 - Tidak ada layanan berbayar pada MVP.
 
@@ -103,7 +105,10 @@ pnpm build
 pnpm typecheck
 pnpm lint
 pnpm test
+pnpm test:db
 pnpm test:e2e
+pnpm preview:cf
+pnpm deploy
 ```
 
 - Jangan mengganti package manager tanpa persetujuan Project Owner.
@@ -122,6 +127,7 @@ pnpm test:e2e
 - Semua ID memakai UUID dari perangkat. Nomor struk manusia dibuat terpisah dan unik per perangkat.
 - Semua waktu disimpan UTC dalam format ISO 8601 dan ditampilkan sesuai zona waktu perangkat.
 - Validasi form klien wajib memakai `@tanstack/react-form` (`validationLogic: revalidateLogic()`, `validators: { onDynamic: schema }`) dengan skema Zod yang jelas dan tetap ulangi validasi penting di server.
+- Validasi parameter URL (`validateSearch`) dipusatkan di `src/lib/route-search.ts` memakai Zod v4 (`z.unknown().optional().transform(...)` + interface semua-opsional eksplisit agar `<Link to="/...">` tanpa `search` tetap valid). Di halaman, baca parameter lewat `useSearch({ from: '/_app/<route>' })` (atau `'/login'`) dan perbarui lewat `useNavigate({ from: '/<route>' })` (gunakan *public fullPath*, bukan pathless layout ID `'/_app/...'`) dengan `replace: true` serta menghapus nilai default/kosong. Parameter `redirect` pada `/login` wajib melewati `sanitizeInternalRedirect`.
 - Nama variabel, fungsi, dan tabel memakai Bahasa Inggris yang jelas. Teks yang dilihat pengguna memakai Bahasa Indonesia sederhana.
 - Hindari jargon pada pesan pengguna. Contoh: gunakan “Menunggu Sinkronisasi”, bukan istilah teknis antrean.
 - Jangan menambah library besar bila kebutuhan dapat dipenuhi library yang sudah ada atau fitur bawaan browser.
@@ -161,11 +167,12 @@ pnpm test:e2e
 - Pesan kesalahan harus menjelaskan apa yang terjadi dan apa yang dapat dilakukan pengguna.
 - Pembaruan PWA tidak boleh memaksa reload di tengah transaksi.
 - Jangan mengubah keputusan tampilan yang sudah disetujui Project Owner tanpa bertanya.
-- Gunakan StyleX untuk layout/responsivitas dan komponen dasar. Jangan menambah library UI lain tanpa persetujuan Project Owner.
-- Aturan StyleX yang wajib diingat: (1) CSS global dasar wajib di `@layer base` sebelum layer StyleX `priority1..9`, karena aturan tanpa layer mengalahkan semua utilitas; hanya aturan penimpa (`data-sx`, validator, modal terbuka, cetak) yang tanpa layer. (2) `stylex.props` membuang nilai dasar bila entri kondisional (`sm:`/`hover:`) menimpa properti yang sama — pakai entri `combo_*` di `src/styles/utilities.ts` untuk pasangan dasar+kondisional. (3) Shorthand `border: 1px solid ...` di StyleX kehilangan lebar/garisnya — selalu tulis `borderWidth`/`borderStyle`/`borderColor` terpisah.
-- Pola UI yang dipakai lebih dari sekali wajib dibuat sebagai komponen reusable di `src/components/ui/`. Jangan menyalin markup tombol, input, modal, tabel, badge, atau toast antar-halaman.
-- Komponen minimum: `Button`, `IconButton`, `TextInput`, `NumberInput`, `Select`, `SearchInput`, `Modal`, `FormModal`, `ConfirmProvider`, `useConfirm`, `Card`, `Badge`, `Alert`, `Toast`, `DataTable`, `EmptyState`, `LoadingState`, `MoneyText`, `StockBadge`, `SyncStatusBadge`, `Tabs`, `PageHeader`, dan `AppShell`.
+- Gunakan StyleX untuk layout/responsivitas dan komponen dasar. Letakkan gaya khusus kontrol baru di `src/styles/controls/` lalu gabungkan di `src/styles/utilities.ts`. Jangan menambah library UI lain tanpa persetujuan Project Owner.
+- Aturan StyleX yang wajib diingat: (1) CSS global dasar wajib di `@layer base` sebelum layer StyleX `priority1..9`, karena aturan tanpa layer mengalahkan semua utilitas; hanya aturan penimpa (`data-sx`, validator, modal terbuka, cetak) yang tanpa layer. (2) `stylex.props` membuang nilai dasar bila entri kondisional (`sm:`/`hover:`) menimpa properti yang sama — pakai entri `combo_*` di `src/styles/responsive.ts` (diekspor melalui `src/styles/utilities.ts`) untuk pasangan dasar+kondisional. (3) Shorthand `border: 1px solid ...` di StyleX kehilangan lebar/garisnya — selalu tulis `borderWidth`/`borderStyle`/`borderColor` terpisah.
+- Pola UI yang dipakai lebih dari sekali wajib dibuat sebagai komponen reusable di `src/components/ui/`. Jangan menyalin markup tombol, input, select, kalender, modal, tabel, badge, atau toast antar-halaman.
+- Komponen minimum: `Button`, `IconButton`, `TextInput`, `NumberInput`, `PasswordInput`, `Select`, `Calendar`, `SearchInput`, `Checkbox`, `Toggle`, `Modal`, `FormModal`, `ConfirmProvider`, `useConfirm`, `Card`, `Badge`, `Alert`, `Toast`, `DataTable`, `EmptyState`, `LoadingState`, `MoneyText`, `StockBadge`, `SyncStatusBadge`, `Tabs`, `ThemeToggle`, `PageHeader`, dan `AppShell`.
 - Komponen di `src/components/ui/` hanya menerima props (atau menyediakan UI provider/hook murni seperti `ToastProvider`/`ConfirmProvider`) dan tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
+- Semua overlay yang dapat menggulir atau menutupi halaman (`PinLockScreen`, menu desktop/mobile `AppShell`, `Modal`, popover `Select`, dan popover `Calendar`) wajib memakai `useScrollLock` dari `src/lib/scroll-lock.ts` — jangan menyetel `document.body.style.overflow` secara manual agar tumpukan overlay tidak saling melepas lock.
 - Semua modal wajib memakai komponen reusable `Modal` yang sama, berbasis `<dialog>` dan gaya StyleX (`getModalDialogStyles`/`getModalBoxStyles`). Modal umum/form memakai pola HP dari bawah dan PC di tengah, sedangkan dialog konfirmasi wajib memakai `useConfirm` (`ConfirmProvider`) dengan `placement="center"` (selalu di tengah layar di HP maupun PC), mengembalikan `Promise<boolean>`, dan batal otomatis (`false`) saat klik backdrop atau tombol Esc.
 - Modal harus mendukung tombol tutup/Batal, klik backdrop, tombol Esc, dan pengelolaan fokus keyboard, kecuali modal wajib yang disetujui Project Owner.
 - Di HP, tombol aksi modal wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik. Jangan biarkan tombol Simpan/Bayar/Batal tertutup keyboard.
@@ -175,14 +182,14 @@ pnpm test:e2e
 - Dark mode wajib bekerja dengan pilihan Sistem/Terang/Gelap melalui komponen reusable `ThemeToggle`. Pilihan disimpan lokal dan diterapkan sebelum halaman pertama digambar agar tidak berkedip.
 - Pilihan manual memakai `data-theme="pos"` atau `data-theme="pos-dark"` pada `<html>`. Pilihan Sistem mengikuti `prefers-color-scheme` perangkat.
 - Komponen wajib memakai warna semantik dari token (`base100`, `base200`, `baseContent`, `primary`, `success`, `warning`, `error`, dan seterusnya). Jangan mengunci warna putih/hitam secara langsung di komponen.
-- Struk cetak dan PDF selalu terang, walaupun aplikasi sedang dark mode.
+- Struk cetak dan PDF selalu terang, walaupun aplikasi sedang dark mode, dan pasca-refund wajib memakai `computeReceiptRefundSummary` (`src/features/pos/receipt.logic.ts`) agar nilai awal, status refund, qty item direfund, nominal Refund, dan Total Bersih tampil konsisten.
 - Uji kasir, modal, dan tabel dalam tema terang dan gelap sebelum menyatakan selesai.
 
 ## 11. Pengujian Wajib
 
 Tambah atau perbarui pengujian setiap kali mengubah logika berikut:
 
-- Uang, diskon, pajak, total, dan kembalian.
+- Uang, diskon, pajak, total, kembalian, dan perhitungan struk pasca-refund sebagian/penuh.
 - Stok cukup, stok tidak cukup, dan override Admin.
 - Penyimpanan transaksi lokal dan pembatalan seluruh proses bila gagal.
 - Data tetap ada setelah browser/database lokal dibuka kembali.
@@ -191,6 +198,7 @@ Tambah atau perbarui pengujian setiap kali mengubah logika berikut:
 - Konflik produk dan penjumlahan movement stok.
 - Hak Kasir vs Admin.
 - Laporan harian dan ekspor.
+- Validasi parameter URL (`validateSearch`) di semua rute, sanitasi redirect login, dan penguncian scroll overlay berlapis (`scroll-lock`).
 - Alur end-to-end offline: buka aplikasi tanpa jaringan, transaksi, tutup/buka browser, lalu sinkron saat online.
 
 Pengujian tidak boleh bergantung pada layanan berbayar. Gunakan fake-indexeddb dan lingkungan uji lokal sebisa mungkin.

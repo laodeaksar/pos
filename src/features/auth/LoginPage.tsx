@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Cloud, KeyRound, ShieldCheck, Store, WifiOff } from 'lucide-react';
 import {
   Alert,
@@ -44,13 +44,35 @@ const styles = stylex.create({
 type LoginTab = 'online' | 'local';
 
 export function LoginPage() {
-  const navigate = useNavigate();
+  const routeSearch = useSearch({ from: '/login' });
+  const navigate = useNavigate({ from: '/login' });
   const isOnline = useOnlineStatus();
   const { showToast } = useToast();
   const { users, offlineSession, loginLocalWithPin, completeOnlineLogin } = useAuth();
 
   const [supabaseConfigured, setSupabaseConfigured] = useState<boolean | null>(null);
-  const [activeTab, setActiveTab] = useState<LoginTab>('online');
+  const activeTab: LoginTab = routeSearch.tab ?? 'online';
+  const setActiveTab = useCallback(
+    (next: LoginTab) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          tab: next === 'online' ? undefined : 'local',
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const navigateAfterLogin = useCallback(async () => {
+    if (routeSearch.redirect) {
+      await navigate({ href: routeSearch.redirect, replace: true });
+      return;
+    }
+    await navigate({ to: '/kasir', replace: true });
+  }, [navigate, routeSearch.redirect]);
+
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
@@ -111,7 +133,7 @@ export function LoginPage() {
           `Berhasil masuk sebagai ${response.user.name} (${formatUserRoleLabel(response.user.role)}).`,
           'success',
         );
-        await navigate({ to: '/kasir' });
+        await navigateAfterLogin();
       } catch (err) {
         setOnlineError(
           err instanceof Error ? err.message : 'Gagal menghubungi server autentikasi.',
@@ -142,7 +164,7 @@ export function LoginPage() {
         `Masuk sebagai ${result.user.name} (${formatUserRoleLabel(result.user.role)}).`,
         'success',
       );
-      await navigate({ to: '/kasir' });
+      await navigateAfterLogin();
     },
   });
 
@@ -172,7 +194,7 @@ export function LoginPage() {
     return () => {
       active = false;
     };
-  }, [activeUsers.length]);
+  }, [activeUsers.length, setActiveTab]);
 
   return (
     <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex, u.items_center, u.justify_center, u.py_6, u.px_3)}>

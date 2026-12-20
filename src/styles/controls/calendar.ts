@@ -85,6 +85,7 @@ export const calendarStyles = stylex.create({
     position: "fixed",
     zIndex: "75",
     width: "18rem",
+    overscrollBehavior: "contain",
     paddingTop: "0.75rem",
     paddingRight: "0.75rem",
     paddingBottom: "0.75rem",

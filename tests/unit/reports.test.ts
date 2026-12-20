@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   buildDailyReportSummary,
@@ -200,5 +202,22 @@ describe('Laporan Harian & Ekspor CSV (pure logic)', () => {
     expect(escapeCsvCell('Biasa')).toBe('Biasa');
     expect(escapeCsvCell('A, B')).toBe('"A, B"');
     expect(escapeCsvCell('Toko "A"')).toBe('"Toko ""A"""');
+  });
+
+  it('menyusun header Rincian Transaksi menjadi dua baris rata kiri rapat di mobile dan sejajar di layar lebar', () => {
+    const reportsPageSource = readFileSync(
+      resolve(process.cwd(), 'src/features/reports/ReportsPage.tsx'),
+      'utf8',
+    );
+    const responsiveSource = readFileSync(
+      resolve(process.cwd(), 'src/styles/responsive.ts'),
+      'utf8',
+    );
+
+    expect(reportsPageSource).toContain('u.combo_flex_col_sm_flex_row_items_start_sm_items_center');
+    expect(reportsPageSource).toContain('u.sm_justify_between');
+    expect(reportsPageSource).toContain('u.combo_gap_1_sm_gap_3');
+    expect(responsiveSource).toContain('combo_flex_col_sm_flex_row_items_start_sm_items_center');
+    expect(responsiveSource).toContain('combo_gap_1_sm_gap_3');
   });
 });

@@ -487,6 +487,13 @@ html[data-theme-switching="true"] *::after {
   color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
 
+/* Kunci scroll dokumen utama saat overlay (PinLockScreen, Menu, Modal, Select, Calendar) aktif */
+html[data-scroll-locked="true"],
+body[data-scroll-locked="true"] {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
 /* Modal <dialog>: geometri layar penuh terkunci & transisi pudar 150ms serentak */
 dialog {
   margin: 0 !important;
@@ -498,6 +505,7 @@ dialog {
   border: 0;
   padding: 0;
   background-color: transparent;
+  overscroll-behavior: contain;
 }
 dialog:not([open]) {
   display: none;

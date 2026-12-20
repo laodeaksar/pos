@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Eye,
@@ -85,11 +86,75 @@ export function TransactionsPage() {
   const todayKey = getLocalDateKey(new Date());
   const yesterdayKey = shiftLocalDateKey(todayKey, -1);
 
-  const [dateScope, setDateScope] = useState<DateScope>('day');
-  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
-  const [search, setSearch] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const routeSearch = useSearch({ from: '/_app/riwayat' });
+  const navigate = useNavigate({ from: '/riwayat' });
+
+  const dateScope: DateScope = routeSearch.scope ?? 'day';
+  const selectedDate =
+    routeSearch.date && routeSearch.date <= todayKey ? routeSearch.date : todayKey;
+  const search = routeSearch.q ?? '';
+  const paymentFilter: PaymentFilter = routeSearch.payment ?? 'all';
+  const statusFilter: StatusFilter = routeSearch.status ?? 'all';
+
+  const setDateAndScope = useCallback(
+    (nextScope: DateScope, nextDate?: string) => {
+      void navigate({
+        search: (prev) => {
+          if (nextScope === 'all') {
+            return { ...prev, scope: 'all', date: undefined };
+          }
+          const rawDate = nextDate ?? selectedDate;
+          const clampedDate = rawDate > todayKey ? todayKey : rawDate;
+          return {
+            ...prev,
+            scope: undefined,
+            date: clampedDate === todayKey ? undefined : clampedDate,
+          };
+        },
+        replace: true,
+      });
+    },
+    [navigate, selectedDate, todayKey],
+  );
+
+  const setSearch = useCallback(
+    (next: string) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          q: next.trim().length > 0 ? next : undefined,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const setPaymentFilter = useCallback(
+    (next: PaymentFilter) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          payment: next === 'all' ? undefined : next,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  const setStatusFilter = useCallback(
+    (next: StatusFilter) => {
+      void navigate({
+        search: (prev) => ({
+          ...prev,
+          status: next === 'all' ? undefined : next,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
 
   const [selectedTxId, setSelectedTxId] = useState<string | null>(null);
   const [refundTargetId, setRefundTargetId] = useState<string | null>(null);
@@ -237,13 +302,11 @@ export function TransactionsPage() {
             value={activeDateQuickTab === 'custom' ? 'today' : activeDateQuickTab}
             onChange={(val) => {
               if (val === 'all') {
-                setDateScope('all');
+                setDateAndScope('all');
               } else if (val === 'yesterday') {
-                setDateScope('day');
-                setSelectedDate(yesterdayKey);
+                setDateAndScope('day', yesterdayKey);
               } else {
-                setDateScope('day');
-                setSelectedDate(todayKey);
+                setDateAndScope('day', todayKey);
               }
             }}
             items={[
@@ -256,8 +319,7 @@ export function TransactionsPage() {
           <Calendar
             value={selectedDate}
             onChange={(nextDate) => {
-              setDateScope('day');
-              setSelectedDate(nextDate);
+              setDateAndScope('day', nextDate);
             }}
             maxDate={todayKey}
             todayKey={todayKey}

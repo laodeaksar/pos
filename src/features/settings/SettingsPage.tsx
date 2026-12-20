@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   KeyRound,
@@ -117,7 +117,19 @@ export function SettingsPage() {
   const { showToast } = useToast();
   const db = getPosDatabase();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>('store');
+  const routeSearch = useSearch({ from: '/_app/pengaturan' });
+  const navigate = useNavigate({ from: '/pengaturan' });
+
+  const activeTab: SettingsTab = routeSearch.tab ?? 'store';
+  const setActiveTab = useCallback(
+    (next: SettingsTab) => {
+      void navigate({
+        search: next === 'store' ? {} : { tab: next },
+        replace: true,
+      });
+    },
+    [navigate],
+  );
   const [storeError, setStoreError] = useState<string | null>(null);
   const [storeFormHydrated, setStoreFormHydrated] = useState(false);
 

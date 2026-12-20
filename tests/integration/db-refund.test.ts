@@ -1,10 +1,15 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { computeReceiptRefundSummary } from '@/features/pos/receipt.logic';
 import { buildDailyReportSummary, getLocalDateKey } from '@/features/reports/reports.logic';
 import { ensureInitialLocalData, PosDatabase } from '@/lib/db/database';
 import { createProduct } from '@/lib/db/products.repo';
 import { createOfflineRefund } from '@/lib/db/refunds.repo';
-import { completeOfflineTransaction, listLocalHistorySnapshot } from '@/lib/db/transactions.repo';
+import {
+  completeOfflineTransaction,
+  getTransactionDetail,
+  listLocalHistorySnapshot,
+} from '@/lib/db/transactions.repo';
 
 describe('IndexedDB Refund Atomik & Persistensi Laporan Lokal', () => {
   let dbName: string;
@@ -132,6 +137,16 @@ describe('IndexedDB Refund Atomik & Persistensi Laporan Lokal', () => {
     expect(partial.movements[0]?.reason).toBe('refund');
     expect(partial.movements[0]?.delta).toBe(1);
 
+    // Detail struk langsung memuat refund sebagian dan menghitung Total Bersih baru
+    const partialReceiptDetail = await getTransactionDetail(sale.transaction.id, db);
+    expect(partialReceiptDetail?.refunds).toHaveLength(1);
+    const partialReceiptSummary = computeReceiptRefundSummary(partialReceiptDetail!);
+    expect(partialReceiptSummary.hasRefund).toBe(true);
+    expect(partialReceiptSummary.isFullRefund).toBe(false);
+    expect(partialReceiptSummary.refundTotal).toBe(partial.refund.refund_total);
+    expect(partialReceiptSummary.netTotal).toBe(75_000 - partial.refund.refund_total);
+    expect(partialReceiptSummary.itemRefundsById[item1.id]?.refundedQty).toBe(1);
+
     // 2. Tolak jika mencoba refund melebihi sisa qty p1 (sisa 2, coba 3)
     await expect(
       createOfflineRefund(
@@ -189,5 +204,15 @@ describe('IndexedDB Refund Atomik & Persistensi Laporan Lokal', () => {
     expect(report.refundTotal).toBe(75_000);
     expect(report.netSales).toBe(0);
     expect(report.totalItemsSold).toBe(0);
+
+    // Detail struk setelah dibuka ulang memuat kedua refund & Total Bersih = 0
+    const fullReceiptDetail = await getTransactionDetail(sale.transaction.id, db);
+    expect(fullReceiptDetail?.refunds).toHaveLength(2);
+    const fullReceiptSummary = computeReceiptRefundSummary(fullReceiptDetail!);
+    expect(fullReceiptSummary.hasRefund).toBe(true);
+    expect(fullReceiptSummary.isFullRefund).toBe(true);
+    expect(fullReceiptSummary.refundStatusLabel).toBe('REFUND PENUH');
+    expect(fullReceiptSummary.refundTotal).toBe(75_000);
+    expect(fullReceiptSummary.netTotal).toBe(0);
   });
 });

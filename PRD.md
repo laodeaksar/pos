@@ -15,19 +15,20 @@ Keputusan berikut sudah disetujui Project Owner pada 16 Desember 2026 agar MVP s
 - **Jumlah perangkat kasir:** 1 perangkat utama. Data tetap dirancang agar dapat disinkronkan bila nanti ada perangkat tambahan.
 - **Perangkat utama:** laptop atau tablet melalui browser. Tampilan harus tetap dapat digunakan di HP Android.
 - **Metode pembayaran:** tunai, transfer bank manual, dan QRIS manual. Pada pembayaran manual, kasir memeriksa bukti pembayaran lalu menandai transaksi sebagai lunas; aplikasi tidak terhubung ke penyedia pembayaran.
-- **Printer struk:** struk ukuran 58 mm melalui dialog cetak browser, untuk printer yang sudah terdaftar di perangkat. Printer tidak wajib; struk juga dapat ditampilkan di layar atau disimpan sebagai PDF.
+- **Printer struk:** struk ukuran 58 mm melalui dialog cetak browser, untuk printer yang sudah terdaftar di perangkat. Printer tidak wajib; struk juga dapat ditampilkan di layar atau disimpan sebagai PDF. Jika transaksi sudah direfund sebagian atau penuh, struk tetap menampilkan nilai awal ditambah ringkasan status refund, jumlah item direfund, potongan nominal **Refund**, dan **Total Bersih**.
 - **Barcode scanner:** opsional. Dukung scanner USB/Bluetooth yang bekerja seperti keyboard, serta pemindaian memakai kamera perangkat bila browser mengizinkan.
 - **Pajak:** nonaktif secara bawaan (0%). Admin dapat mengaktifkan dan mengubah persentasenya di pengaturan.
 - **Diskon:** diskon per item dan per transaksi dalam persen atau nominal rupiah. Diskon hanya dapat diberikan Admin atau dengan PIN Admin.
 - **Stok tidak cukup:** kasir tidak dapat menjual melebihi stok yang tercatat. Admin dapat memberi pengecualian dengan PIN dan wajib mengisi alasan.
 - **Batas stok menipis:** 5 satuan secara bawaan, dapat diubah per produk oleh Admin.
 - **Sesi offline:** pengguna yang sudah login dapat bekerja offline paling lama 7 hari. Setelah itu, aplikasi meminta login ulang saat internet tersedia. Membuka aplikasi kembali dilindungi PIN pengguna.
-- **Refund/pembatalan transaksi selesai:** hanya Admin, wajib mengisi alasan, stok item yang dikembalikan bertambah kembali, dan riwayat transaksi asli tidak dihapus.
+- **Refund/pembatalan transaksi selesai:** hanya Admin, wajib mengisi alasan, stok item yang dikembalikan bertambah kembali, riwayat transaksi asli tidak dihapus, dan struk menampilkan nilai awal beserta potongan Refund dan Total Bersih secara ringkas (status refund, qty direfund, dan nominal refund).
 - **Penyelesaian konflik data:** transaksi tidak saling menimpa karena setiap transaksi mempunyai kode unik. Perubahan stok dijumlahkan dari riwayat perubahan. Jika data produk yang sama diubah dari dua perangkat, tampilkan kedua versi dan minta Admin memilih.
 - **Format ekspor laporan:** CSV (file tabel sederhana yang dapat dibuka di spreadsheet) dan PDF untuk laporan harian.
 - **Bahasa dan mata uang:** Bahasa Indonesia dan Rupiah, dengan format angka Indonesia.
 - **Hosting:** Cloudflare Workers free tier untuk aplikasi, Supabase free tier untuk database online dan login.
-- **Tampilan:** StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, versi dipin persis), dengan komponen reusable. Migrasi dari Tailwind CSS + daisyUI dilakukan 18 Desember 2026 atas arahan Project Owner dengan tampilan yang sama: token warna/radius tema `pos`/`pos-dark` dipertahankan persis di `src/styles/tokens.stylex.ts`. Modal umum di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai hook `useConfirm` (`ConfirmProvider`) dan selalu muncul di tengah layar di HP maupun PC. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
+- **Tampilan:** StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, versi dipin persis) modular per kontrol/utilitas, dengan komponen reusable termasuk `Select` dan `Calendar` popover. Migrasi dari Tailwind CSS + daisyUI dilakukan 18 Desember 2026 atas arahan Project Owner dengan tampilan yang sama: token warna/radius tema `pos`/`pos-dark` dipertahankan persis di `src/styles/tokens.stylex.ts`. Modal umum di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai hook `useConfirm` (`ConfirmProvider`) dan selalu muncul di tengah layar di HP maupun PC. Layar kasir terkunci, menu melayang (mobile dan desktop), modal, serta popover `Select`/`Calendar` mengunci scroll halaman di belakangnya. Tema resmi `pos` (terang) dan `pos-dark` (gelap), dengan dark mode pilihan Sistem/Terang/Gelap.
+- **Parameter URL (`validateSearch`):** pencarian, filter, tanggal, dan tab pada seluruh halaman (`Kasir`, `Produk`, `Riwayat`, `Laporan`, `Pengaturan`, dan `Login`) divalidasi di URL; parameter bernilai bawaan otomatis dihapus agar URL tetap bersih dan setiap perubahan memakai mode *replace* agar tombol Back browser tetap rapi.
 
 ## 1. Ringkasan Produk
 
@@ -93,7 +94,7 @@ Fitur berikut wajib ada pada versi rilis pertama:
 - Perhitungan subtotal, total, uang diterima, dan kembalian.
 - Pembayaran tunai.
 - Pembayaran transfer bank manual dan QRIS manual, dengan kasir memeriksa bukti pembayaran sebelum menandai transaksi lunas. Tidak ada integrasi penyedia pembayaran pada MVP.
-- Struk ukuran 58 mm yang dapat ditampilkan di layar, disimpan sebagai PDF, atau dicetak melalui dialog cetak browser ke printer yang terdaftar di perangkat.
+- Struk ukuran 58 mm yang dapat ditampilkan di layar, disimpan sebagai PDF, atau dicetak melalui dialog cetak browser ke printer yang terdaftar di perangkat; setelah refund sebagian atau penuh, struk menampilkan nilai awal beserta status refund, qty item direfund, potongan nominal Refund, dan Total Bersih.
 - Pembatalan transaksi yang belum selesai.
 - Transaksi tetap dapat diselesaikan tanpa internet.
 
@@ -155,7 +156,7 @@ Jangan kerjakan pada MVP:
 - Kurangi stok lokal dalam proses yang sama dengan penyimpanan transaksi, agar transaksi tidak tersimpan tanpa pengurangan stok, atau sebaliknya.
 - Jika stok tidak cukup, kasir tidak dapat menyelesaikan penjualan melebihi stok tercatat. Admin dapat memberi pengecualian dengan PIN dan wajib mengisi alasan.
 - Beri setiap transaksi kode unik yang dibuat di perangkat, agar pengiriman ulang tidak membuat transaksi ganda.
-- Transaksi yang sudah selesai tidak boleh diedit atau dihapus. Koreksi dilakukan melalui refund/pembatalan terpisah oleh Admin, wajib mengisi alasan, dan stok item yang dikembalikan bertambah kembali.
+- Transaksi yang sudah selesai tidak boleh diedit atau dihapus. Koreksi dilakukan melalui refund/pembatalan terpisah oleh Admin, wajib mengisi alasan, stok item yang dikembalikan bertambah kembali, dan struk transaksi tersebut menampilkan nilai awal disertai status refund, qty direfund, potongan nominal Refund, serta Total Bersih.
 
 ### 5.3 Aturan offline
 
@@ -183,6 +184,8 @@ Jangan kerjakan pada MVP:
 - Bahasa antarmuka: Bahasa Indonesia.
 - Mata uang dan format angka: Rupiah dengan format angka Indonesia.
 - Modal memakai satu komponen reusable: modal umum/form di HP muncul dari bawah dan di PC muncul di tengah, sedangkan dialog konfirmasi memakai `ConfirmProvider` dan hook `useConfirm` yang selalu muncul di tengah layar (baik di HP maupun PC), mengembalikan `Promise<boolean>`, dan batal otomatis bila latar belakang diklik atau tombol Esc ditekan. Di HP, tombol aksi modal berisi input wajib selalu berada di atas keyboard layar dan tetap dapat ditekan saat pengguna mengetik.
+- Pemilih tanggal memakai komponen popover `Calendar` reusable dan pemilih opsi memakai `Select` reusable. Saat layar kasir terkunci (PIN), menu melayang (mobile dan desktop), modal, atau popover `Select`/`Calendar` terbuka, scroll halaman di belakangnya dikunci agar tidak ikut tergulir.
+- Filter, pencarian, tanggal, dan tab di semua halaman tersinkron dengan parameter URL yang tervalidasi, menghapus parameter bawaan agar URL bersih, dan memakai pembaruan *replace* agar tombol Back browser tetap nyaman.
 - Dark mode didukung dengan pilihan Sistem, Terang, dan Gelap. Pilihan pengguna diingat di perangkat. Struk cetak/PDF selalu terang.
 
 ## 6. Rekomendasi Tech-Stack Gratis (Rp0)
@@ -218,7 +221,7 @@ Kerjakan satu tahap, uji, lalu lanjut ke tahap berikutnya:
 - [ ] Kasir dapat menyelesaikan transaksi tunai tanpa internet.
 - [ ] Transaksi offline tetap ada setelah browser ditutup dan dibuka kembali.
 - [ ] Stok berkurang sesuai item yang terjual.
-- [ ] Struk menampilkan item, total, pembayaran, dan kembalian dengan benar.
+- [ ] Struk menampilkan item, total, pembayaran, kembalian, serta potongan Refund dan Total Bersih setelah refund dengan benar.
 - [ ] Status **Menunggu Sinkronisasi** terlihat untuk transaksi offline.
 - [ ] Saat internet kembali, transaksi terkirim otomatis tanpa tercatat dua kali.
 - [ ] Kegagalan sinkronisasi tidak menghapus transaksi lokal.

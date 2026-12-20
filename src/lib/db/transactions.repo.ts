@@ -14,6 +14,7 @@ import {
 import type {
   PaymentMethod,
   ProductRecord,
+  RefundRecord,
   StockMovementRecord,
   StoreSettingsRecord,
   SyncStateRecord,
@@ -48,6 +49,7 @@ export interface CompletedTransactionDetail {
   transaction: TransactionRecord;
   items: TransactionItemRecord[];
   movements: StockMovementRecord[];
+  refunds?: RefundRecord[];
 }
 
 export async function completeOfflineTransaction(
@@ -323,6 +325,7 @@ export async function completeOfflineTransaction(
     transaction: savedTransaction,
     items: savedItems,
     movements: savedMovements,
+    refunds: [],
   };
 }
 
@@ -332,15 +335,13 @@ export async function getTransactionDetail(
 ): Promise<CompletedTransactionDetail | null> {
   const transaction = await database.transactions.get(transactionId);
   if (!transaction) return null;
-  const items = await database.transaction_items
-    .where('transaction_id')
-    .equals(transactionId)
-    .toArray();
-  const movements = await database.stock_movements
-    .where('transaction_id')
-    .equals(transactionId)
-    .toArray();
-  return { transaction, items, movements };
+  const [items, movements, refundsRaw] = await Promise.all([
+    database.transaction_items.where('transaction_id').equals(transactionId).toArray(),
+    database.stock_movements.where('transaction_id').equals(transactionId).toArray(),
+    database.refunds.where('transaction_id').equals(transactionId).toArray(),
+  ]);
+  const refunds = refundsRaw.sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return { transaction, items, movements, refunds };
 }
 
 export async function listRecentTransactions(

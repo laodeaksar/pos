@@ -1,9 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Menu, ShoppingCart, X } from 'lucide-react';
+import { useScrollLock } from '@/lib/scroll-lock';
 import type { ThemePreference } from '@/lib/theme';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
@@ -139,6 +140,11 @@ export function AppShell({
 }: AppShellProps) {
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const desktopMenuRef = useRef<HTMLElement | null>(null);
+  const mobileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useScrollLock(desktopMenuOpen, desktopMenuRef);
+  useScrollLock(mobileMenuOpen, mobileMenuRef);
 
   // Tutup daftar menu melayang setiap kali berpindah halaman
   useEffect(() => {
@@ -197,7 +203,7 @@ export function AppShell({
         <div
           aria-hidden="true"
           onClick={closeDesktopMenu}
-          {...stylex.props(u.combo_hidden_sm_block, u.fixed, u.inset_0, u.z_30, u.bg_base_content_15, u.backdrop_blur_1px)}
+          {...stylex.props(u.combo_hidden_sm_block, u.fixed, u.inset_0, u.z_30, u.bg_base_content_15, u.backdrop_blur_1px, u.touch_none)}
         />
       )}
 
@@ -234,10 +240,11 @@ export function AppShell({
 
         {desktopMenuOpen && (
           <nav
+            ref={desktopMenuRef}
             id="desktop-floating-menu-list"
             role="menu"
             aria-label="Navigasi utama"
-            {...stylex.props(u.mt_2, u.w_80, u.max_h_calc_100dvh_5rem, u.overflow_y_auto, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
+            {...stylex.props(u.mt_2, u.w_80, u.max_h_calc_100dvh_5rem, u.overflow_y_auto, u.overscroll_contain, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
             data-sx="space-y-2.5"
           >
             {/* Daftar Menu Halaman */}
@@ -324,7 +331,7 @@ export function AppShell({
         <div
           aria-hidden="true"
           onClick={closeMobileMenu}
-          {...stylex.props(u.sm_hidden, u.fixed, u.inset_0, u.z_30, u.bg_base_content_20, u.backdrop_blur_1px)}
+          {...stylex.props(u.sm_hidden, u.fixed, u.inset_0, u.z_30, u.bg_base_content_20, u.backdrop_blur_1px, u.touch_none)}
         />
       )}
 
@@ -337,10 +344,11 @@ export function AppShell({
           {/* Daftar Menu Melayang di Atas Tombol Menu */}
           {mobileMenuOpen && (
             <div
+              ref={mobileMenuRef}
               id="mobile-floating-menu-list"
               role="menu"
               aria-label="Daftar menu aplikasi"
-              {...stylex.props(u.absolute, u.bottom_calc_100_0_625rem, u.w_min_calc_100vw_1_5rem_20rem, u.max_h_calc_100dvh_9rem, u.overflow_y_auto, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
+              {...stylex.props(u.absolute, u.bottom_calc_100_0_625rem, u.w_min_calc_100vw_1_5rem_20rem, u.max_h_calc_100dvh_9rem, u.overflow_y_auto, u.overscroll_contain, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
               data-sx="space-y-2.5"
             >
               {/* Navigasi Halaman Lain */}

@@ -282,6 +282,13 @@ export const layout = stylex.create({
   top_4_5rem: {
     top: "4.5rem",
   },
+  my_auto: {
+    marginTop: "auto",
+    marginBottom: "auto",
+  },
+  touch_none: {
+    touchAction: "none",
+  },
   touch_pan_x: {
     "--tw-pan-x": "pan-x",
     touchAction: "var(--tw-pan-x, ) var(--tw-pan-y, ) var(--tw-pinch-zoom, )",

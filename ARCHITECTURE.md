@@ -50,19 +50,19 @@ Prinsip utama:
 |---|---|---|
 | Framework | TanStack Start (`@tanstack/react-start`) | Diminta Project Owner; full-stack React |
 | API Server | Hono (`hono`) di dalam catch-all `/api/$` TanStack Start | Ringan, berbasis Web Fetch, kompatibel penuh Cloudflare Workers (menggantikan Express) |
-| Routing | TanStack Router (file-based, `src/routes/`) | Bawaan ekosistem TanStack Start |
+| Routing | TanStack Router (file-based, `src/routes/`) + `validateSearch` (Zod v4) | Bawaan ekosistem TanStack Start; seluruh 6 rute memvalidasi search params URL, menghapus parameter bawaan, dan memakai `replace: true` |
 | Build tool | Vite | Jalur resmi TanStack Start dan Cloudflare |
 | Bahasa | TypeScript mode strict | Mengurangi kesalahan data uang/stok |
-| UI / styling | StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, dipin 0.19.2) | Satu-satunya sistem gaya sejak migrasi 18 Desember 2026; token tema `pos`/`pos-dark` dipertahankan persis, tampilan sama seperti sebelumnya |
-| Komponen | Komponen React reusable di `src/components/ui/` | Satu pola untuk tombol, input, modal, tabel, dan status di seluruh aplikasi |
+| UI / styling | StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, dipin 0.19.2) modular (`src/styles/controls/*`, `layout.ts`, `spacing.ts`, `surfaces.ts`, `typography.ts`, `responsive.ts`) | Satu-satunya sistem gaya sejak migrasi 18 Desember 2026; token tema `pos`/`pos-dark` dipertahankan persis, dipecah per domain/kontrol dan digabungkan di `src/styles/utilities.ts` |
+| Komponen | Komponen React reusable di `src/components/ui/` | Satu pola untuk tombol, input, select, kalender popover, modal, tabel, dan status di seluruh aplikasi |
 | Database lokal | IndexedDB via Dexie.js | Tetap bekerja offline, transaksi besar, query terindeks |
 | Cache aplikasi | PWA manifest + service worker manual | Aplikasi dapat dipasang dan dibuka offline |
 | Data online di UI | TanStack Query + `@tanstack/react-router-ssr-query` | Jembatan query/mutasi online (status server, sesi online, sinkronisasi) dengan dehidrasi/hidrasi SSR; bukan penyimpan transaksi lokal |
 | Database online | Supabase Postgres free tier | Cadangan dan sinkronisasi |
 | Login online | Supabase Auth | Admin/Kasir, tanpa membuat sistem kata sandi sendiri |
 | Hosting | Cloudflare Workers free tier | Hosting resmi yang didukung TanStack Start |
-| Form & Validasi | TanStack Form (`@tanstack/react-form`) + Zod | State form terstruktur memakai `validationLogic: revalidateLogic()` dan `validators: { onDynamic: schema }` di klien, serta validasi ulang Zod di server |
-| Uji unit/integrasi | Vitest + fake-indexeddb | Menguji uang, keranjang, stok, dan database lokal |
+| Form & Validasi | TanStack Form (`@tanstack/react-form`) + Zod v4 | State form terstruktur memakai `validationLogic: revalidateLogic()` dan `validators: { onDynamic: schema }` di klien, validasi URL `validateSearch`, serta validasi ulang Zod di server |
+| Uji unit/integrasi | Vitest + fake-indexeddb | Menguji uang, keranjang, stok, struk refund, scroll-lock, `validateSearch`, dan database lokal |
 | Uji end-to-end | Playwright | Menguji alur kasir termasuk mode offline |
 
 Jangan menambah layanan berbayar, server khusus, atau penyedia pembayaran pada MVP.
@@ -118,18 +118,25 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   │   └── api/
 │   │       └── $.ts           # catch-all server route delegasi ke Hono (/api/*)
 │   ├── features/
-│   │   ├── pos/               # keranjang, pembayaran, struk
+│   │   ├── pos/               # keranjang, pembayaran, struk & logika refund struk (receipt.logic.ts)
 │   │   ├── products/          # produk, kategori, stok
 │   │   ├── transactions/      # riwayat, refund
-│   │   ├── reports/           # laporan harian, ekspor
-│   │   ├── auth/              # sesi, PIN, peran
-│   │   └── sync/              # outbox, push, pull, status
+│   │   ├── reports/           # laporan harian, ekspor CSV/PDF
+│   │   ├── settings/          # pengaturan toko, pengguna, audit log, cadangan & pemulihan
+│   │   ├── auth/              # sesi, PIN, peran, layar kunci PIN
+│   │   └── sync/              # outbox, push, pull, konflik, status
 │   ├── lib/
 │   │   ├── db/                # skema Dexie, migrasi, repository lokal
+│   │   ├── route-search.ts    # skema Zod v4 & validator validateSearch + sanitasi redirect internal
+│   │   ├── router-context.ts  # konteks router & factory QueryClient per router/SSR
+│   │   ├── scroll-lock.ts     # pengunci scroll halaman belakang berbasis stack untuk overlay
 │   │   ├── money.ts           # uang Rupiah sebagai bilangan bulat
 │   │   ├── ids.ts             # UUID dan device ID
 │   │   ├── form.ts            # helper TanStack Form & ekstraksi pesan error Zod
-│   │   └── format.ts          # format angka/tanggal Indonesia
+│   │   ├── format.ts          # format angka/tanggal Indonesia
+│   │   ├── pwa.ts             # status online/offline & hook pembaruan SW
+│   │   ├── theme.ts           # manajemen tema Sistem/Terang/Gelap
+│   │   └── version.ts         # versi aplikasi & cache SW
 │   ├── server/
 │   │   ├── hono.app.ts        # router API Hono (/api/health, /api/auth/*, middleware)
 │   │   ├── auth.ts            # pemeriksaan sesi, login Supabase, dan peran di server
@@ -137,14 +144,20 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 │   │   ├── sync.functions.ts  # server functions sinkronisasi
 │   │   └── supabase.server.ts # klien server Supabase
 │   ├── components/
-│   │   ├── ui/                # komponen reusable: Button, Input, Modal, Table, Badge, Toast
+│   │   ├── ui/                # komponen reusable: Button, IconButton, Input, Select, Calendar, Modal, ConfirmProvider, DataTable, Tabs, Badge, Toast, ThemeToggle
 │   │   └── layout/            # AppRuntimeProvider, WorkspaceShell, AppShell, RootFallbacks, PWAInstallButton
 │   ├── router.tsx
 │   ├── routeTree.gen.ts       # dihasilkan otomatis, jangan diedit manual
 │   ├── styles.css
 │   └── styles/
 │       ├── tokens.stylex.ts   # token warna/radius tema pos + pos-dark (defineVars light-dark)
-│       └── utilities.ts       # gaya StyleX komponen/utilitas (salinan deklarasi terhitung tampilan lama)
+│       ├── utilities.ts       # aggregator objek u (menggabungkan layout, spacing, surfaces, typography, responsive, controls)
+│       ├── layout.ts          # utilitas flex, grid, posisi, ukuran, overflow
+│       ├── spacing.ts         # utilitas padding, margin, gap
+│       ├── surfaces.ts        # utilitas warna latar, teks, border, shadow, radius
+│       ├── typography.ts      # utilitas ukuran/ketebalan teks dan tabular-nums
+│       ├── responsive.ts      # utilitas breakpoint dan entri combo_* dasar+kondisional
+│       └── controls/          # gaya StyleX terpisah per kontrol (alert, badge, button, calendar, card, checkbox, input, join, loading, menu, misc, modal, select, table, tabs, toast, toggle)
 ├── supabase/
 │   └── migrations/            # migrasi Postgres dan RLS
 ├── tests/
@@ -158,6 +171,25 @@ Kode yang menyentuh rahasia server, kunci layanan Supabase, atau database online
 ```
 
 Nama file boleh menyesuaikan konvensi TanStack Start versi yang dipakai, tetapi pemisahan `features/`, `lib/db/`, dan `server/` harus dipertahankan.
+
+### 4.1 Validasi URL Search Params (`validateSearch`)
+
+Seluruh 6 rute halaman memasang `validateSearch` memakai skema **Zod v4** terpusat di `src/lib/route-search.ts`:
+
+| Rute | Validator | Parameter Valid (semua opsional; nilai default dihapus) |
+|---|---|---|
+| `/kasir` (`/_app/kasir`) | `validateKasirSearch` | `q` (pencarian teks), `category` (selain `'all'`) |
+| `/produk` (`/_app/produk`) | `validateProdukSearch` | `q`, `category` (selain `'all'`), `stock` (`'low' \| 'out'`) |
+| `/riwayat` (`/_app/riwayat`) | `validateRiwayatSearch` | `scope` (`'all'`), `date` (`YYYY-MM-DD` valid, dihapus saat `scope === 'all'`), `q`, `payment`, `status` |
+| `/laporan` (`/_app/laporan`) | `validateLaporanSearch` | `date` (`YYYY-MM-DD` valid; default hari ini dihapus dari URL) |
+| `/pengaturan` (`/_app/pengaturan`) | `validatePengaturanSearch` | `tab` (`'users' \| 'backup' \| 'audit'`; default `'store'` dihapus) |
+| `/login` | `validateLoginSearch` | `tab` (`'local'`; default `'online'` dihapus), `redirect` (disanitasi via `sanitizeInternalRedirect`) |
+
+Aturan teknis `validateSearch`:
+- Semua tipe hasil validasi (`KasirSearch`, `ProdukSearch`, dll.) memiliki seluruh properti opsional agar `<Link to="/kasir">` dan `redirect({ to: '/kasir' })` tidak dipaksa mengisi `search`.
+- Di Zod v4, setiap field memakai `z.unknown().optional().transform(...)` sehingga nilai tidak valid atau kosong otomatis jatuh kembali ke `undefined` tanpa melempar error halaman.
+- Halaman membaca state dari `useSearch({ from: '<routeId>' })` dan memperbarui URL melalui `useNavigate({ from: '<publicFullPath>' })` dengan `replace: true` agar tombol Back browser tidak dipenuhi riwayat ketikan/filter.
+- `sanitizeInternalRedirect` hanya mengizinkan jalur internal aplikasi (`/kasir`, `/produk`, `/riwayat`, `/laporan`, `/pengaturan` beserta query opsional) dan memblokir protokol eksternal, `//`, backslash, serta loop ke `/login`. `WorkspaceShell` meneruskan lokasi aktif saat mengalihkan pengguna belum login ke `/login`.
 
 ## 5. Model Data Lokal (IndexedDB)
 
@@ -336,19 +368,20 @@ Karena TanStack Start memakai SSR (halaman awal dibuat server), halaman kasir ha
 
 ## 11. Komponen UI Reusable dan Modal
 
-- Gunakan **StyleX** untuk layout, jarak, responsivitas, dan komponen dasar seperti button, input, select, badge, alert, table, card, dan modal. Gaya bersama ada di `src/styles/utilities.ts` (objek `u`) dan token di `src/styles/tokens.stylex.ts`; CSS global minimal di `src/styles.css` hanya untuk reset, skema warna, selector anak (`data-sx`), validator, modal terbuka, tabel, dan cetak.
+- Gunakan **StyleX** untuk layout, jarak, responsivitas, dan komponen dasar seperti button, input, select, kalender popover, badge, alert, table, card, dan modal. Gaya bersama dipecah modular di `src/styles/` (`layout.ts`, `spacing.ts`, `surfaces.ts`, `typography.ts`, `responsive.ts`, dan `src/styles/controls/*`) lalu digabungkan kembali ke objek `u` di `src/styles/utilities.ts`; token berada di `src/styles/tokens.stylex.ts`; CSS global minimal di `src/styles.css` hanya untuk reset, skema warna, selector anak (`data-sx`), validator, modal terbuka, tabel, dan cetak.
 - **Peringatan cascade layer:** StyleX dikompilasi ke `@layer priority1..9`. Aturan global tanpa layer akan mengalahkan semua utilitas StyleX, jadi reset/aturan dasar wajib dibungkus `@layer base` (dideklarasikan sebelum layer StyleX) dan hanya aturan penimpa yang sengaja tanpa layer.
-- **Peringatan merge kondisional:** `stylex.props` membuang nilai dasar bila entri kondisional (`sm:`/`hover:`/dll) menimpa properti yang sama. Untuk pasangan dasar+kondisional wajib memakai entri `combo_*` di `utilities.ts` yang menggabungkan nilai `default` dan kondisinya dalam satu entri.
+- **Peringatan merge kondisional:** `stylex.props` membuang nilai dasar bila entri kondisional (`sm:`/`hover:`/dll) menimpa properti yang sama. Untuk pasangan dasar+kondisional wajib memakai entri `combo_*` di `src/styles/responsive.ts` (diekspor melalui `utilities.ts`) yang menggabungkan nilai `default` dan kondisinya dalam satu entri.
 - Semua pola UI yang dipakai lebih dari sekali wajib menjadi komponen reusable di `src/components/ui/`, bukan disalin antar-halaman.
 - Komponen reusable minimum untuk MVP:
   - `Button`, `IconButton`
-  - `TextInput`, `NumberInput`, `Select`, `SearchInput`
+  - `TextInput`, `NumberInput`, `PasswordInput`, `Select`, `Calendar`, `SearchInput`, `Checkbox`, `Toggle`
   - `Modal`, `FormModal`, `ConfirmProvider` & `useConfirm`
-  - `Card`, `Badge`, `Alert`, `Toast`
+  - `Card`, `Badge`, `Alert`, `Toast`, `Tabs`
   - `DataTable`, `EmptyState`, `LoadingState`
-  - `MoneyText`, `StockBadge`, `SyncStatusBadge`
+  - `MoneyText`, `StockBadge`, `SyncStatusBadge`, `ThemeToggle`
   - `PageHeader`, `AppShell`
-- Komponen fitur seperti `ProductCard`, `CartItem`, dan `ReceiptPreview` tinggal di folder fiturnya, tetapi harus memakai komponen `ui/` di dalamnya.
+- **Penguncian Scroll Latar Belakang (`src/lib/scroll-lock.ts`):** overlay yang mengambang di atas halaman (`PinLockScreen`, menu navigasi desktop/mobile pada `AppShell`, `Modal`, popover `Select`, dan popover `Calendar`) wajib memakai hook `useScrollLock` (`acquireScrollLock` berbasis reference-count/stack). Saat satu atau lebih overlay aktif, scroll dokumen belakang dikunci, lebar scrollbar dikompensasi agar layout tidak melompat, dan kunci baru dilepas ketika seluruh overlay sudah tertutup.
+- Komponen fitur seperti `ProductCard`, `CartItemRow`, dan `ReceiptPreview` tinggal di folder fiturnya, tetapi harus memakai komponen `ui/` di dalamnya.
 - Komponen reusable menerima data dan aksi melalui props yang jelas. Komponen `ui/` tidak boleh membaca IndexedDB, Supabase, atau status sinkronisasi secara langsung.
 - Semua form (autentikasi, produk/stok/kategori, pembayaran/diskon/refund, dan pengaturan) wajib memakai `@tanstack/react-form` dengan `validationLogic: revalidateLogic()` dan skema Zod melalui `validators: { onDynamic: schema }`. Komponen input (`TextInput`, `NumberInput`, `PasswordInput`, `Select`) menampilkan pesan error Zod dari TanStack Form secara langsung sambil mempertahankan perilaku validator (`data-sx="validator"` / `data-sx="validator-hint"`, diatur di `src/styles.css`) tanpa duplikasi pesan.
 - Gunakan token tema resmi proyek dari `src/styles/tokens.stylex.ts` (nilai oklch dan radius sama persis dengan tema lama):
@@ -398,10 +431,11 @@ Contoh pemakaian modal: pembayaran, tambah/ubah produk, diskon Admin, PIN Admin,
 ## 12. Struk, Barcode, dan Ekspor
 
 - Struk 58 mm memakai CSS cetak khusus; juga dapat ditampilkan di layar dan disimpan sebagai PDF.
+- `getTransactionDetail` di `src/lib/db/transactions.repo.ts` selalu memuat daftar `refunds` terkait transaksi. `computeReceiptRefundSummary` (`src/features/pos/receipt.logic.ts`) menghitung ringkasan refund secara murni sehingga `ReceiptPreview` dan `ReceiptModal` tetap menampilkan rincian transaksi asli (item, subtotal, diskon, pajak, total awal, pembayaran, kembalian) sekaligus menambahkan badge status (`REFUND SEBAGIAN` / `REFUND PENUH`), indikator qty direfund per item, baris potongan **Refund**, dan **Total Bersih** setelah refund.
 - Printer adalah printer yang terdaftar di perangkat dan dipilih melalui dialog cetak browser. Tidak ada integrasi printer khusus pada MVP.
 - Barcode scanner USB/Bluetooth diperlakukan sebagai keyboard (keyboard wedge): hasil pindai mengisi pencarian dan memilih produk yang cocok.
 - Pemindaian kamera adalah tambahan bila browser mendukung; kegagalannya tidak boleh mengganggu kasir manual.
-- Laporan harian diekspor ke CSV dan PDF dari data lokal, sehingga tetap bisa dibuat offline.
+- Laporan harian diekspor ke CSV dan PDF dari data lokal, sehingga tetap bisa dibuat offline. Header bagian "Rincian Transaksi" pada `ReportsPage` responsif dua baris di mobile agar judul, ringkasan, dan tombol cetak tidak saling bertabrakan.
 
 ## 13. Cadangan dan Pemulihan
 
@@ -435,8 +469,11 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 ### Unit
 
 - Perhitungan uang, diskon, pajak, total, dan kembalian.
+- Ringkasan struk pasca-refund sebagian maupun penuh (`receipt.logic.ts`).
 - Aturan stok cukup/tidak cukup dan override Admin.
 - Format Rupiah dan tanggal Indonesia.
+- Validasi parameter URL (`validateSearch`) untuk seluruh rute dan sanitasi `redirect` login (`route-search.ts`).
+- Penguncian scroll berlapis (`scroll-lock.ts`) serta perilaku komponen reusable (`Calendar`, `Select`, `SearchInput`, `ConfirmProvider`, `TanStack Form`).
 
 ### Integrasi lokal
 
@@ -485,6 +522,10 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 10. **Hono menggantikan Express untuk layer API `/api/*`** yang dipasang melalui catch-all server route TanStack Start (`/api/$`), karena berbasis Web Standard Fetch sehingga berjalan langsung di Cloudflare Workers free tier tanpa dependensi Node khusus.
 11. **TanStack Form (`@tanstack/react-form`) + Zod Standard Schema (`revalidateLogic()` + `onDynamic`)** dipakai pada seluruh form agar validasi awal tidak mengganggu saat mengetik pertama kali, langsung revalidasi saat diubah pasca-submit, dan menyatu bersih dengan perilaku validator `data-sx` di `src/styles.css`.
 12. **Pathless layout route `_app` + `WorkspaceShell` terpisah** memisahkan shell kasir terautentikasi dan `SyncProvider` dari root document (`__root.tsx`), rute `/login`, redirect `/`, dan API `/api/*`, sambil mempertahankan seluruh URL publik dan cache PWA tanpa perubahan.
+13. **StyleX modular per kontrol (`src/styles/controls/*`)** memisahkan definisi gaya komponen (`button`, `input`, `select`, `calendar`, `modal`, `table`, dsb.) dan utilitas layout/spacing/surface agar mudah dirawat sambil tetap diekspor lewat satu objek `u` di `src/styles/utilities.ts`.
+14. **Scroll lock terpusat berbasis stack (`src/lib/scroll-lock.ts`)** memastikan `PinLockScreen`, menu melayang `AppShell` (mobile & desktop), `Modal`, serta popover `Select` dan `Calendar` mengunci scroll halaman belakang secara konsisten tanpa konflik saat overlay bertumpuk.
+15. **Struk 58 mm pasca-refund bersifat aditif** (`computeReceiptRefundSummary`): data transaksi awal tetap utuh untuk keperluan audit, lalu ditambah ringkasan status refund, qty item direfund, potongan nominal Refund, dan Total Bersih.
+16. **Validasi URL search params (`validateSearch`) berbasis Zod v4** diterapkan di seluruh 6 rute halaman dengan penghapusan parameter default, `replace: true` untuk pembaruan filter/pencarian, serta whitelist `sanitizeInternalRedirect` pada `/login`.
 
 ## 19. Di Luar MVP
 

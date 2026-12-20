@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Banknote,
@@ -64,7 +65,20 @@ export function ReportsPage() {
   const db = getPosDatabase();
 
   const todayKey = getLocalDateKey(new Date());
-  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+  const routeSearch = useSearch({ from: '/_app/laporan' });
+  const navigate = useNavigate({ from: '/laporan' });
+  const selectedDate =
+    routeSearch.date && routeSearch.date <= todayKey ? routeSearch.date : todayKey;
+  const setSelectedDate = useCallback(
+    (nextDate: string) => {
+      const clamped = nextDate > todayKey ? todayKey : nextDate;
+      void navigate({
+        search: clamped === todayKey ? {} : { date: clamped },
+        replace: true,
+      });
+    },
+    [navigate, todayKey],
+  );
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
   const data = useLiveQuery(async () => {
@@ -320,8 +334,15 @@ export function ReportsPage() {
 
       {/* Daftar Transaksi Hari Ini */}
       <div data-sx="space-y-2.5">
-        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-          <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content)}>
+        <div
+          {...stylex.props(
+            u.flex,
+            u.combo_flex_col_sm_flex_row_items_start_sm_items_center,
+            u.sm_justify_between,
+            u.combo_gap_1_sm_gap_3,
+          )}
+        >
+          <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content, u.shrink_0)}>
             Rincian Transaksi ({formatNumberId(summary.transactionCount)})
           </h2>
           <span {...stylex.props(u.text_xs, u.text_base_content_65)}>

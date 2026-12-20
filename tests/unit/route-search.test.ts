@@ -1,0 +1,134 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  normalizeDateParam,
+  sanitizeInternalRedirect,
+  validateKasirSearch,
+  validateLaporanSearch,
+  validateLoginSearch,
+  validatePengaturanSearch,
+  validateProdukSearch,
+  validateRiwayatSearch,
+} from '@/lib/route-search';
+
+describe('Validasi URL Search Params (validateSearch)', () => {
+  it('membersihkan parameter default & kosong pada /kasir serta mempertahankan input valid', () => {
+    expect(validateKasirSearch({})).toEqual({});
+    expect(validateKasirSearch({ q: '   ', category: 'all' })).toEqual({});
+    expect(validateKasirSearch({ q: 123, category: null })).toEqual({});
+    expect(validateKasirSearch({ q: 'beras 5kg', category: 'cat-sembako' })).toEqual({
+      q: 'beras 5kg',
+      category: 'cat-sembako',
+    });
+    // Mempertahankan spasi akhir saat mengetik kata kedua
+    expect(validateKasirSearch({ q: 'beras ' })).toEqual({ q: 'beras ' });
+  });
+
+  it('memvalidasi filter stok & kategori pada /produk dan fallback aman untuk nilai invalid', () => {
+    expect(validateProdukSearch({ q: '', category: 'all', stock: 'all' })).toEqual({});
+    expect(validateProdukSearch({ stock: 'invalid-stock' })).toEqual({});
+    expect(validateProdukSearch({ q: 'gula', category: 'cat-1', stock: 'low' })).toEqual({
+      q: 'gula',
+      category: 'cat-1',
+      stock: 'low',
+    });
+    expect(validateProdukSearch({ stock: 'out' })).toEqual({ stock: 'out' });
+  });
+
+  it('memvalidasi /riwayat termasuk tanggal kalender nyata, metode bayar, status, dan membersihkan date saat scope=all', () => {
+    expect(
+      validateRiwayatSearch({
+        scope: 'day',
+        date: '2026-02-31', // tanggal mustahil -> ditolak
+        payment: 'all',
+        status: 'invalid',
+        q: '   ',
+      }),
+    ).toEqual({});
+
+    expect(
+      validateRiwayatSearch({
+        date: '2026-12-19',
+        payment: 'qris_manual',
+        status: 'refunded',
+        q: 'POS-001',
+      }),
+    ).toEqual({
+      date: '2026-12-19',
+      payment: 'qris_manual',
+      status: 'refunded',
+      q: 'POS-001',
+    });
+
+    // Ketika scope = 'all', date otomatis dihapus agar URL tetap bersih
+    expect(
+      validateRiwayatSearch({
+        scope: 'all',
+        date: '2026-12-19',
+        payment: 'cash',
+      }),
+    ).toEqual({
+      scope: 'all',
+      payment: 'cash',
+    });
+  });
+
+  it('memvalidasi /laporan dan /pengaturan dengan penghapusan nilai bawaan & penolakan nilai rusak', () => {
+    expect(normalizeDateParam('2026-12-20')).toBe('2026-12-20');
+    expect(normalizeDateParam('2026-02-29')).toBeUndefined(); // 2026 bukan tahun kabisat
+    expect(normalizeDateParam('20-12-2026')).toBeUndefined();
+
+    expect(validateLaporanSearch({ date: '2026-12-18' })).toEqual({ date: '2026-12-18' });
+    expect(validateLaporanSearch({ date: 'not-a-date' })).toEqual({});
+
+    expect(validatePengaturanSearch({ tab: 'store' })).toEqual({});
+    expect(validatePengaturanSearch({ tab: 'unknown' })).toEqual({});
+    expect(validatePengaturanSearch({ tab: 'backup' })).toEqual({ tab: 'backup' });
+    expect(validatePengaturanSearch({ tab: 'users' })).toEqual({ tab: 'users' });
+    expect(validatePengaturanSearch({ tab: 'audit' })).toEqual({ tab: 'audit' });
+  });
+
+  it('melindungi parameter redirect pada /login dari open-redirect dan loop', () => {
+    expect(sanitizeInternalRedirect('/laporan?date=2026-12-18')).toBe('/laporan?date=2026-12-18');
+    expect(sanitizeInternalRedirect('/pengaturan?tab=users')).toBe('/pengaturan?tab=users');
+    expect(sanitizeInternalRedirect('https://evil.example/phish')).toBeUndefined();
+    expect(sanitizeInternalRedirect('//evil.example/phish')).toBeUndefined();
+    expect(sanitizeInternalRedirect('/\\evil.example')).toBeUndefined();
+    expect(sanitizeInternalRedirect('javascript:alert(1)')).toBeUndefined();
+    expect(sanitizeInternalRedirect('/login')).toBeUndefined();
+    expect(sanitizeInternalRedirect('/unknown-route')).toBeUndefined();
+
+    expect(validateLoginSearch({ tab: 'online', redirect: 'https://evil.com' })).toEqual({});
+    expect(validateLoginSearch({ tab: 'local', redirect: '/riwayat?status=refunded' })).toEqual({
+      tab: 'local',
+      redirect: '/riwayat?status=refunded',
+    });
+  });
+
+  it('memasang validateSearch pada keenam file rute TanStack Router dan menggunakan replace: true di tiap halaman', () => {
+    const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
+
+    expect(read('src/routes/_app/kasir.tsx')).toContain('validateSearch: validateKasirSearch');
+    expect(read('src/routes/_app/produk.tsx')).toContain('validateSearch: validateProdukSearch');
+    expect(read('src/routes/_app/riwayat.tsx')).toContain('validateSearch: validateRiwayatSearch');
+    expect(read('src/routes/_app/laporan.tsx')).toContain('validateSearch: validateLaporanSearch');
+    expect(read('src/routes/_app/pengaturan.tsx')).toContain(
+      'validateSearch: validatePengaturanSearch',
+    );
+    expect(read('src/routes/login.tsx')).toContain('validateSearch: validateLoginSearch');
+
+    for (const pageFile of [
+      'src/features/pos/CashierPage.tsx',
+      'src/features/products/ProductsPage.tsx',
+      'src/features/transactions/TransactionsPage.tsx',
+      'src/features/reports/ReportsPage.tsx',
+      'src/features/settings/SettingsPage.tsx',
+      'src/features/auth/LoginPage.tsx',
+    ]) {
+      const content = read(pageFile);
+      expect(content).toContain('useSearch(');
+      expect(content).toContain('replace: true');
+    }
+  });
+});
