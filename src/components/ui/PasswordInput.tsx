@@ -25,6 +25,8 @@ export interface PasswordInputProps
   requiredMark?: boolean;
   validator?: boolean;
   monospace?: boolean;
+  /** PIN angka: bukan type=password agar browser tidak menawarkan rekomendasi/simpan sandi; digit ditutup lewat CSS. */
+  pin?: boolean;
 }
 
 export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
@@ -37,9 +39,15 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       requiredMark,
       validator = true,
       monospace = false,
+      pin = false,
       id,
       className,
       disabled,
+      name,
+      autoComplete,
+      autoCorrect,
+      autoCapitalize,
+      spellCheck,
       ...rest
     },
     ref,
@@ -68,10 +76,15 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <input
             ref={ref}
             id={inputId}
-            type={visible ? 'text' : 'password'}
+            type={pin || visible ? 'text' : 'password'}
+            name={pin ? 'pin' : name}
+            autoComplete={pin ? 'off' : autoComplete}
+            autoCorrect={pin ? 'off' : autoCorrect}
+            autoCapitalize={pin ? 'off' : autoCapitalize}
+            spellCheck={pin ? false : spellCheck}
             disabled={disabled}
             aria-invalid={error ? true : undefined}
-            {...stylex.props(u.grow, u.min_w_0, (monospace) && u.font_money, (monospace) && u.tabular_nums, (monospace) && u.tracking_wider)} data-sx="input-inner"
+            {...stylex.props(u.grow, u.min_w_0, (monospace) && u.font_money, (monospace) && u.tabular_nums, (monospace) && u.tracking_wider)} data-sx={pin && !visible ? 'input-inner pin-masked' : 'input-inner'}
             {...rest}
           />
           <IconButton

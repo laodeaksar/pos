@@ -558,6 +558,12 @@ dialog::backdrop {
   opacity: 0.5;
 }
 
+/* PIN bukan type=password (browser menawarkan rekomendasi/simpan sandi
+   meski autoComplete="off"); digit ditutup lingkaran lewat CSS. */
+[data-sx~="pin-masked"] {
+  -webkit-text-security: disc;
+}
+
 /* Aturan Cetak: Struk Termal 58 mm (default) & Laporan Harian PDF/A4 */
 @media print {
   html,

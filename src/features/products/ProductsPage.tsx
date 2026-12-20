@@ -298,6 +298,7 @@ export function ProductsPage() {
               value={search}
               onChange={setSearch}
               placeholder="Cari nama produk, SKU, atau barcode..."
+              suggestions={products.flatMap((p) => [p.name, p.sku])}
             />
           </div>
 
