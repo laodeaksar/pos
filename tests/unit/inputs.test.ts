@@ -18,17 +18,17 @@ describe('StyleX validator & grow pada komponen input reusable', () => {
     expect(searchSrc).toContain('role="search"');
     expect(searchSrc).toContain('<label htmlFor={inputId}');
     expect(searchSrc).toContain('type="search"');
-    expect(searchSrc).toContain('list={');
-    expect(searchSrc).toContain('<datalist');
-    expect(searchSrc).toContain('SearchDatalist');
+    // Daftar saran buatan sendiri, bukan <datalist> native (crash Chrome Android)
+    expect(searchSrc).not.toContain('<datalist');
+    expect(searchSrc).toContain('visibleSuggestions');
+    expect(searchSrc).toContain('selectSuggestion');
     expect(searchSrc).toContain('defaultValue={safeValue}');
     expect(searchSrc).toContain('onCompositionStart');
     expect(searchSrc).toContain('onCompositionEnd');
     expect(searchSrc).toContain('startTransition');
     expect(searchSrc).toContain('u.grow');
-    // Tidak memakai dropdown kustom combobox/listbox maupun IconButton di dalam label
-    expect(searchSrc).not.toContain('role="listbox"');
-    expect(searchSrc).not.toContain('role="combobox"');
+    expect(searchSrc).toContain('role="listbox"');
+    expect(searchSrc).toContain('role="combobox"');
 
     const passwordSrc = readUiFile('PasswordInput.tsx');
     expect(passwordSrc).toContain('KeyRound');
