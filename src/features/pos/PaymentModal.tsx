@@ -134,7 +134,7 @@ export function PaymentModal({
         isOnline ? 'Tersimpan lokal lalu siap sinkron' : 'Mode Offline — tersimpan aman di perangkat'
       }`}
       size="md"
-      submitLabel="Selesaikan Transaksi"
+      submitLabel="Bayar"
       submitVariant="primary"
       submitting={isBusy}
       submitDisabled={isBusy}

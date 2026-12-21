@@ -163,4 +163,60 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
     expect(modalSource).not.toContain('input:not([disabled])');
     expect(modalSource).toContain('tabIndex={-1}');
   });
+
+  it('memastikan seluruh footer Modal 1 baris rata kanan (flex_nowrap) dan maksimal 2 tombol ringkas', () => {
+    const modalSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/ui/Modal.tsx'),
+      'utf-8',
+    );
+    const footerBlock = modalSource.slice(
+      modalSource.indexOf('{footer && ('),
+      modalSource.indexOf('{footer && (') + 450,
+    );
+    expect(footerBlock).toContain('u.flex_nowrap');
+    expect(footerBlock).toContain('u.justify_end');
+    expect(footerBlock).not.toContain('u.flex_wrap');
+
+    const formModalSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/ui/FormModal.tsx'),
+      'utf-8',
+    );
+    expect(formModalSource).not.toContain('extraFooterActions');
+
+    const modalFilesWithFooters = [
+      'src/components/ui/FormModal.tsx',
+      'src/components/ui/ConfirmProvider.tsx',
+      'src/components/layout/PWAInstallButton.tsx',
+      'src/features/pos/OfflineQueueModal.tsx',
+      'src/features/pos/ReceiptModal.tsx',
+      'src/features/pos/CashierPage.tsx',
+      'src/features/sync/ConflictResolutionModal.tsx',
+      'src/features/products/StockHistoryModal.tsx',
+      'src/features/products/CategoryManagerModal.tsx',
+      'src/features/transactions/TransactionDetailModal.tsx',
+    ];
+
+    for (const rel of modalFilesWithFooters) {
+      const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf-8');
+      const footerIdx = src.indexOf('footer={');
+      expect(footerIdx, `${rel} harus memiliki footer={`).toBeGreaterThan(-1);
+      // Ambil blok hingga penutup prop footer (baris `>` pembuka children Modal)
+      const afterFooter = src.slice(footerIdx);
+      const endMatch = afterFooter.match(/\n\s*\}\n\s*>/);
+      const footerSnippet = endMatch ? afterFooter.slice(0, endMatch.index) : afterFooter.slice(0, 700);
+      const buttonCount = footerSnippet.match(/<Button\b/g)?.length ?? 0;
+      expect(buttonCount, `${rel} footer maksimal 2 tombol`).toBeGreaterThanOrEqual(1);
+      expect(buttonCount, `${rel} footer maksimal 2 tombol`).toBeLessThanOrEqual(2);
+    }
+
+    const txDetailSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/transactions/TransactionDetailModal.tsx'),
+      'utf-8',
+    );
+    const txFooter = txDetailSrc.slice(
+      txDetailSrc.indexOf('footer={'),
+      txDetailSrc.indexOf('>\n      <div data-sx="space-y-4">'),
+    );
+    expect(txFooter).not.toContain('Tutup');
+  });
 });

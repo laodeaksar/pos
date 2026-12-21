@@ -17,7 +17,6 @@ export interface FormModalProps {
   submitting?: boolean;
   submitDisabled?: boolean;
   preventClose?: boolean;
-  extraFooterActions?: ReactNode;
   children: ReactNode;
 }
 
@@ -34,7 +33,6 @@ export function FormModal({
   submitting = false,
   submitDisabled = false,
   preventClose = false,
-  extraFooterActions,
   children,
 }: FormModalProps) {
   // Naikkan kunci sesi <form> secara sinkron saat modal beralih tertutup -> terbuka
@@ -73,7 +71,6 @@ export function FormModal({
       )}
       footer={
         <>
-          {extraFooterActions}
           <Button variant="ghost" onClick={onClose} disabled={submitting}>
             {cancelLabel}
           </Button>

@@ -172,7 +172,7 @@ export function ProductFormModal({
           ? 'Perubahan langsung tersimpan lokal di perangkat. Untuk mengubah stok, gunakan tombol Sesuaikan Stok.'
           : 'Produk baru langsung tersimpan di perangkat dan siap dijual meski tanpa internet.'
       }
-      submitLabel={isEdit ? 'Simpan Perubahan' : 'Simpan Produk'}
+      submitLabel="Simpan"
       submitting={submitting}
     >
       <div data-sx="space-y-3.5">

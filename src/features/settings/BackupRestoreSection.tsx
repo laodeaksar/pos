@@ -140,7 +140,7 @@ export function BackupRestoreSection() {
     const accepted = await confirm({
       title: 'Pulihkan Data dari File Cadangan?',
       message: `Data lokal saat ini (produk, kategori, stok, transaksi, pengaturan, dan antrean sinkronisasi) akan diganti dengan cadangan "${candidate.summary.storeName}" (${candidate.summary.productsCount} produk, ${candidate.summary.transactionsCount} transaksi, dibuat ${formatDateTimeId(candidate.summary.exportedAt)}). Akun dan PIN perangkat tetap aman.`,
-      confirmLabel: 'Ya, Pulihkan Data',
+      confirmLabel: 'Pulihkan',
       cancelLabel: 'Batal',
       confirmVariant: 'error',
     });

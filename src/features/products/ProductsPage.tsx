@@ -178,7 +178,7 @@ export function ProductsPage() {
           dan riwayat stok lama tetap tersimpan utuh.
         </p>
       ),
-      confirmLabel: 'Hapus Produk',
+      confirmLabel: 'Hapus',
       cancelLabel: 'Batal',
       confirmVariant: 'error',
     });

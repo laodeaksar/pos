@@ -330,7 +330,7 @@ export function CashierPage() {
           Seluruh item di keranjang saat ini akan dihapus dan transaksi belum selesai dibatalkan.
         </p>
       ),
-      confirmLabel: 'Ya, Kosongkan',
+      confirmLabel: 'Kosongkan',
       cancelLabel: 'Batal',
       confirmVariant: 'error',
     });
@@ -746,7 +746,7 @@ export function CashierPage() {
               leftIcon={<CreditCard {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
-              {checkoutBlockedBySession ? 'Sesi Berakhir' : 'Lanjut Bayar'}
+              {checkoutBlockedBySession ? 'Sesi Habis' : 'Bayar'}
             </Button>
           </>
         }

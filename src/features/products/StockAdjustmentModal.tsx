@@ -89,7 +89,7 @@ export function StockAdjustmentModal({
       title="Sesuaikan Stok"
       description={`${product.name} (${product.sku})`}
       size="sm"
-      submitLabel="Simpan Penyesuaian"
+      submitLabel="Simpan"
       submitting={submitting}
       submitDisabled={projectedStock < 0}
     >

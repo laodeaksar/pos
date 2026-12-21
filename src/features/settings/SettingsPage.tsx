@@ -695,7 +695,7 @@ export function SettingsPage() {
             : 'Pengguna baru dapat langsung masuk menggunakan PIN lokal.'
         }
         size="sm"
-        submitLabel={editingUser ? 'Simpan Perubahan' : 'Tambah Pengguna'}
+        submitLabel={editingUser ? 'Simpan' : 'Tambah'}
         submitting={userSaving}
       >
         <div data-sx="space-y-3.5">
@@ -805,7 +805,7 @@ export function SettingsPage() {
             : 'PIN ini dipakai kasir untuk membuka layar perangkat dengan cepat.'
         }
         size="sm"
-        submitLabel="Simpan PIN Baru"
+        submitLabel="Simpan PIN"
         submitting={pinSaving}
       >
         <div data-sx="space-y-3.5">

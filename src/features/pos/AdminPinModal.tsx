@@ -131,7 +131,7 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
       title={title}
       description={description}
       size="sm"
-      submitLabel="Setujui dengan PIN"
+      submitLabel="Setujui"
       submitting={verifying}
     >
       <div data-sx="space-y-3.5">

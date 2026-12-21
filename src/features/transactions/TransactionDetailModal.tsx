@@ -76,7 +76,7 @@ export function TransactionDetailModal({
             leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={() => onOpenReceipt(transaction.id)}
           >
-            Struk 58 mm
+            Struk
           </Button>
           {canRefund && transaction.status !== 'refunded' && (
             <Button
@@ -84,12 +84,9 @@ export function TransactionDetailModal({
               leftIcon={<RotateCcw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={() => onOpenRefund(transaction)}
             >
-              Refund (Admin)
+              Refund
             </Button>
           )}
-          <Button variant="primary" onClick={onClose}>
-            Tutup
-          </Button>
         </>
       }
     >

@@ -109,7 +109,7 @@ export function CategoryManagerModal({
           dan dapat dipindahkan ke kategori lain.
         </p>
       ),
-      confirmLabel: 'Hapus Kategori',
+      confirmLabel: 'Hapus',
       cancelLabel: 'Batal',
       confirmVariant: 'error',
     });

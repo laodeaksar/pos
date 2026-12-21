@@ -12,6 +12,7 @@ import { AppRuntimeProvider, useAppRuntime } from '@/components/layout/AppRuntim
 import { RootError, RootNotFound } from '@/components/layout/RootFallbacks';
 import { ConfirmProvider, LoadingState, ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/features/auth/AuthProvider';
+import { useKeyboardFocusScroll } from '@/lib/keyboard-focus-scroll';
 import type { RouterContext } from '@/lib/router-context';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 import '../styles.css';
@@ -89,6 +90,7 @@ function RuntimeAuthOutlet() {
 
 function RootRouteComponent() {
   const [mounted, setMounted] = useState(false);
+  useKeyboardFocusScroll();
   const isNotFound = useRouterState({
     select: (s) => s.matches.length <= 1 || s.matches.some((m) => m.status === 'notFound'),
   });

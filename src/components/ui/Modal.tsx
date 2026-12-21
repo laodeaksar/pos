@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -10,6 +11,11 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { X } from 'lucide-react';
+import {
+  centerInputInModalBody,
+  isCompactOrTouchViewport,
+  isKeyboardTextInput,
+} from '@/lib/keyboard-focus-scroll';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { IconButton } from './IconButton';
 
@@ -127,14 +133,6 @@ export function computeBodyScrollAdjustment(params: {
   return 0;
 }
 
-function isEditableFormControl(el: EventTarget | null): el is HTMLElement {
-  return (
-    el instanceof HTMLInputElement ||
-    el instanceof HTMLTextAreaElement ||
-    el instanceof HTMLSelectElement
-  );
-}
-
 export function Modal({
   open,
   onClose,
@@ -154,6 +152,10 @@ export function Modal({
   const viewportRef = useRef<ViewportMetrics>({ keyboardInset: 0, maxBoxHeight: null });
   const keyboardCloseTimerRef = useRef<number | null>(null);
   const focusScrollRafRef = useRef<number | null>(null);
+  const focusSettleTimerRef = useRef<number | null>(null);
+  const bodySlackBlurTimerRef = useRef<number | null>(null);
+  const focusedControlRef = useRef<HTMLElement | null>(null);
+  const cancelBodyScrollAnimRef = useRef<(() => void) | null>(null);
   const titleId = useId();
   const descriptionId = useId();
   const isCentered = placement === 'center';
@@ -283,16 +285,73 @@ export function Modal({
     };
   }, [open, isCentered]);
 
+  const stopBodyScrollAnimation = useCallback(() => {
+    if (cancelBodyScrollAnimRef.current) {
+      cancelBodyScrollAnimRef.current();
+      cancelBodyScrollAnimRef.current = null;
+    }
+  }, []);
+
+  const alignFocusedInputInBody = useCallback(
+    (target: HTMLElement) => {
+      const body = bodyRef.current;
+      if (!body || !target.isConnected || document.activeElement !== target) return;
+
+      const centerAlways = isCompactOrTouchViewport(viewportRef.current.keyboardInset);
+      // Tambahkan ruang gulir bawah sementara HANYA jika badan modal sudah melampaui tinggi
+      // maksimumnya (scrollable), sehingga tinggi kotak modal tidak pernah berubah/loncat.
+      if (centerAlways && body.scrollHeight > body.clientHeight + 2) {
+        const slackPx = Math.max(88, Math.round(body.clientHeight * 0.42));
+        body.style.paddingBottom = `${slackPx}px`;
+      }
+
+      stopBodyScrollAnimation();
+      cancelBodyScrollAnimRef.current = centerInputInModalBody({
+        body,
+        target,
+        centerAlways,
+      });
+    },
+    [stopBodyScrollAnimation],
+  );
+
+  // Saat tinggi modal selesai menyesuaikan keyboard, pusatkan ulang input yang masih aktif
+  useEffect(() => {
+    if (!open) {
+      focusedControlRef.current = null;
+      stopBodyScrollAnimation();
+      if (bodyRef.current) {
+        bodyRef.current.style.removeProperty('padding-bottom');
+      }
+      return;
+    }
+
+    const activeTarget = focusedControlRef.current;
+    if (!activeTarget || document.activeElement !== activeTarget) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      alignFocusedInputInBody(activeTarget);
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, viewport.keyboardInset, viewport.maxBoxHeight, alignFocusedInputInBody, stopBodyScrollAnimation]);
+
   useEffect(() => {
     return () => {
       if (focusScrollRafRef.current !== null) {
         window.cancelAnimationFrame(focusScrollRafRef.current);
       }
+      if (focusSettleTimerRef.current !== null) {
+        window.clearTimeout(focusSettleTimerRef.current);
+      }
+      if (bodySlackBlurTimerRef.current !== null) {
+        window.clearTimeout(bodySlackBlurTimerRef.current);
+      }
       if (keyboardCloseTimerRef.current !== null) {
         window.clearTimeout(keyboardCloseTimerRef.current);
       }
+      stopBodyScrollAnimation();
     };
-  }, []);
+  }, [stopBodyScrollAnimation]);
 
   const handleCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
     e.preventDefault();
@@ -303,38 +362,60 @@ export function Modal({
 
   const handleBodyFocusCapture = (e: FocusEvent<HTMLDivElement>) => {
     const target = e.target;
-    if (!isEditableFormControl(target)) {
+    if (!isKeyboardTextInput(target)) {
       return;
     }
 
-    // Batalkan penundaan penutupan keyboard saat fokus berpindah ke input berikutnya
+    // Batalkan penundaan penutupan keyboard & pelepasan ruang gulir saat pindah ke input lain
     if (keyboardCloseTimerRef.current !== null) {
       window.clearTimeout(keyboardCloseTimerRef.current);
       keyboardCloseTimerRef.current = null;
     }
-
+    if (bodySlackBlurTimerRef.current !== null) {
+      window.clearTimeout(bodySlackBlurTimerRef.current);
+      bodySlackBlurTimerRef.current = null;
+    }
     if (focusScrollRafRef.current !== null) {
       window.cancelAnimationFrame(focusScrollRafRef.current);
+      focusScrollRafRef.current = null;
+    }
+    if (focusSettleTimerRef.current !== null) {
+      window.clearTimeout(focusSettleTimerRef.current);
+      focusSettleTimerRef.current = null;
     }
 
-    // Gulir HANYA kontainer body modal jika input benar-benar terpotong;
+    focusedControlRef.current = target;
+
+    // Gulir halus HANYA kontainer body modal ke tengah area tersisa;
     // jangan pernah menggulir <dialog> atau viewport halaman.
     focusScrollRafRef.current = window.requestAnimationFrame(() => {
       focusScrollRafRef.current = null;
-      const body = bodyRef.current;
-      if (!body || !target.isConnected) return;
-      const bodyRect = body.getBoundingClientRect();
-      const targetRect = target.getBoundingClientRect();
-      const delta = computeBodyScrollAdjustment({
-        bodyTop: bodyRect.top,
-        bodyBottom: bodyRect.bottom,
-        targetTop: targetRect.top,
-        targetBottom: targetRect.bottom,
-      });
-      if (Math.abs(delta) >= 2) {
-        body.scrollTop += delta;
-      }
+      alignFocusedInputInBody(target);
     });
+
+    // Penyesuaian ulang singkat setelah keyboard virtual selesai naik
+    focusSettleTimerRef.current = window.setTimeout(() => {
+      focusSettleTimerRef.current = null;
+      alignFocusedInputInBody(target);
+    }, 260);
+  };
+
+  const handleBodyBlurCapture = () => {
+    if (bodySlackBlurTimerRef.current !== null) {
+      window.clearTimeout(bodySlackBlurTimerRef.current);
+    }
+    bodySlackBlurTimerRef.current = window.setTimeout(() => {
+      bodySlackBlurTimerRef.current = null;
+      const body = bodyRef.current;
+      const nextActive = document.activeElement;
+      if (body && nextActive instanceof HTMLElement && body.contains(nextActive) && isKeyboardTextInput(nextActive)) {
+        return;
+      }
+      focusedControlRef.current = null;
+      if (body) {
+        body.style.removeProperty('padding-bottom');
+      }
+    }, KEYBOARD_CLOSE_DEBOUNCE_MS);
   };
 
   const innerContent = (
@@ -342,6 +423,9 @@ export function Modal({
       <div
         ref={bodyRef}
         onFocusCapture={handleBodyFocusCapture}
+        onBlurCapture={handleBodyBlurCapture}
+        onWheel={stopBodyScrollAnimation}
+        onTouchMove={stopBodyScrollAnimation}
         {...stylex.props(u.flex_1, u.min_h_0, u.overflow_y_auto, u.overscroll_contain, u.px_5, u.py_4)}
       >
         {children}
@@ -349,7 +433,7 @@ export function Modal({
 
       {footer && (
         <div
-          {...stylex.props(u.modal_action, u.shrink_0, u.m_0, u.border_t, u.border_base_300, u.bg_base_100, u.px_5, (isCentered) && u.py_3_5, !(isCentered) && u.pt_3, !(isCentered) && u.pb_safe_action, u.flex, u.flex_wrap, u.items_center, u.justify_end, u.gap_2)}
+          {...stylex.props(u.modal_action, u.shrink_0, u.m_0, u.border_t, u.border_base_300, u.bg_base_100, u.px_5, (isCentered) && u.py_3_5, !(isCentered) && u.pt_3, !(isCentered) && u.pb_safe_action, u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_2)}
         >
           {footer}
         </div>

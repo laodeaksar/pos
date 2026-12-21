@@ -70,4 +70,18 @@ describe('IconButton shape (square/circle) & standardisasi tombol aplikasi', () 
     expect(paymentSrc.match(/<button\b/g)?.length ?? 0).toBe(1);
     expect(paymentSrc).toContain('role="radio"');
   });
+
+  it('menyelaraskan baris item dan ringkasan total RefundModal dengan desain Keranjang', () => {
+    const refundSrc = readProjectFile('src/features/transactions/RefundModal.tsx');
+    expect(refundSrc).toContain('u.list_item_py_3_tight');
+    expect(refundSrc).toContain('divide-y divide-base-300/80');
+    expect(refundSrc).toContain('size="sm"');
+    expect(refundSrc).toContain('variant="outline"');
+    expect(refundSrc).toContain('Trash2');
+    expect(refundSrc).toContain('Nolkan refund ');
+    expect(refundSrc).toContain('Total Refund');
+    expect(refundSrc).toContain('u.text_2xl');
+    expect(refundSrc).toContain('<Alert variant="warning">');
+  });
 });
+

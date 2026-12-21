@@ -141,7 +141,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               onClick={handleConfirm}
               data-autofocus={!isDestructive ? '' : undefined}
             >
-              {display?.confirmLabel ?? 'Ya, Lanjutkan'}
+              {display?.confirmLabel ?? 'Lanjutkan'}
             </Button>
           </>
         }

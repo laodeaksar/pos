@@ -46,10 +46,10 @@ export function ReceiptModal({
             leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={handlePrint}
           >
-            Cetak / Simpan PDF
+            Cetak
           </Button>
           <Button variant="primary" onClick={onClose}>
-            {isNewCheckout ? 'Transaksi Baru' : 'Tutup'}
+            {isNewCheckout ? 'Baru' : 'Tutup'}
           </Button>
         </>
       }
