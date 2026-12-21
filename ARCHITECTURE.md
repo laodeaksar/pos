@@ -332,9 +332,10 @@ Kegagalan jaringan tidak menghapus data lokal. Percobaan ulang memakai jeda bert
 ### 8.2 Pull (server ke perangkat)
 
 1. Setelah push selesai, perangkat meminta perubahan sejak kursor terakhir.
-2. Perubahan produk, kategori, pengaturan, dan pengguna diterapkan ke IndexedDB.
-3. Kursor hanya maju setelah perubahan berhasil disimpan lokal.
-4. Jika produk lokal yang sama juga berubah dan belum tersinkron, tampilkan konflik untuk dipilih Admin.
+2. Perubahan produk, kategori, pengaturan, riwayat stok, **transaksi beserta itemnya, dan refund** diterapkan ke IndexedDB, sehingga riwayat dan laporan pulih setelah hapus cache atau ganti perangkat (login online sekali, sinkronisasi awal otomatis). Riwayat diunduh per halaman 500 transaksi/refund (`has_more` + kursor lanjutan) sampai habis.
+3. Kursor hanya maju setelah perubahan berhasil disimpan lokal. Transaksi memakai `transactions.updated_at` (migrasi `0004`, trigger menyentuh setiap update) agar perubahan status oleh refund ikut terunduh; refund memakai `refunds.synced_at` (waktu server).
+4. Jika produk lokal yang sama juga berubah dan belum tersinkron, tampilkan konflik untuk dipilih Admin. Transaksi/refund lokal yang belum tersinkron tidak ditimpa versi server.
+5. Transaksi yang belum pernah tersinkron lalu cache dihapus tidak dapat dipulihkan; modal Status Offline mengingatkan untuk sinkron dulu.
 
 ### 8.3 Konflik
 

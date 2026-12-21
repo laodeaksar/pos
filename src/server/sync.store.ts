@@ -10,6 +10,17 @@ import type {
 import type { SyncPullChanges } from '@/features/sync/sync.types';
 import { getSupabaseServerConfig, type SupabaseServerConfig } from './supabase.server';
 
+export const PULL_HISTORY_PAGE_SIZE = 500;
+
+/** Kursor halaman berikutnya bila transaksi/refund melebihi satu halaman. */
+export function pullHistoryPage<T extends { pull_at: string }>(
+  rows: T[],
+): { page: T[]; hasMore: boolean; lastAt: string | null } {
+  const hasMore = rows.length > PULL_HISTORY_PAGE_SIZE;
+  const page = hasMore ? rows.slice(0, PULL_HISTORY_PAGE_SIZE) : rows;
+  return { page, hasMore, lastAt: page.at(-1)?.pull_at ?? null };
+}
+
 export interface SyncPersistenceStore {
   hasReceipt(storeId: string, idempotencyKey: string): Promise<boolean>;
   recordReceipt(input: {
@@ -405,19 +416,72 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     const storeFilter = `store_id=eq.${encodeURIComponent(storeId)}`;
     const updatedFilter = cursor ? `&updated_at=gt.${encodeURIComponent(cursor)}` : '';
     const syncedFilter = cursor ? `&synced_at=gt.${encodeURIComponent(cursor)}` : '';
+    const pageLimit = PULL_HISTORY_PAGE_SIZE + 1;
 
-    const [categories, products, rawMovements, settings] = await Promise.all([
-      this.getJson<CategoryRecord[]>(
-        `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
-      ),
-      this.getJson<ProductRecord[]>(
-        `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
-      ),
-      this.getJson<Array<Omit<StockMovementRecord, 'sync_status'>>>(
-        `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,actor_id,note,created_at&order=synced_at.asc`,
-      ),
-      this.getSettings(storeId),
-    ]);
+    const [categories, products, rawMovements, settings, rawTransactions, rawRefunds] =
+      await Promise.all([
+        this.getJson<CategoryRecord[]>(
+          `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<ProductRecord[]>(
+          `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<Array<Omit<StockMovementRecord, 'sync_status'>>>(
+          `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,actor_id,note,created_at&order=synced_at.asc`,
+        ),
+        this.getSettings(storeId),
+        this.getJson<Array<Omit<TransactionRecord, 'sync_status'> & { updated_at: string }>>(
+          `transactions?${storeFilter}${updatedFilter}&select=id,receipt_number,cashier_id,device_id,status,subtotal,discount_total,tax_total,grand_total,payment_method,amount_received,change_amount,payment_reference,created_at,synced_at,updated_at&order=updated_at.asc&limit=${pageLimit}`,
+        ),
+        this.getJson<Array<Omit<RefundRecord, 'sync_status'> & { synced_at: string }>>(
+          `refunds?${storeFilter}${syncedFilter}&select=id,transaction_id,admin_id,reason,refund_total,items,created_at,synced_at&order=synced_at.asc&limit=${pageLimit}`,
+        ),
+      ]);
+
+    const txPage = pullHistoryPage(
+      rawTransactions.map((tx) => ({ ...tx, pull_at: tx.updated_at })),
+    );
+    const refundPage = pullHistoryPage(
+      rawRefunds.map((r) => ({ ...r, pull_at: r.synced_at })),
+    );
+    const hasMore = txPage.hasMore || refundPage.hasMore;
+    const cursorCandidates = [
+      txPage.hasMore ? txPage.lastAt : null,
+      refundPage.hasMore ? refundPage.lastAt : null,
+    ].filter((v): v is string => Boolean(v));
+    const nextCursor = cursorCandidates.length
+      ? cursorCandidates.sort()[0]
+      : undefined;
+
+    const transactions: TransactionRecord[] = txPage.page.map(
+      ({ updated_at: _updatedAt, pull_at: _pullAt, ...tx }) => ({
+        ...tx,
+        subtotal: Number(tx.subtotal),
+        discount_total: Number(tx.discount_total),
+        tax_total: Number(tx.tax_total),
+        grand_total: Number(tx.grand_total),
+        amount_received: Number(tx.amount_received),
+        change_amount: Number(tx.change_amount),
+        sync_status: 'synced' as const,
+      }),
+    );
+
+    // Item mengikuti transaksi pada halaman ini agar struk tidak tampil tanpa item.
+    const transaction_items: TransactionItemRecord[] = [];
+    for (let i = 0; i < transactions.length; i += 100) {
+      const ids = transactions.slice(i, i + 100).map((tx) => tx.id);
+      const rows = await this.getJson<TransactionItemRecord[]>(
+        `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,quantity,discount_amount,line_total`,
+      );
+      transaction_items.push(
+        ...rows.map((item) => ({
+          ...item,
+          unit_price_snapshot: Number(item.unit_price_snapshot),
+          discount_amount: Number(item.discount_amount),
+          line_total: Number(item.line_total),
+        })),
+      );
+    }
 
     const stock_movements: StockMovementRecord[] = rawMovements.map((m) => ({
       ...m,
@@ -426,9 +490,18 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
 
     return {
       categories,
-      products: products.map((p) => ({ ...p, price: Number(p.price) })),
+      products: products.map((prod) => ({ ...prod, price: Number(prod.price) })),
       stock_movements,
+      transactions,
+      transaction_items,
+      refunds: refundPage.page.map(({ synced_at: _syncedAt, pull_at: _pullAt, ...r }) => ({
+        ...r,
+        refund_total: Number(r.refund_total),
+        sync_status: 'synced' as const,
+      })),
       settings: settings && (!cursor || settings.updated_at > cursor) ? settings : null,
+      has_more: hasMore,
+      next_cursor: nextCursor,
     };
   }
 }
@@ -450,6 +523,8 @@ export class InMemorySyncStore implements SyncPersistenceStore {
   public readonly settings = new Map<string, StoreSettingsRecord>();
   public readonly stockMovements = new Map<string, Map<string, StockMovementRecord>>();
   public readonly stockMovementReceivedAt = new Map<string, string>();
+  public readonly transactionReceivedAt = new Map<string, string>();
+  public readonly refundReceivedAt = new Map<string, string>();
   public readonly transactions = new Map<string, Map<string, TransactionRecord>>();
   public readonly transactionItems = new Map<string, TransactionItemRecord[]>();
   public readonly refunds = new Map<string, Map<string, RefundRecord>>();
@@ -582,6 +657,7 @@ export class InMemorySyncStore implements SyncPersistenceStore {
         synced_at: new Date().toISOString(),
       });
       this.transactionItems.set(input.transaction.id, [...input.items]);
+      this.transactionReceivedAt.set(input.transaction.id, this.nextMonotonicIso());
     }
     for (const m of input.movements) {
       await this.appendStockMovement(input.storeId, m);
@@ -627,8 +703,11 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     const refundAlreadyExisted = refundMap.has(input.refund.id);
     if (!refundAlreadyExisted) {
       refundMap.set(input.refund.id, { ...input.refund, sync_status: 'synced' });
+      this.refundReceivedAt.set(input.refund.id, this.nextMonotonicIso());
     }
     txMap.set(input.transactionId, { ...existingTx, status: input.transactionStatus });
+    // Status berubah: transaksi harus terunduh lagi pada pull berikutnya.
+    this.transactionReceivedAt.set(input.transactionId, this.nextMonotonicIso());
     for (const m of input.movements) {
       await this.appendStockMovement(input.storeId, m);
     }
@@ -662,6 +741,34 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     });
     const setting = this.settings.get(storeId) ?? null;
 
+    const txRows = Array.from(this.getMap(this.transactions, storeId).values())
+      .map((tx) => ({
+        ...tx,
+        pull_at: this.transactionReceivedAt.get(tx.id) ?? tx.synced_at ?? tx.created_at,
+      }))
+      .filter((tx) => !cursor || tx.pull_at > cursor)
+      .sort((a, b) => a.pull_at.localeCompare(b.pull_at));
+    const refundRows = Array.from(this.getMap(this.refunds, storeId).values())
+      .map((r) => ({ ...r, pull_at: this.refundReceivedAt.get(r.id) ?? r.created_at }))
+      .filter((r) => !cursor || r.pull_at > cursor)
+      .sort((a, b) => a.pull_at.localeCompare(b.pull_at));
+
+    const txPage = pullHistoryPage(txRows);
+    const refundPage = pullHistoryPage(refundRows);
+    const hasMore = txPage.hasMore || refundPage.hasMore;
+    const cursorCandidates = [
+      txPage.hasMore ? txPage.lastAt : null,
+      refundPage.hasMore ? refundPage.lastAt : null,
+    ].filter((v): v is string => Boolean(v));
+
+    const transactions = txPage.page.map(({ pull_at: _pullAt, ...tx }) => ({
+      ...tx,
+      sync_status: 'synced' as const,
+    }));
+    const transaction_items = transactions.flatMap(
+      (tx) => this.transactionItems.get(tx.id) ?? [],
+    );
+
     return {
       categories: cats.sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
       products: prods.sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
@@ -670,7 +777,15 @@ export class InMemorySyncStore implements SyncPersistenceStore {
         const rb = this.stockMovementReceivedAt.get(b.id) ?? b.created_at;
         return ra.localeCompare(rb);
       }),
+      transactions,
+      transaction_items,
+      refunds: refundPage.page.map(({ pull_at: _pullAt, ...r }) => ({
+        ...r,
+        sync_status: 'synced' as const,
+      })),
       settings: setting && (!cursor || setting.updated_at > cursor) ? setting : null,
+      has_more: hasMore,
+      next_cursor: cursorCandidates.length ? cursorCandidates.sort()[0] : undefined,
     };
   }
 }

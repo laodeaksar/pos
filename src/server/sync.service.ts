@@ -606,11 +606,13 @@ export async function processSyncPull(
 ): Promise<SyncPullResponse> {
   const serverTime = new Date().toISOString();
   const changes = await store.pullChangesSince(user.storeId, cursor);
+  const { next_cursor, has_more, ...rest } = changes;
 
   return {
     ok: true,
     server_time: serverTime,
-    next_cursor: serverTime,
-    changes,
+    next_cursor: has_more && next_cursor ? next_cursor : serverTime,
+    has_more: Boolean(has_more),
+    changes: rest,
   };
 }

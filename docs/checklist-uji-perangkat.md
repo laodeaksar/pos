@@ -39,3 +39,10 @@ Tanggal uji: ____  Penguji: ____  Perangkat/browser: ____
 - [ ] Pembaruan service worker tidak memaksa reload saat keranjang berisi.
 - [ ] Backup lalu restore ke profil browser bersih berhasil; PIN dan
       token tidak ikut terbawa.
+
+## Pulih setelah hapus cache
+
+- [ ] Buat transaksi, sinkronkan sampai status tidak ada yang menunggu.
+- [ ] Hapus data situs/cache browser, buka aplikasi, login online.
+- [ ] Riwayat, Laporan, dan struk lama kembali dengan total yang sama.
+- [ ] Transaksi yang belum tersinkron tidak ikut kembali (memang hilang) — pastikan pengingat di modal Status Offline muncul sebelum hapus cache.

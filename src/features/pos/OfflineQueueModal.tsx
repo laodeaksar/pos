@@ -215,6 +215,13 @@ export function OfflineQueueModal({
           </Alert>
         )}
 
+        {pendingCount + failedCount > 0 && (
+          <Alert variant="warning" title="Ada Data Belum Tersinkron">
+            Sinkronkan dulu sebelum menghapus cache browser atau ganti perangkat. Data yang
+            sudah tersinkron akan kembali setelah login online, termasuk riwayat dan laporan.
+          </Alert>
+        )}
+
         {lastSyncError && (
           <Alert variant="error" title="Kendala Sinkronisasi Terakhir">
             {lastSyncError}

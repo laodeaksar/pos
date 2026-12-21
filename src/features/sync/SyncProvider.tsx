@@ -43,6 +43,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
   const db = getPosDatabase();
 
   const wasOnlineRef = useRef(isOnline);
+  const initialSyncDoneRef = useRef(false);
   const autoSyncBusyRef = useRef(false);
 
   // TanStack Query adalah jembatan data online (status server & mutasi
@@ -129,7 +130,11 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
             showToast(summary.error, summary.pushedConflict + summary.pullConflicts > 0 ? 'warning' : 'error');
           } else {
             const totalSent = summary.pushedAccepted + summary.pushedDuplicate;
-            const totalPulled = summary.pulledProducts + summary.pulledMovements;
+            const totalPulled =
+              summary.pulledProducts +
+              summary.pulledMovements +
+              summary.pulledTransactions +
+              summary.pulledRefunds;
             if (totalSent > 0 || totalPulled > 0) {
               showToast(
                 `Sinkronisasi selesai: ${totalSent} data terkirim, ${totalPulled} pembaruan diunduh.`,
@@ -155,6 +160,32 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
     },
     [dbReady, isOnline, serverConfigured, hasOnlineSession, syncMutation, showToast],
   );
+
+  // Sinkronisasi awal sekali setelah login online: perangkat bersih (habis
+  // hapus cache / ganti perangkat) mengunduh produk, riwayat, dan laporan.
+  useEffect(() => {
+    if (
+      initialSyncDoneRef.current ||
+      !dbReady ||
+      !isOnline ||
+      !isAuthenticated ||
+      !serverConfigured ||
+      !hasOnlineSession ||
+      !offlineSession.canCreateTransactions
+    ) {
+      return;
+    }
+    initialSyncDoneRef.current = true;
+    void syncNow({ retryFailed: false, silent: true });
+  }, [
+    dbReady,
+    isOnline,
+    isAuthenticated,
+    serverConfigured,
+    hasOnlineSession,
+    offlineSession.canCreateTransactions,
+    syncNow,
+  ]);
 
   // Sinkronisasi otomatis ketika koneksi internet kembali (offline -> online)
   useEffect(() => {

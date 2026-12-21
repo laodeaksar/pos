@@ -339,12 +339,16 @@ export async function applySyncPullChanges(
   appliedCategories: number;
   appliedProducts: number;
   appliedMovements: number;
+  appliedTransactions: number;
+  appliedRefunds: number;
   detectedConflicts: number;
   appliedSettings: boolean;
 }> {
   let appliedCategories = 0;
   let appliedProducts = 0;
   let appliedMovements = 0;
+  let appliedTransactions = 0;
+  let appliedRefunds = 0;
   let detectedConflicts = 0;
   let appliedSettings = false;
 
@@ -354,6 +358,9 @@ export async function applySyncPullChanges(
       database.categories,
       database.products,
       database.stock_movements,
+      database.transactions,
+      database.transaction_items,
+      database.refunds,
       database.settings,
       database.outbox,
       database.sync_conflicts,
@@ -475,7 +482,40 @@ export async function applySyncPullChanges(
         });
       }
 
-      // 4. Pengaturan toko
+      // 4. Riwayat transaksi, item, dan refund (pulih setelah hapus cache).
+      // Transaksi lokal yang belum tersinkron tidak ditimpa versi server.
+      const unsyncedTxIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'transaction').map((o) => o.entity_id),
+      );
+      const unsyncedRefundIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'refund').map((o) => o.entity_id),
+      );
+      for (const remoteTx of pull.changes.transactions ?? []) {
+        const localTx = await database.transactions.get(remoteTx.id);
+        if (localTx && (localTx.sync_status !== 'synced' || unsyncedTxIds.has(remoteTx.id))) {
+          continue;
+        }
+        await database.transactions.put({ ...remoteTx, sync_status: 'synced' });
+        appliedTransactions += 1;
+      }
+      for (const remoteItem of pull.changes.transaction_items ?? []) {
+        const parent = await database.transactions.get(remoteItem.transaction_id);
+        if (!parent || unsyncedTxIds.has(remoteItem.transaction_id)) continue;
+        await database.transaction_items.put(remoteItem);
+      }
+      for (const remoteRefund of pull.changes.refunds ?? []) {
+        const localRefund = await database.refunds.get(remoteRefund.id);
+        if (
+          localRefund &&
+          (localRefund.sync_status !== 'synced' || unsyncedRefundIds.has(remoteRefund.id))
+        ) {
+          continue;
+        }
+        await database.refunds.put({ ...remoteRefund, sync_status: 'synced' });
+        appliedRefunds += 1;
+      }
+
+      // 5. Pengaturan toko
       if (pull.changes.settings) {
         const remoteSettings = pull.changes.settings;
         const localSettings = await database.settings.get('default');
@@ -506,7 +546,7 @@ export async function applySyncPullChanges(
         }
       }
 
-      // 5. Maju kursor hanya setelah seluruh perubahan lokal berhasil disimpan
+      // 6. Maju kursor hanya setelah seluruh perubahan lokal berhasil disimpan
       const unsyncedCount = await countUnsyncedOutboxItems(database);
       await database.sync_state.update('current', {
         server_cursor: pull.next_cursor,
@@ -525,6 +565,8 @@ export async function applySyncPullChanges(
     appliedCategories,
     appliedProducts,
     appliedMovements,
+    appliedTransactions,
+    appliedRefunds,
     detectedConflicts,
     appliedSettings,
   };
