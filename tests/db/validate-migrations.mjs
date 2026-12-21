@@ -32,7 +32,7 @@ await db.exec(`
   end $$;
 `);
 
-for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql']) {
+for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql', '0004_pull_history.sql']) {
   // pgcrypto tidak tersedia di PGlite; gen_random_uuid() bawaan Postgres 13+.
   const sql = readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8')
     .replace('create extension if not exists "pgcrypto";', '-- pgcrypto (Supabase)');

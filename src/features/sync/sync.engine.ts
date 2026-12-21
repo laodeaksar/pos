@@ -28,6 +28,8 @@ export interface SyncCycleSummary {
   pulledCategories: number;
   pulledProducts: number;
   pulledMovements: number;
+  pulledTransactions: number;
+  pulledRefunds: number;
   pullConflicts: number;
   syncedAt: string | null;
   error: string | null;
@@ -196,6 +198,8 @@ export async function runFullSyncCycle(options: {
         pulledCategories: 0,
         pulledProducts: 0,
         pulledMovements: 0,
+        pulledTransactions: 0,
+        pulledRefunds: 0,
         pullConflicts: 0,
         syncedAt,
         error: friendlyMessage,
@@ -205,13 +209,32 @@ export async function runFullSyncCycle(options: {
 
   // Tahap 2: Pull perubahan server sejak kursor terakhir
   try {
-    const currentState = await database.sync_state.get('current');
-    const pullResp = await options.transport.pull(currentState?.server_cursor ?? null);
-    const pullSummary = await applySyncPullChanges(pullResp, database);
+    // Pull berulang selama server menandai masih ada halaman riwayat berikutnya.
+    let cursor = (await database.sync_state.get('current'))?.server_cursor ?? null;
+    const totals = {
+      appliedCategories: 0,
+      appliedProducts: 0,
+      appliedMovements: 0,
+      appliedTransactions: 0,
+      appliedRefunds: 0,
+      detectedConflicts: 0,
+    };
+    for (let page = 0; page < 200; page += 1) {
+      const pullResp = await options.transport.pull(cursor);
+      const pullSummary = await applySyncPullChanges(pullResp, database);
+      totals.appliedCategories += pullSummary.appliedCategories;
+      totals.appliedProducts += pullSummary.appliedProducts;
+      totals.appliedMovements += pullSummary.appliedMovements;
+      totals.appliedTransactions += pullSummary.appliedTransactions;
+      totals.appliedRefunds += pullSummary.appliedRefunds;
+      totals.detectedConflicts += pullSummary.detectedConflicts;
+      syncedAt = pullResp.server_time;
+      if (!pullResp.has_more || pullResp.next_cursor === cursor) break;
+      cursor = pullResp.next_cursor;
+    }
 
-    syncedAt = pullResp.server_time;
-    if (pullSummary.detectedConflicts > 0 && !lastError) {
-      lastError = `Ditemukan ${pullSummary.detectedConflicts} konflik data yang menunggu pilihan Admin.`;
+    if (totals.detectedConflicts > 0 && !lastError) {
+      lastError = `Ditemukan ${totals.detectedConflicts} konflik data yang menunggu pilihan Admin.`;
     }
 
     return {
@@ -220,10 +243,12 @@ export async function runFullSyncCycle(options: {
       pushedDuplicate,
       pushedConflict,
       pushedRejected,
-      pulledCategories: pullSummary.appliedCategories,
-      pulledProducts: pullSummary.appliedProducts,
-      pulledMovements: pullSummary.appliedMovements,
-      pullConflicts: pullSummary.detectedConflicts,
+      pulledCategories: totals.appliedCategories,
+      pulledProducts: totals.appliedProducts,
+      pulledMovements: totals.appliedMovements,
+      pulledTransactions: totals.appliedTransactions,
+      pulledRefunds: totals.appliedRefunds,
+      pullConflicts: totals.detectedConflicts,
       syncedAt,
       error: lastError,
     };
@@ -242,6 +267,8 @@ export async function runFullSyncCycle(options: {
       pulledCategories: 0,
       pulledProducts: 0,
       pulledMovements: 0,
+      pulledTransactions: 0,
+      pulledRefunds: 0,
       pullConflicts: 0,
       syncedAt,
       error: friendlyMessage,

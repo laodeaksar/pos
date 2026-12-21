@@ -3,8 +3,11 @@ import type {
   CategoryRecord,
   OutboxRecord,
   ProductRecord,
+  RefundRecord,
   StockMovementRecord,
   StoreSettingsRecord,
+  TransactionItemRecord,
+  TransactionRecord,
   SyncConflictEntityType,
 } from '@/lib/db/schema';
 
@@ -67,13 +70,21 @@ export interface SyncPullChanges {
   categories: CategoryRecord[];
   products: ProductRecord[];
   stock_movements: StockMovementRecord[];
+  transactions: TransactionRecord[];
+  transaction_items: TransactionItemRecord[];
+  refunds: RefundRecord[];
   settings: StoreSettingsRecord | null;
+  /** Penanda pagination internal server; dipindah ke respons oleh processSyncPull. */
+  next_cursor?: string;
+  has_more?: boolean;
 }
 
 export interface SyncPullResponse {
   ok: boolean;
   server_time: string;
   next_cursor: string;
+  /** Masih ada halaman riwayat berikutnya; klien mengulang pull dari next_cursor. */
+  has_more?: boolean;
   changes: SyncPullChanges;
   message?: string;
 }

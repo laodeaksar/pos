@@ -253,11 +253,13 @@ export function Select({
   useIsomorphicLayoutEffect(() => {
     if (!open) return;
     updateMenuPosition();
+    const raf = requestAnimationFrame(() => updateMenuPosition());
 
     const handleReposition = () => updateMenuPosition();
     window.addEventListener('resize', handleReposition);
     window.addEventListener('scroll', handleReposition, true);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', handleReposition);
       window.removeEventListener('scroll', handleReposition, true);
     };
@@ -266,10 +268,18 @@ export function Select({
   // Pastikan opsi tersorot terlihat saat berpindah dengan keyboard
   useEffect(() => {
     if (!open || highlightedIndex < 0) return;
-    const optionEl = menuRef.current?.querySelector<HTMLElement>(
+    const menu = menuRef.current;
+    const optionEl = menu?.querySelector<HTMLElement>(
       `[data-option-index="${highlightedIndex}"]`,
     );
-    optionEl?.scrollIntoView({ block: 'nearest' });
+    if (menu && optionEl) {
+      // Gulir wadah menu saja; scrollIntoView ikut menggeser halaman
+      // sehingga daftar terlempar menjauhi pemicu saat pindah fokus.
+      const menuRect = menu.getBoundingClientRect();
+      const optRect = optionEl.getBoundingClientRect();
+      if (optRect.top < menuRect.top) menu.scrollTop -= menuRect.top - optRect.top;
+      else if (optRect.bottom > menuRect.bottom) menu.scrollTop += optRect.bottom - menuRect.bottom;
+    }
   }, [open, highlightedIndex]);
 
   // Tutup saat klik di luar pemicu & menu, serta tahan tombol Escape agar tidak menutup Modal induk
@@ -502,8 +512,12 @@ export function Select({
                     opt.disabled && u.select_option_disabled,
                   )}
                 >
+                  {isSelected ? (
+                    <Check {...stylex.props(u.select_check_icon)} aria-hidden="true" />
+                  ) : (
+                    <span {...stylex.props(u.select_check_icon)} aria-hidden="true" />
+                  )}
                   <span {...stylex.props(u.select_option_label)}>{opt.label}</span>
-                  {isSelected && <Check {...stylex.props(u.select_check_icon)} aria-hidden="true" />}
                 </li>
               );
             })}
