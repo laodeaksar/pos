@@ -4,20 +4,23 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  readViewportBounds,
+  useFloatingAnchor,
+  type AnchorRect,
+  type ViewportBounds,
+} from '@/lib/floating-anchor';
 import { formatShortDateId } from '@/lib/format';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { u, type SxStyles } from '@/styles/utilities';
 import { Button } from './Button';
 import { IconButton } from './IconButton';
-
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const WEEKDAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'] as const;
 
@@ -128,6 +131,9 @@ export function computeCalendarPopoverPosition(params: {
   triggerRect: { top: number; bottom: number; left: number; width: number };
   viewportHeight: number;
   viewportWidth: number;
+  viewportOffsetTop?: number;
+  viewportOffsetLeft?: number;
+  layoutViewportHeight?: number;
   popoverWidth?: number;
   popoverHeight?: number;
   offset?: number;
@@ -137,34 +143,59 @@ export function computeCalendarPopoverPosition(params: {
     triggerRect,
     viewportHeight,
     viewportWidth,
+    viewportOffsetTop = 0,
+    viewportOffsetLeft = 0,
+    layoutViewportHeight = viewportHeight,
     popoverWidth = 288,
     popoverHeight = 340,
     offset = 8,
     viewportPadding = 12,
   } = params;
 
-  const spaceBelow = Math.max(0, viewportHeight - triggerRect.bottom - offset - viewportPadding);
-  const spaceAbove = Math.max(0, triggerRect.top - offset - viewportPadding);
+  const visibleTop = viewportOffsetTop;
+  const visibleBottom = viewportOffsetTop + viewportHeight;
+  const visibleLeft = viewportOffsetLeft;
+  const visibleRight = viewportOffsetLeft + viewportWidth;
+
+  const spaceBelow = Math.max(0, visibleBottom - triggerRect.bottom - offset - viewportPadding);
+  const spaceAbove = Math.max(0, triggerRect.top - visibleTop - offset - viewportPadding);
   const openUpward = spaceBelow < popoverHeight && spaceAbove > spaceBelow;
 
   // Pusatkan popover relatif terhadap pemicu, lalu jepit agar tetap di dalam layar
   const centeredLeft = triggerRect.left + triggerRect.width / 2 - popoverWidth / 2;
-  const maxLeft = Math.max(viewportPadding, viewportWidth - viewportPadding - popoverWidth);
-  const left = Math.max(viewportPadding, Math.min(centeredLeft, maxLeft));
+  const minLeft = visibleLeft + viewportPadding;
+  const maxLeft = Math.max(minLeft, visibleRight - viewportPadding - popoverWidth);
+  const left = Math.max(minLeft, Math.min(centeredLeft, maxLeft));
 
   if (openUpward) {
+    const minBottom = Math.max(
+      viewportPadding,
+      layoutViewportHeight - visibleBottom + viewportPadding,
+    );
     return {
       placement: 'top',
-      bottom: Math.max(viewportPadding, viewportHeight - triggerRect.top + offset),
+      bottom: Math.max(minBottom, layoutViewportHeight - triggerRect.top + offset),
       left,
     };
   }
 
   return {
     placement: 'bottom',
-    top: Math.max(viewportPadding, triggerRect.bottom + offset),
+    top: Math.max(visibleTop + viewportPadding, triggerRect.bottom + offset),
     left,
   };
+}
+
+function isSamePopoverPosition(
+  a: CalendarPopoverPosition | null,
+  b: CalendarPopoverPosition,
+): boolean {
+  if (!a || a.placement !== b.placement) return false;
+  return (
+    Math.abs(a.left - b.left) < 0.5 &&
+    Math.abs((a.top ?? -1) - (b.top ?? -1)) < 0.5 &&
+    Math.abs((a.bottom ?? -1) - (b.bottom ?? -1)) < 0.5
+  );
 }
 
 export interface CalendarProps {
@@ -233,23 +264,46 @@ export function Calendar({
     setViewMonth(parsedValue.month);
   }, [parsedValue.year, parsedValue.month]);
 
+  const applyPopoverPosition = useCallback((anchorRect: AnchorRect, viewport: ViewportBounds) => {
+    const next = computeCalendarPopoverPosition({
+      triggerRect: anchorRect,
+      viewportHeight: viewport.height,
+      viewportWidth: viewport.width,
+      viewportOffsetTop: viewport.offsetTop,
+      viewportOffsetLeft: viewport.offsetLeft,
+      layoutViewportHeight: viewport.layoutHeight,
+    });
+
+    const popoverEl = popoverRef.current;
+    if (popoverEl) {
+      popoverEl.dataset.placement = next.placement;
+      popoverEl.style.left = `${next.left}px`;
+      if (next.placement === 'top') {
+        popoverEl.style.top = 'auto';
+        popoverEl.style.bottom = `${next.bottom}px`;
+      } else {
+        popoverEl.style.bottom = 'auto';
+        popoverEl.style.top = `${next.top}px`;
+      }
+    }
+
+    setPopoverPos((prev) => (isSamePopoverPosition(prev, next) ? prev : next));
+  }, []);
+
   const updatePopoverPosition = useCallback(() => {
     const anchor = barRef.current ?? triggerRef.current;
     if (!anchor || typeof window === 'undefined') return;
     const rect = anchor.getBoundingClientRect();
-    setPopoverPos(
-      computeCalendarPopoverPosition({
-        triggerRect: {
-          top: rect.top,
-          bottom: rect.bottom,
-          left: rect.left,
-          width: rect.width,
-        },
-        viewportHeight: window.innerHeight,
-        viewportWidth: window.innerWidth,
-      }),
+    applyPopoverPosition(
+      {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        width: rect.width,
+      },
+      readViewportBounds(),
     );
-  }, []);
+  }, [applyPopoverPosition]);
 
   const closePopover = useCallback((restoreFocus = false) => {
     setOpen(false);
@@ -271,18 +325,11 @@ export function Calendar({
     setOpen(true);
   }, [disabled, parsedValue.month, parsedValue.year, updatePopoverPosition]);
 
-  useIsomorphicLayoutEffect(() => {
-    if (!open) return;
-    updatePopoverPosition();
-
-    const handleReposition = () => updatePopoverPosition();
-    window.addEventListener('resize', handleReposition);
-    window.addEventListener('scroll', handleReposition, true);
-    return () => {
-      window.removeEventListener('resize', handleReposition);
-      window.removeEventListener('scroll', handleReposition, true);
-    };
-  }, [open, updatePopoverPosition]);
+  useFloatingAnchor({
+    open,
+    getAnchorEl: () => barRef.current ?? triggerRef.current,
+    onUpdate: applyPopoverPosition,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -426,8 +473,8 @@ export function Calendar({
               ...popoverStylex.style,
               left: `${popoverPos.left}px`,
               ...(popoverPos.placement === 'top'
-                ? { bottom: `${popoverPos.bottom}px` }
-                : { top: `${popoverPos.top}px` }),
+                ? { top: 'auto', bottom: `${popoverPos.bottom}px` }
+                : { top: `${popoverPos.top}px`, bottom: 'auto' }),
             }}
           >
             <div {...stylex.props(u.calendar_header)}>

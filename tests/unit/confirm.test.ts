@@ -5,7 +5,12 @@ import {
   createConfirmController,
   type ConfirmOptions,
 } from '@/components/ui/ConfirmProvider';
-import { getModalBoxStyles, getModalDialogStyles } from '@/components/ui/Modal';
+import {
+  computeBodyScrollAdjustment,
+  computeModalViewportMetrics,
+  getModalBoxStyles,
+  getModalDialogStyles,
+} from '@/components/ui/Modal';
 import { u } from '@/styles/utilities';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
@@ -93,5 +98,69 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
       'utf-8',
     );
     expect(providerSource).toContain('placement="center"');
+  });
+
+  it('menjaga posisi Modal stabil: tanpa auto-fokus input, tanpa scrollIntoView, dan tinggi adaptif keyboard bebas jitter', () => {
+    // Desktop: tidak mengubah paddingBottom / maxHeight
+    expect(
+      computeModalViewportMetrics({
+        windowInnerWidth: 1024,
+        windowInnerHeight: 768,
+        visualViewportHeight: 768,
+      }),
+    ).toEqual({ keyboardInset: 0, maxBoxHeight: null });
+
+    // Seluler tanpa keyboard: biarkan CSS bawaan agar modal tidak bergeser saat dibuka
+    expect(
+      computeModalViewportMetrics({
+        windowInnerWidth: 390,
+        windowInnerHeight: 844,
+        visualViewportHeight: 820,
+      }),
+    ).toEqual({ keyboardInset: 0, maxBoxHeight: null });
+
+    // Seluler dengan keyboard aktif: hitung inset & maxBoxHeight dengan aman
+    expect(
+      computeModalViewportMetrics({
+        windowInnerWidth: 390,
+        windowInnerHeight: 844,
+        visualViewportHeight: 520,
+      }),
+    ).toEqual({ keyboardInset: 324, maxBoxHeight: 508 });
+
+    // Penyesuaian gulir hanya saat input benar-benar terpotong di luar badan modal
+    expect(
+      computeBodyScrollAdjustment({
+        bodyTop: 120,
+        bodyBottom: 420,
+        targetTop: 180,
+        targetBottom: 224,
+      }),
+    ).toBe(0);
+    expect(
+      computeBodyScrollAdjustment({
+        bodyTop: 120,
+        bodyBottom: 420,
+        targetTop: 100,
+        targetBottom: 144,
+      }),
+    ).toBe(-32);
+    expect(
+      computeBodyScrollAdjustment({
+        bodyTop: 120,
+        bodyBottom: 420,
+        targetTop: 400,
+        targetBottom: 444,
+      }),
+    ).toBe(36);
+
+    const modalSource = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/ui/Modal.tsx'),
+      'utf-8',
+    );
+    expect(modalSource).not.toContain('scrollIntoView');
+    expect(modalSource).not.toContain("vv.addEventListener('scroll'");
+    expect(modalSource).not.toContain('input:not([disabled])');
+    expect(modalSource).toContain('tabIndex={-1}');
   });
 });

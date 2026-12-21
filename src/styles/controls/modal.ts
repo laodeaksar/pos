@@ -42,6 +42,7 @@ export const modalStyles = stylex.create({
     zIndex: "999",
     scrollbarGutter: "auto",
     overflow: "clip",
+    outlineStyle: "none",
   },
   modal_action: {
     justifyContent: "flex-end",
@@ -80,7 +81,7 @@ export const modalStyles = stylex.create({
     transition: {
       default: null,
       "@media (prefers-reduced-motion: no-preference)":
-        "opacity 150ms cubic-bezier(0.16, 1, 0.3, 1), scale 150ms cubic-bezier(0.16, 1, 0.3, 1), translate 150ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "opacity 140ms cubic-bezier(0.16, 1, 0.3, 1)",
     },
     borderTopLeftRadius: `var(--modal-tl,${radii.box})`,
     borderTopRightRadius: `var(--modal-tr,${radii.box})`,
@@ -89,7 +90,6 @@ export const modalStyles = stylex.create({
     opacity: "0",
     overscrollBehavior: "contain",
     overflowY: "auto",
-    scale: ".96",
     boxShadow: "0 25px 50px -12px oklch(0% 0 0/.25)",
   },
   modal_middle: {

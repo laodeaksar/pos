@@ -70,9 +70,69 @@ export function getModalBoxStyles(
   ];
 }
 
-interface ViewportMetrics {
+export interface ViewportMetrics {
   keyboardInset: number;
   maxBoxHeight: number | null;
+}
+
+const KEYBOARD_CLOSE_DEBOUNCE_MS = 140;
+
+export function computeModalViewportMetrics(params: {
+  windowInnerWidth: number;
+  windowInnerHeight: number;
+  visualViewportHeight: number;
+  keyboardThreshold?: number;
+  topMargin?: number;
+  minBoxHeight?: number;
+}): ViewportMetrics {
+  const {
+    windowInnerWidth,
+    windowInnerHeight,
+    visualViewportHeight,
+    keyboardThreshold = 60,
+    topMargin = 12,
+    minBoxHeight = 240,
+  } = params;
+
+  if (windowInnerWidth >= 640) {
+    return { keyboardInset: 0, maxBoxHeight: null };
+  }
+
+  const rawInset = Math.round(windowInnerHeight - visualViewportHeight);
+  const keyboardInset = rawInset > keyboardThreshold ? rawInset : 0;
+  if (keyboardInset === 0) {
+    return { keyboardInset: 0, maxBoxHeight: null };
+  }
+
+  return {
+    keyboardInset,
+    maxBoxHeight: Math.max(minBoxHeight, Math.floor(visualViewportHeight - topMargin)),
+  };
+}
+
+export function computeBodyScrollAdjustment(params: {
+  bodyTop: number;
+  bodyBottom: number;
+  targetTop: number;
+  targetBottom: number;
+  padding?: number;
+}): number {
+  const { bodyTop, bodyBottom, targetTop, targetBottom, padding = 12 } = params;
+  if (targetTop < bodyTop + padding) {
+    return targetTop - (bodyTop + padding);
+  }
+  if (targetBottom > bodyBottom - padding) {
+    return targetBottom - (bodyBottom - padding);
+  }
+  return 0;
+}
+
+function isEditableFormControl(el: EventTarget | null): el is HTMLElement {
+  return (
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLSelectElement
+  );
 }
 
 export function Modal({
@@ -91,6 +151,9 @@ export function Modal({
   const boxRef = useRef<HTMLDivElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const viewportRef = useRef<ViewportMetrics>({ keyboardInset: 0, maxBoxHeight: null });
+  const keyboardCloseTimerRef = useRef<number | null>(null);
+  const focusScrollRafRef = useRef<number | null>(null);
   const titleId = useId();
   const descriptionId = useId();
   const isCentered = placement === 'center';
@@ -102,7 +165,7 @@ export function Modal({
     maxBoxHeight: null,
   });
 
-  // Sync <dialog> native showModal() / close() with controlled `open` prop + focus management
+  // Sync <dialog> native showModal() / close() without auto-focusing form inputs
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -114,18 +177,19 @@ export function Modal({
       if (!dialog.open) {
         dialog.showModal();
       }
-      // Focus first focusable field inside dialog body or modal container
-      const timer = window.setTimeout(() => {
-        const autoTarget = dialog.querySelector<HTMLElement>(
-          '[data-autofocus], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])',
-        );
-        if (autoTarget) {
-          autoTarget.focus({ preventScroll: true });
-        } else {
-          dialog.focus({ preventScroll: true });
-        }
-      }, 30);
-      return () => window.clearTimeout(timer);
+      // Jangan fokus ke kolom input/select/textarea agar keyboard seluler tidak
+      // langsung terbuka dan membuat modal bergeser saat baru ditampilkan.
+      const confirmButton = isCentered
+        ? dialog.querySelector<HTMLButtonElement>(
+            'button[data-autofocus]:not([disabled]):not([role="combobox"])',
+          )
+        : null;
+      if (confirmButton) {
+        confirmButton.focus({ preventScroll: true });
+      } else {
+        dialog.focus({ preventScroll: true });
+      }
+      return;
     }
 
     if (dialog.open) {
@@ -136,43 +200,99 @@ export function Modal({
     if (opener && opener.isConnected) {
       opener.focus({ preventScroll: true });
     }
-  }, [open]);
+  }, [open, isCentered]);
 
-  // Fallback window.visualViewport listener for mobile browsers (iOS Safari / older WebViews)
-  // that do not resize layout viewport when the virtual keyboard opens
+  // Penyesuaian tinggi modal saat keyboard seluler muncul tanpa loncat saat pindah input
   useEffect(() => {
     if (!open || isCentered || typeof window === 'undefined') return;
     const vv = window.visualViewport;
     if (!vv) return;
 
-    const updateMetrics = () => {
-      const isMobile = window.innerWidth < 640;
-      if (!isMobile) {
-        setViewport({ keyboardInset: 0, maxBoxHeight: null });
+    let rafId: number | null = null;
+
+    const clearCloseTimer = () => {
+      if (keyboardCloseTimerRef.current !== null) {
+        window.clearTimeout(keyboardCloseTimerRef.current);
+        keyboardCloseTimerRef.current = null;
+      }
+    };
+
+    const commitMetrics = (next: ViewportMetrics) => {
+      const prev = viewportRef.current;
+      const insetDiff = Math.abs(next.keyboardInset - prev.keyboardInset);
+      const heightChanged =
+        (next.maxBoxHeight === null) !== (prev.maxBoxHeight === null) ||
+        (next.maxBoxHeight !== null &&
+          prev.maxBoxHeight !== null &&
+          Math.abs(next.maxBoxHeight - prev.maxBoxHeight) >= 2);
+      if (insetDiff < 2 && !heightChanged) {
+        return;
+      }
+      viewportRef.current = next;
+      setViewport(next);
+    };
+
+    const measureAndApply = () => {
+      rafId = null;
+      const next = computeModalViewportMetrics({
+        windowInnerWidth: window.innerWidth,
+        windowInnerHeight: window.innerHeight,
+        visualViewportHeight: vv.height,
+      });
+
+      const current = viewportRef.current;
+      if (next.keyboardInset >= current.keyboardInset) {
+        // Keyboard baru terbuka atau tetap terbuka: terapkan langsung agar input tidak tertutup
+        clearCloseTimer();
+        commitMetrics(next);
         return;
       }
 
-      const rawInset = window.innerHeight - vv.height - vv.offsetTop;
-      const keyboardInset = rawInset > 40 ? Math.round(rawInset) : 0;
-      const availableHeight = Math.max(240, Math.floor(vv.height - 12));
-      setViewport({
-        keyboardInset,
-        maxBoxHeight: availableHeight,
-      });
+      // Keyboard tampak mengecil/menutup: tahan sebentar (histeresis) supaya perpindahan
+      // fokus cepat dari satu input ke input lain tidak memicu modal turun-naik
+      clearCloseTimer();
+      keyboardCloseTimerRef.current = window.setTimeout(() => {
+        keyboardCloseTimerRef.current = null;
+        const settled = computeModalViewportMetrics({
+          windowInnerWidth: window.innerWidth,
+          windowInnerHeight: window.innerHeight,
+          visualViewportHeight: vv.height,
+        });
+        commitMetrics(settled);
+      }, KEYBOARD_CLOSE_DEBOUNCE_MS);
     };
 
-    updateMetrics();
-    vv.addEventListener('resize', updateMetrics);
-    vv.addEventListener('scroll', updateMetrics);
-    window.addEventListener('resize', updateMetrics);
+    const scheduleMeasure = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(measureAndApply);
+    };
+
+    measureAndApply();
+    vv.addEventListener('resize', scheduleMeasure);
+    window.addEventListener('resize', scheduleMeasure);
 
     return () => {
-      vv.removeEventListener('resize', updateMetrics);
-      vv.removeEventListener('scroll', updateMetrics);
-      window.removeEventListener('resize', updateMetrics);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+      clearCloseTimer();
+      vv.removeEventListener('resize', scheduleMeasure);
+      window.removeEventListener('resize', scheduleMeasure);
+      viewportRef.current = { keyboardInset: 0, maxBoxHeight: null };
       setViewport({ keyboardInset: 0, maxBoxHeight: null });
     };
   }, [open, isCentered]);
+
+  useEffect(() => {
+    return () => {
+      if (focusScrollRafRef.current !== null) {
+        window.cancelAnimationFrame(focusScrollRafRef.current);
+      }
+      if (keyboardCloseTimerRef.current !== null) {
+        window.clearTimeout(keyboardCloseTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
     e.preventDefault();
@@ -183,15 +303,38 @@ export function Modal({
 
   const handleBodyFocusCapture = (e: FocusEvent<HTMLDivElement>) => {
     const target = e.target;
-    if (
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement ||
-      target instanceof HTMLSelectElement
-    ) {
-      window.setTimeout(() => {
-        target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }, 120);
+    if (!isEditableFormControl(target)) {
+      return;
     }
+
+    // Batalkan penundaan penutupan keyboard saat fokus berpindah ke input berikutnya
+    if (keyboardCloseTimerRef.current !== null) {
+      window.clearTimeout(keyboardCloseTimerRef.current);
+      keyboardCloseTimerRef.current = null;
+    }
+
+    if (focusScrollRafRef.current !== null) {
+      window.cancelAnimationFrame(focusScrollRafRef.current);
+    }
+
+    // Gulir HANYA kontainer body modal jika input benar-benar terpotong;
+    // jangan pernah menggulir <dialog> atau viewport halaman.
+    focusScrollRafRef.current = window.requestAnimationFrame(() => {
+      focusScrollRafRef.current = null;
+      const body = bodyRef.current;
+      if (!body || !target.isConnected) return;
+      const bodyRect = body.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const delta = computeBodyScrollAdjustment({
+        bodyTop: bodyRect.top,
+        bodyBottom: bodyRect.bottom,
+        targetTop: targetRect.top,
+        targetBottom: targetRect.bottom,
+      });
+      if (Math.abs(delta) >= 2) {
+        body.scrollTop += delta;
+      }
+    });
   };
 
   const innerContent = (
@@ -220,6 +363,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={handleCancel}

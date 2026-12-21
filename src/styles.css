@@ -504,8 +504,13 @@ dialog {
   max-height: none;
   border: 0;
   padding: 0;
+  outline: none;
   background-color: transparent;
   overscroll-behavior: contain;
+}
+dialog:focus,
+dialog:focus-visible {
+  outline: none;
 }
 dialog:not([open]) {
   display: none;
@@ -515,7 +520,6 @@ dialog:not([open]) {
 }
 dialog:not([open]) > div {
   opacity: 0;
-  scale: 0.96;
 }
 dialog[open] {
   display: grid;
@@ -525,8 +529,6 @@ dialog[open] {
 }
 dialog[open] > div {
   opacity: 1;
-  scale: 1;
-  translate: 0;
 }
 @starting-style {
   dialog[open] {
@@ -534,7 +536,6 @@ dialog[open] > div {
   }
   dialog[open] > div {
     opacity: 0;
-    scale: 0.96;
   }
 }
 dialog::backdrop {

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { computeSelectMenuPosition } from '@/components/ui/Select';
+import { hasAnchorGeometryChanged } from '@/lib/floating-anchor';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -54,7 +55,47 @@ describe('Custom Select dropdown & footer ringkas OfflineQueueModal', () => {
     expect(pos.width).toBe(200);
   });
 
-  it('mengganti native <select> menjadi custom combobox/listbox dengan ikon centang dan portal dialog top-layer', () => {
+  it('menjangkarkan menu Select tepat di atas pemicu saat keyboard menyusutkan visualViewport', () => {
+    // Layout viewport 800px, tetapi keyboard menutup 340px bawah -> visualViewport 460px.
+    // Pemicu di y=[360..404]: ruang bawah tinggal 38px -> flip ke atas, bottom diukur dari layoutViewportHeight (800 - 360 + 6 = 446).
+    const pos = computeSelectMenuPosition({
+      triggerRect: { top: 360, bottom: 404, left: 24, width: 320 },
+      viewportHeight: 460,
+      viewportWidth: 390,
+      viewportOffsetTop: 0,
+      viewportOffsetLeft: 0,
+      layoutViewportHeight: 800,
+      optionCount: 5,
+    });
+
+    expect(pos.placement).toBe('top');
+    expect(pos.bottom).toBe(446);
+    expect(pos.left).toBe(24);
+    expect(pos.width).toBe(320);
+    expect(pos.maxHeight).toBe(256);
+  });
+
+  it('mendeteksi perubahan geometri pemicu/viewport >= 0.5px dan mengabaikan noise sub-piksel', () => {
+    const base = {
+      top: 200,
+      bottom: 244,
+      left: 24,
+      width: 300,
+      viewportWidth: 390,
+      viewportHeight: 760,
+      viewportOffsetTop: 0,
+      viewportOffsetLeft: 0,
+      layoutHeight: 760,
+      layoutWidth: 390,
+    };
+
+    expect(hasAnchorGeometryChanged(null, base)).toBe(true);
+    expect(hasAnchorGeometryChanged(base, { ...base, top: 200.2, bottom: 244.2 })).toBe(false);
+    expect(hasAnchorGeometryChanged(base, { ...base, top: 201, bottom: 245 })).toBe(true);
+    expect(hasAnchorGeometryChanged(base, { ...base, viewportHeight: 500 })).toBe(true);
+  });
+
+  it('mengganti native <select> menjadi custom combobox/listbox dengan ikon centang, portal dialog top-layer, dan penjangkaran real-time', () => {
     const src = readProjectFile('src/components/ui/Select.tsx');
     expect(src).not.toContain('<select');
     expect(src).toContain('role="combobox"');
@@ -65,6 +106,10 @@ describe('Custom Select dropdown & footer ringkas OfflineQueueModal', () => {
     expect(src).toContain('<ChevronDown');
     expect(src).toContain("trigger.closest('dialog')");
     expect(src).toContain('createPortal(');
+    expect(src).toContain('useFloatingAnchor(');
+
+    const calSrc = readProjectFile('src/components/ui/Calendar.tsx');
+    expect(calSrc).toContain('useFloatingAnchor(');
   });
 
   it('menyusun footer modal Status Offline, Sinkronisasi & PWA seperti modal lain, tanpa grid', () => {

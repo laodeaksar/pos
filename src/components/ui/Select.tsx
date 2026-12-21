@@ -4,7 +4,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,10 +14,14 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
+import {
+  readViewportBounds,
+  useFloatingAnchor,
+  type AnchorRect,
+  type ViewportBounds,
+} from '@/lib/floating-anchor';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { u, type SxStyles } from '@/styles/utilities';
-
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export interface SelectOption {
   value: string;
@@ -40,6 +43,9 @@ export function computeSelectMenuPosition(params: {
   viewportHeight: number;
   viewportWidth: number;
   optionCount: number;
+  viewportOffsetTop?: number;
+  viewportOffsetLeft?: number;
+  layoutViewportHeight?: number;
   offset?: number;
   viewportPadding?: number;
   preferredMaxHeight?: number;
@@ -49,29 +55,41 @@ export function computeSelectMenuPosition(params: {
     viewportHeight,
     viewportWidth,
     optionCount,
+    viewportOffsetTop = 0,
+    viewportOffsetLeft = 0,
+    layoutViewportHeight = viewportHeight,
     offset = 6,
     viewportPadding = 12,
     preferredMaxHeight = 256,
   } = params;
 
+  const visibleTop = viewportOffsetTop;
+  const visibleBottom = viewportOffsetTop + viewportHeight;
+  const visibleLeft = viewportOffsetLeft;
+  const visibleRight = viewportOffsetLeft + viewportWidth;
+
   const estimatedHeight = Math.min(preferredMaxHeight, Math.max(48, optionCount * 40 + 10));
-  const spaceBelow = Math.max(0, viewportHeight - triggerRect.bottom - offset - viewportPadding);
-  const spaceAbove = Math.max(0, triggerRect.top - offset - viewportPadding);
+  const spaceBelow = Math.max(0, visibleBottom - triggerRect.bottom - offset - viewportPadding);
+  const spaceAbove = Math.max(0, triggerRect.top - visibleTop - offset - viewportPadding);
   const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
 
   const width = Math.min(triggerRect.width, Math.max(120, viewportWidth - viewportPadding * 2));
   const left = Math.max(
-    viewportPadding,
-    Math.min(triggerRect.left, viewportWidth - viewportPadding - width),
+    visibleLeft + viewportPadding,
+    Math.min(triggerRect.left, visibleRight - viewportPadding - width),
   );
 
   const availableSpace = openUpward ? spaceAbove : spaceBelow;
   const maxHeight = Math.max(112, Math.min(preferredMaxHeight, availableSpace));
 
   if (openUpward) {
+    const minBottom = Math.max(
+      viewportPadding,
+      layoutViewportHeight - visibleBottom + viewportPadding,
+    );
     return {
       placement: 'top',
-      bottom: Math.max(viewportPadding, viewportHeight - triggerRect.top + offset),
+      bottom: Math.max(minBottom, layoutViewportHeight - triggerRect.top + offset),
       left,
       width,
       maxHeight,
@@ -80,11 +98,22 @@ export function computeSelectMenuPosition(params: {
 
   return {
     placement: 'bottom',
-    top: Math.max(viewportPadding, triggerRect.bottom + offset),
+    top: Math.max(visibleTop + viewportPadding, triggerRect.bottom + offset),
     left,
     width,
     maxHeight,
   };
+}
+
+function isSameMenuPosition(a: SelectMenuPosition | null, b: SelectMenuPosition): boolean {
+  if (!a || a.placement !== b.placement) return false;
+  return (
+    Math.abs(a.left - b.left) < 0.5 &&
+    Math.abs(a.width - b.width) < 0.5 &&
+    Math.abs(a.maxHeight - b.maxHeight) < 0.5 &&
+    Math.abs((a.top ?? -1) - (b.top ?? -1)) < 0.5 &&
+    Math.abs((a.bottom ?? -1) - (b.bottom ?? -1)) < 0.5
+  );
 }
 
 export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size' | 'className'> {
@@ -174,24 +203,52 @@ export function Select({
     [allOptions],
   );
 
+  const applyMenuPosition = useCallback(
+    (anchorRect: AnchorRect, viewport: ViewportBounds) => {
+      const next = computeSelectMenuPosition({
+        triggerRect: anchorRect,
+        viewportHeight: viewport.height,
+        viewportWidth: viewport.width,
+        viewportOffsetTop: viewport.offsetTop,
+        viewportOffsetLeft: viewport.offsetLeft,
+        layoutViewportHeight: viewport.layoutHeight,
+        optionCount: allOptions.length,
+      });
+
+      const menuEl = menuRef.current;
+      if (menuEl) {
+        menuEl.dataset.placement = next.placement;
+        menuEl.style.left = `${next.left}px`;
+        menuEl.style.width = `${next.width}px`;
+        menuEl.style.maxHeight = `${next.maxHeight}px`;
+        if (next.placement === 'top') {
+          menuEl.style.top = 'auto';
+          menuEl.style.bottom = `${next.bottom}px`;
+        } else {
+          menuEl.style.bottom = 'auto';
+          menuEl.style.top = `${next.top}px`;
+        }
+      }
+
+      setMenuPos((prev) => (isSameMenuPosition(prev, next) ? prev : next));
+    },
+    [allOptions.length],
+  );
+
   const updateMenuPosition = useCallback(() => {
     const trigger = triggerRef.current;
     if (!trigger || typeof window === 'undefined') return;
     const rect = trigger.getBoundingClientRect();
-    setMenuPos(
-      computeSelectMenuPosition({
-        triggerRect: {
-          top: rect.top,
-          bottom: rect.bottom,
-          left: rect.left,
-          width: rect.width,
-        },
-        viewportHeight: window.innerHeight,
-        viewportWidth: window.innerWidth,
-        optionCount: allOptions.length,
-      }),
+    applyMenuPosition(
+      {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        width: rect.width,
+      },
+      readViewportBounds(),
     );
-  }, [allOptions.length]);
+  }, [applyMenuPosition]);
 
   const emitBlur = useCallback(() => {
     if (!onBlur) return;
@@ -249,21 +306,12 @@ export function Select({
     [closeMenu, isControlled, name, onChange],
   );
 
-  // Perbarui posisi menu saat dibuka, scroll, atau resize viewport
-  useIsomorphicLayoutEffect(() => {
-    if (!open) return;
-    updateMenuPosition();
-    const raf = requestAnimationFrame(() => updateMenuPosition());
-
-    const handleReposition = () => updateMenuPosition();
-    window.addEventListener('resize', handleReposition);
-    window.addEventListener('scroll', handleReposition, true);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', handleReposition);
-      window.removeEventListener('scroll', handleReposition, true);
-    };
-  }, [open, updateMenuPosition]);
+  // Kunci menu-list mengikuti posisi pemicu secara real-time (scroll, resize, keyboard, animasi modal)
+  useFloatingAnchor({
+    open,
+    getAnchorEl: () => triggerRef.current,
+    onUpdate: applyMenuPosition,
+  });
 
   // Pastikan opsi tersorot terlihat saat berpindah dengan keyboard
   useEffect(() => {
@@ -477,8 +525,8 @@ export function Select({
               width: `${menuPos.width}px`,
               maxHeight: `${menuPos.maxHeight}px`,
               ...(menuPos.placement === 'top'
-                ? { bottom: `${menuPos.bottom}px` }
-                : { top: `${menuPos.top}px` }),
+                ? { top: 'auto', bottom: `${menuPos.bottom}px` }
+                : { top: `${menuPos.top}px`, bottom: 'auto' }),
             }}
           >
             {allOptions.map((opt, idx) => {
