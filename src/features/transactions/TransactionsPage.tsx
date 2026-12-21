@@ -91,7 +91,9 @@ export function TransactionsPage() {
   const dateScope: DateScope = routeSearch.scope ?? 'day';
   const selectedDate =
     routeSearch.date && routeSearch.date <= todayKey ? routeSearch.date : todayKey;
-  const search = typeof routeSearch.q === 'string' ? routeSearch.q : '';
+  // Teks pencarian state lokal, bukan URL: mengetik/Backspace tidak memicu
+  // navigasi router (akar crash SearchInput di Chrome Android).
+  const [search, setSearch] = useState('');
   const paymentFilter: PaymentFilter = routeSearch.payment ?? 'all';
   const statusFilter: StatusFilter = routeSearch.status ?? 'all';
 
@@ -117,21 +119,6 @@ export function TransactionsPage() {
     [navigate, selectedDate, todayKey],
   );
 
-  const setSearch = useCallback(
-    (next: string) => {
-      const normalized = next.trim().length > 0 ? next : undefined;
-      if (normalized === routeSearch.q) return;
-      void navigate({
-        search: (prev) => ({
-          ...prev,
-          q: normalized,
-        }),
-        replace: true,
-        resetScroll: false,
-      });
-    },
-    [navigate, routeSearch.q],
-  );
 
   const setPaymentFilter = useCallback(
     (next: PaymentFilter) => {

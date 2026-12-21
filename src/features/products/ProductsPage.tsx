@@ -63,25 +63,12 @@ export function ProductsPage() {
   const routeSearch = useSearch({ from: '/_app/produk' });
   const navigate = useNavigate({ from: '/produk' });
 
-  const search = typeof routeSearch.q === 'string' ? routeSearch.q : '';
+  // Teks pencarian state lokal, bukan URL: mengetik/Backspace tidak memicu
+  // navigasi router (akar crash SearchInput di Chrome Android).
+  const [search, setSearch] = useState('');
   const selectedCategory = typeof routeSearch.category === 'string' ? routeSearch.category : 'all';
   const stockFilter: StockFilter = routeSearch.stock ?? 'all';
 
-  const setSearch = useCallback(
-    (next: string) => {
-      const normalized = next.trim().length > 0 ? next : undefined;
-      if (normalized === routeSearch.q) return;
-      void navigate({
-        search: (prev) => ({
-          ...prev,
-          q: normalized,
-        }),
-        replace: true,
-        resetScroll: false,
-      });
-    },
-    [navigate, routeSearch.q],
-  );
 
   const setSelectedCategory = useCallback(
     (next: string) => {

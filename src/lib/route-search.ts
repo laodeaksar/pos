@@ -36,13 +36,14 @@ export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
 export const LOGIN_TAB_SEARCH_VALUES = ['local'] as const;
 export type LoginTabSearch = (typeof LOGIN_TAB_SEARCH_VALUES)[number];
 
+// Teks pencarian (`q`) sengaja TIDAK di URL: mengetik/Backspace yang memicu
+// navigasi router adalah akar crash SearchInput di Chrome Android.
+// Pencarian adalah state lokal halaman; URL hanya untuk filter.
 export interface KasirSearch {
-  q?: string;
   category?: string;
 }
 
 export interface ProdukSearch {
-  q?: string;
   category?: string;
   stock?: StockSearchFilter;
 }
@@ -50,7 +51,6 @@ export interface ProdukSearch {
 export interface RiwayatSearch {
   scope?: RiwayatSearchScope;
   date?: string;
-  q?: string;
   payment?: PaymentSearchFilter;
   status?: TransactionStatusSearchFilter;
 }
@@ -66,22 +66,6 @@ export interface PengaturanSearch {
 export interface LoginSearch {
   tab?: LoginTabSearch;
   redirect?: string;
-}
-
-/**
- * Validasi query pencarian teks:
- * - Mengonversi angka berhingga (mis. hasil JSON-parse barcode/SKU `?q=8991`) menjadi string aman.
- * - Mengembalikan `undefined` bila kosong, hanya spasi, atau bertipe tidak valid (boolean/objek/array/null).
- * - Mempertahankan spasi di tengah/akhir teks yang bermakna agar pengetikan di SearchInput tidak terpotong.
- */
-function normalizeQueryParam(raw: unknown): string | undefined {
-  if (typeof raw === 'number') {
-    if (!Number.isFinite(raw)) return undefined;
-    return String(raw).slice(0, 120);
-  }
-  if (typeof raw !== 'string') return undefined;
-  const bounded = raw.slice(0, 120);
-  return bounded.trim().length > 0 ? bounded : undefined;
 }
 
 /**
@@ -134,7 +118,7 @@ export function sanitizeInternalRedirect(raw: unknown): string | undefined {
  *
  * TanStack Router menggabungkan hasil `validateSearch` anak di atas `parentSearch`
  * (`{ ...parentSearch, ...strictSearch }`). Jika kunci invalid dihilangkan dari hasil,
- * nilai mentah (mis. `?q=true`, `?q=null`, atau `?redirect=https://evil.com`) akan bocor
+ * nilai mentah (mis. `?stock=true` atau `?redirect=https://evil.com`) akan bocor
  * masuk ke `useSearch()`. Menyetel `[key]: undefined` saat kunci ada di input mentah
  * menutup kebocoran tersebut, sementara serializer URL tetap menghapus nilai `undefined`.
  */
@@ -154,7 +138,8 @@ function finalizeSearch<T extends object>(
   return result as T;
 }
 
-const optionalQuerySchema = z.unknown().optional().transform(normalizeQueryParam);
+// Parameter lama `?q=` dibuang eksplisit agar URL lama bersih.
+const droppedQuerySchema = z.unknown().optional().transform(() => undefined);
 const optionalCategorySchema = z.unknown().optional().transform(normalizeCategoryParam);
 const optionalDateSchema = z.unknown().optional().transform(normalizeDateParam);
 const optionalRedirectSchema = z.unknown().optional().transform(sanitizeInternalRedirect);
@@ -167,12 +152,12 @@ const optionalSettingsTabSchema = z.enum(SETTINGS_TAB_SEARCH_VALUES).optional().
 const optionalLoginTabSchema = z.enum(LOGIN_TAB_SEARCH_VALUES).optional().catch(undefined);
 
 export const kasirSearchSchema = z.object({
-  q: optionalQuerySchema,
+  q: droppedQuerySchema,
   category: optionalCategorySchema,
 });
 
 export const produkSearchSchema = z.object({
-  q: optionalQuerySchema,
+  q: droppedQuerySchema,
   category: optionalCategorySchema,
   stock: optionalStockSchema,
 });
@@ -181,7 +166,7 @@ export const riwayatSearchSchema = z
   .object({
     scope: optionalRiwayatScopeSchema,
     date: optionalDateSchema,
-    q: optionalQuerySchema,
+    q: droppedQuerySchema,
     payment: optionalPaymentSchema,
     status: optionalStatusSchema,
   })
