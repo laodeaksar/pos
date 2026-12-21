@@ -119,16 +119,18 @@ export function TransactionsPage() {
 
   const setSearch = useCallback(
     (next: string) => {
+      const normalized = next.trim().length > 0 ? next : undefined;
+      if (normalized === routeSearch.q) return;
       void navigate({
         search: (prev) => ({
           ...prev,
-          q: next.trim().length > 0 ? next : undefined,
+          q: normalized,
         }),
         replace: true,
         resetScroll: false,
       });
     },
-    [navigate],
+    [navigate, routeSearch.q],
   );
 
   const setPaymentFilter = useCallback(
@@ -212,6 +214,11 @@ export function TransactionsPage() {
     }
     return map;
   }, [enrichedRows]);
+
+  const searchSuggestions = useMemo(
+    () => enrichedRows.map((row) => row.transaction.receipt_number),
+    [enrichedRows],
+  );
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -351,7 +358,7 @@ export function TransactionsPage() {
             value={search}
             onChange={setSearch}
             placeholder="Cari nomor struk, produk, atau referensi..."
-            suggestions={enrichedRows.map((row) => row.transaction.receipt_number)}
+            suggestions={searchSuggestions}
           />
         </div>
       </div>
@@ -417,7 +424,7 @@ export function TransactionsPage() {
       {/* Tabel Desktop */}
       <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
         <DataTable
-          key={`${search}|${dateScope}|${selectedDate}|${paymentFilter}|${statusFilter}`}
+          resetPageKey={`${search}|${dateScope}|${selectedDate}|${paymentFilter}|${statusFilter}`}
           pageSize={25}
           caption="Daftar riwayat transaksi lokal"
           rows={filteredRows}

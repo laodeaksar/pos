@@ -20,6 +20,11 @@ describe('StyleX validator & grow pada komponen input reusable', () => {
     expect(searchSrc).toContain('type="search"');
     expect(searchSrc).toContain('list={');
     expect(searchSrc).toContain('<datalist');
+    expect(searchSrc).toContain('SearchDatalist');
+    expect(searchSrc).toContain('defaultValue={safeValue}');
+    expect(searchSrc).toContain('onCompositionStart');
+    expect(searchSrc).toContain('onCompositionEnd');
+    expect(searchSrc).toContain('startTransition');
     expect(searchSrc).toContain('u.grow');
     // Tidak memakai dropdown kustom combobox/listbox maupun IconButton di dalam label
     expect(searchSrc).not.toContain('role="listbox"');

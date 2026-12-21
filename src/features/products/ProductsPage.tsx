@@ -69,16 +69,18 @@ export function ProductsPage() {
 
   const setSearch = useCallback(
     (next: string) => {
+      const normalized = next.trim().length > 0 ? next : undefined;
+      if (normalized === routeSearch.q) return;
       void navigate({
         search: (prev) => ({
           ...prev,
-          q: next.trim().length > 0 ? next : undefined,
+          q: normalized,
         }),
         replace: true,
         resetScroll: false,
       });
     },
-    [navigate],
+    [navigate, routeSearch.q],
   );
 
   const setSelectedCategory = useCallback(
@@ -118,6 +120,11 @@ export function ProductsPage() {
   const products = data?.products ?? [];
   const categories = data?.categories ?? [];
   const defaultLowStockThreshold = data?.settings?.default_low_stock_threshold ?? 5;
+
+  const searchSuggestions = useMemo(
+    () => products.flatMap((p) => [p.name, p.sku]),
+    [products],
+  );
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -301,7 +308,7 @@ export function ProductsPage() {
               value={search}
               onChange={setSearch}
               placeholder="Cari nama produk, SKU, atau barcode..."
-              suggestions={products.flatMap((p) => [p.name, p.sku])}
+              suggestions={searchSuggestions}
             />
           </div>
 
@@ -332,7 +339,7 @@ export function ProductsPage() {
       {/* Desktop Table */}
       <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
         <DataTable
-          key={`${search}|${selectedCategory}|${stockFilter}`}
+          resetPageKey={`${search}|${selectedCategory}|${stockFilter}`}
           pageSize={25}
           caption="Daftar produk dan stok lokal"
           rows={filteredProducts}

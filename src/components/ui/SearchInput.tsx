@@ -3,6 +3,8 @@ import type { StyleXStyles } from '@stylexjs/stylex';
 import { u, type SxStyles } from '@/styles/utilities';
 import {
   forwardRef,
+  memo,
+  startTransition,
   useEffect,
   useId,
   useMemo,
@@ -12,6 +14,10 @@ import {
 } from 'react';
 import { Search, X } from 'lucide-react';
 import { IconButton } from './IconButton';
+
+const MAX_DATALIST_OPTIONS = 50;
+const DEBOUNCE_IDLE_MS = 350;
+const DEBOUNCE_COMPOSING_MS = 450;
 
 const styles = stylex.create({
   wrapper: {
@@ -23,6 +29,42 @@ const styles = stylex.create({
     margin: 0,
     width: '100%',
   },
+  clearHidden: {
+    visibility: 'hidden',
+    opacity: 0,
+    pointerEvents: 'none',
+  },
+  clearVisible: {
+    visibility: 'visible',
+    opacity: 1,
+    pointerEvents: 'auto',
+  },
+});
+
+function normalizeSearchForSync(raw: string): string {
+  return raw.trim().length > 0 ? raw : '';
+}
+
+/**
+ * Sub-komponen `<datalist>` ter-memoisasi agar DOM opsi saran tidak pernah
+ * direkonsiliasi ulang ketika pengguna mengetik atau menekan Backspace di
+ * Chrome Android (mencegah crash popup datalist/IME native Chromium).
+ */
+const SearchDatalist = memo(function SearchDatalist({
+  id,
+  options,
+}: {
+  id: string;
+  options: readonly string[];
+}) {
+  if (options.length === 0) return null;
+  return (
+    <datalist id={id}>
+      {options.map((text) => (
+        <option key={text} value={text} />
+      ))}
+    </datalist>
+  );
 });
 
 export interface SearchInputProps {
@@ -53,14 +95,19 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
   // Pengamanan defensif agar nilai masuk non-string tidak pernah memicu crash.
   const safeValue = typeof value === 'string' ? value : '';
 
-  // Teks yang sedang diketik disimpan lokal dulu. Nilai dari induk berasal
-  // dari URL (?q=) dan diperbarui lewat navigasi router yang asinkron;
-  // mengikat input langsung ke URL membuat ketikan cepat/Backspace berlomba
-  // dengan navigasi (teks memantul atau kehilangan karakter).
-  const [localValue, setLocalValue] = useState(safeValue);
-  const lastSentRef = useRef(safeValue);
+  // Input pencarian dikelola secara tak-terkontrol (defaultValue + ref) selama
+  // pengguna mengetik/menghapus agar React tidak pernah menimpa `input.value`
+  // di tengah komposisi IME keyboard virtual Android (Gboard/Samsung Keyboard),
+  // yang pada Chrome Android dapat memicu crash proses renderer.
+  const [hasValue, setHasValue] = useState(() => safeValue.length > 0);
+  const currentValueRef = useRef(safeValue);
+  const lastSentNormalizedRef = useRef(normalizeSearchForSync(safeValue));
+  const isComposingRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const internalInputRef = useRef<HTMLInputElement | null>(null);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
   const inputId = useId();
   const listId = useId();
 
@@ -73,17 +120,24 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     }
   };
 
-  // Sinkronkan dari induk hanya bila perubahan berasal dari luar ketikan lokal
-  // (mis. tombol "Tampilkan Semua Produk" atau navigasi URL langsung).
+  // Sinkronkan dari induk hanya bila nilai URL berubah dari luar (mis. tombol
+  // "Tampilkan Semua Produk" atau navigasi langsung) dan IME tidak sedang aktif.
   useEffect(() => {
-    if (safeValue !== lastSentRef.current) {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      lastSentRef.current = safeValue;
-      setLocalValue(safeValue);
+    const normalizedIncoming = normalizeSearchForSync(safeValue);
+    if (normalizedIncoming === lastSentNormalizedRef.current) return;
+    if (isComposingRef.current) return;
+
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
+    lastSentNormalizedRef.current = normalizedIncoming;
+    currentValueRef.current = safeValue;
+    const node = internalInputRef.current;
+    if (node && node.value !== safeValue) {
+      node.value = safeValue;
+    }
+    setHasValue(safeValue.length > 0);
   }, [safeValue]);
 
   useEffect(
@@ -96,18 +150,28 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     [],
   );
 
-  const sendChange = (next: string, immediate = false) => {
+  const emitChange = (next: string, immediate = false) => {
     if (timerRef.current) {
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    const run = () => {
+
+    const commit = () => {
       timerRef.current = null;
-      lastSentRef.current = next;
-      onChange(next);
+      const normalized = normalizeSearchForSync(next);
+      if (normalized === lastSentNormalizedRef.current) return;
+      lastSentNormalizedRef.current = normalized;
+      startTransition(() => {
+        onChangeRef.current(normalized);
+      });
     };
-    if (immediate) run();
-    else timerRef.current = setTimeout(run, 200);
+
+    if (immediate) {
+      commit();
+    } else {
+      const delay = isComposingRef.current ? DEBOUNCE_COMPOSING_MS : DEBOUNCE_IDLE_MS;
+      timerRef.current = setTimeout(commit, delay);
+    }
   };
 
   const datalistOptions = useMemo(() => {
@@ -122,21 +186,30 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       if (seen.has(key)) continue;
       seen.add(key);
       result.push(text);
-      if (result.length >= 100) break;
+      if (result.length >= MAX_DATALIST_OPTIONS) break;
     }
     return result;
   }, [suggestions]);
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    sendChange(localValue, true);
-    onSubmitEnter?.(localValue);
+    const latest = internalInputRef.current?.value ?? currentValueRef.current;
+    currentValueRef.current = latest;
+    isComposingRef.current = false;
+    emitChange(latest, true);
+    onSubmitEnter?.(latest);
   };
 
   const handleClear = () => {
-    setLocalValue('');
-    sendChange('', true);
-    internalInputRef.current?.focus();
+    isComposingRef.current = false;
+    currentValueRef.current = '';
+    const node = internalInputRef.current;
+    if (node) {
+      node.value = '';
+    }
+    setHasValue(false);
+    emitChange('', true);
+    node?.focus();
   };
 
   return (
@@ -182,37 +255,50 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="search"
-            value={localValue}
+            defaultValue={safeValue}
             autoFocus={autoFocus}
             placeholder={placeholder}
+            onCompositionStart={() => {
+              isComposingRef.current = true;
+              if (timerRef.current) {
+                clearTimeout(timerRef.current);
+                timerRef.current = null;
+              }
+            }}
+            onCompositionEnd={(e) => {
+              isComposingRef.current = false;
+              const next = e.currentTarget.value;
+              currentValueRef.current = next;
+              const nextHasValue = next.length > 0;
+              setHasValue((prev) => (prev === nextHasValue ? prev : nextHasValue));
+              emitChange(next);
+            }}
             onChange={(e) => {
-              const next = e.target.value;
-              setLocalValue(next);
-              sendChange(next);
+              const next = e.currentTarget.value;
+              currentValueRef.current = next;
+              const nextHasValue = next.length > 0;
+              setHasValue((prev) => (prev === nextHasValue ? prev : nextHasValue));
+              emitChange(next);
             }}
             {...stylex.props(u.grow, u.min_w_0)}
             data-sx="input-inner"
           />
-          {localValue && (
-            <IconButton
-              type="button"
-              shape="circle"
-              variant="ghost"
-              size="xs"
-              label="Hapus pencarian"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleClear}
-              icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-            />
-          )}
+          <IconButton
+            type="button"
+            shape="circle"
+            variant="ghost"
+            size="xs"
+            label="Hapus pencarian"
+            disabled={!hasValue}
+            tabIndex={hasValue ? 0 : -1}
+            aria-hidden={!hasValue}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={handleClear}
+            className={hasValue ? styles.clearVisible : styles.clearHidden}
+            icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+          />
         </div>
-        {datalistOptions.length > 0 && (
-          <datalist id={listId}>
-            {datalistOptions.map((text) => (
-              <option key={text} value={text} />
-            ))}
-          </datalist>
-        )}
+        <SearchDatalist id={listId} options={datalistOptions} />
       </form>
     </search>
   );

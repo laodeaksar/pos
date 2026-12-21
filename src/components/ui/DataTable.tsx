@@ -73,6 +73,11 @@ export interface DataTableProps<TData extends RowData> {
    * kaki pagination tidak dirender.
    */
   pageSize?: number;
+  /**
+   * Kunci filter/pencarian opsional: saat nilainya berubah, halaman tabel
+   * kembali ke halaman pertama tanpa membongkar-pasang (remount) DOM tabel.
+   */
+  resetPageKey?: string | number;
 }
 
 const alignClass = {
@@ -92,12 +97,19 @@ export function DataTable<TData extends RowData>({
   onRowClick,
   className,
   pageSize,
+  resetPageKey,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: pageSize ?? Number.POSITIVE_INFINITY,
   });
+
+  // Reset halaman aktif ke awal saat filter/pencarian berubah tanpa remount DOM tabel.
+  useEffect(() => {
+    if (resetPageKey === undefined) return;
+    setPagination((old) => (old.pageIndex === 0 ? old : { ...old, pageIndex: 0 }));
+  }, [resetPageKey]);
 
   const table = useTable({
     features: dataTableFeatures,

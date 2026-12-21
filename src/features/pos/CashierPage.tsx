@@ -99,16 +99,18 @@ export function CashierPage() {
 
   const setSearch = useCallback(
     (next: string) => {
+      const normalized = next.trim().length > 0 ? next : undefined;
+      if (normalized === routeSearch.q) return;
       void navigate({
         search: (prev) => ({
           ...prev,
-          q: next.trim().length > 0 ? next : undefined,
+          q: normalized,
         }),
         replace: true,
         resetScroll: false,
       });
     },
-    [navigate],
+    [navigate, routeSearch.q],
   );
 
   const setSelectedCategory = useCallback(
@@ -193,6 +195,11 @@ export function CashierPage() {
   const products = liveData?.products ?? [];
   const categories = liveData?.categories ?? [];
   const settings = liveData?.settings;
+
+  const searchSuggestions = useMemo(
+    () => products.flatMap((p) => [p.name, p.sku]),
+    [products],
+  );
 
   const productMap = useMemo(() => {
     const map = new Map<string, ProductRecord>();
@@ -592,7 +599,7 @@ export function CashierPage() {
                 onChange={setSearch}
                 onSubmitEnter={handleBarcodeOrSearchEnter}
                 placeholder="Cari produk, SKU, atau pindai barcode lalu Enter..."
-                suggestions={products.flatMap((p) => [p.name, p.sku])}
+                suggestions={searchSuggestions}
               />
             </div>
 
