@@ -1,9 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
 import { u, type SxStyles } from '@/styles/utilities';
+import { colors } from '../../styles/tokens.stylex';
 import {
   forwardRef,
-  memo,
   startTransition,
   useEffect,
   useId,
@@ -15,7 +15,7 @@ import {
 import { Search, X } from 'lucide-react';
 import { IconButton } from './IconButton';
 
-const MAX_DATALIST_OPTIONS = 50;
+const MAX_SUGGESTIONS = 8;
 const DEBOUNCE_IDLE_MS = 350;
 const DEBOUNCE_COMPOSING_MS = 450;
 
@@ -34,6 +34,49 @@ const styles = stylex.create({
     opacity: 0,
     pointerEvents: 'none',
   },
+  suggestionMenu: {
+    position: 'absolute',
+    top: 'calc(100% + 0.375rem)',
+    left: 0,
+    right: 0,
+    zIndex: 70,
+    margin: 0,
+    padding: '0.25rem',
+    listStyleType: 'none',
+    maxHeight: '16rem',
+    overflowY: 'auto',
+    overscrollBehavior: 'contain',
+    backgroundColor: colors.base100,
+    color: colors.baseContent,
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: colors.base300,
+    borderRadius: '0.75rem',
+    boxShadow: '0 10px 25px rgb(0 0 0 / 0.15)',
+  },
+  suggestionItem: {
+    display: 'block',
+    width: '100%',
+    minHeight: '2.375rem',
+    paddingTop: '0.45rem',
+    paddingBottom: '0.45rem',
+    paddingLeft: '0.625rem',
+    paddingRight: '0.625rem',
+    borderRadius: '0.5rem',
+    fontSize: '0.875rem',
+    lineHeight: '1.25rem',
+    textAlign: 'left',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    cursor: 'pointer',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    color: 'inherit',
+  },
+  suggestionHighlighted: {
+    backgroundColor: colors.base200,
+  },
   clearVisible: {
     visibility: 'visible',
     opacity: 1,
@@ -45,28 +88,6 @@ function normalizeSearchForSync(raw: string): string {
   return raw.trim().length > 0 ? raw : '';
 }
 
-/**
- * Sub-komponen `<datalist>` ter-memoisasi agar DOM opsi saran tidak pernah
- * direkonsiliasi ulang ketika pengguna mengetik atau menekan Backspace di
- * Chrome Android (mencegah crash popup datalist/IME native Chromium).
- */
-const SearchDatalist = memo(function SearchDatalist({
-  id,
-  options,
-}: {
-  id: string;
-  options: readonly string[];
-}) {
-  if (options.length === 0) return null;
-  return (
-    <datalist id={id}>
-      {options.map((text) => (
-        <option key={text} value={text} />
-      ))}
-    </datalist>
-  );
-});
-
 export interface SearchInputProps {
   value: string;
   onChange: (value: string) => void;
@@ -75,7 +96,7 @@ export interface SearchInputProps {
   ariaLabel?: string;
   className?: SxStyles;
   autoFocus?: boolean;
-  /** Daftar saran pencarian bawaan HTML (`<datalist>`), mis. nama produk/SKU/nomor struk. */
+  /** Daftar saran pencarian buatan sendiri, mis. nama produk/SKU/nomor struk. */
   suggestions?: string[];
 }
 
@@ -100,6 +121,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
   // di tengah komposisi IME keyboard virtual Android (Gboard/Samsung Keyboard),
   // yang pada Chrome Android dapat memicu crash proses renderer.
   const [hasValue, setHasValue] = useState(() => safeValue.length > 0);
+  const [currentText, setCurrentText] = useState(safeValue);
+  const [listOpen, setListOpen] = useState(false);
+  const [highlighted, setHighlighted] = useState(-1);
   const currentValueRef = useRef(safeValue);
   const lastSentNormalizedRef = useRef(normalizeSearchForSync(safeValue));
   const isComposingRef = useRef(false);
@@ -138,6 +162,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       node.value = safeValue;
     }
     setHasValue(safeValue.length > 0);
+    setCurrentText(safeValue);
   }, [safeValue]);
 
   useEffect(
@@ -174,8 +199,10 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     }
   };
 
-  const datalistOptions = useMemo(() => {
+  const visibleSuggestions = useMemo(() => {
     if (!Array.isArray(suggestions) || suggestions.length === 0) return [];
+    const query = currentText.trim().toLowerCase();
+    if (!query) return [];
     const seen = new Set<string>();
     const result: string[] = [];
     for (const item of suggestions) {
@@ -183,13 +210,25 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       const text = item.trim();
       if (!text) continue;
       const key = text.toLowerCase();
-      if (seen.has(key)) continue;
+      if (seen.has(key) || key === query || !key.includes(query)) continue;
       seen.add(key);
       result.push(text);
-      if (result.length >= MAX_DATALIST_OPTIONS) break;
+      if (result.length >= MAX_SUGGESTIONS) break;
     }
     return result;
-  }, [suggestions]);
+  }, [suggestions, currentText]);
+
+  const selectSuggestion = (text: string) => {
+    currentValueRef.current = text;
+    const node = internalInputRef.current;
+    if (node) node.value = text;
+    setCurrentText(text);
+    setHasValue(true);
+    setListOpen(false);
+    setHighlighted(-1);
+    emitChange(text, true);
+    node?.focus();
+  };
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -208,6 +247,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
       node.value = '';
     }
     setHasValue(false);
+    setCurrentText('');
+    setListOpen(false);
+    setHighlighted(-1);
     emitChange('', true);
     node?.focus();
   };
@@ -249,7 +291,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             id={inputId}
             type="search"
             name="search"
-            list={datalistOptions.length > 0 ? listId : undefined}
             autoComplete="off"
             autoCorrect="off"
             autoCapitalize="off"
@@ -258,6 +299,42 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             defaultValue={safeValue}
             autoFocus={autoFocus}
             placeholder={placeholder}
+            role="combobox"
+            aria-expanded={listOpen && visibleSuggestions.length > 0}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={
+              highlighted >= 0 ? `${listId}-option-${highlighted}` : undefined
+            }
+            onFocus={() => setListOpen(true)}
+            onBlur={() => {
+              setListOpen(false);
+              setHighlighted(-1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (visibleSuggestions.length === 0) return;
+                e.preventDefault();
+                setListOpen(true);
+                setHighlighted((prev) => {
+                  const delta = e.key === 'ArrowDown' ? 1 : -1;
+                  const next = prev + delta;
+                  if (next < 0) return visibleSuggestions.length - 1;
+                  if (next >= visibleSuggestions.length) return 0;
+                  return next;
+                });
+              } else if (e.key === 'Enter' && listOpen && highlighted >= 0) {
+                const picked = visibleSuggestions[highlighted];
+                if (picked) {
+                  e.preventDefault();
+                  selectSuggestion(picked);
+                }
+              } else if (e.key === 'Escape' && listOpen) {
+                e.preventDefault();
+                setListOpen(false);
+                setHighlighted(-1);
+              }
+            }}
             onCompositionStart={() => {
               isComposingRef.current = true;
               if (timerRef.current) {
@@ -271,6 +348,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
               currentValueRef.current = next;
               const nextHasValue = next.length > 0;
               setHasValue((prev) => (prev === nextHasValue ? prev : nextHasValue));
+              setCurrentText(next);
+              setListOpen(true);
+              setHighlighted(-1);
               emitChange(next);
             }}
             onChange={(e) => {
@@ -278,6 +358,9 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
               currentValueRef.current = next;
               const nextHasValue = next.length > 0;
               setHasValue((prev) => (prev === nextHasValue ? prev : nextHasValue));
+              setCurrentText(next);
+              setListOpen(true);
+              setHighlighted(-1);
               emitChange(next);
             }}
             {...stylex.props(u.grow, u.min_w_0)}
@@ -298,7 +381,30 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />
         </div>
-        <SearchDatalist id={listId} options={datalistOptions} />
+        {listOpen && visibleSuggestions.length > 0 && (
+          <ul id={listId} role="listbox" {...stylex.props(styles.suggestionMenu)}>
+            {visibleSuggestions.map((text, index) => (
+              <li
+                key={text}
+                id={`${listId}-option-${index}`}
+                role="option"
+                aria-selected={index === highlighted}
+                title={text}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  selectSuggestion(text);
+                }}
+                onMouseEnter={() => setHighlighted(index)}
+                {...stylex.props(
+                  styles.suggestionItem,
+                  index === highlighted && styles.suggestionHighlighted,
+                )}
+              >
+                {text}
+              </li>
+            ))}
+          </ul>
+        )}
       </form>
     </search>
   );
