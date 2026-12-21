@@ -63,8 +63,8 @@ export function ProductsPage() {
   const routeSearch = useSearch({ from: '/_app/produk' });
   const navigate = useNavigate({ from: '/produk' });
 
-  const search = routeSearch.q ?? '';
-  const selectedCategory = routeSearch.category ?? 'all';
+  const search = typeof routeSearch.q === 'string' ? routeSearch.q : '';
+  const selectedCategory = typeof routeSearch.category === 'string' ? routeSearch.category : 'all';
   const stockFilter: StockFilter = routeSearch.stock ?? 'all';
 
   const setSearch = useCallback(
@@ -75,6 +75,7 @@ export function ProductsPage() {
           q: next.trim().length > 0 ? next : undefined,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],
@@ -88,6 +89,7 @@ export function ProductsPage() {
           category: next === 'all' ? undefined : next,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],
@@ -101,6 +103,7 @@ export function ProductsPage() {
           stock: next === 'all' ? undefined : next,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],

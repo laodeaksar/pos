@@ -91,7 +91,7 @@ export function TransactionsPage() {
   const dateScope: DateScope = routeSearch.scope ?? 'day';
   const selectedDate =
     routeSearch.date && routeSearch.date <= todayKey ? routeSearch.date : todayKey;
-  const search = routeSearch.q ?? '';
+  const search = typeof routeSearch.q === 'string' ? routeSearch.q : '';
   const paymentFilter: PaymentFilter = routeSearch.payment ?? 'all';
   const statusFilter: StatusFilter = routeSearch.status ?? 'all';
 
@@ -111,6 +111,7 @@ export function TransactionsPage() {
           };
         },
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate, selectedDate, todayKey],
@@ -124,6 +125,7 @@ export function TransactionsPage() {
           q: next.trim().length > 0 ? next : undefined,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],
@@ -137,6 +139,7 @@ export function TransactionsPage() {
           payment: next === 'all' ? undefined : next,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],
@@ -150,6 +153,7 @@ export function TransactionsPage() {
           status: next === 'all' ? undefined : next,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],

@@ -70,6 +70,7 @@ export function ReportsPage() {
       void navigate({
         search: clamped === todayKey ? {} : { date: clamped },
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate, todayKey],

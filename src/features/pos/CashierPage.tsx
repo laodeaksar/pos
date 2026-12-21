@@ -94,8 +94,8 @@ export function CashierPage() {
   const routeSearch = useSearch({ from: '/_app/kasir' });
   const navigate = useNavigate({ from: '/kasir' });
 
-  const search = routeSearch.q ?? '';
-  const selectedCategory = routeSearch.category ?? 'all';
+  const search = typeof routeSearch.q === 'string' ? routeSearch.q : '';
+  const selectedCategory = typeof routeSearch.category === 'string' ? routeSearch.category : 'all';
 
   const setSearch = useCallback(
     (next: string) => {
@@ -105,6 +105,7 @@ export function CashierPage() {
           q: next.trim().length > 0 ? next : undefined,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],
@@ -118,13 +119,14 @@ export function CashierPage() {
           category: next === 'all' ? undefined : next,
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],
   );
 
   const resetFilters = useCallback(() => {
-    void navigate({ search: {}, replace: true });
+    void navigate({ search: {}, replace: true, resetScroll: false });
   }, [navigate]);
 
   // Cart state (hydrated from IndexedDB cart_draft)

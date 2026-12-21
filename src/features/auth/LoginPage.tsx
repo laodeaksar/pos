@@ -60,6 +60,7 @@ export function LoginPage() {
           tab: next === 'online' ? undefined : 'local',
         }),
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],

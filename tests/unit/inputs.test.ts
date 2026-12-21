@@ -13,8 +13,17 @@ describe('StyleX validator & grow pada komponen input reusable', () => {
   it('menerapkan kelas grow pada SearchInput dan PasswordInput dengan ikon serta toggle lihat/sembunyikan', () => {
     const searchSrc = readUiFile('SearchInput.tsx');
     expect(searchSrc).toContain('u.input');
+    expect(searchSrc).toContain('<search');
+    expect(searchSrc).toContain('<form');
+    expect(searchSrc).toContain('role="search"');
+    expect(searchSrc).toContain('<label htmlFor={inputId}');
     expect(searchSrc).toContain('type="search"');
+    expect(searchSrc).toContain('list={');
+    expect(searchSrc).toContain('<datalist');
     expect(searchSrc).toContain('u.grow');
+    // Tidak memakai dropdown kustom combobox/listbox maupun IconButton di dalam label
+    expect(searchSrc).not.toContain('role="listbox"');
+    expect(searchSrc).not.toContain('role="combobox"');
 
     const passwordSrc = readUiFile('PasswordInput.tsx');
     expect(passwordSrc).toContain('KeyRound');

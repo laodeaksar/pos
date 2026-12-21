@@ -126,6 +126,7 @@ export function SettingsPage() {
       void navigate({
         search: next === 'store' ? {} : { tab: next },
         replace: true,
+        resetScroll: false,
       });
     },
     [navigate],

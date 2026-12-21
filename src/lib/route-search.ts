@@ -70,10 +70,15 @@ export interface LoginSearch {
 
 /**
  * Validasi query pencarian teks:
- * - Mengembalikan `undefined` bila kosong atau hanya spasi agar URL tetap bersih.
+ * - Mengonversi angka berhingga (mis. hasil JSON-parse barcode/SKU `?q=8991`) menjadi string aman.
+ * - Mengembalikan `undefined` bila kosong, hanya spasi, atau bertipe tidak valid (boolean/objek/array/null).
  * - Mempertahankan spasi di tengah/akhir teks yang bermakna agar pengetikan di SearchInput tidak terpotong.
  */
 function normalizeQueryParam(raw: unknown): string | undefined {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return undefined;
+    return String(raw).slice(0, 120);
+  }
   if (typeof raw !== 'string') return undefined;
   const bounded = raw.slice(0, 120);
   return bounded.trim().length > 0 ? bounded : undefined;
@@ -123,11 +128,27 @@ export function sanitizeInternalRedirect(raw: unknown): string | undefined {
   }
 }
 
-function compactSearch<T extends object>(obj: T): T {
+/**
+ * Membangun objek search tervalidasi sekaligus menimpa kunci mentah yang invalid/default
+ * dengan `undefined` eksplisit.
+ *
+ * TanStack Router menggabungkan hasil `validateSearch` anak di atas `parentSearch`
+ * (`{ ...parentSearch, ...strictSearch }`). Jika kunci invalid dihilangkan dari hasil,
+ * nilai mentah (mis. `?q=true`, `?q=null`, atau `?redirect=https://evil.com`) akan bocor
+ * masuk ke `useSearch()`. Menyetel `[key]: undefined` saat kunci ada di input mentah
+ * menutup kebocoran tersebut, sementara serializer URL tetap menghapus nilai `undefined`.
+ */
+function finalizeSearch<T extends object>(
+  rawInput: Record<string, unknown>,
+  validated: T,
+): T {
+  const raw = rawInput && typeof rawInput === 'object' ? rawInput : {};
   const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(validated as Record<string, unknown>)) {
     if (value !== undefined) {
       result[key] = value;
+    } else if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      result[key] = undefined;
     }
   }
   return result as T;
@@ -145,20 +166,16 @@ const optionalStatusSchema = z.enum(TRANSACTION_STATUS_SEARCH_VALUES).optional()
 const optionalSettingsTabSchema = z.enum(SETTINGS_TAB_SEARCH_VALUES).optional().catch(undefined);
 const optionalLoginTabSchema = z.enum(LOGIN_TAB_SEARCH_VALUES).optional().catch(undefined);
 
-export const kasirSearchSchema = z
-  .object({
-    q: optionalQuerySchema,
-    category: optionalCategorySchema,
-  })
-  .transform((val): KasirSearch => compactSearch(val));
+export const kasirSearchSchema = z.object({
+  q: optionalQuerySchema,
+  category: optionalCategorySchema,
+});
 
-export const produkSearchSchema = z
-  .object({
-    q: optionalQuerySchema,
-    category: optionalCategorySchema,
-    stock: optionalStockSchema,
-  })
-  .transform((val): ProdukSearch => compactSearch(val));
+export const produkSearchSchema = z.object({
+  q: optionalQuerySchema,
+  category: optionalCategorySchema,
+  stock: optionalStockSchema,
+});
 
 export const riwayatSearchSchema = z
   .object({
@@ -169,53 +186,46 @@ export const riwayatSearchSchema = z
     status: optionalStatusSchema,
   })
   .transform(
-    (val): RiwayatSearch =>
-      compactSearch({
-        ...val,
-        // Saat scope = 'all', param tanggal tidak dipakai sehingga dihapus agar URL tetap bersih
-        date: val.scope === 'all' ? undefined : val.date,
-      }),
+    (val): RiwayatSearch => ({
+      ...val,
+      // Saat scope = 'all', param tanggal tidak dipakai sehingga dihapus agar URL tetap bersih
+      date: val.scope === 'all' ? undefined : val.date,
+    }),
   );
 
-export const laporanSearchSchema = z
-  .object({
-    date: optionalDateSchema,
-  })
-  .transform((val): LaporanSearch => compactSearch(val));
+export const laporanSearchSchema = z.object({
+  date: optionalDateSchema,
+});
 
-export const pengaturanSearchSchema = z
-  .object({
-    tab: optionalSettingsTabSchema,
-  })
-  .transform((val): PengaturanSearch => compactSearch(val));
+export const pengaturanSearchSchema = z.object({
+  tab: optionalSettingsTabSchema,
+});
 
-export const loginSearchSchema = z
-  .object({
-    tab: optionalLoginTabSchema,
-    redirect: optionalRedirectSchema,
-  })
-  .transform((val): LoginSearch => compactSearch(val));
+export const loginSearchSchema = z.object({
+  tab: optionalLoginTabSchema,
+  redirect: optionalRedirectSchema,
+});
 
 export function validateKasirSearch(search: Record<string, unknown>): KasirSearch {
-  return kasirSearchSchema.parse(search);
+  return finalizeSearch(search, kasirSearchSchema.parse(search));
 }
 
 export function validateProdukSearch(search: Record<string, unknown>): ProdukSearch {
-  return produkSearchSchema.parse(search);
+  return finalizeSearch(search, produkSearchSchema.parse(search));
 }
 
 export function validateRiwayatSearch(search: Record<string, unknown>): RiwayatSearch {
-  return riwayatSearchSchema.parse(search);
+  return finalizeSearch(search, riwayatSearchSchema.parse(search));
 }
 
 export function validateLaporanSearch(search: Record<string, unknown>): LaporanSearch {
-  return laporanSearchSchema.parse(search);
+  return finalizeSearch(search, laporanSearchSchema.parse(search));
 }
 
 export function validatePengaturanSearch(search: Record<string, unknown>): PengaturanSearch {
-  return pengaturanSearchSchema.parse(search);
+  return finalizeSearch(search, pengaturanSearchSchema.parse(search));
 }
 
 export function validateLoginSearch(search: Record<string, unknown>): LoginSearch {
-  return loginSearchSchema.parse(search);
+  return finalizeSearch(search, loginSearchSchema.parse(search));
 }

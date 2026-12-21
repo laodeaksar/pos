@@ -13,16 +13,37 @@ import {
 } from '@/lib/route-search';
 
 describe('Validasi URL Search Params (validateSearch)', () => {
-  it('membersihkan parameter default & kosong pada /kasir serta mempertahankan input valid', () => {
+  it('membersihkan parameter default & kosong pada /kasir, mengonversi barcode angka ke string, dan menutup kebocoran parentSearch', () => {
     expect(validateKasirSearch({})).toEqual({});
     expect(validateKasirSearch({ q: '   ', category: 'all' })).toEqual({});
-    expect(validateKasirSearch({ q: 123, category: null })).toEqual({});
+    // Angka berhingga (barcode/SKU hasil JSON-parse URL) dikonversi aman menjadi string
+    expect(validateKasirSearch({ q: 8991, category: null })).toEqual({ q: '8991' });
+    expect(validateKasirSearch({ q: 0 })).toEqual({ q: '0' });
     expect(validateKasirSearch({ q: 'beras 5kg', category: 'cat-sembako' })).toEqual({
       q: 'beras 5kg',
       category: 'cat-sembako',
     });
     // Mempertahankan spasi akhir saat mengetik kata kedua
     expect(validateKasirSearch({ q: 'beras ' })).toEqual({ q: 'beras ' });
+
+    // Mensimulasikan peleburan TanStack Router `{ ...parentSearch, ...strictSearch }`:
+    // nilai mentah invalid (boolean/null/array/spasi/redirect eksternal) harus tertimpa `undefined`.
+    for (const raw of [
+      { q: true },
+      { q: false },
+      { q: null },
+      { q: ['abc'] },
+      { q: '   ', category: 'all' },
+    ] as Record<string, unknown>[]) {
+      const merged = { ...raw, ...validateKasirSearch(raw) };
+      expect(merged.q).toBeUndefined();
+      expect(merged.category).toBeUndefined();
+    }
+
+    const rawLogin = { tab: 'online', redirect: 'https://evil.com' } as Record<string, unknown>;
+    const mergedLogin = { ...rawLogin, ...validateLoginSearch(rawLogin) };
+    expect(mergedLogin.tab).toBeUndefined();
+    expect(mergedLogin.redirect).toBeUndefined();
   });
 
   it('memvalidasi filter stok & kategori pada /produk dan fallback aman untuk nilai invalid', () => {
@@ -106,7 +127,7 @@ describe('Validasi URL Search Params (validateSearch)', () => {
     });
   });
 
-  it('memasang validateSearch pada keenam file rute TanStack Router dan menggunakan replace: true di tiap halaman', () => {
+  it('memasang validateSearch pada keenam file rute TanStack Router dan menggunakan replace: true serta resetScroll: false di tiap halaman', () => {
     const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
 
     expect(read('src/routes/_app/kasir.tsx')).toContain('validateSearch: validateKasirSearch');
@@ -129,6 +150,7 @@ describe('Validasi URL Search Params (validateSearch)', () => {
       const content = read(pageFile);
       expect(content).toContain('useSearch(');
       expect(content).toContain('replace: true');
+      expect(content).toContain('resetScroll: false');
     }
   });
 });
