@@ -13,18 +13,14 @@ import {
 } from '@/lib/route-search';
 
 describe('Validasi URL Search Params (validateSearch)', () => {
-  it('membersihkan parameter default & kosong pada /kasir, mengonversi barcode angka ke string, dan menutup kebocoran parentSearch', () => {
+  it('membersihkan parameter default & kosong pada /kasir, membuang q lama dari URL, dan menutup kebocoran parentSearch', () => {
     expect(validateKasirSearch({})).toEqual({});
     expect(validateKasirSearch({ q: '   ', category: 'all' })).toEqual({});
-    // Angka berhingga (barcode/SKU hasil JSON-parse URL) dikonversi aman menjadi string
-    expect(validateKasirSearch({ q: 8991, category: null })).toEqual({ q: '8991' });
-    expect(validateKasirSearch({ q: 0 })).toEqual({ q: '0' });
+    // Teks pencarian tidak lagi di URL (state lokal halaman); q lama dibuang.
+    expect(validateKasirSearch({ q: 8991, category: null })).toEqual({});
     expect(validateKasirSearch({ q: 'beras 5kg', category: 'cat-sembako' })).toEqual({
-      q: 'beras 5kg',
       category: 'cat-sembako',
     });
-    // Mempertahankan spasi akhir saat mengetik kata kedua
-    expect(validateKasirSearch({ q: 'beras ' })).toEqual({ q: 'beras ' });
 
     // Mensimulasikan peleburan TanStack Router `{ ...parentSearch, ...strictSearch }`:
     // nilai mentah invalid (boolean/null/array/spasi/redirect eksternal) harus tertimpa `undefined`.
@@ -35,7 +31,7 @@ describe('Validasi URL Search Params (validateSearch)', () => {
       { q: ['abc'] },
       { q: '   ', category: 'all' },
     ] as Record<string, unknown>[]) {
-      const merged = { ...raw, ...validateKasirSearch(raw) };
+      const merged = { ...raw, ...validateKasirSearch(raw) } as Record<string, unknown>;
       expect(merged.q).toBeUndefined();
       expect(merged.category).toBeUndefined();
     }
@@ -50,7 +46,6 @@ describe('Validasi URL Search Params (validateSearch)', () => {
     expect(validateProdukSearch({ q: '', category: 'all', stock: 'all' })).toEqual({});
     expect(validateProdukSearch({ stock: 'invalid-stock' })).toEqual({});
     expect(validateProdukSearch({ q: 'gula', category: 'cat-1', stock: 'low' })).toEqual({
-      q: 'gula',
       category: 'cat-1',
       stock: 'low',
     });
@@ -79,7 +74,6 @@ describe('Validasi URL Search Params (validateSearch)', () => {
       date: '2026-12-19',
       payment: 'qris_manual',
       status: 'refunded',
-      q: 'POS-001',
     });
 
     // Ketika scope = 'all', date otomatis dihapus agar URL tetap bersih
