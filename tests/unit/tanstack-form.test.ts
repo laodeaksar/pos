@@ -265,8 +265,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
       expect(content, `${relPath} harus memakai @tanstack/react-form`).toContain(
         '@tanstack/react-form',
       );
-      expect(content, `${relPath} harus memakai revalidateLogic`).toContain(
-        'validationLogic: revalidateLogic(',
+      expect(content, `${relPath} harus memakai revalidateLogic()`).toContain(
+        'validationLogic: revalidateLogic()',
       );
       expect(content, `${relPath} harus memakai validators onDynamic`).toContain('onDynamic:');
     }
@@ -390,15 +390,20 @@ describe('Skema Zod seluruh form aplikasi', () => {
     expect(userModalSrc).toContain('buildUserFormDefaults(editingUser)');
     expect(userModalSrc).not.toContain('data-autofocus');
 
-    // Modal Atur PIN: validasi saat simpan saja, nonaktifkan validator-hint :user-invalid, tanpa autofokus
+    // Modal Atur PIN memakai pola validasi standar revalidateLogic() tanpa autofokus
     const pinModalSrc = fs.readFileSync(
       path.join(ROOT_DIR, 'src/features/settings/UserPinModal.tsx'),
       'utf-8',
     );
-    expect(pinModalSrc).toContain("mode: 'submit'");
-    expect(pinModalSrc).toContain("modeAfterSubmission: 'submit'");
-    expect(pinModalSrc).toContain('validator={false}');
+    expect(pinModalSrc).toContain('validationLogic: revalidateLogic()');
     expect(pinModalSrc).not.toContain('data-autofocus');
+
+    // Modal inti tidak mengunci min-height inline saat fokus input
+    const modalSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/components/ui/Modal.tsx'),
+      'utf-8',
+    );
+    expect(modalSrc).not.toContain('lockedMinHeightRef');
   });
 });
 

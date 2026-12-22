@@ -81,7 +81,7 @@ export interface ViewportMetrics {
   maxBoxHeight: number | null;
 }
 
-const KEYBOARD_CLOSE_DEBOUNCE_MS = 240;
+const KEYBOARD_CLOSE_DEBOUNCE_MS = 140;
 
 export function computeModalViewportMetrics(params: {
   windowInnerWidth: number;
@@ -155,7 +155,6 @@ export function Modal({
   const focusSettleTimerRef = useRef<number | null>(null);
   const bodySlackBlurTimerRef = useRef<number | null>(null);
   const focusedControlRef = useRef<HTMLElement | null>(null);
-  const lockedMinHeightRef = useRef<number | null>(null);
   const cancelBodyScrollAnimRef = useRef<(() => void) | null>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -316,33 +315,16 @@ export function Modal({
     [stopBodyScrollAnimation],
   );
 
-  const syncLockedBoxHeight = useCallback(() => {
-    const box = boxRef.current;
-    if (!box || lockedMinHeightRef.current === null) return;
-    const maxBoxHeight = viewportRef.current.maxBoxHeight;
-    const clampedHeight =
-      maxBoxHeight !== null
-        ? Math.min(lockedMinHeightRef.current, maxBoxHeight)
-        : lockedMinHeightRef.current;
-    box.style.minHeight = `${clampedHeight}px`;
-  }, []);
-
   // Saat tinggi modal selesai menyesuaikan keyboard, pusatkan ulang input yang masih aktif
   useEffect(() => {
     if (!open) {
       focusedControlRef.current = null;
-      lockedMinHeightRef.current = null;
       stopBodyScrollAnimation();
       if (bodyRef.current) {
         bodyRef.current.style.removeProperty('padding-bottom');
       }
-      if (boxRef.current) {
-        boxRef.current.style.removeProperty('min-height');
-      }
       return;
     }
-
-    syncLockedBoxHeight();
 
     const activeTarget = focusedControlRef.current;
     if (!activeTarget || document.activeElement !== activeTarget) return;
@@ -351,14 +333,7 @@ export function Modal({
       alignFocusedInputInBody(activeTarget);
     });
     return () => window.cancelAnimationFrame(rafId);
-  }, [
-    open,
-    viewport.keyboardInset,
-    viewport.maxBoxHeight,
-    alignFocusedInputInBody,
-    stopBodyScrollAnimation,
-    syncLockedBoxHeight,
-  ]);
+  }, [open, viewport.keyboardInset, viewport.maxBoxHeight, alignFocusedInputInBody, stopBodyScrollAnimation]);
 
   useEffect(() => {
     return () => {
@@ -411,20 +386,6 @@ export function Modal({
 
     focusedControlRef.current = target;
 
-    // Kunci tinggi minimum kotak modal selama sesi perpindahan antar input agar modal
-    // tidak menyusut/goyang saat fokus berpindah dari satu input ke input berikutnya.
-    const box = boxRef.current;
-    if (box) {
-      const measuredHeight = Math.round(box.getBoundingClientRect().height);
-      if (measuredHeight > 0) {
-        lockedMinHeightRef.current =
-          lockedMinHeightRef.current === null
-            ? measuredHeight
-            : Math.max(lockedMinHeightRef.current, measuredHeight);
-        syncLockedBoxHeight();
-      }
-    }
-
     // Gulir halus HANYA kontainer body modal ke tengah area tersisa;
     // jangan pernah menggulir <dialog> atau viewport halaman.
     focusScrollRafRef.current = window.requestAnimationFrame(() => {
@@ -451,12 +412,8 @@ export function Modal({
         return;
       }
       focusedControlRef.current = null;
-      lockedMinHeightRef.current = null;
       if (body) {
         body.style.removeProperty('padding-bottom');
-      }
-      if (boxRef.current) {
-        boxRef.current.style.removeProperty('min-height');
       }
     }, KEYBOARD_CLOSE_DEBOUNCE_MS);
   };

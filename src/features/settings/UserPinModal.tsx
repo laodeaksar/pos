@@ -27,14 +27,9 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
   const [pinError, setPinError] = useState<string | null>(null);
   const open = targetUser !== null;
 
-  // Validasi hanya saat tombol Simpan PIN ditekan agar tidak ada pesan validasi
-  // muncul-hilang saat fokus berpindah antara PIN Baru dan Ulangi PIN Baru.
   const pinForm = useForm({
     defaultValues: emptyPinValues,
-    validationLogic: revalidateLogic({
-      mode: 'submit',
-      modeAfterSubmission: 'submit',
-    }),
+    validationLogic: revalidateLogic(),
     validators: {
       onDynamic: changePinFormSchema,
     },
@@ -100,7 +95,6 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
             <PasswordInput
               label="PIN Baru (4–8 digit angka)"
               pin
-              validator={false}
               required
               requiredMark
               monospace
@@ -109,6 +103,7 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
               minLength={4}
               maxLength={8}
               pattern="[0-9]{4,8}"
+              validatorHint="PIN harus 4 sampai 8 digit angka."
               placeholder="Masukkan PIN baru"
               value={field.state.value}
               onBlur={field.handleBlur}
@@ -123,7 +118,6 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
             <PasswordInput
               label="Ulangi PIN Baru"
               pin
-              validator={false}
               required
               requiredMark
               monospace
@@ -132,6 +126,7 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
               minLength={4}
               maxLength={8}
               pattern="[0-9]{4,8}"
+              validatorHint="Ulangi 4 sampai 8 digit PIN baru yang sama."
               placeholder="Ketik ulang PIN baru"
               value={field.state.value}
               onBlur={field.handleBlur}
