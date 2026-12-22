@@ -95,14 +95,25 @@ export function ReportsPage() {
     );
   }, [data, selectedDate]);
 
+  // Didefinisikan sebelum return awal LoadingState: closure kolom di bawah
+  // dibuat pada render pertama, jadi handler tidak boleh berada setelah
+  // return awal (binding-nya belum terinisialisasi -> ReferenceError saat klik).
+  const handleOpenReceipt = useCallback(
+    async (transactionId: string) => {
+      const detail = await getTransactionDetail(transactionId, db);
+      if (detail) {
+        setReceiptDetail(detail);
+      }
+    },
+    [db],
+  );
+
   const reportColumns = useMemo(
     () =>
       createReportColumns({
         onOpenReceipt: (transactionId) => void handleOpenReceipt(transactionId),
       }),
-    // handleOpenReceipt membaca state terbaru lewat closure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [handleOpenReceipt],
   );
 
   if (!data || !summary) {
@@ -144,13 +155,6 @@ export function ReportsPage() {
         cleanup();
       }
     }, 1500);
-  };
-
-  const handleOpenReceipt = async (transactionId: string) => {
-    const detail = await getTransactionDetail(transactionId, db);
-    if (detail) {
-      setReceiptDetail(detail);
-    }
   };
 
   return (
