@@ -8,6 +8,7 @@ export interface StoreSettingsFormValues {
   store_phone: string;
   receipt_footer: string;
   tax_enabled: boolean;
+  receipt_width_mm: 58 | 80;
   tax_rate_percent: NumberFieldValue;
   default_low_stock_threshold: NumberFieldValue;
 }
@@ -23,6 +24,7 @@ export const storeSettingsFormSchema = z
     store_phone: z.string().trim().max(40, 'Nomor telepon maksimal 40 karakter.'),
     receipt_footer: z.string().trim().max(160, 'Pesan footer struk maksimal 160 karakter.'),
     tax_enabled: z.boolean(),
+    receipt_width_mm: z.union([z.literal(58), z.literal(80)]),
     tax_rate_percent: z.union([z.number(), z.literal('')]),
     default_low_stock_threshold: integerFieldSchema({
       requiredMessage: 'Batas stok menipis bawaan wajib diisi.',

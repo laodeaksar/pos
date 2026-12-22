@@ -168,11 +168,34 @@ export function TransactionDetailModal({
             <span>Subtotal</span>
             <MoneyText amount={transaction.subtotal} />
           </div>
-          {transaction.discount_total > 0 && (
+          {transaction.discount_total - (transaction.points_discount_amount ?? 0) > 0 && (
             <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_warning)}>
               <span>Total Diskon</span>
               <span>
-                -<MoneyText amount={transaction.discount_total} />
+                -
+                <MoneyText
+                  amount={transaction.discount_total - (transaction.points_discount_amount ?? 0)}
+                />
+              </span>
+            </div>
+          )}
+          {(transaction.points_discount_amount ?? 0) > 0 && (
+            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_success)}>
+              <span>
+                Potongan Poin Member ({(transaction.points_redeemed ?? 0).toLocaleString('id-ID')}{' '}
+                poin)
+              </span>
+              <span>
+                -<MoneyText amount={transaction.points_discount_amount ?? 0} />
+              </span>
+            </div>
+          )}
+          {transaction.member_name_snapshot && (
+            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_base_content_75)}>
+              <span>Member</span>
+              <span>
+                {transaction.member_name_snapshot} · +
+                {(transaction.points_earned ?? 0).toLocaleString('id-ID')} poin
               </span>
             </div>
           )}
@@ -190,11 +213,20 @@ export function TransactionDetailModal({
             <span>Uang Diterima</span>
             <MoneyText amount={transaction.amount_received} />
           </div>
-          {transaction.payment_method === 'cash' && (
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_xs, u.text_base_content_70)}>
-              <span>Kembalian</span>
-              <MoneyText amount={transaction.change_amount} />
+          {(transaction.credit_amount ?? 0) > 0 ? (
+            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_sm, u.font_semibold, u.text_warning)}>
+              <span>
+                Sisa Utang {transaction.credit_customer_name_snapshot ?? 'Pelanggan'}
+              </span>
+              <MoneyText amount={transaction.credit_amount ?? 0} />
             </div>
+          ) : (
+            transaction.payment_method === 'cash' && (
+              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_xs, u.text_base_content_70)}>
+                <span>Kembalian</span>
+                <MoneyText amount={transaction.change_amount} />
+              </div>
+            )
           )}
           {refundTotal > 0 && (
             <>

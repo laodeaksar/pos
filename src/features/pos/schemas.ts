@@ -9,6 +9,11 @@ export interface PaymentFormValues {
   cashReceived: NumberFieldValue;
   proofChecked: boolean;
   reference: string;
+  /** Mode utang resmi (hanya dirender saat fitur Utang Pelanggan aktif). */
+  creditMode?: boolean;
+  creditCustomerId?: string;
+  newCreditCustomerName?: string;
+  newCreditCustomerPhone?: string;
 }
 
 export function createPaymentFormSchema(grandTotal: number) {
@@ -18,8 +23,70 @@ export function createPaymentFormSchema(grandTotal: number) {
       cashReceived: z.union([z.number(), z.literal('')]),
       proofChecked: z.boolean(),
       reference: z.string().trim().max(120, 'Catatan referensi maksimal 120 karakter.'),
+      creditMode: z.boolean().optional().default(false),
+      creditCustomerId: z.string().optional().default(''),
+      newCreditCustomerName: z.string().trim().max(120).optional().default(''),
+      newCreditCustomerPhone: z.string().trim().max(20).optional().default(''),
     })
     .superRefine((data, ctx) => {
+      if (data.creditMode) {
+        // Bayar sebagian resmi: uang diterima < total, sisanya utang
+        // pelanggan yang dipilih/dibuat. Di luar mode ini pembayaran
+        // kurang tetap ditolak seperti MVP.
+        if (data.cashReceived === '' || Number.isNaN(data.cashReceived)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['cashReceived'],
+            message: 'Masukkan nominal uang diterima (boleh 0 bila seluruhnya utang).',
+          });
+        } else if (!Number.isInteger(data.cashReceived) || data.cashReceived < 0) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['cashReceived'],
+            message: 'Nominal uang diterima harus bilangan bulat minimal 0.',
+          });
+        } else if (data.cashReceived >= grandTotal) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['cashReceived'],
+            message: 'Uang diterima mencapai total; selesaikan sebagai transaksi lunas.',
+          });
+        }
+        const isNewCustomer = data.creditCustomerId === '__new';
+        if (!data.creditCustomerId) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['creditCustomerId'],
+            message: 'Pilih pelanggan utang atau buat pelanggan baru.',
+          });
+        } else if (isNewCustomer && data.newCreditCustomerName.length < 2) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['newCreditCustomerName'],
+            message: 'Nama pelanggan baru minimal 2 karakter.',
+          });
+        }
+        if (
+          isNewCustomer &&
+          data.newCreditCustomerPhone !== '' &&
+          !/^[0-9+\-\s()]{6,20}$/.test(data.newCreditCustomerPhone)
+        ) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['newCreditCustomerPhone'],
+            message: 'Nomor telepon pelanggan tidak valid.',
+          });
+        }
+        const received = data.cashReceived === '' ? 0 : data.cashReceived;
+        if (data.paymentMethod !== 'cash' && received > 0 && !data.proofChecked) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['proofChecked'],
+            message: 'Centang konfirmasi pemeriksaan bukti pembayaran terlebih dahulu.',
+          });
+        }
+        return;
+      }
       if (data.paymentMethod === 'cash') {
         if (data.cashReceived === '' || Number.isNaN(data.cashReceived)) {
           ctx.addIssue({

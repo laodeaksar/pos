@@ -10,6 +10,7 @@ export interface CreateProductInput {
   name: string;
   category_id: string | null;
   price: number;
+  wholesale_price?: number | null;
   initial_stock: number;
   low_stock_threshold: number;
   is_active?: boolean;
@@ -23,6 +24,7 @@ export interface UpdateProductInput {
   name: string;
   category_id: string | null;
   price: number;
+  wholesale_price?: number | null;
   low_stock_threshold: number;
   is_active: boolean;
   actor_id?: string;
@@ -84,6 +86,9 @@ export async function createProduct(
   if (!sku) throw new Error('Kode produk (SKU) wajib diisi.');
   if (!name) throw new Error('Nama produk wajib diisi.');
   assertNonNegativeRupiah(input.price, 'Harga jual');
+  if (input.wholesale_price != null) {
+    assertNonNegativeRupiah(input.wholesale_price, 'Harga grosir');
+  }
 
   if (!Number.isSafeInteger(input.initial_stock) || input.initial_stock < 0) {
     throw new Error('Stok awal harus bilangan bulat 0 atau lebih.');
@@ -103,6 +108,8 @@ export async function createProduct(
     name,
     category_id: input.category_id,
     price: input.price,
+    wholesale_price: input.wholesale_price ?? null,
+    last_purchase_cost: null,
     stock_on_hand: input.initial_stock,
     low_stock_threshold: input.low_stock_threshold,
     is_active: input.is_active ?? true,
@@ -197,6 +204,9 @@ export async function updateProduct(
   if (!sku) throw new Error('Kode produk (SKU) wajib diisi.');
   if (!name) throw new Error('Nama produk wajib diisi.');
   assertNonNegativeRupiah(input.price, 'Harga jual');
+  if (input.wholesale_price != null) {
+    assertNonNegativeRupiah(input.wholesale_price, 'Harga grosir');
+  }
   if (!Number.isSafeInteger(input.low_stock_threshold) || input.low_stock_threshold < 0) {
     throw new Error('Batas stok menipis harus bilangan bulat 0 atau lebih.');
   }
@@ -229,6 +239,10 @@ export async function updateProduct(
         name,
         category_id: input.category_id,
         price: input.price,
+        wholesale_price:
+          input.wholesale_price === undefined
+            ? (current.wholesale_price ?? null)
+            : input.wholesale_price,
         low_stock_threshold: input.low_stock_threshold,
         is_active: input.is_active,
         version: current.version + 1,

@@ -1,4 +1,15 @@
 import { evaluateOfflineSession } from '@/features/auth/auth.logic';
+import { isFeatureEnabled } from '@/lib/feature-flags';
+import {
+  computePointsDiscountAmount,
+  computePointsEarned,
+  POINT_VALUE_RUPIAH,
+} from '@/lib/loyalty';
+import { expandBundle, type BundleExpansion } from './bundles.repo';
+import {
+  buildCreditCustomerRecord,
+  enqueueCreditCustomerOutbox,
+} from './credits.repo';
 import { generateId, generateReceiptNumber, getOrCreateDeviceId, nowUtcIso } from '@/lib/ids';
 import {
   calculateCartTotals,
@@ -12,7 +23,11 @@ import {
   type PosDatabase,
 } from './database';
 import type {
+  CreditCustomerRecord,
+  CustomerCreditRecord,
+  MemberRecord,
   PaymentMethod,
+  PointLedgerRecord,
   ProductRecord,
   RefundRecord,
   StockMovementRecord,
@@ -27,10 +42,17 @@ export interface CheckoutItemInput {
   quantity: number;
   discountType?: DiscountType;
   discountValue?: number;
+  priceType?: 'retail' | 'wholesale';
+}
+
+export interface CheckoutBundleInput {
+  bundleId: string;
+  quantity: number;
 }
 
 export interface CompleteOfflineTransactionInput {
   items: CheckoutItemInput[];
+  bundles?: CheckoutBundleInput[];
   transactionDiscountType?: DiscountType;
   transactionDiscountValue?: number;
   discountReason?: string;
@@ -41,6 +63,20 @@ export interface CompleteOfflineTransactionInput {
   amountReceived?: number;
   paymentProofChecked?: boolean;
   paymentReference?: string;
+  /** Member loyalitas terpilih (hanya saat fitur Member & Poin aktif). */
+  memberId?: string | null;
+  /** Poin yang ditukar menjadi potongan (1 poin = Rp100). */
+  pointsRedeemed?: number;
+  /**
+   * Mode utang resmi (fitur beta customer_credit): pelanggan dipilih atau
+   * dibuat baru di pembayaran Kasir. Hanya dalam mode ini uang diterima
+   * boleh kurang dari total; sisanya tercatat sebagai utang terpisah.
+   */
+  credit?: {
+    customerId?: string | null;
+    newCustomer?: { name: string; phone?: string | null } | null;
+    note?: string;
+  } | null;
   cashierId?: string;
   deviceId?: string;
 }
@@ -50,13 +86,16 @@ export interface CompletedTransactionDetail {
   items: TransactionItemRecord[];
   movements: StockMovementRecord[];
   refunds?: RefundRecord[];
+  pointEntries?: PointLedgerRecord[];
+  credit?: CustomerCreditRecord | null;
+  creditCustomer?: CreditCustomerRecord | null;
 }
 
 export async function completeOfflineTransaction(
   input: CompleteOfflineTransactionInput,
   database: PosDatabase = getPosDatabase(),
 ): Promise<CompletedTransactionDetail> {
-  if (!input.items.length) {
+  if (!input.items.length && !(input.bundles?.length)) {
     throw new Error('Keranjang masih kosong. Tambahkan produk terlebih dahulu.');
   }
 
@@ -67,6 +106,14 @@ export async function completeOfflineTransaction(
     input.items.some(
       (i) => i.discountType && i.discountType !== 'none' && (i.discountValue ?? 0) > 0,
     );
+
+  const pointsRedeemedInput = input.pointsRedeemed ?? 0;
+  if (!Number.isSafeInteger(pointsRedeemedInput) || pointsRedeemedInput < 0) {
+    throw new Error('Poin yang ditukar harus bilangan bulat minimal 0.');
+  }
+  if (pointsRedeemedInput > 0 && !input.memberId) {
+    throw new Error('Pilih member terlebih dahulu untuk menukar poin.');
+  }
 
   if (hasAnyDiscount && !input.discountAuthorizedByAdmin) {
     throw new Error('Diskon hanya dapat diberikan oleh Admin atau dengan PIN Admin.');
@@ -86,12 +133,21 @@ export async function completeOfflineTransaction(
   let savedTransaction!: TransactionRecord;
   let savedItems: TransactionItemRecord[] = [];
   let savedMovements: StockMovementRecord[] = [];
+  let savedPointEntries: PointLedgerRecord[] = [];
+  let savedCredit: CustomerCreditRecord | null = null;
+  let savedCreditCustomer: CreditCustomerRecord | null = null;
 
   try {
     await database.transaction(
       'rw',
       [
         database.products,
+        database.bundles,
+        database.members,
+        database.point_ledger,
+        database.credit_customers,
+        database.customer_credits,
+        database.cashier_shifts,
         database.settings,
         database.session_meta,
         database.transactions,
@@ -119,12 +175,117 @@ export async function completeOfflineTransaction(
 
         const cashierId = input.cashierId ?? session?.last_user_id ?? DEFAULT_LOCAL_CASHIER_ID;
         const settings = await database.settings.get('default');
+
+        // Shift kasir hanya mengaitkan transaksi saat saklar aktif dan
+        // kasir punya shift terbuka. Selama mati (atau tanpa shift
+        // terbuka) transaksi berjalan seperti MVP dengan shift_id null;
+        // kasir tidak pernah terblokir hanya karena belum membuka shift.
+        let shiftId: string | null = null;
+        if (isFeatureEnabled(settings, 'cashier_shift')) {
+          const openShifts = await database.cashier_shifts
+            .where('cashier_id')
+            .equals(cashierId)
+            .filter((shift) => shift.status === 'open')
+            .toArray();
+          openShifts.sort((a, b) => b.opened_at.localeCompare(a.opened_at));
+          shiftId = openShifts[0]?.id ?? null;
+        }
+
+        // Member & poin hanya berjalan saat saklar aktif; selama mati
+        // logika poin ditolak di checkout, bukan hanya UI disembunyikan.
+        const loyaltyEnabled = isFeatureEnabled(settings, 'loyalty');
+        if ((input.memberId || pointsRedeemedInput > 0) && !loyaltyEnabled) {
+          throw new Error('Fitur Member & Poin belum aktif di Pengaturan > Fitur.');
+        }
+        let member: MemberRecord | null = null;
+        if (input.memberId) {
+          const found = await database.members.get(input.memberId);
+          if (!found || found.deleted_at !== null || !found.is_active) {
+            throw new Error('Member yang dipilih sudah tidak tersedia atau dinonaktifkan.');
+          }
+          member = found;
+        }
+
+        // Utang pelanggan hanya berjalan saat saklar aktif; selama mati
+        // logika utang ditolak di checkout, bukan hanya UI disembunyikan.
+        const creditInput = input.credit ?? null;
+        if (creditInput && !isFeatureEnabled(settings, 'customer_credit')) {
+          throw new Error('Fitur Utang Pelanggan belum aktif di Pengaturan > Fitur.');
+        }
+        let creditCustomer: CreditCustomerRecord | null = null;
+        let creditCustomerIsNew = false;
+        if (creditInput) {
+          if (creditInput.customerId) {
+            const found = await database.credit_customers.get(creditInput.customerId);
+            if (!found || found.deleted_at !== null || !found.is_active) {
+              throw new Error('Pelanggan utang yang dipilih sudah tidak tersedia.');
+            }
+            creditCustomer = found;
+          } else if (creditInput.newCustomer?.name?.trim()) {
+            creditCustomer = buildCreditCustomerRecord(creditInput.newCustomer, now);
+            creditCustomerIsNew = true;
+          } else {
+            throw new Error('Pilih pelanggan atau isi nama pelanggan baru untuk transaksi utang.');
+          }
+        }
+
         const taxEnabled = settings?.tax_enabled ?? false;
         const taxRatePercent = settings?.tax_rate_percent ?? 0;
 
+        // Paket bundle resmi (Admin yang mendefinisikan) diuraikan menjadi
+        // item komponen; diskon paketnya bukan diskon bebas kasir.
+        const bundleInputs = input.bundles ?? [];
+        if (bundleInputs.length > 0 && !isFeatureEnabled(settings, 'bundle_promo')) {
+          throw new Error('Fitur Promo Bundle belum aktif di Pengaturan > Fitur.');
+        }
+        const bundleRecords = [];
+        for (const bundleInput of bundleInputs) {
+          const bundle = await database.bundles.get(bundleInput.bundleId);
+          if (!bundle || bundle.deleted_at !== null || !bundle.is_active) {
+            throw new Error('Ada paket di keranjang yang sudah tidak tersedia.');
+          }
+          bundleRecords.push({ bundle, quantity: bundleInput.quantity });
+        }
+
+        const neededProductIds = new Set<string>([
+          ...input.items.map((item) => item.productId),
+          ...bundleRecords.flatMap(({ bundle }) => bundle.items.map((item) => item.product_id)),
+        ]);
+        const loadedProducts = new Map<string, ProductRecord>();
+        for (const productId of neededProductIds) {
+          const product = await database.products.get(productId);
+          if (!product || product.deleted_at !== null || !product.is_active) {
+            throw new Error('Ada produk di keranjang yang sudah tidak tersedia atau dinonaktifkan.');
+          }
+          loadedProducts.set(productId, product);
+        }
+
+        const bundleExpansions: BundleExpansion[] = bundleRecords.map(({ bundle, quantity }) =>
+          expandBundle(bundle, quantity, loadedProducts),
+        );
+        const bundleDiscountTotal = bundleExpansions.reduce(
+          (sum, expansion) => sum + expansion.discountTotal,
+          0,
+        );
+
+        type EffectiveItem = CheckoutItemInput & { bundleId?: string; bundleName?: string };
+        const effectiveItems: EffectiveItem[] = [
+          ...input.items,
+          ...bundleExpansions.flatMap((expansion) =>
+            expansion.lines.map((line) => ({
+              productId: line.product.id,
+              quantity: line.quantity,
+              discountType: 'nominal' as const,
+              discountValue: line.discountAmount,
+              bundleId: expansion.bundle.id,
+              bundleName: expansion.bundle.name,
+            })),
+          ),
+        ];
+
         // Gabungkan kuantitas per productId untuk validasi stok yang akurat
         const totalQtyByProduct = new Map<string, number>();
-        for (const item of input.items) {
+        for (const item of effectiveItems) {
           if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
             throw new Error('Jumlah item harus minimal 1.');
           }
@@ -134,15 +295,9 @@ export async function completeOfflineTransaction(
           );
         }
 
-        const loadedProducts = new Map<string, ProductRecord>();
         const insufficientList: string[] = [];
-
         for (const [productId, requestedQty] of totalQtyByProduct.entries()) {
-          const product = await database.products.get(productId);
-          if (!product || product.deleted_at !== null || !product.is_active) {
-            throw new Error('Ada produk di keranjang yang sudah tidak tersedia atau dinonaktifkan.');
-          }
-          loadedProducts.set(productId, product);
+          const product = loadedProducts.get(productId)!;
           if (requestedQty > product.stock_on_hand) {
             insufficientList.push(
               `${product.name} (stok ${product.stock_on_hand}, diminta ${requestedQty})`,
@@ -159,11 +314,24 @@ export async function completeOfflineTransaction(
           }
         }
 
+        const wholesaleEnabled = isFeatureEnabled(settings, 'wholesale_price');
+        const unitPriceFor = (item: CheckoutItemInput): number => {
+          const prod = loadedProducts.get(item.productId)!;
+          if (item.priceType === 'wholesale') {
+            if (!wholesaleEnabled || prod.wholesale_price == null) {
+              throw new Error(
+                `Harga grosir ${prod.name} tidak tersedia. Aktifkan fitur Harga Grosir dan isi harga grosir produk.`,
+              );
+            }
+            return prod.wholesale_price;
+          }
+          return prod.price;
+        };
+
         const totals = calculateCartTotals({
-          items: input.items.map((item) => {
-            const prod = loadedProducts.get(item.productId)!;
+          items: effectiveItems.map((item) => {
             return {
-              unitPrice: prod.price,
+              unitPrice: unitPriceFor(item),
               quantity: item.quantity,
               discountType: item.discountType,
               discountValue: item.discountValue,
@@ -175,15 +343,55 @@ export async function completeOfflineTransaction(
           taxRatePercent,
         });
 
-        let amountReceived = totals.grandTotal;
-        let changeAmount = 0;
+        // Potongan poin resmi: 1 poin = Rp100, maksimal total sebelum
+        // potongan poin dan tidak melebihi saldo member. Poin bertambah
+        // 1 per Rp10.000 total bersih (grand_total akhir).
+        const pointsDiscountAmount = computePointsDiscountAmount(pointsRedeemedInput);
+        if (member && pointsRedeemedInput > member.points) {
+          throw new Error(
+            `Poin member tidak cukup. Saldo ${member.name} ${member.points} poin, diminta ${pointsRedeemedInput} poin.`,
+          );
+        }
+        if (pointsDiscountAmount > totals.grandTotal) {
+          throw new Error(
+            `Potongan poin melebihi total belanja. Maksimal ${Math.floor(totals.grandTotal / POINT_VALUE_RUPIAH)} poin untuk transaksi ini.`,
+          );
+        }
+        const grandTotal = totals.grandTotal - pointsDiscountAmount;
+        const pointsEarned = member ? computePointsEarned(grandTotal) : 0;
 
-        if (input.paymentMethod === 'cash') {
+        let amountReceived = grandTotal;
+        let changeAmount = 0;
+        let creditAmount = 0;
+
+        if (creditInput) {
+          // Mode utang resmi: uang diterima wajib diisi untuk semua metode
+          // dan harus kurang dari total; sisa persisnya menjadi utang.
+          if (input.amountReceived === undefined) {
+            throw new Error('Masukkan nominal uang diterima untuk transaksi utang.');
+          }
+          if (!Number.isSafeInteger(input.amountReceived) || input.amountReceived < 0) {
+            throw new Error('Nominal uang diterima harus bilangan bulat minimal 0.');
+          }
+          if (input.amountReceived >= grandTotal) {
+            throw new Error(
+              'Uang diterima sudah mencapai total; selesaikan sebagai transaksi lunas tanpa utang.',
+            );
+          }
+          amountReceived = input.amountReceived;
+          changeAmount = 0;
+          creditAmount = grandTotal - amountReceived;
+        } else if (input.paymentMethod === 'cash') {
           if (input.amountReceived === undefined) {
             throw new Error('Masukkan nominal uang diterima untuk pembayaran tunai.');
           }
           amountReceived = input.amountReceived;
-          changeAmount = calculateCashChange(totals.grandTotal, amountReceived);
+          changeAmount = calculateCashChange(grandTotal, amountReceived);
+        } else if (
+          input.amountReceived !== undefined &&
+          input.amountReceived < grandTotal
+        ) {
+          throw new Error('Nominal pembayaran manual kurang dari total transaksi.');
         }
 
         savedTransaction = {
@@ -193,19 +401,30 @@ export async function completeOfflineTransaction(
           device_id: deviceId,
           status: 'completed',
           subtotal: totals.grossSubtotal,
-          discount_total: totals.discountTotal,
+          // discount_total mencakup potongan poin agar total tetap dapat
+          // dihitung ulang server; rinciannya di points_discount_amount.
+          discount_total: totals.discountTotal + pointsDiscountAmount,
           tax_total: totals.taxTotal,
-          grand_total: totals.grandTotal,
+          grand_total: grandTotal,
           payment_method: input.paymentMethod,
           amount_received: amountReceived,
           change_amount: changeAmount,
           payment_reference: input.paymentReference?.trim() || null,
+          member_id: member?.id ?? null,
+          member_name_snapshot: member?.name ?? null,
+          points_redeemed: pointsRedeemedInput,
+          points_discount_amount: pointsDiscountAmount,
+          points_earned: pointsEarned,
+          credit_customer_id: creditCustomer?.id ?? null,
+          credit_customer_name_snapshot: creditCustomer?.name ?? null,
+          credit_amount: creditAmount,
+          shift_id: shiftId,
           sync_status: 'pending',
           created_at: now,
           synced_at: null,
         };
 
-        savedItems = input.items.map((item, idx) => {
+        savedItems = effectiveItems.map((item, idx) => {
           const prod = loadedProducts.get(item.productId)!;
           const lineCalc = totals.lineResults[idx]!;
           return {
@@ -214,7 +433,9 @@ export async function completeOfflineTransaction(
             product_id: prod.id,
             product_name_snapshot: prod.name,
             sku_snapshot: prod.sku,
-            unit_price_snapshot: prod.price,
+            unit_price_snapshot: unitPriceFor(item),
+            price_type: item.priceType === 'wholesale' ? 'wholesale' : 'retail',
+            bundle_id: item.bundleId ?? null,
             quantity: item.quantity,
             discount_amount: lineCalc.discountAmount,
             line_total: lineCalc.lineTotal,
@@ -252,6 +473,132 @@ export async function completeOfflineTransaction(
         await database.transactions.add(savedTransaction);
         await database.transaction_items.bulkAdd(savedItems);
         await database.stock_movements.bulkAdd(savedMovements);
+
+        savedCredit = null;
+        savedCreditCustomer = creditCustomer;
+        if (creditCustomer && creditAmount > 0) {
+          if (creditCustomerIsNew) {
+            await database.credit_customers.add(creditCustomer);
+            // Pelanggan baru diantrekan sebelum transaksi (prioritas outbox)
+            // agar server mengenal pelanggan saat memverifikasi utang.
+            await enqueueCreditCustomerOutbox(database, creditCustomer, 'create', now);
+          }
+          savedCredit = {
+            id: generateId(),
+            customer_id: creditCustomer.id,
+            customer_name_snapshot: creditCustomer.name,
+            transaction_id: transactionId,
+            source: 'transaction',
+            principal_amount: creditAmount,
+            outstanding_amount: creditAmount,
+            status: 'unpaid',
+            note: creditInput?.note?.trim() || `Utang transaksi ${receiptNumber}`,
+            created_by: cashierId,
+            version: 1,
+            created_at: now,
+            updated_at: now,
+            deleted_at: null,
+          };
+          await database.customer_credits.add(savedCredit);
+          await database.audit_logs.add({
+            id: generateId(),
+            action: 'credit_recorded',
+            actor_id: cashierId,
+            entity_type: 'customer_credit',
+            entity_id: savedCredit.id,
+            reason: `Utang transaksi ${receiptNumber} untuk ${creditCustomer.name}`,
+            metadata: {
+              customer_id: creditCustomer.id,
+              transaction_id: transactionId,
+              principal_amount: creditAmount,
+              amount_received: amountReceived,
+              grand_total: grandTotal,
+            },
+            created_at: now,
+          });
+        }
+
+        savedPointEntries = [];
+        if (member) {
+          let balance = member.points;
+          if (pointsRedeemedInput > 0) {
+            balance -= pointsRedeemedInput;
+            savedPointEntries.push({
+              id: generateId(),
+              member_id: member.id,
+              delta: -pointsRedeemedInput,
+              balance_after: balance,
+              reason: 'redeem',
+              transaction_id: transactionId,
+              refund_id: null,
+              actor_id: cashierId,
+              note: `Tukar poin ${receiptNumber}`,
+              created_at: now,
+              sync_status: 'pending',
+            });
+          }
+          if (pointsEarned > 0) {
+            balance += pointsEarned;
+            savedPointEntries.push({
+              id: generateId(),
+              member_id: member.id,
+              delta: pointsEarned,
+              balance_after: balance,
+              reason: 'earn',
+              transaction_id: transactionId,
+              refund_id: null,
+              actor_id: cashierId,
+              note: `Poin belanja ${receiptNumber}`,
+              created_at: now,
+              sync_status: 'pending',
+            });
+          }
+          if (savedPointEntries.length > 0) {
+            await database.point_ledger.bulkAdd(savedPointEntries);
+            // Saldo berubah tanpa menaikkan version definisi member
+            // (version khusus CRUD Admin, seperti stok pada produk).
+            await database.members.update(member.id, { points: balance, updated_at: now });
+          }
+          if (pointsDiscountAmount > 0) {
+            await database.audit_logs.add({
+              id: generateId(),
+              action: 'discount_applied',
+              actor_id: cashierId,
+              entity_type: 'transaction',
+              entity_id: transactionId,
+              reason: `Potongan poin member ${member.name}: ${pointsRedeemedInput} poin`,
+              metadata: {
+                member_id: member.id,
+                points_redeemed: pointsRedeemedInput,
+                points_discount_amount: pointsDiscountAmount,
+                receipt_number: receiptNumber,
+              },
+              created_at: now,
+            });
+          }
+        }
+
+        if (bundleDiscountTotal > 0) {
+          await database.audit_logs.add({
+            id: generateId(),
+            action: 'discount_applied',
+            actor_id: cashierId,
+            entity_type: 'transaction',
+            entity_id: transactionId,
+            reason: `Diskon paket resmi: ${bundleExpansions.map((e) => `${e.bundle.name} x${e.quantity}`).join(', ')}`,
+            metadata: {
+              bundle_discount_total: bundleDiscountTotal,
+              bundles: bundleExpansions.map((e) => ({
+                bundle_id: e.bundle.id,
+                name: e.bundle.name,
+                quantity: e.quantity,
+                package_total: e.packageTotal,
+              })),
+              receipt_number: receiptNumber,
+            },
+            created_at: now,
+          });
+        }
 
         if (hasAnyDiscount) {
           await database.audit_logs.add({
@@ -294,6 +641,10 @@ export async function completeOfflineTransaction(
             transaction: savedTransaction,
             items: savedItems,
             stock_movements: savedMovements,
+            point_entries: savedPointEntries,
+            // Utang transaksi masuk atomik bersama transaksi (pola poin)
+            // agar server dapat memverifikasi pembayaran sebagian resmi.
+            credit: savedCredit,
           },
           idempotency_key: transactionId,
           attempt_count: 0,
@@ -326,6 +677,9 @@ export async function completeOfflineTransaction(
     items: savedItems,
     movements: savedMovements,
     refunds: [],
+    pointEntries: savedPointEntries,
+    credit: savedCredit,
+    creditCustomer: savedCreditCustomer,
   };
 }
 
@@ -335,13 +689,25 @@ export async function getTransactionDetail(
 ): Promise<CompletedTransactionDetail | null> {
   const transaction = await database.transactions.get(transactionId);
   if (!transaction) return null;
-  const [items, movements, refundsRaw] = await Promise.all([
+  const [items, movements, refundsRaw, pointEntries] = await Promise.all([
     database.transaction_items.where('transaction_id').equals(transactionId).toArray(),
     database.stock_movements.where('transaction_id').equals(transactionId).toArray(),
     database.refunds.where('transaction_id').equals(transactionId).toArray(),
+    database.point_ledger.where('transaction_id').equals(transactionId).toArray(),
   ]);
   const refunds = refundsRaw.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  return { transaction, items, movements, refunds };
+  const credits = await database.customer_credits
+    .where('transaction_id')
+    .equals(transactionId)
+    .toArray();
+  return {
+    transaction,
+    items,
+    movements,
+    refunds,
+    credit: credits.find((credit) => credit.deleted_at === null) ?? credits[0] ?? null,
+    pointEntries: pointEntries.sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  };
 }
 
 export async function listRecentTransactions(

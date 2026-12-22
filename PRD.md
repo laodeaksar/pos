@@ -128,15 +128,32 @@ Fitur berikut wajib ada pada versi rilis pertama:
 
 ## Fitur Masa Depan
 
-Jangan kerjakan pada MVP:
+Fitur masa depan **tidak termasuk MVP** dan tidak boleh mengubah perilaku MVP. Atas arahan Project Owner (22 Desember 2026), fitur masa depan disiapkan di balik **saklar fitur** pada Pengaturan > Fitur: mati secara bawaan, hanya Admin yang dapat mengaktifkan, perubahan saklar tercatat di audit log, dan selama mati fitur tidak tampil serta tidak mengubah alur kasir maupun data yang sudah ada. Registri resmi fitur ada di `src/lib/feature-flags.ts` dengan status `planned` (belum ada kode, saklar nonaktif "Belum tersedia"), `beta` (ada kode, masih uji, konfirmasi saat diaktifkan), atau `stable`.
 
-- Banyak cabang dan perpindahan stok antar-cabang.
-- Program loyalitas, poin, dan member.
-- Pembayaran QRIS atau kartu yang terhubung langsung ke penyedia pembayaran. Pada MVP, QRIS dan transfer hanya dicatat manual.
-- Pembelian dari supplier dan utang-piutang supplier.
-- Akuntansi lengkap.
-- Aplikasi pelanggan atau toko online.
-- Laporan lanjutan dan prediksi stok.
+Gelombang A — sudah diimplementasikan lokal berstatus `beta` (22 Desember 2026, belum tentu ter-deploy; periksa status rilis):
+
+- Barcode kamera (`camera_barcode`): pindai barcode memakai kamera perangkat bila browser mendukung.
+- Struk 80 mm (`receipt_80mm`): pilihan lebar struk selain 58 mm.
+- Label harga (`price_labels`): cetak label nama, harga, dan barcode/SKU produk.
+- Harga grosir (`wholesale_price`): harga kedua per produk, dipilih kasir per item keranjang.
+- Promo bundle (`bundle_promo`): paket beberapa produk dengan harga paket, dikelola Admin.
+
+Gelombang B — member & poin, utang pelanggan, pembelian supplier, shift kasir, dan laporan lanjutan sudah diimplementasikan lokal berstatus `beta` (22 Desember 2026, belum tentu ter-deploy; periksa status rilis), sehingga Gelombang B lengkap:
+
+- Member dan poin loyalitas (`loyalty`): Admin mengelola member (nama, telepon opsional, poin) di Pengaturan > Member & Poin; kasir memilih member saat transaksi. Poin bertambah otomatis 1 poin per Rp10.000 total bersih (total akhir yang dibayar setelah semua diskon dan pajak) dan dapat ditukar menjadi potongan transaksi 1 poin = Rp100, maksimal sebesar total belanja dan saldo poin member. Potongan poin tercatat jelas di transaksi dan struk. Refund menyesuaikan poin secara tercatat (poin hasil transaksi dikurangi dan poin yang ditukar dikembalikan, proporsional terhadap nominal refund, penuh bila refund penuh) tanpa mengubah transaksi lama.
+- Utang pelanggan (`customer_credit`): pelanggan utang (nama, telepon opsional); transaksi hanya dapat dibayar sebagian dalam mode utang resmi di pembayaran Kasir (pilih/buat pelanggan, uang diterima kurang dari total, sisa persisnya tercatat sebagai utang terpisah yang merujuk transaksi), atau utang manual khusus Admin. Pembayaran cicilan tercatat (nominal, waktu, pelaku, metode), sisa berkurang sampai lunas, pembayaran melebihi sisa ditolak. Kasir boleh mencatat utang dari transaksi dan cicilan; hanya Admin yang dapat mencatat utang manual, mengoreksi, atau menghapus utang (soft delete/koreksi tercatat audit). Daftar utang, sisa, riwayat pembayaran, dan laporan utang terpisah (total sisa, per pelanggan, lunas/belum) ada di Laporan > Utang Pelanggan dan tidak mencampur laporan penjualan. Refund transaksi berutang mengurangi sisa utang sebesar nominal refund (tidak negatif; kelebihan tercatat jelas untuk dikembalikan tunai) tanpa mengubah transaksi asli.
+- Pembelian supplier (`supplier_purchases`): khusus Admin di Pengaturan > Supplier & Pembelian. Supplier (nama, telepon/alamat opsional) dikelola Admin; pembelian mencatat supplier, tanggal nota, item produk + jumlah + harga beli per satuan, dan total. Stok bertambah lewat riwayat stok alasan pembelian, harga beli tersimpan per item dan sebagai harga beli terakhir produk (untuk margin kelak). Bagian yang belum dibayar menjadi utang supplier; pembayaran cicilan tercatat append-only (nominal, waktu, pelaku, metode), pembayaran melebihi sisa ditolak, status belum lunas/sebagian/lunas. Pembelian yang sudah tercatat tidak dapat diubah atau dihapus agar riwayat stok dan utang tidak berubah diam-diam; koreksi kesalahan lewat penyesuaian stok manual Admin beralasan dan/atau pembelian baru. Kasir tidak dapat mengakses fitur ini.
+- Shift kasir (`cashier_shift`): panel Shift Kasir di halaman Kasir. Kasir membuka shift dengan modal awal (satu shift terbuka per kasir, hanya miliknya sendiri) dan menutupnya dengan kas hasil hitung; Admin melihat riwayat semua shift dan dapat menutupkan shift kasir bila perlu (mis. kasir pulang tanpa menutup), tercatat siapa yang menutup. Ringkasan shift: penjualan tunai, penjualan non-tunai, jumlah transaksi, dan refund selama shift, dihitung dari transaksi/refund yang ada berdasarkan kasir + rentang waktu shift; transaksi yang dibuat saat saklar aktif dan shift terbuka dikaitkan `shift_id` untuk snapshot yang akurat. Kas seharusnya = modal awal + tunai masuk bersih (transaksi tunai lunas sebesar totalnya, dibayar sebagian sebesar uang diterima) dikurangi refund tunai selama shift (refund transaksi non-tunai tidak mengurangi laci; refund transaksi tunai berutang hanya mengurangi laci sebesar kelebihan di atas sisa utang); selisih = kas dihitung dikurangi kas seharusnya. Selama saklar mati panel tidak tampil, logika shift ditolak, transaksi tidak dikaitkan ke shift, dan kasir tetap dapat bertransaksi tanpa shift seperti MVP; saat saklar aktif pun transaksi tanpa shift terbuka tetap boleh agar kasir tidak terblokir.
+- Laporan lanjutan dan prediksi stok (`advanced_reports`): tab Laporan > Laporan Lanjutan yang hanya tampil saat saklar aktif, murni membaca data lokal perangkat (tanpa tabel/migrasi/sinkronisasi baru) untuk periode yang berakhir pada tanggal filter laporan harian terpilih (tanggal terpilih, 7 hari terakhir, atau 30 hari terakhir, rentangnya ditampilkan jelas). Isinya: produk terlaris (qty dan omzet bersih setelah refund atas transaksi periode itu), margin per produk bila harga beli terakhir (`last_purchase_cost` dari pembelian supplier) tercatat — margin = omzet bersih dikurangi qty bersih dikali harga beli terakhir, harga jual rata-rata = omzet bersih dibagi qty bersih; bila harga beli belum ada tampil "tidak tersedia", tidak dikarang — penjualan per jam (zona waktu perangkat, total bersih), penjualan per kasir (total bersih), dan prediksi stok menipis sederhana (rata-rata penjualan bersih harian selama periode; perkiraan hari stok habis = stok saat ini dibagi rata-rata itu, ditandai bila habis dalam 7 hari atau stok sudah habis; produk tanpa penjualan bersih pada periode ditandai tidak ada data). Margin adalah perkiraan karena memakai harga beli terakhir, bukan harga beli historis, dan diskon per transaksi/pajak tidak dialokasikan ke produk.
+
+Gelombang C — terdaftar `planned`, butuh keputusan bisnis/keamanan tersendiri sebelum dikerjakan:
+
+- Pembayaran QRIS atau kartu yang terhubung langsung ke penyedia pembayaran (`qris_connected`). Pada MVP dan selama saklar mati, QRIS dan transfer hanya dicatat manual.
+- Banyak cabang dan perpindahan stok antar-cabang (`multi_branch`).
+- Akuntansi lengkap (`full_accounting`).
+- Aplikasi pelanggan atau toko online (`online_store`).
+
+Aturan fitur masa depan: menonaktifkan fitur tidak menghapus data yang sudah dibuat fitur itu; fitur yang menyentuh uang/stok tetap tunduk keputusan terkunci (diskon dan refund hanya Admin/PIN Admin, transaksi selesai tidak diedit) dengan pengecualian terdefinisi: diskon paket bundle resmi dan potongan poin member resmi yang diverifikasi server terhadap definisi/saldo Admin boleh diterapkan kasir tanpa PIN Admin, sedangkan potongan yang melebihi saldo poin atau total transaksi ditolak server; pembayaran sebagian hanya sah sebagai utang pelanggan resmi yang diverifikasi server (uang diterima + sisa utang = total), pembayaran kurang tanpa utang resmi tetap ditolak; kredensial integrasi tidak disimpan di Pengaturan aplikasi.
 
 ## 5. Panduan Logika Aplikasi
 
@@ -228,7 +245,7 @@ Kerjakan satu tahap, uji, lalu lanjut ke tahap berikutnya:
 - [ ] Kasir tidak dapat mengubah harga atau menghapus transaksi selesai.
 - [ ] Laporan harian sama dengan total transaksi selesai pada hari tersebut.
 - [ ] Admin dapat mengunduh cadangan data lokal.
-- [ ] Tidak ada fitur masa depan yang dikerjakan sebelum MVP lulus.
+- [ ] Fitur masa depan hanya ada di balik saklar Pengaturan > Fitur, mati secara bawaan, dan tidak mengubah perilaku MVP selama mati.
 
 ## Prompt Pembuka untuk AI Builder
 

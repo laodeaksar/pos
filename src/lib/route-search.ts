@@ -30,8 +30,11 @@ export const TRANSACTION_STATUS_SEARCH_VALUES = [
 export type TransactionStatusSearchFilter =
   (typeof TRANSACTION_STATUS_SEARCH_VALUES)[number];
 
-export const SETTINGS_TAB_SEARCH_VALUES = ['users', 'backup', 'audit', 'features'] as const;
+export const SETTINGS_TAB_SEARCH_VALUES = ['users', 'members', 'supplier', 'backup', 'audit', 'features'] as const;
 export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
+
+export const LAPORAN_TAB_SEARCH_VALUES = ['utang', 'lanjutan'] as const;
+export type LaporanTabSearch = (typeof LAPORAN_TAB_SEARCH_VALUES)[number];
 
 export const LOGIN_TAB_SEARCH_VALUES = ['local'] as const;
 export type LoginTabSearch = (typeof LOGIN_TAB_SEARCH_VALUES)[number];
@@ -57,6 +60,7 @@ export interface RiwayatSearch {
 
 export interface LaporanSearch {
   date?: string;
+  tab?: LaporanTabSearch;
 }
 
 export interface PengaturanSearch {
@@ -150,6 +154,7 @@ const optionalPaymentSchema = z.enum(PAYMENT_SEARCH_VALUES).optional().catch(und
 const optionalStatusSchema = z.enum(TRANSACTION_STATUS_SEARCH_VALUES).optional().catch(undefined);
 const optionalSettingsTabSchema = z.enum(SETTINGS_TAB_SEARCH_VALUES).optional().catch(undefined);
 const optionalLoginTabSchema = z.enum(LOGIN_TAB_SEARCH_VALUES).optional().catch(undefined);
+const optionalLaporanTabSchema = z.enum(LAPORAN_TAB_SEARCH_VALUES).optional().catch(undefined);
 
 export const kasirSearchSchema = z.object({
   q: droppedQuerySchema,
@@ -180,6 +185,7 @@ export const riwayatSearchSchema = z
 
 export const laporanSearchSchema = z.object({
   date: optionalDateSchema,
+  tab: optionalLaporanTabSchema,
 });
 
 export const pengaturanSearchSchema = z.object({

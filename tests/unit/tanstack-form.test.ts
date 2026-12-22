@@ -124,6 +124,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         barcode: '',
         category_id: '',
         price: 72000,
+        wholesale_price: '',
         initial_stock: 10,
         low_stock_threshold: 5,
         is_active: true,
@@ -136,6 +137,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         barcode: '',
         category_id: '',
         price: '',
+        wholesale_price: '',
         initial_stock: '',
         low_stock_threshold: '',
         is_active: true,
@@ -343,6 +345,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
       store_phone: '08123456789',
       receipt_footer: 'Terima kasih',
       tax_enabled: true,
+      receipt_width_mm: 58,
       tax_rate_percent: 11,
       default_low_stock_threshold: 8,
     });

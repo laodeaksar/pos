@@ -7,11 +7,22 @@ import {
 } from '@/features/sync/sync.types';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
+import { computeCreditOutstanding, creditStatusFor } from '@/lib/customer-credit';
+import {
+  computeSupplierOutstanding,
+  supplierPurchaseStatusFor,
+} from '@/lib/supplier-purchases';
 import type {
+  BundleRecord,
+  CashierShiftRecord,
   CategoryRecord,
+  CreditCustomerRecord,
+  CustomerCreditRecord,
+  MemberRecord,
   OutboxRecord,
   ProductRecord,
   StoreSettingsRecord,
+  SupplierRecord,
   SyncConflictEntityType,
   SyncConflictRecord,
   SyncConflictResolution,
@@ -74,18 +85,33 @@ export async function getNextOutboxBatch(
   const ordered = await database.outbox.orderBy('created_at').toArray();
   const ready = ordered.filter((item) => isOutboxReadyForRetry(item, nowMs));
   // Urutan ketergantungan: pengaturan/kategori -> produk -> stok awal -> transaksi -> refund.
+  // Buka shift mendahului transaksi yang merujuknya; tutup shift
+  // menyusul setelah transaksi/refund shift itu agar snapshot ringkasan
+  // tidak mendahului data yang diringkasnya.
   const priority: Record<OutboxRecord['entity_type'], number> = {
     settings: 0,
     category: 1,
     product: 2,
-    stock_movement: 3,
-    transaction: 4,
-    refund: 5,
+    bundle: 3,
+    member: 4,
+    point_ledger: 5,
+    credit_customer: 6,
+    customer_credit: 7,
+    supplier: 8,
+    supplier_purchase: 9,
+    cashier_shift: 10,
+    stock_movement: 11,
+    transaction: 12,
+    credit_payment: 13,
+    supplier_payment: 14,
+    refund: 15,
   };
+  const priorityFor = (item: OutboxRecord): number =>
+    item.entity_type === 'cashier_shift' && item.operation !== 'create'
+      ? 16
+      : priority[item.entity_type];
   ready.sort(
-    (a, b) =>
-      priority[a.entity_type] - priority[b.entity_type] ||
-      a.created_at.localeCompare(b.created_at),
+    (a, b) => priorityFor(a) - priorityFor(b) || a.created_at.localeCompare(b.created_at),
   );
   return ready.slice(0, limit);
 }
@@ -232,6 +258,12 @@ export async function applySyncPushResults(
       database.transactions,
       database.stock_movements,
       database.refunds,
+      database.point_ledger,
+      database.customer_credits,
+      database.credit_payments,
+      database.supplier_purchases,
+      database.supplier_payments,
+      database.cashier_shifts,
       database.sync_conflicts,
       database.sync_state,
     ],
@@ -264,6 +296,42 @@ export async function applySyncPushResults(
                 await database.stock_movements.update(move.id, { sync_status: 'synced' });
               }
             }
+            const relatedPoints = await database.point_ledger
+              .where('transaction_id')
+              .equals(res.entity_id)
+              .toArray();
+            for (const entry of relatedPoints) {
+              if (entry.sync_status !== 'synced') {
+                await database.point_ledger.update(entry.id, { sync_status: 'synced' });
+              }
+            }
+          } else if (res.entity_type === 'supplier_purchase') {
+            await database.supplier_purchases.update(res.entity_id, {
+              sync_status: 'synced',
+            });
+            const payloadMoves = Array.isArray(outboxRow.payload.stock_movements)
+              ? (outboxRow.payload.stock_movements as Array<{ id?: string }>)
+              : [];
+            for (const move of payloadMoves) {
+              if (typeof move.id === 'string') {
+                await database.stock_movements.update(move.id, { sync_status: 'synced' });
+              }
+            }
+            const initialPayment = outboxRow.payload.initial_payment as
+              | { id?: string }
+              | null
+              | undefined;
+            if (initialPayment && typeof initialPayment.id === 'string') {
+              await database.supplier_payments.update(initialPayment.id, {
+                sync_status: 'synced',
+              });
+            }
+          } else if (res.entity_type === 'cashier_shift') {
+            await database.cashier_shifts.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'supplier_payment') {
+            await database.supplier_payments.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'credit_payment') {
+            await database.credit_payments.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'stock_movement') {
             await database.stock_movements.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'refund') {
@@ -276,6 +344,26 @@ export async function applySyncPushResults(
                 await database.stock_movements.update(move.id, { sync_status: 'synced' });
               }
             }
+            const refundPoints = await database.point_ledger
+              .where('refund_id')
+              .equals(res.entity_id)
+              .toArray();
+            for (const entry of refundPoints) {
+              if (entry.sync_status !== 'synced') {
+                await database.point_ledger.update(entry.id, { sync_status: 'synced' });
+              }
+            }
+            const refundCreditAdjustments = await database.credit_payments
+              .where('refund_id')
+              .equals(res.entity_id)
+              .toArray();
+            for (const entry of refundCreditAdjustments) {
+              if (entry.sync_status !== 'synced') {
+                await database.credit_payments.update(entry.id, { sync_status: 'synced' });
+              }
+            }
+          } else if (res.entity_type === 'point_ledger') {
+            await database.point_ledger.update(res.entity_id, { sync_status: 'synced' });
           }
         } else if (res.status === 'conflict') {
           conflictCount += 1;
@@ -341,6 +429,15 @@ export async function applySyncPullChanges(
   appliedMovements: number;
   appliedTransactions: number;
   appliedRefunds: number;
+  appliedMembers: number;
+  appliedPointEntries: number;
+  appliedCreditCustomers: number;
+  appliedCredits: number;
+  appliedCreditPayments: number;
+  appliedSuppliers: number;
+  appliedSupplierPurchases: number;
+  appliedSupplierPayments: number;
+  appliedCashierShifts: number;
   detectedConflicts: number;
   appliedSettings: boolean;
 }> {
@@ -349,6 +446,15 @@ export async function applySyncPullChanges(
   let appliedMovements = 0;
   let appliedTransactions = 0;
   let appliedRefunds = 0;
+  let appliedMembers = 0;
+  let appliedPointEntries = 0;
+  let appliedCreditCustomers = 0;
+  let appliedCredits = 0;
+  let appliedCreditPayments = 0;
+  let appliedSuppliers = 0;
+  let appliedSupplierPurchases = 0;
+  let appliedSupplierPayments = 0;
+  let appliedCashierShifts = 0;
   let detectedConflicts = 0;
   let appliedSettings = false;
 
@@ -357,6 +463,17 @@ export async function applySyncPullChanges(
     [
       database.categories,
       database.products,
+      database.bundles,
+      database.members,
+      database.point_ledger,
+      database.credit_customers,
+      database.customer_credits,
+      database.credit_payments,
+      database.suppliers,
+      database.supplier_purchases,
+      database.supplier_purchase_items,
+      database.supplier_payments,
+      database.cashier_shifts,
       database.stock_movements,
       database.transactions,
       database.transaction_items,
@@ -450,6 +567,436 @@ export async function applySyncPullChanges(
             stock_on_hand: localProd.stock_on_hand,
           });
           appliedProducts += 1;
+        }
+      }
+
+      // 2b. Paket bundle (definisi Admin; yang belum tersinkron tidak ditimpa)
+      const unsyncedBundleIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'bundle').map((o) => o.entity_id),
+      );
+      for (const remoteBundle of pull.changes.bundles ?? []) {
+        const localBundle = await database.bundles.get(remoteBundle.id);
+        if (localBundle && unsyncedBundleIds.has(remoteBundle.id)) continue;
+        if (!localBundle || remoteBundle.version >= localBundle.version) {
+          await database.bundles.put(remoteBundle);
+        }
+      }
+
+      // 2c. Member loyalitas: konflik versi bila ada CRUD lokal belum
+      // tersinkron; saldo lokal tidak ditimpa bila masih ada transaksi/
+      // refund berpoin yang belum tersinkron.
+      const unsyncedMemberIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'member').map((o) => o.entity_id),
+      );
+      const unsyncedPointMemberIds = new Set<string>();
+      for (const row of unsyncedOutbox) {
+        if (row.entity_type === 'point_ledger') {
+          const memberId = row.payload.member_id;
+          if (typeof memberId === 'string') unsyncedPointMemberIds.add(memberId);
+          continue;
+        }
+        if (row.entity_type !== 'transaction' && row.entity_type !== 'refund') continue;
+        const entries = Array.isArray(row.payload.point_entries)
+          ? (row.payload.point_entries as Array<{ member_id?: unknown }>)
+          : [];
+        for (const entry of entries) {
+          if (typeof entry.member_id === 'string') unsyncedPointMemberIds.add(entry.member_id);
+        }
+      }
+      for (const remoteMember of pull.changes.members ?? []) {
+        const localMember = await database.members.get(remoteMember.id);
+        if (localMember && unsyncedMemberIds.has(remoteMember.id)) {
+          const differs =
+            localMember.name !== remoteMember.name ||
+            localMember.phone !== remoteMember.phone ||
+            localMember.is_active !== remoteMember.is_active ||
+            localMember.deleted_at !== remoteMember.deleted_at;
+          if (differs) {
+            await upsertOpenConflict(
+              database,
+              {
+                entity_type: 'member',
+                entity_id: remoteMember.id,
+                entity_label: localMember.name,
+                local_version: localMember.version,
+                server_version: remoteMember.version,
+                local_data: { ...localMember },
+                server_data: { ...remoteMember },
+              },
+              pull.server_time,
+            );
+            detectedConflicts += 1;
+          }
+          continue;
+        }
+        if (!localMember || remoteMember.version >= localMember.version) {
+          await database.members.put({
+            ...remoteMember,
+            // Saldo lokal dipertahankan bila poin transaksi/refund lokal
+            // belum tersinkron; akan diselaraskan riwayat poin di bawah.
+            points:
+              localMember && unsyncedPointMemberIds.has(remoteMember.id)
+                ? localMember.points
+                : remoteMember.points,
+          });
+          appliedMembers += 1;
+        }
+      }
+
+      // 2d. Riwayat poin: gabung per UUID, saldo dihitung ulang dari
+      // jumlah delta (pola yang sama dengan movement stok).
+      const affectedMemberIdsForPointsRecalc = new Set<string>();
+      for (const remoteEntry of pull.changes.point_ledger ?? []) {
+        const existingEntry = await database.point_ledger.get(remoteEntry.id);
+        if (!existingEntry) {
+          await database.point_ledger.add({ ...remoteEntry, sync_status: 'synced' });
+          appliedPointEntries += 1;
+          affectedMemberIdsForPointsRecalc.add(remoteEntry.member_id);
+        } else if (existingEntry.sync_status !== 'synced') {
+          await database.point_ledger.update(existingEntry.id, { sync_status: 'synced' });
+        }
+      }
+      for (const memberId of affectedMemberIdsForPointsRecalc) {
+        const member = await database.members.get(memberId);
+        if (!member) continue;
+        const allEntries = await database.point_ledger
+          .where('member_id')
+          .equals(memberId)
+          .toArray();
+        const summedPoints = allEntries.reduce((sum, entry) => sum + entry.delta, 0);
+        await database.members.update(memberId, {
+          points: summedPoints,
+          updated_at: pull.server_time,
+        });
+      }
+
+      // 2e. Pelanggan utang + utang + pembayaran cicilan. Konflik versi
+      // bila ada koreksi/hapus lokal belum tersinkron; sisa lokal tidak
+      // ditimpa bila masih ada cicilan/refund utang belum tersinkron,
+      // lalu dihitung ulang dari pokok dikurangi seluruh pembayaran.
+      const unsyncedCreditCustomerIds = new Set(
+        unsyncedOutbox
+          .filter((o) => o.entity_type === 'credit_customer')
+          .map((o) => o.entity_id),
+      );
+      for (const remoteCustomer of pull.changes.credit_customers ?? []) {
+        const localCustomer = await database.credit_customers.get(remoteCustomer.id);
+        if (localCustomer && unsyncedCreditCustomerIds.has(remoteCustomer.id)) {
+          const differs =
+            localCustomer.name !== remoteCustomer.name ||
+            localCustomer.phone !== remoteCustomer.phone ||
+            localCustomer.is_active !== remoteCustomer.is_active ||
+            localCustomer.deleted_at !== remoteCustomer.deleted_at;
+          if (differs) {
+            await upsertOpenConflict(
+              database,
+              {
+                entity_type: 'credit_customer',
+                entity_id: remoteCustomer.id,
+                entity_label: localCustomer.name,
+                local_version: localCustomer.version,
+                server_version: remoteCustomer.version,
+                local_data: { ...localCustomer },
+                server_data: { ...remoteCustomer },
+              },
+              pull.server_time,
+            );
+            detectedConflicts += 1;
+          }
+          continue;
+        }
+        if (!localCustomer || remoteCustomer.version >= localCustomer.version) {
+          await database.credit_customers.put(remoteCustomer);
+          appliedCreditCustomers += 1;
+        }
+      }
+      const unsyncedCreditIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'customer_credit').map((o) => o.entity_id),
+      );
+      const unsyncedCreditPaymentCreditIds = new Set<string>();
+      for (const row of unsyncedOutbox) {
+        if (row.entity_type === 'credit_payment') {
+          const creditId = row.payload.credit_id;
+          if (typeof creditId === 'string') unsyncedCreditPaymentCreditIds.add(creditId);
+          continue;
+        }
+        if (row.entity_type === 'refund') {
+          const entries = Array.isArray(row.payload.credit_adjustments)
+            ? (row.payload.credit_adjustments as Array<{ credit_id?: unknown }>)
+            : [];
+          for (const entry of entries) {
+            if (typeof entry.credit_id === 'string') {
+              unsyncedCreditPaymentCreditIds.add(entry.credit_id);
+            }
+          }
+        }
+        if (row.entity_type === 'transaction') {
+          const credit = row.payload.credit as { id?: unknown } | null | undefined;
+          if (credit && typeof credit.id === 'string') {
+            unsyncedCreditPaymentCreditIds.add(credit.id);
+          }
+        }
+      }
+      for (const remoteCredit of pull.changes.customer_credits ?? []) {
+        const localCredit = await database.customer_credits.get(remoteCredit.id);
+        if (localCredit && unsyncedCreditIds.has(remoteCredit.id)) {
+          const differs =
+            localCredit.principal_amount !== remoteCredit.principal_amount ||
+            localCredit.customer_id !== remoteCredit.customer_id ||
+            localCredit.deleted_at !== remoteCredit.deleted_at;
+          if (differs) {
+            await upsertOpenConflict(
+              database,
+              {
+                entity_type: 'customer_credit',
+                entity_id: remoteCredit.id,
+                entity_label: `Utang ${localCredit.customer_name_snapshot}`,
+                local_version: localCredit.version,
+                server_version: remoteCredit.version,
+                local_data: { ...localCredit },
+                server_data: { ...remoteCredit },
+              },
+              pull.server_time,
+            );
+            detectedConflicts += 1;
+          }
+          continue;
+        }
+        if (!localCredit || remoteCredit.version >= localCredit.version) {
+          await database.customer_credits.put({
+            ...remoteCredit,
+            outstanding_amount:
+              localCredit && unsyncedCreditPaymentCreditIds.has(remoteCredit.id)
+                ? localCredit.outstanding_amount
+                : remoteCredit.outstanding_amount,
+            status:
+              localCredit && unsyncedCreditPaymentCreditIds.has(remoteCredit.id)
+                ? localCredit.status
+                : remoteCredit.status,
+          });
+          appliedCredits += 1;
+        }
+      }
+      const affectedCreditIdsForRecalc = new Set<string>();
+      for (const remotePayment of pull.changes.credit_payments ?? []) {
+        const existingPayment = await database.credit_payments.get(remotePayment.id);
+        if (!existingPayment) {
+          await database.credit_payments.add({ ...remotePayment, sync_status: 'synced' });
+          appliedCreditPayments += 1;
+          affectedCreditIdsForRecalc.add(remotePayment.credit_id);
+        } else if (existingPayment.sync_status !== 'synced') {
+          await database.credit_payments.update(existingPayment.id, {
+            sync_status: 'synced',
+          });
+        }
+      }
+      for (const creditId of affectedCreditIdsForRecalc) {
+        const credit = await database.customer_credits.get(creditId);
+        if (!credit) continue;
+        const allPayments = await database.credit_payments
+          .where('credit_id')
+          .equals(creditId)
+          .toArray();
+        const outstanding = computeCreditOutstanding(credit.principal_amount, allPayments);
+        await database.customer_credits.update(creditId, {
+          outstanding_amount: outstanding,
+          status: creditStatusFor(credit.principal_amount, outstanding),
+          updated_at: pull.server_time,
+        });
+      }
+
+
+      // 2f. Supplier + pembelian + item + pembayaran utang supplier.
+      // Konflik versi supplier bila ada CRUD lokal belum tersinkron;
+      // pembelian tidak dapat diubah sehingga yang belum tersinkron
+      // tidak ditimpa, dan sisa lokal tidak ditimpa bila masih ada
+      // cicilan belum tersinkron, lalu dihitung ulang dari pembayaran.
+      const unsyncedSupplierIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'supplier').map((o) => o.entity_id),
+      );
+      for (const remoteSupplier of pull.changes.suppliers ?? []) {
+        const localSupplier = await database.suppliers.get(remoteSupplier.id);
+        if (localSupplier && unsyncedSupplierIds.has(remoteSupplier.id)) {
+          const differs =
+            localSupplier.name !== remoteSupplier.name ||
+            localSupplier.phone !== remoteSupplier.phone ||
+            localSupplier.address !== remoteSupplier.address ||
+            localSupplier.is_active !== remoteSupplier.is_active ||
+            localSupplier.deleted_at !== remoteSupplier.deleted_at;
+          if (differs) {
+            await upsertOpenConflict(
+              database,
+              {
+                entity_type: 'supplier',
+                entity_id: remoteSupplier.id,
+                entity_label: localSupplier.name,
+                local_version: localSupplier.version,
+                server_version: remoteSupplier.version,
+                local_data: { ...localSupplier },
+                server_data: { ...remoteSupplier },
+              },
+              pull.server_time,
+            );
+            detectedConflicts += 1;
+          }
+          continue;
+        }
+        if (!localSupplier || remoteSupplier.version >= localSupplier.version) {
+          await database.suppliers.put(remoteSupplier);
+          appliedSuppliers += 1;
+        }
+      }
+      const unsyncedPurchaseIds = new Set(
+        unsyncedOutbox
+          .filter((o) => o.entity_type === 'supplier_purchase')
+          .map((o) => o.entity_id),
+      );
+      const unsyncedSupplierPaymentPurchaseIds = new Set<string>();
+      for (const row of unsyncedOutbox) {
+        if (row.entity_type === 'supplier_payment') {
+          const purchaseId = row.payload.purchase_id;
+          if (typeof purchaseId === 'string') {
+            unsyncedSupplierPaymentPurchaseIds.add(purchaseId);
+          }
+        }
+        if (row.entity_type === 'supplier_purchase') {
+          unsyncedSupplierPaymentPurchaseIds.add(row.entity_id);
+        }
+      }
+      for (const remotePurchase of pull.changes.supplier_purchases ?? []) {
+        if (unsyncedPurchaseIds.has(remotePurchase.id)) continue;
+        const localPurchase = await database.supplier_purchases.get(remotePurchase.id);
+        if (!localPurchase || remotePurchase.updated_at >= localPurchase.updated_at) {
+          const preserveLocalDebt =
+            localPurchase && unsyncedSupplierPaymentPurchaseIds.has(remotePurchase.id);
+          await database.supplier_purchases.put({
+            ...remotePurchase,
+            paid_amount: preserveLocalDebt
+              ? localPurchase.paid_amount
+              : remotePurchase.paid_amount,
+            outstanding_amount: preserveLocalDebt
+              ? localPurchase.outstanding_amount
+              : remotePurchase.outstanding_amount,
+            status: preserveLocalDebt ? localPurchase.status : remotePurchase.status,
+            sync_status: 'synced',
+          });
+          appliedSupplierPurchases += 1;
+        }
+      }
+      const affectedCostProductIds = new Set<string>();
+      for (const row of unsyncedOutbox) {
+        if (row.entity_type !== 'supplier_purchase') continue;
+        const payloadItems = Array.isArray(row.payload.items)
+          ? (row.payload.items as Array<{ product_id?: unknown }>)
+          : [];
+        for (const payloadItem of payloadItems) {
+          if (typeof payloadItem.product_id === 'string') {
+            affectedCostProductIds.add(payloadItem.product_id);
+          }
+        }
+      }
+      for (const remoteItem of pull.changes.supplier_purchase_items ?? []) {
+        const parent = await database.supplier_purchases.get(remoteItem.purchase_id);
+        if (!parent || unsyncedPurchaseIds.has(remoteItem.purchase_id)) continue;
+        await database.supplier_purchase_items.put(remoteItem);
+        affectedCostProductIds.add(remoteItem.product_id);
+      }
+      const affectedPurchaseIdsForRecalc = new Set<string>();
+      for (const remotePayment of pull.changes.supplier_payments ?? []) {
+        const existingPayment = await database.supplier_payments.get(remotePayment.id);
+        if (!existingPayment) {
+          await database.supplier_payments.add({ ...remotePayment, sync_status: 'synced' });
+          appliedSupplierPayments += 1;
+          affectedPurchaseIdsForRecalc.add(remotePayment.purchase_id);
+        } else if (existingPayment.sync_status !== 'synced') {
+          await database.supplier_payments.update(existingPayment.id, {
+            sync_status: 'synced',
+          });
+        }
+      }
+      for (const purchaseId of affectedPurchaseIdsForRecalc) {
+        const purchase = await database.supplier_purchases.get(purchaseId);
+        if (!purchase) continue;
+        const allPayments = await database.supplier_payments
+          .where('purchase_id')
+          .equals(purchaseId)
+          .toArray();
+        const outstanding = computeSupplierOutstanding(purchase.total_amount, allPayments);
+        await database.supplier_purchases.update(purchaseId, {
+          paid_amount: purchase.total_amount - outstanding,
+          outstanding_amount: outstanding,
+          status: supplierPurchaseStatusFor(purchase.total_amount, outstanding),
+          updated_at: pull.server_time,
+        });
+      }
+      // Harga beli terakhir mengikuti item pembelian paling akhir
+      // (tanggal nota, lalu waktu catat) dari seluruh item lokal, agar
+      // pull produk lama tidak menimpa harga beli pembelian yang belum
+      // tersinkron dan sebaliknya.
+      for (const productId of affectedCostProductIds) {
+        const product = await database.products.get(productId);
+        if (!product) continue;
+        const productItems = await database.supplier_purchase_items
+          .where('product_id')
+          .equals(productId)
+          .toArray();
+        if (productItems.length === 0) continue;
+        let latest: { unit_cost: number; sortKey: string } | null = null;
+        for (const productItem of productItems) {
+          const parent = await database.supplier_purchases.get(productItem.purchase_id);
+          if (!parent) continue;
+          const sortKey = `${parent.purchase_date}|${parent.created_at}`;
+          if (!latest || sortKey >= latest.sortKey) {
+            latest = { unit_cost: productItem.unit_cost, sortKey };
+          }
+        }
+        if (latest && product.last_purchase_cost !== latest.unit_cost) {
+          await database.products.update(productId, {
+            last_purchase_cost: latest.unit_cost,
+          });
+        }
+      }
+
+
+      // 2g. Shift kasir: yang belum tersinkron tidak ditimpa; bentrok
+      // versi (mis. ditutup di dua perangkat) menjadi konflik Admin.
+      // Dua shift terbuka untuk kasir yang sama dari perangkat berbeda
+      // tetap tampil apa adanya agar Admin dapat menutup salah satunya;
+      // server menolak shift terbuka kedua saat sinkronisasi.
+      const unsyncedShiftIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'cashier_shift').map((o) => o.entity_id),
+      );
+      for (const remoteShift of pull.changes.cashier_shifts ?? []) {
+        const localShift = await database.cashier_shifts.get(remoteShift.id);
+        if (localShift && unsyncedShiftIds.has(remoteShift.id)) {
+          const differs =
+            localShift.status !== remoteShift.status ||
+            localShift.opening_cash !== remoteShift.opening_cash ||
+            localShift.counted_cash !== remoteShift.counted_cash ||
+            localShift.expected_cash !== remoteShift.expected_cash ||
+            localShift.difference_amount !== remoteShift.difference_amount ||
+            localShift.closed_by_id !== remoteShift.closed_by_id;
+          if (differs && remoteShift.version >= localShift.version) {
+            await upsertOpenConflict(
+              database,
+              {
+                entity_type: 'cashier_shift',
+                entity_id: remoteShift.id,
+                entity_label: `Shift ${localShift.cashier_name_snapshot}`,
+                local_version: localShift.version,
+                server_version: remoteShift.version,
+                local_data: { ...localShift },
+                server_data: { ...remoteShift },
+              },
+              pull.server_time,
+            );
+            detectedConflicts += 1;
+          }
+          continue;
+        }
+        if (!localShift || remoteShift.version >= localShift.version) {
+          await database.cashier_shifts.put({ ...remoteShift, sync_status: 'synced' });
+          appliedCashierShifts += 1;
         }
       }
 
@@ -569,6 +1116,15 @@ export async function applySyncPullChanges(
     appliedMovements,
     appliedTransactions,
     appliedRefunds,
+    appliedMembers,
+    appliedPointEntries,
+    appliedCreditCustomers,
+    appliedCredits,
+    appliedCreditPayments,
+    appliedSuppliers,
+    appliedSupplierPurchases,
+    appliedSupplierPayments,
+    appliedCashierShifts,
     detectedConflicts,
     appliedSettings,
   };
@@ -606,6 +1162,12 @@ export async function resolveSyncConflict(
     [
       database.sync_conflicts,
       database.products,
+      database.bundles,
+      database.members,
+      database.credit_customers,
+      database.customer_credits,
+      database.suppliers,
+      database.cashier_shifts,
       database.categories,
       database.settings,
       database.outbox,
@@ -686,6 +1248,171 @@ export async function resolveSyncConflict(
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
             idempotency_key: `category:resolve:${bumped.id}:v${nextVersion}`,
+            attempt_count: 0,
+            last_error: null,
+            next_retry_at: null,
+            created_at: now,
+            status: 'pending',
+          });
+        }
+      } else if (conflict.entity_type === 'bundle') {
+        if (input.resolution === 'use_server') {
+          await database.bundles.put(conflict.server_data as unknown as BundleRecord);
+        } else {
+          const chosen = conflict.local_data as unknown as BundleRecord;
+          const bumped: BundleRecord = {
+            ...chosen,
+            version: nextVersion,
+            updated_at: now,
+          };
+          await database.bundles.put(bumped);
+          await database.outbox.add({
+            id: generateId(),
+            entity_type: 'bundle',
+            entity_id: bumped.id,
+            operation: bumped.deleted_at ? 'delete' : 'update',
+            payload: { ...bumped },
+            idempotency_key: `bundle:resolve:${bumped.id}:v${nextVersion}`,
+            attempt_count: 0,
+            last_error: null,
+            next_retry_at: null,
+            created_at: now,
+            status: 'pending',
+          });
+        }
+      } else if (conflict.entity_type === 'member') {
+        if (input.resolution === 'use_server') {
+          await database.members.put(conflict.server_data as unknown as MemberRecord);
+        } else {
+          const chosen = conflict.local_data as unknown as MemberRecord;
+          const bumped: MemberRecord = {
+            ...chosen,
+            version: nextVersion,
+            updated_at: now,
+          };
+          await database.members.put(bumped);
+          await database.outbox.add({
+            id: generateId(),
+            entity_type: 'member',
+            entity_id: bumped.id,
+            operation: bumped.deleted_at ? 'delete' : 'update',
+            payload: { ...bumped },
+            idempotency_key: `member:resolve:${bumped.id}:v${nextVersion}`,
+            attempt_count: 0,
+            last_error: null,
+            next_retry_at: null,
+            created_at: now,
+            status: 'pending',
+          });
+        }
+      } else if (conflict.entity_type === 'credit_customer') {
+        if (input.resolution === 'use_server') {
+          await database.credit_customers.put(
+            conflict.server_data as unknown as CreditCustomerRecord,
+          );
+        } else {
+          const chosen = conflict.local_data as unknown as CreditCustomerRecord;
+          const bumped: CreditCustomerRecord = {
+            ...chosen,
+            version: nextVersion,
+            updated_at: now,
+          };
+          await database.credit_customers.put(bumped);
+          await database.outbox.add({
+            id: generateId(),
+            entity_type: 'credit_customer',
+            entity_id: bumped.id,
+            operation: bumped.deleted_at ? 'delete' : 'update',
+            payload: { ...bumped },
+            idempotency_key: `credit_customer:resolve:${bumped.id}:v${nextVersion}`,
+            attempt_count: 0,
+            last_error: null,
+            next_retry_at: null,
+            created_at: now,
+            status: 'pending',
+          });
+        }
+      } else if (conflict.entity_type === 'customer_credit') {
+        const localCurrent = await database.customer_credits.get(conflict.entity_id);
+        if (input.resolution === 'use_server') {
+          const remote = conflict.server_data as unknown as CustomerCreditRecord;
+          await database.customer_credits.put({
+            ...remote,
+            // Sisa mengikuti pembayaran lokal tercatat, bukan definisi.
+            outstanding_amount: localCurrent?.outstanding_amount ?? remote.outstanding_amount,
+            status: localCurrent?.status ?? remote.status,
+          });
+        } else {
+          const chosen = conflict.local_data as unknown as CustomerCreditRecord;
+          const bumped: CustomerCreditRecord = {
+            ...chosen,
+            outstanding_amount: localCurrent?.outstanding_amount ?? chosen.outstanding_amount,
+            status: localCurrent?.status ?? chosen.status,
+            version: nextVersion,
+            updated_at: now,
+          };
+          await database.customer_credits.put(bumped);
+          await database.outbox.add({
+            id: generateId(),
+            entity_type: 'customer_credit',
+            entity_id: bumped.id,
+            operation: bumped.deleted_at ? 'delete' : 'update',
+            payload: { ...bumped },
+            idempotency_key: `customer_credit:resolve:${bumped.id}:v${nextVersion}`,
+            attempt_count: 0,
+            last_error: null,
+            next_retry_at: null,
+            created_at: now,
+            status: 'pending',
+          });
+        }
+      } else if (conflict.entity_type === 'supplier') {
+        if (input.resolution === 'use_server') {
+          await database.suppliers.put(conflict.server_data as unknown as SupplierRecord);
+        } else {
+          const chosen = conflict.local_data as unknown as SupplierRecord;
+          const bumped: SupplierRecord = {
+            ...chosen,
+            version: nextVersion,
+            updated_at: now,
+          };
+          await database.suppliers.put(bumped);
+          await database.outbox.add({
+            id: generateId(),
+            entity_type: 'supplier',
+            entity_id: bumped.id,
+            operation: bumped.deleted_at ? 'delete' : 'update',
+            payload: { ...bumped },
+            idempotency_key: `supplier:resolve:${bumped.id}:v${nextVersion}`,
+            attempt_count: 0,
+            last_error: null,
+            next_retry_at: null,
+            created_at: now,
+            status: 'pending',
+          });
+        }
+      } else if (conflict.entity_type === 'cashier_shift') {
+        if (input.resolution === 'use_server') {
+          await database.cashier_shifts.put({
+            ...(conflict.server_data as unknown as CashierShiftRecord),
+            sync_status: 'synced',
+          });
+        } else {
+          const chosen = conflict.local_data as unknown as CashierShiftRecord;
+          const bumped: CashierShiftRecord = {
+            ...chosen,
+            version: nextVersion,
+            updated_at: now,
+            sync_status: 'pending',
+          };
+          await database.cashier_shifts.put(bumped);
+          await database.outbox.add({
+            id: generateId(),
+            entity_type: 'cashier_shift',
+            entity_id: bumped.id,
+            operation: 'update',
+            payload: { ...bumped },
+            idempotency_key: `cashier_shift:resolve:${bumped.id}:v${nextVersion}`,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,

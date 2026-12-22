@@ -3,6 +3,7 @@ import { Minus, Plus, Tag, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
+import { cartItemUnitPrice } from './cart.logic';
 import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 
@@ -22,6 +23,8 @@ export interface CartItemRowProps {
   onDecrement: () => void;
   onRemove: () => void;
   onRequestItemDiscount: () => void;
+  wholesaleEnabled?: boolean;
+  onTogglePriceType?: () => void;
 }
 
 export function CartItemRow({
@@ -31,9 +34,13 @@ export function CartItemRow({
   onDecrement,
   onRemove,
   onRequestItemDiscount,
+  wholesaleEnabled = false,
+  onTogglePriceType,
 }: CartItemRowProps) {
+  const unitPrice = cartItemUnitPrice(item, product, wholesaleEnabled);
+  const isWholesale = wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
   const calc = calculateLineTotal({
-    unitPrice: product.price,
+    unitPrice,
     quantity: item.quantity,
     discountType: item.discount_type,
     discountValue: item.discount_value,
@@ -47,7 +54,7 @@ export function CartItemRow({
         <div {...stylex.props(u.min_w_0)}>
           <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>{product.name}</p>
           <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-            <MoneyText amount={product.price} /> × {item.quantity}
+            <MoneyText amount={unitPrice} /> × {item.quantity}{isWholesale ? ' (Grosir)' : ''}
             {calc.discountAmount > 0 && (
               <span {...stylex.props(u.text_success, u.font_medium, u.ml_1_5)}>
                 (Diskon -<MoneyText amount={calc.discountAmount} />)
@@ -90,6 +97,17 @@ export function CartItemRow({
         </div>
 
         <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+          {wholesaleEnabled && product.wholesale_price != null && onTogglePriceType && (
+            <Button
+              variant={isWholesale ? 'primary' : 'outline'}
+              size="xs"
+              onClick={onTogglePriceType}
+              className={[u.min_h_9]}
+              title="Pilih harga grosir atau eceran untuk item ini"
+            >
+              {isWholesale ? 'Grosir' : 'Eceran'}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="xs"

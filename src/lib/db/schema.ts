@@ -4,7 +4,13 @@ export type SyncStatus = 'pending' | 'synced' | 'failed';
 export type OutboxStatus = 'pending' | 'sending' | 'failed' | 'done';
 export type PaymentMethod = 'cash' | 'bank_transfer_manual' | 'qris_manual';
 export type TransactionStatus = 'completed' | 'refunded' | 'partially_refunded';
-export type StockMovementReason = 'initial' | 'sale' | 'refund' | 'adjustment' | 'override_sale';
+export type StockMovementReason =
+  | 'initial'
+  | 'sale'
+  | 'refund'
+  | 'adjustment'
+  | 'override_sale'
+  | 'purchase';
 export type UserRole = 'admin' | 'cashier';
 
 export interface CategoryRecord {
@@ -24,6 +30,16 @@ export interface ProductRecord {
   name: string;
   category_id: string | null;
   price: number;
+  /** Harga grosir opsional (fitur beta wholesale_price); null = tidak ada. */
+  wholesale_price?: number | null;
+  /**
+   * Harga beli terakhir per satuan (fitur beta supplier_purchases);
+   * null = belum pernah dibeli dari supplier. Hanya berubah lewat
+   * pembelian supplier tercatat (atau pemulihan cadangan awal), bukan
+   * edit produk biasa, agar kelak dapat dipakai menghitung margin.
+   * Riwayat harga beli per pembelian tetap ada di item pembelian.
+   */
+  last_purchase_cost?: number | null;
   stock_on_hand: number;
   low_stock_threshold: number;
   is_active: boolean;
@@ -33,6 +49,251 @@ export interface ProductRecord {
   deleted_at: string | null;
 }
 
+export interface BundleItemRecord {
+  product_id: string;
+  quantity: number;
+}
+
+export interface BundleRecord {
+  id: string;
+  name: string;
+  items: BundleItemRecord[];
+  package_price: number;
+  is_active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface MemberRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  /**
+   * Saldo poin. Dapat negatif hanya bila refund mengurangi poin hasil
+   * transaksi yang saldonya sudah terpakai; penukaran tetap mensyaratkan
+   * saldo cukup.
+   */
+  points: number;
+  is_active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export type PointLedgerReason =
+  | 'earn'
+  | 'redeem'
+  | 'refund_earn_reversal'
+  | 'refund_redeem_return'
+  | 'manual_adjustment';
+
+/** Riwayat poin append-only; saldo member adalah jumlah delta riwayatnya. */
+export interface PointLedgerRecord {
+  id: string;
+  member_id: string;
+  delta: number;
+  balance_after: number;
+  reason: PointLedgerReason;
+  transaction_id: string | null;
+  refund_id: string | null;
+  actor_id: string;
+  note: string | null;
+  created_at: string;
+  sync_status: SyncStatus;
+}
+
+export interface CreditCustomerRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  is_active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export type CustomerCreditSource = 'transaction' | 'manual';
+export type CustomerCreditStatus = 'unpaid' | 'partially_paid' | 'settled';
+
+/**
+ * Utang pelanggan: catatan terpisah yang merujuk transaksi (atau manual
+ * khusus Admin). Transaksi selesai tidak pernah diedit untuk utang.
+ * `outstanding_amount` adalah sisa terhitung: principal dikurangi seluruh
+ * cicilan dan penyesuaian refund pada `credit_payments`.
+ */
+export interface CustomerCreditRecord {
+  id: string;
+  customer_id: string;
+  customer_name_snapshot: string;
+  transaction_id: string | null;
+  source: CustomerCreditSource;
+  principal_amount: number;
+  outstanding_amount: number;
+  status: CustomerCreditStatus;
+  note: string | null;
+  created_by: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export type CreditPaymentKind = 'installment' | 'refund_adjustment';
+
+/**
+ * Riwayat pembayaran utang append-only. Cicilan mengurangi sisa sebesar
+ * `amount`; penyesuaian refund mengurangi sisa sebesar `amount` (tidak
+ * pernah negatif) dan mencatat kelebihan refund di `excess_amount` agar
+ * jelas bagian yang harus dikembalikan tunai ke pelanggan.
+ */
+export interface CreditPaymentRecord {
+  id: string;
+  credit_id: string;
+  customer_id: string;
+  kind: CreditPaymentKind;
+  amount: number;
+  excess_amount: number;
+  outstanding_after: number;
+  payment_method: PaymentMethod | null;
+  refund_id: string | null;
+  actor_id: string;
+  note: string | null;
+  created_at: string;
+  sync_status: SyncStatus;
+}
+
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  is_active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export type SupplierPurchaseStatus = 'unpaid' | 'partially_paid' | 'settled';
+
+/**
+ * Pembelian supplier (fitur beta `supplier_purchases`, khusus Admin).
+ * Pembelian yang sudah tercatat tidak dapat diubah/dihapus: stok masuk
+ * lewat `stock_movements` alasan `purchase`, harga beli per item ada di
+ * `supplier_purchase_items`, dan sisa belum lunas adalah utang supplier
+ * (`outstanding_amount` = total dikurangi seluruh pembayaran tercatat).
+ * Koreksi kesalahan dilakukan lewat penyesuaian stok manual Admin
+ * beralasan + pembelian baru bila perlu, bukan mengubah riwayat ini.
+ */
+export interface SupplierPurchaseRecord {
+  id: string;
+  supplier_id: string;
+  supplier_name_snapshot: string;
+  /** Tanggal pembelian `YYYY-MM-DD` (tanggal nota, bukan waktu catat). */
+  purchase_date: string;
+  total_amount: number;
+  paid_amount: number;
+  outstanding_amount: number;
+  status: SupplierPurchaseStatus;
+  note: string | null;
+  created_by: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  sync_status: SyncStatus;
+}
+
+export interface SupplierPurchaseItemRecord {
+  id: string;
+  purchase_id: string;
+  product_id: string;
+  product_name_snapshot: string;
+  sku_snapshot: string;
+  quantity: number;
+  /** Harga beli per satuan pada pembelian ini (integer Rupiah). */
+  unit_cost: number;
+  line_total: number;
+}
+
+export type SupplierPaymentKind = 'initial' | 'installment';
+
+/**
+ * Riwayat pembayaran utang supplier append-only. Pembayaran awal saat
+ * pembelian dicatat (`initial`) masuk atomik bersama pembelian; cicilan
+ * berikutnya (`installment`) entitas outbox tersendiri. Pembayaran
+ * melebihi sisa ditolak klien maupun server.
+ */
+export interface SupplierPaymentRecord {
+  id: string;
+  purchase_id: string;
+  supplier_id: string;
+  kind: SupplierPaymentKind;
+  amount: number;
+  outstanding_after: number;
+  payment_method: PaymentMethod;
+  actor_id: string;
+  note: string | null;
+  created_at: string;
+  sync_status: SyncStatus;
+}
+
+export type CashierShiftStatus = 'open' | 'closed';
+
+/**
+ * Shift kasir (fitur beta `cashier_shift`, mati secara bawaan).
+ *
+ * Satu shift terbuka per kasir. Kasir hanya membuka/menutup shift
+ * miliknya; Admin melihat semua shift dan dapat menutup shift kasir
+ * bila perlu (mis. kasir pulang tanpa menutup), tercatat di
+ * `closed_by_id`. Selama terbuka, kolom ringkasan bernilai 0/null dan
+ * ringkasan berjalan dihitung dari transaksi/refund; saat ditutup,
+ * ringkasan menjadi snapshot resmi shift ini dan tidak berubah lagi.
+ *
+ * Definisi kas (lihat `src/lib/cashier-shift.ts`): kas seharusnya =
+ * modal awal + tunai masuk bersih - refund tunai selama shift;
+ * selisih = kas dihitung - kas seharusnya.
+ */
+export interface CashierShiftRecord {
+  id: string;
+  cashier_id: string;
+  cashier_name_snapshot: string;
+  status: CashierShiftStatus;
+  /** Modal awal laci (integer Rupiah). */
+  opening_cash: number;
+  opened_at: string;
+  /** Selalu sama dengan cashier_id: shift dibuka pemiliknya sendiri. */
+  opened_by_id: string;
+  closed_at: string | null;
+  /** Pemilik shift, atau Admin yang menutupkan shift kasir. */
+  closed_by_id: string | null;
+  /** Kas fisik hasil hitung saat tutup; null selama terbuka. */
+  counted_cash: number | null;
+  /** Modal + tunai masuk - refund tunai; null selama terbuka. */
+  expected_cash: number | null;
+  /** counted_cash - expected_cash (boleh negatif); null selama terbuka. */
+  difference_amount: number | null;
+  /** Total penjualan tunai (grand_total metode tunai) pada snapshot tutup. */
+  cash_sales_total: number;
+  /** Tunai yang benar-benar masuk laci (dibayar sebagian hanya sebesar diterima). */
+  cash_received_total: number;
+  /** Total penjualan non-tunai (transfer/QRIS manual) pada snapshot tutup. */
+  non_cash_sales_total: number;
+  transaction_count: number;
+  /** Seluruh refund yang diatribusikan ke shift ini pada snapshot tutup. */
+  refund_total: number;
+  /** Bagian refund yang keluar sebagai tunai dari laci. */
+  cash_refund_total: number;
+  note: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  sync_status: SyncStatus;
+}
+
 export interface StockMovementRecord {
   id: string;
   product_id: string;
@@ -40,6 +301,8 @@ export interface StockMovementRecord {
   balance_after: number;
   reason: StockMovementReason;
   transaction_id: string | null;
+  /** Pembelian supplier asal movement alasan `purchase`; null selain itu. */
+  purchase_id?: string | null;
   actor_id: string;
   note: string | null;
   created_at: string;
@@ -60,6 +323,24 @@ export interface TransactionRecord {
   amount_received: number;
   change_amount: number;
   payment_reference: string | null;
+  /** Member loyalitas (fitur beta); null/absen pada transaksi non-member. */
+  member_id?: string | null;
+  member_name_snapshot?: string | null;
+  points_redeemed?: number;
+  /** Potongan Rupiah dari penukaran poin; sudah termasuk discount_total. */
+  points_discount_amount?: number;
+  points_earned?: number;
+  /** Utang pelanggan (fitur beta); null/absen pada transaksi lunas biasa. */
+  credit_customer_id?: string | null;
+  credit_customer_name_snapshot?: string | null;
+  /** Sisa yang menjadi utang; amount_received + credit_amount = grand_total. */
+  credit_amount?: number;
+  /**
+   * Shift kasir (fitur beta): terisi hanya bila saklar aktif dan kasir
+   * punya shift terbuka saat transaksi dibuat; selain itu null dan
+   * transaksi berjalan seperti MVP (tanpa shift tetap boleh).
+   */
+  shift_id?: string | null;
   sync_status: SyncStatus;
   created_at: string;
   synced_at: string | null;
@@ -72,6 +353,8 @@ export interface TransactionItemRecord {
   product_name_snapshot: string;
   sku_snapshot: string;
   unit_price_snapshot: number;
+  price_type?: 'retail' | 'wholesale';
+  bundle_id?: string | null;
   quantity: number;
   discount_amount: number;
   line_total: number;
@@ -92,6 +375,13 @@ export interface RefundRecord {
   admin_id: string;
   reason: string;
   refund_total: number;
+  /** Penyesuaian poin tercatat pada refund ini (fitur beta loyalitas). */
+  points_earned_reversed?: number;
+  points_redeemed_returned?: number;
+  /** Penyesuaian utang tercatat pada refund ini (fitur beta utang). */
+  credit_adjustment_amount?: number;
+  /** Kelebihan refund di atas sisa utang; dikembalikan tunai ke pelanggan. */
+  credit_excess_amount?: number;
   items?: RefundItemRecord[];
   created_at: string;
   sync_status: SyncStatus;
@@ -99,7 +389,23 @@ export interface RefundRecord {
 
 export interface OutboxRecord {
   id: string;
-  entity_type: 'category' | 'product' | 'stock_movement' | 'transaction' | 'refund' | 'settings';
+  entity_type:
+    | 'category'
+    | 'product'
+    | 'bundle'
+    | 'member'
+    | 'point_ledger'
+    | 'credit_customer'
+    | 'customer_credit'
+    | 'credit_payment'
+    | 'supplier'
+    | 'supplier_purchase'
+    | 'supplier_payment'
+    | 'cashier_shift'
+    | 'stock_movement'
+    | 'transaction'
+    | 'refund'
+    | 'settings';
   entity_id: string;
   operation: 'create' | 'update' | 'delete';
   payload: Record<string, unknown>;
@@ -121,7 +427,7 @@ export interface StoreSettingsRecord {
   receipt_footer: string;
   tax_enabled: boolean;
   tax_rate_percent: number;
-  receipt_width_mm: 58;
+  receipt_width_mm: 58 | 80;
   default_low_stock_threshold: number;
   /** Saklar fitur masa depan; kosong/tiada berarti semua mati. */
   feature_flags?: FeatureFlags;
@@ -172,7 +478,16 @@ export interface SyncStateRecord {
   bootstrap_repair_done?: boolean;
 }
 
-export type SyncConflictEntityType = 'product' | 'category' | 'settings';
+export type SyncConflictEntityType =
+  | 'product'
+  | 'category'
+  | 'settings'
+  | 'bundle'
+  | 'member'
+  | 'credit_customer'
+  | 'customer_credit'
+  | 'supplier'
+  | 'cashier_shift';
 export type SyncConflictResolution = 'keep_local' | 'use_server';
 
 export interface SyncConflictRecord {
@@ -205,7 +520,15 @@ export interface AuditLogRecord {
     | 'user_updated'
     | 'pin_changed'
     | 'login_success'
-    | 'logout';
+    | 'logout'
+    | 'credit_recorded'
+    | 'credit_payment'
+    | 'credit_corrected'
+    | 'credit_deleted'
+    | 'supplier_purchase_recorded'
+    | 'supplier_payment'
+    | 'shift_opened'
+    | 'shift_closed';
   actor_id: string;
   entity_type: string;
   entity_id: string;
@@ -217,14 +540,23 @@ export interface AuditLogRecord {
 export interface CartDraftItem {
   product_id: string;
   quantity: number;
+  price_type?: 'retail' | 'wholesale';
   discount_type: DiscountType;
   discount_value: number;
   discount_reason?: string;
 }
 
+export interface CartBundleItem {
+  bundle_id: string;
+  quantity: number;
+}
+
 export interface CartDraftRecord {
   id: 'active';
   items: CartDraftItem[];
+  bundles?: CartBundleItem[];
+  member_id?: string | null;
+  points_redeemed?: number;
   transaction_discount_type: DiscountType;
   transaction_discount_value: number;
   discount_reason: string;

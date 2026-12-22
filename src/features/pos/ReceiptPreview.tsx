@@ -7,7 +7,7 @@ import {
   formatReceiptDateTimeId,
   formatRupiah,
 } from '@/lib/format';
-import { computeReceiptRefundSummary } from './receipt.logic';
+import { computeReceiptRefundSummary, effectiveReceiptWidthMm } from './receipt.logic';
 
 export interface ReceiptPreviewProps {
   detail: CompletedTransactionDetail;
@@ -27,12 +27,26 @@ export function ReceiptPreview({
   const storePhone = settings?.store_phone ?? '';
   const receiptFooter =
     settings?.receipt_footer ?? 'Terima kasih sudah berbelanja di toko kami.';
+  const widthMm = effectiveReceiptWidthMm(settings);
+  const pointsDiscountAmount = transaction.points_discount_amount ?? 0;
+  const nonPointsDiscount = Math.max(0, transaction.discount_total - pointsDiscountAmount);
+  const refundPointsEarnedReversed = (detail.refunds ?? []).reduce(
+    (sum, refund) => sum + (refund.points_earned_reversed ?? 0),
+    0,
+  );
+  const refundPointsRedeemedReturned = (detail.refunds ?? []).reduce(
+    (sum, refund) => sum + (refund.points_redeemed_returned ?? 0),
+    0,
+  );
+  const lastPointEntry = detail.pointEntries?.at(-1);
 
   return (
     <div {...stylex.props(u.flex, u.justify_center, u.py_1)}>
       <article
         id="thermal-receipt-print-area"
-        aria-label="Pratinjau struk 58 mm"
+        aria-label={`Pratinjau struk ${widthMm} mm`}
+        data-receipt-width={widthMm}
+        style={{ width: `${widthMm}mm` }}
         {...stylex.props(u.receipt_paper, u.rounded_lg, u.border, u.border_neutral_300, u.shadow_sm, u.px_3_5, u.py_4, u.text_11px, u.leading_relaxed)}
       >
         {/* Header Toko */}
@@ -60,6 +74,20 @@ export function ReceiptPreview({
             <span>Bayar</span>
             <span {...stylex.props(u.text_right)}>{formatPaymentMethodLabel(transaction.payment_method)}</span>
           </div>
+          {transaction.member_name_snapshot && (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+              <span>Member</span>
+              <span {...stylex.props(u.text_right)}>{transaction.member_name_snapshot}</span>
+            </div>
+          )}
+          {transaction.credit_customer_name_snapshot && (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+              <span>Pelanggan Utang</span>
+              <span {...stylex.props(u.text_right)}>
+                {transaction.credit_customer_name_snapshot}
+              </span>
+            </div>
+          )}
           {transaction.payment_reference && (
             <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
               <span>Ref</span>
@@ -83,7 +111,7 @@ export function ReceiptPreview({
                 <p {...stylex.props(u.font_semibold, u.leading_tight)}>{item.product_name_snapshot}</p>
                 <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
                   <span {...stylex.props(u.tabular_nums)}>
-                    {item.quantity} × {formatRupiah(item.unit_price_snapshot)}
+                    {item.quantity} × {formatRupiah(item.unit_price_snapshot)}{item.price_type === 'wholesale' ? ' (Grosir)' : ''}
                   </span>
                   <span {...stylex.props(u.font_semibold, u.tabular_nums)}>
                     {formatRupiah(item.line_total)}
@@ -91,7 +119,7 @@ export function ReceiptPreview({
                 </div>
                 {item.discount_amount > 0 && (
                   <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px, u.text_neutral_600)}>
-                    <span>Diskon item</span>
+                    <span>{item.bundle_id ? 'Diskon paket' : 'Diskon item'}</span>
                     <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(item.discount_amount)}</span>
                   </div>
                 )}
@@ -117,10 +145,19 @@ export function ReceiptPreview({
             <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.subtotal)}</span>
           </div>
 
-          {transaction.discount_total > 0 && (
+          {nonPointsDiscount > 0 && (
             <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
               <span>Total Diskon</span>
-              <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(transaction.discount_total)}</span>
+              <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(nonPointsDiscount)}</span>
+            </div>
+          )}
+
+          {pointsDiscountAmount > 0 && (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+              <span>
+                Potongan Poin ({(transaction.points_redeemed ?? 0).toLocaleString('id-ID')} poin)
+              </span>
+              <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(pointsDiscountAmount)}</span>
             </div>
           )}
 
@@ -151,13 +188,50 @@ export function ReceiptPreview({
             <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.amount_received)}</span>
           </div>
 
-          <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.font_semibold)}>
-            <span>Kembalian</span>
-            <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.change_amount)}</span>
-          </div>
+          {(transaction.credit_amount ?? 0) > 0 ? (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.font_bold)}>
+              <span>Sisa Utang</span>
+              <span {...stylex.props(u.tabular_nums)}>
+                {formatRupiah(transaction.credit_amount ?? 0)}
+              </span>
+            </div>
+          ) : (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.font_semibold)}>
+              <span>Kembalian</span>
+              <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.change_amount)}</span>
+            </div>
+          )}
+
+          {transaction.member_id && (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
+              <span>Poin Didapat</span>
+              <span {...stylex.props(u.tabular_nums)}>
+                +{(transaction.points_earned ?? 0).toLocaleString('id-ID')} poin
+                {lastPointEntry
+                  ? ` · Saldo ${lastPointEntry.balance_after.toLocaleString('id-ID')}`
+                  : ''}
+              </span>
+            </div>
+          )}
 
           {refundSummary.hasRefund && (
             <>
+              {refundPointsEarnedReversed > 0 && (
+                <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
+                  <span>Poin Refund Dikurangi</span>
+                  <span {...stylex.props(u.tabular_nums)}>
+                    -{refundPointsEarnedReversed.toLocaleString('id-ID')} poin
+                  </span>
+                </div>
+              )}
+              {refundPointsRedeemedReturned > 0 && (
+                <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
+                  <span>Poin Tukar Dikembalikan</span>
+                  <span {...stylex.props(u.tabular_nums)}>
+                    +{refundPointsRedeemedReturned.toLocaleString('id-ID')} poin
+                  </span>
+                </div>
+              )}
               <div
                 {...stylex.props(
                   u.flex,

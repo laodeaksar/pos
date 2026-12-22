@@ -2,8 +2,8 @@ import * as stylex from '@stylexjs/stylex';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
-import { Alert, Button, Checkbox, FormModal, MoneyText, NumberInput, TextInput } from '@/components/ui';
-import type { PaymentMethod } from '@/lib/db/schema';
+import { Alert, Button, Checkbox, FormModal, MoneyText, NumberInput, Select, TextInput } from '@/components/ui';
+import type { CreditCustomerRecord, PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { buildQuickCashSuggestions } from '@/lib/money';
@@ -39,6 +39,10 @@ export interface PaymentConfirmPayload {
   amountReceived: number;
   paymentProofChecked: boolean;
   paymentReference: string;
+  credit?: {
+    customerId?: string | null;
+    newCustomer?: { name: string; phone?: string | null } | null;
+  } | null;
 }
 
 export interface PaymentModalProps {
@@ -50,6 +54,9 @@ export interface PaymentModalProps {
   submitting: boolean;
   errorMessage: string | null;
   onConfirmPayment: (payload: PaymentConfirmPayload) => Promise<void>;
+  /** Fitur Utang Pelanggan aktif: tampilkan mode bayar sebagian. */
+  creditEnabled?: boolean;
+  creditCustomers?: CreditCustomerRecord[];
 }
 
 const methodOptions: Array<{
@@ -77,6 +84,8 @@ export function PaymentModal({
   submitting,
   errorMessage,
   onConfirmPayment,
+  creditEnabled = false,
+  creditCustomers = [],
 }: PaymentModalProps) {
   const schema = useMemo(() => createPaymentFormSchema(grandTotal), [grandTotal]);
 
@@ -86,6 +95,10 @@ export function PaymentModal({
       cashReceived: grandTotal,
       proofChecked: false,
       reference: '',
+      creditMode: false,
+      creditCustomerId: '',
+      newCreditCustomerName: '',
+      newCreditCustomerPhone: '',
     }),
     [grandTotal],
   );
@@ -98,11 +111,24 @@ export function PaymentModal({
     },
     onSubmit: async ({ value }) => {
       const numericCash = toIntegerOrDefault(value.cashReceived, 0);
+      const creditMode = creditEnabled && value.creditMode;
       await onConfirmPayment({
         paymentMethod: value.paymentMethod,
-        amountReceived: value.paymentMethod === 'cash' ? numericCash : grandTotal,
-        paymentProofChecked: value.paymentMethod === 'cash' ? true : value.proofChecked,
+        amountReceived:
+          creditMode || value.paymentMethod === 'cash' ? numericCash : grandTotal,
+        paymentProofChecked:
+          value.paymentMethod === 'cash' || numericCash === 0 ? true : value.proofChecked,
         paymentReference: value.reference.trim(),
+        credit: creditMode
+          ? value.creditCustomerId === '__new'
+            ? {
+                newCustomer: {
+                  name: (value.newCreditCustomerName ?? '').trim(),
+                  phone: (value.newCreditCustomerPhone ?? '').trim() || null,
+                },
+              }
+            : { customerId: value.creditCustomerId ?? '' }
+          : null,
       });
     },
   });
@@ -120,8 +146,11 @@ export function PaymentModal({
   const quickCashValues = useMemo(() => buildQuickCashSuggestions(grandTotal), [grandTotal]);
 
   const numericCash = values.cashReceived === '' ? 0 : values.cashReceived;
+  const creditMode = creditEnabled && values.creditMode;
+  const creditRemaining = Math.max(0, grandTotal - numericCash);
   const changeAmount = values.paymentMethod === 'cash' ? numericCash - grandTotal : 0;
-  const isCashInsufficient = values.paymentMethod === 'cash' && numericCash < grandTotal;
+  const isCashInsufficient =
+    !creditMode && values.paymentMethod === 'cash' && numericCash < grandTotal;
   const isBusy = submitting || formSubmitting;
 
   return (
@@ -185,6 +214,112 @@ export function PaymentModal({
           )}
         </form.Field>
 
+        {/* Mode utang pelanggan: hanya dirender saat saklar fitur aktif */}
+        {creditEnabled && (
+          <div
+            {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.p_3)}
+            data-sx="space-y-3"
+          >
+            <form.Field name="creditMode">
+              {(field) => (
+                <label
+                  {...stylex.props(u.flex, u.items_start, u.gap_3, u.cursor_pointer)}
+                >
+                  <Checkbox
+                    className={[u.mt_0_5, u.shrink_0]}
+                    checked={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.checked)}
+                  />
+                  <span {...stylex.props(u.text_sm, u.leading_snug, u.text_base_content)}>
+                    Bayar sebagian, sisa jadi <strong>utang pelanggan</strong>
+                  </span>
+                </label>
+              )}
+            </form.Field>
+            {creditMode && (
+              <>
+                <form.Field name="creditCustomerId">
+                  {(field) => (
+                    <Select
+                      label="Pelanggan Utang"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      options={[
+                        { value: '', label: 'Pilih pelanggan' },
+                        ...creditCustomers.map((customer) => ({
+                          value: customer.id,
+                          label: customer.phone
+                            ? `${customer.name} · ${customer.phone}`
+                            : customer.name,
+                        })),
+                        { value: '__new', label: '+ Pelanggan baru' },
+                      ]}
+                      error={getFieldError(field.state.meta.errors)}
+                    />
+                  )}
+                </form.Field>
+                {values.creditCustomerId === '__new' && (
+                  <>
+                    <form.Field name="newCreditCustomerName">
+                      {(field) => (
+                        <TextInput
+                          label="Nama Pelanggan Baru"
+                          required
+                          requiredMark
+                          placeholder="Contoh: Ibu Sari"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          error={getFieldError(field.state.meta.errors)}
+                        />
+                      )}
+                    </form.Field>
+                    <form.Field name="newCreditCustomerPhone">
+                      {(field) => (
+                        <TextInput
+                          label="Telepon (Opsional)"
+                          placeholder="Contoh: 0812-3456-7890"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          error={getFieldError(field.state.meta.errors)}
+                        />
+                      )}
+                    </form.Field>
+                  </>
+                )}
+                {values.paymentMethod !== 'cash' && (
+                  <form.Field name="cashReceived">
+                    {(field) => (
+                      <NumberInput
+                        label="Uang Diterima"
+                        required
+                        requiredMark
+                        prefixText="Rp"
+                        placeholder="0"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onValueChange={field.handleChange}
+                        helperText="Nominal yang benar-benar diterima sekarang; sisanya menjadi utang."
+                        error={getFieldError(field.state.meta.errors)}
+                      />
+                    )}
+                  </form.Field>
+                )}
+                <div
+                  {...stylex.props(u.rounded_box, u.border, u.border_warning_40, u.bg_warning_15, u.px_3, u.py_2, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                >
+                  <span {...stylex.props(u.text_sm, u.font_medium)}>Sisa Jadi Utang</span>
+                  <span {...stylex.props(u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
+                    {formatRupiah(creditRemaining)}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Detail Tunai */}
         {values.paymentMethod === 'cash' ? (
           <div data-sx="space-y-3">
@@ -237,12 +372,16 @@ export function PaymentModal({
               {...stylex.props(u.rounded_box, u.border, u.px_4, u.py_3, u.flex, u.items_center, u.justify_between, (isCashInsufficient) && u.border_error_40, (isCashInsufficient) && u.bg_error_10, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.border_success_40, !(isCashInsufficient) && u.bg_success_10, !(isCashInsufficient) && u.text_base_content)}
             >
               <span {...stylex.props(u.text_sm, u.font_medium)}>
-                {isCashInsufficient ? 'Uang Kurang' : 'Kembalian'}
+                {creditMode
+                  ? 'Sisa Jadi Utang'
+                  : isCashInsufficient
+                    ? 'Uang Kurang'
+                    : 'Kembalian'}
               </span>
               <span
                 {...stylex.props(u.text_xl, u.font_bold, u.font_money, u.tabular_nums, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.text_success)}
               >
-                {formatRupiah(Math.abs(changeAmount))}
+                {formatRupiah(creditMode ? creditRemaining : Math.abs(changeAmount))}
               </span>
             </div>
           </div>
@@ -294,7 +433,10 @@ export function PaymentModal({
                         <strong>
                           {values.paymentMethod === 'qris_manual' ? 'QRIS' : 'transfer bank'}
                         </strong>{' '}
-                        dan nominal <strong {...stylex.props(u.font_money)}>{formatRupiah(grandTotal)}</strong>{' '}
+                        dan nominal{' '}
+                        <strong {...stylex.props(u.font_money)}>
+                          {formatRupiah(creditMode ? numericCash : grandTotal)}
+                        </strong>{' '}
                         sudah sesuai.
                       </span>
                     </label>

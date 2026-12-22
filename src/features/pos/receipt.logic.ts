@@ -1,4 +1,15 @@
+import { isFeatureEnabled } from '@/lib/feature-flags';
+import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
+
+/** Lebar struk efektif: 80 mm hanya bila saklar receipt_80mm aktif. */
+export function effectiveReceiptWidthMm(
+  settings?: Pick<StoreSettingsRecord, 'receipt_width_mm' | 'feature_flags'> | null,
+): 58 | 80 {
+  return settings?.receipt_width_mm === 80 && isFeatureEnabled(settings, 'receipt_80mm')
+    ? 80
+    : 58;
+}
 
 export interface ReceiptItemRefundSummary {
   refundedQty: number;

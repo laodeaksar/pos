@@ -5,7 +5,7 @@ import { Badge, Button, Modal } from '@/components/ui';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 import { formatRupiah } from '@/lib/format';
-import { computeReceiptRefundSummary } from './receipt.logic';
+import { computeReceiptRefundSummary, effectiveReceiptWidthMm } from './receipt.logic';
 import { ReceiptPreview } from './ReceiptPreview';
 
 export interface ReceiptModalProps {
@@ -27,8 +27,10 @@ export function ReceiptModal({
 
   const refundSummary = computeReceiptRefundSummary(detail);
 
+  const widthMm = effectiveReceiptWidthMm(settings);
   const handlePrint = () => {
     delete document.body.dataset.printMode;
+    document.body.dataset.receiptWidth = String(widthMm);
     window.print();
   };
 
@@ -36,8 +38,8 @@ export function ReceiptModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={isNewCheckout ? 'Transaksi Berhasil Disimpan' : 'Struk Transaksi (58 mm)'}
-      description="Struk selalu dicetak dalam tema terang 58 mm melalui dialog cetak browser atau Simpan sebagai PDF."
+      title={isNewCheckout ? 'Transaksi Berhasil Disimpan' : `Struk Transaksi (${widthMm} mm)`}
+      description={`Struk selalu dicetak dalam tema terang ${widthMm} mm melalui dialog cetak browser atau Simpan sebagai PDF.`}
       size="sm"
       footer={
         <>

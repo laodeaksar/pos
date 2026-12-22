@@ -10,13 +10,16 @@ import { listAuditLogs, listCachedUsers } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatDateTimeId } from '@/lib/format';
+import { isFeatureEnabled } from '@/lib/feature-flags';
 import { AuditLogTab } from './AuditLogTab';
+import { MembersTab } from './MembersTab';
+import { SuppliersTab } from './SuppliersTab';
 import { BackupRestoreSection } from './BackupRestoreSection';
 import { FeaturesTab } from './FeaturesTab';
 import { StoreProfileTab } from './StoreProfileTab';
 import { UsersPinTab } from './UsersPinTab';
 
-type SettingsTab = 'store' | 'users' | 'backup' | 'audit' | 'features';
+type SettingsTab = 'store' | 'users' | 'members' | 'supplier' | 'backup' | 'audit' | 'features';
 
 export function SettingsPage() {
   const { user, isAdmin, offlineSession, session, lockScreen } = useAuth();
@@ -95,6 +98,15 @@ export function SettingsPage() {
   if (!liveData) {
     return <LoadingState label="Memuat pengaturan toko dan daftar pengguna..." />;
   }
+
+  // Tab Member & Poin dan Supplier & Pembelian hanya ada saat fiturnya aktif.
+  const loyaltyEnabled = isFeatureEnabled(liveData.settings, 'loyalty');
+  const supplierEnabled = isFeatureEnabled(liveData.settings, 'supplier_purchases');
+  const effectiveTab: SettingsTab =
+    (activeTab === 'members' && !loyaltyEnabled) ||
+    (activeTab === 'supplier' && !supplierEnabled)
+      ? 'store'
+      : activeTab;
 
   return (
     <div data-sx="space-y-5">
@@ -189,22 +201,28 @@ export function SettingsPage() {
       <Tabs
         ariaLabel="Kategori pengaturan"
         size="sm"
-        value={activeTab}
+        value={effectiveTab}
         onChange={setActiveTab}
         items={[
           { value: 'store', label: 'Profil Toko & Pajak' },
           { value: 'users', label: 'Pengguna & PIN', count: liveData.users.length },
+          ...(loyaltyEnabled ? [{ value: 'members' as const, label: 'Member & Poin' }] : []),
+          ...(supplierEnabled
+            ? [{ value: 'supplier' as const, label: 'Supplier & Pembelian' }]
+            : []),
           { value: 'backup', label: 'Cadangan & Sistem' },
           { value: 'audit', label: 'Riwayat Audit', count: liveData.auditLogs.length },
           { value: 'features', label: 'Fitur' },
         ]}
       />
 
-      {activeTab === 'store' && <StoreProfileTab settings={liveData.settings} />}
-      {activeTab === 'users' && <UsersPinTab users={liveData.users} />}
-      {activeTab === 'backup' && <BackupRestoreSection />}
-      {activeTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}
-      {activeTab === 'features' && <FeaturesTab settings={liveData.settings} />}
+      {effectiveTab === 'store' && <StoreProfileTab settings={liveData.settings} />}
+      {effectiveTab === 'users' && <UsersPinTab users={liveData.users} />}
+      {loyaltyEnabled && effectiveTab === 'members' && <MembersTab />}
+      {supplierEnabled && effectiveTab === 'supplier' && <SuppliersTab />}
+      {effectiveTab === 'backup' && <BackupRestoreSection />}
+      {effectiveTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}
+      {effectiveTab === 'features' && <FeaturesTab settings={liveData.settings} />}
     </div>
   );
 }

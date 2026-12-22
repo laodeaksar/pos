@@ -74,7 +74,7 @@ Setiap perubahan yang menyentuh kasir, produk, stok, atau sinkronisasi wajib diu
 
 ## 5. Cara Bekerja Bertahap
 
-Kerjakan sesuai tahap di PRD. Jangan melompat tahap atau membangun fitur masa depan.
+Kerjakan sesuai tahap di PRD. Jangan melompat tahap. Fitur masa depan hanya dikerjakan atas arahan eksplisit Project Owner dan wajib di balik saklar fitur (lihat aturan di bawah).
 
 1. Fondasi lokal: produk, kategori, stok, IndexedDB.
 2. Kasir offline: keranjang, pembayaran, transaksi lokal, stok, struk.
@@ -92,7 +92,14 @@ Untuk setiap tahap:
 - Laporkan hasil, cara menguji, dan hal yang belum dikerjakan.
 - Berhenti dan tunggu persetujuan Project Owner sebelum lanjut tahap berikutnya, kecuali Project Owner sudah memerintahkan lanjut.
 
-Jangan kerjakan fitur masa depan: banyak cabang, loyalitas/member, integrasi pembayaran, supplier/utang-piutang, akuntansi lengkap, toko online, atau prediksi stok.
+Fitur masa depan (registri resmi `src/lib/feature-flags.ts`, tab Pengaturan > Fitur) hanya dikerjakan atas arahan eksplisit Project Owner, per gelombang/fitur, dengan aturan:
+
+- Fitur baru wajib terdaftar di registri sebelum kodenya dibuat; status `planned` berarti belum ada kode dan saklarnya tidak boleh menyala, `beta` berarti ada kode dan konfirmasi saat Admin mengaktifkan, `stable` berarti siap dipakai umum.
+- Semua fitur masa depan mati secara bawaan. Selama mati: UI fitur tidak dirender, logika transaksinya tidak jalan, dan perilaku MVP tidak berubah; tes lama tetap hijau tanpa mengubah ekspektasi.
+- Hanya Admin yang mengubah saklar; perubahan tercatat di audit log dan ikut sinkronisasi pengaturan toko. Menonaktifkan fitur tidak menghapus data fitur dan tidak mengubah riwayat.
+- Fitur yang menyentuh uang/stok tetap tunduk keputusan terkunci: diskon/refund/override hanya Admin/PIN Admin (pengecualian hanya diskon paket bundle resmi, potongan poin member resmi, dan pembayaran sebagian utang pelanggan resmi yang diverifikasi server terhadap definisi/saldo/catatan utang Admin), transaksi selesai tidak diedit, uang integer Rupiah.
+- Fitur yang butuh internet wajib menandai `requiresOnline` dan gagal dengan pesan jelas saat offline. Kredensial integrasi (mis. QRIS terhubung) tidak pernah disimpan di Pengaturan aplikasi.
+- Gelombang A berstatus `beta`: barcode kamera, struk 80 mm, label harga, harga grosir, promo bundle. Gelombang B loyalitas/member (`loyalty`) berstatus `beta` (1 poin per Rp10.000 total bersih, 1 poin = potongan Rp100) utang pelanggan (`customer_credit`) berstatus `beta` (bayar sebagian resmi di Kasir, cicilan kasir, manual/koreksi/hapus khusus Admin, laporan utang terpisah di Laporan > Utang Pelanggan), dan pembelian supplier (`supplier_purchases`) berstatus `beta` (khusus Admin di Pengaturan > Supplier & Pembelian; stok bertambah lewat movement alasan `purchase`, harga beli per item + harga beli terakhir produk, sisa menjadi utang supplier dengan cicilan append-only dan overpay ditolak, pembelian tercatat tidak dapat diubah/dihapus), dan shift kasir (`cashier_shift`) berstatus `beta` (panel Shift Kasir di halaman Kasir; satu shift terbuka per kasir, kasir hanya shift miliknya, Admin melihat semua dan dapat menutupkan shift kasir, kas seharusnya = modal awal + tunai masuk bersih - refund tunai selama shift, transaksi dikaitkan `shift_id` hanya bila saklar aktif dan ada shift terbuka sehingga transaksi tanpa shift tetap boleh), dan laporan lanjutan (`advanced_reports`) berstatus `beta` (tab Laporan > Laporan Lanjutan hanya saat saklar aktif, murni baca data lokal tanpa migrasi baru; periode berakhir pada tanggal filter laporan terpilih dengan preset 1/7/30 hari; produk terlaris qty+omzet bersih setelah refund, margin = omzet bersih − qty bersih × `last_purchase_cost` dan "tidak tersedia" bila harga beli belum ada, penjualan per jam zona perangkat dan per kasir total bersih, prediksi stok dari rata-rata penjualan harian periode dengan tanda habis ≤ 7 hari dan produk tanpa penjualan ditandai tidak ada data; Gelombang B lengkap `beta`); sisa Gelombang C masih `planned`: QRIS terhubung, banyak cabang, akuntansi lengkap, toko online.
 
 ## 6. Perintah Proyek
 
@@ -237,4 +244,4 @@ MVP hanya selesai bila seluruh kriteria lulus di `PRD.md` terpenuhi, termasuk:
 - Sinkronisasi otomatis aman dari duplikat dan kegagalan tidak menghapus data lokal.
 - Hak Admin/Kasir berjalan.
 - Cadangan lokal dapat diunduh dan dipulihkan.
-- Tidak ada fitur masa depan yang dibangun sebelum MVP lulus.
+- Fitur masa depan hanya di balik saklar Pengaturan > Fitur, mati secara bawaan, dan tidak mengubah perilaku MVP selama mati.

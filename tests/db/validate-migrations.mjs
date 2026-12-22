@@ -32,7 +32,7 @@ await db.exec(`
   end $$;
 `);
 
-for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql', '0004_pull_history.sql']) {
+for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql', '0004_pull_history.sql', '0005_feature_flags.sql', '0006_receipt_width_80.sql', '0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql']) {
   // pgcrypto tidak tersedia di PGlite; gen_random_uuid() bawaan Postgres 13+.
   const sql = readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8')
     .replace('create extension if not exists "pgcrypto";', '-- pgcrypto (Supabase)');
@@ -44,6 +44,12 @@ await db.exec(
   readFileSync(new URL('../../supabase/migrations/0002_atomic_sync.sql', import.meta.url), 'utf8'),
 );
 console.log('ok - migrasi 0002 aman dijalankan ulang');
+// 0002 mengganti RPC versi lama; terapkan ulang 0007+0008+0009+0010+0011+0012 agar RPC
+// final (price_type + bundle_id + riwayat poin + utang + supplier + shift) yang diuji.
+for (const file of ['0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql']) {
+  await db.exec(readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
+}
+console.log('ok - migrasi 0007+0008+0009+0010+0011+0012 aman dijalankan ulang setelah 0002');
 
 const storeA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const storeB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -241,6 +247,832 @@ const refund = await db.query(
 assert(refund.rows[0].result === 'accepted', 'refund Admin atomik diterima');
 const status = await db.query(`select status from public.transactions where id = $1`, [txId]);
 assert(status.rows[0].status === 'refunded', 'status transaksi berubah bersama refund');
+
+// --- Loyalitas (0009): member, tukar poin kasir, saldo, refund poin. ---
+const memberId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const loyaltyTxId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+await db.exec(`
+  insert into public.members (id, store_id, name, phone, points)
+  values ('${memberId}', '${storeA}', 'Ibu Sari', '0812-3456-7890', 100);
+`);
+async function callLoyaltyTx({ txId: id, key, redeemed, discount, grand, entries }) {
+  const { rows } = await db.query(
+    `select public.save_transaction_atomic($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb) as result`,
+    [
+      storeA,
+      cashierA,
+      key,
+      `hash-${key}`,
+      JSON.stringify({
+        id,
+        receipt_number: `TRX-${key}`,
+        cashier_id: cashierA,
+        device_id: 'dev-db',
+        status: 'completed',
+        subtotal: 65000,
+        discount_total: discount,
+        tax_total: 0,
+        grand_total: grand,
+        payment_method: 'cash',
+        amount_received: 100000,
+        change_amount: 100000 - grand,
+        payment_reference: null,
+        member_id: memberId,
+        member_name_snapshot: 'Ibu Sari',
+        points_redeemed: redeemed,
+        points_discount_amount: discount,
+        points_earned: Math.floor(grand / 10000),
+        created_at: new Date().toISOString(),
+      }),
+      JSON.stringify([
+        {
+          id: `${id.slice(0, 35)}1`,
+          transaction_id: id,
+          product_id: productA,
+          product_name_snapshot: 'Beras A',
+          sku_snapshot: 'SKU-A',
+          unit_price_snapshot: 65000,
+          quantity: 1,
+          discount_amount: 0,
+          line_total: 65000,
+        },
+      ]),
+      '[]',
+      JSON.stringify(entries),
+    ],
+  );
+  return rows[0].result;
+}
+await db.exec(`select set_config('test.uid', '${cashierA}', false)`);
+const loyaltyResult = await callLoyaltyTx({
+  txId: loyaltyTxId,
+  key: 'loyalty-1',
+  redeemed: 10,
+  discount: 1000,
+  grand: 64000,
+  entries: [
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1',
+      member_id: memberId,
+      delta: -10,
+      balance_after: 90,
+      reason: 'redeem',
+      transaction_id: loyaltyTxId,
+      refund_id: null,
+      actor_id: cashierA,
+      note: 'Tukar poin',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee2',
+      member_id: memberId,
+      delta: 6,
+      balance_after: 96,
+      reason: 'earn',
+      transaction_id: loyaltyTxId,
+      refund_id: null,
+      actor_id: cashierA,
+      note: 'Poin belanja',
+      created_at: new Date().toISOString(),
+    },
+  ],
+});
+assert(loyaltyResult === 'accepted', 'RPC transaksi poin kasir diterima');
+const saldo = await db.query(`select points from public.members where id = $1`, [memberId]);
+assert(saldo.rows[0].points === 96, 'saldo poin server 100 - 10 + 6 = 96');
+const ledgerCount = await db.query(
+  `select count(*)::int as n from public.point_ledger where member_id = $1`,
+  [memberId],
+);
+assert(ledgerCount.rows[0].n === 2, 'riwayat poin transaksi tersimpan atomik');
+
+// Tukar poin melebihi saldo ditolak RPC dan tidak meninggalkan transaksi.
+let redeemBlocked = false;
+try {
+  await callLoyaltyTx({
+    txId: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+    key: 'loyalty-2',
+    redeemed: 200,
+    discount: 20000,
+    grand: 45000,
+    entries: [
+      {
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee3',
+        member_id: memberId,
+        delta: -200,
+        balance_after: -104,
+        reason: 'redeem',
+        transaction_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+        refund_id: null,
+        actor_id: cashierA,
+        note: 'Tukar poin',
+        created_at: new Date().toISOString(),
+      },
+      {
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee4',
+        member_id: memberId,
+        delta: 4,
+        balance_after: -100,
+        reason: 'earn',
+        transaction_id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd2',
+        refund_id: null,
+        actor_id: cashierA,
+        note: 'Poin belanja',
+        created_at: new Date().toISOString(),
+      },
+    ],
+  });
+} catch {
+  redeemBlocked = true;
+}
+assert(redeemBlocked, 'tukar poin melebihi saldo ditolak RPC');
+const blockedTx = await db.query(
+  `select count(*)::int as n from public.transactions where receipt_number = 'TRX-loyalty-2'`,
+);
+assert(blockedTx.rows[0].n === 0, 'transaksi poin ditolak tidak tersimpan sebagian');
+
+// Refund penuh mengembalikan saldo: 96 - 6 (earn) + 10 (redeem) = 100.
+await db.exec(`select set_config('test.uid', '${adminA}', false)`);
+const loyaltyRefund = await db.query(
+  `select public.save_refund_atomic($1,$2,$3,$4,$5::jsonb,$6,$7,$8::jsonb,$9::jsonb) as result`,
+  [
+    storeA,
+    adminA,
+    'refund:loyalty-1',
+    'hash-refund-loyalty',
+    JSON.stringify({
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+      transaction_id: loyaltyTxId,
+      admin_id: adminA,
+      reason: 'Barang rusak',
+      refund_total: 64000,
+      points_earned_reversed: 6,
+      points_redeemed_returned: 10,
+      items: [],
+      created_at: new Date().toISOString(),
+    }),
+    loyaltyTxId,
+    'refunded',
+    '[]',
+    JSON.stringify([
+      {
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee5',
+        member_id: memberId,
+        delta: -6,
+        balance_after: 90,
+        reason: 'refund_earn_reversal',
+        transaction_id: loyaltyTxId,
+        refund_id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+        actor_id: adminA,
+        note: 'Refund poin',
+        created_at: new Date().toISOString(),
+      },
+      {
+        id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee6',
+        member_id: memberId,
+        delta: 10,
+        balance_after: 100,
+        reason: 'refund_redeem_return',
+        transaction_id: loyaltyTxId,
+        refund_id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+        actor_id: adminA,
+        note: 'Refund poin',
+        created_at: new Date().toISOString(),
+      },
+    ]),
+  ],
+);
+assert(loyaltyRefund.rows[0].result === 'accepted', 'RPC refund poin Admin diterima');
+const saldoAfterRefund = await db.query(`select points from public.members where id = $1`, [
+  memberId,
+]);
+assert(saldoAfterRefund.rows[0].points === 100, 'saldo poin kembali 100 setelah refund penuh');
+
+// Penyesuaian manual Admin menerapkan delta sekali saja (anti-duplikat).
+const manualEntry = JSON.stringify({
+  id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee7',
+  member_id: memberId,
+  delta: 5,
+  balance_after: 105,
+  reason: 'manual_adjustment',
+  transaction_id: null,
+  refund_id: null,
+  actor_id: adminA,
+  note: 'Penyesuaian Admin',
+  created_at: new Date().toISOString(),
+});
+const manual1 = await db.query(
+  `select public.apply_manual_point_adjustment($1,$2::jsonb) as result`,
+  [storeA, manualEntry],
+);
+assert(manual1.rows[0].result === 'accepted', 'penyesuaian poin manual Admin diterima');
+const manual2 = await db.query(
+  `select public.apply_manual_point_adjustment($1,$2::jsonb) as result`,
+  [storeA, manualEntry],
+);
+assert(manual2.rows[0].result === 'duplicate', 'penyesuaian poin manual duplikat aman');
+const saldoManual = await db.query(`select points from public.members where id = $1`, [memberId]);
+assert(saldoManual.rows[0].points === 105, 'saldo poin 100 + 5 penyesuaian manual = 105');
+
+// --- Utang pelanggan (0010): bayar sebagian kasir, cicilan, overpay, refund. ---
+const creditCustomerId = '12121212-1212-4212-8212-121212121212';
+const creditTxId = '34343434-3434-4343-8343-343434343434';
+const creditId = '56565656-5656-4565-8565-565656565656';
+await db.exec(`
+  insert into public.credit_customers (id, store_id, name, phone)
+  values ('${creditCustomerId}', '${storeA}', 'Ibu Sari', '0812-3456-7890');
+`);
+async function callCreditTx({ amountReceived, creditAmount, credit }) {
+  const { rows } = await db.query(
+    `select public.save_transaction_atomic($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb) as result`,
+    [
+      storeA,
+      cashierA,
+      `credit-tx-${amountReceived}-${creditAmount}`,
+      `hash-credit-${amountReceived}-${creditAmount}`,
+      JSON.stringify({
+        id: creditTxId,
+        receipt_number: 'TRX-credit-1',
+        cashier_id: cashierA,
+        device_id: 'dev-db',
+        status: 'completed',
+        subtotal: 65000,
+        discount_total: 0,
+        tax_total: 0,
+        grand_total: 65000,
+        payment_method: 'cash',
+        amount_received: amountReceived,
+        change_amount: 0,
+        payment_reference: null,
+        credit_customer_id: credit ? creditCustomerId : null,
+        credit_customer_name_snapshot: credit ? 'Ibu Sari' : null,
+        credit_amount: creditAmount,
+        created_at: new Date().toISOString(),
+      }),
+      JSON.stringify([
+        {
+          id: '78787878-7878-4787-8787-787878787878',
+          transaction_id: creditTxId,
+          product_id: productA,
+          product_name_snapshot: 'Beras A',
+          sku_snapshot: 'SKU-A',
+          unit_price_snapshot: 65000,
+          quantity: 1,
+          discount_amount: 0,
+          line_total: 65000,
+        },
+      ]),
+      JSON.stringify([
+        {
+          id: '90909090-9090-4909-8909-909090909090',
+          product_id: productA,
+          delta: -1,
+          balance_after: 8,
+          reason: 'sale',
+          transaction_id: creditTxId,
+          actor_id: cashierA,
+          note: null,
+          created_at: new Date().toISOString(),
+        },
+      ]),
+      '[]',
+      credit ? JSON.stringify(credit) : null,
+    ],
+  );
+  return rows[0].result;
+}
+
+// Pembayaran kurang tanpa utang resmi menggagalkan RPC.
+await db.exec(`select set_config('test.uid', '${cashierA}', false)`);
+let underpaidBlocked = false;
+try {
+  await callCreditTx({ amountReceived: 40000, creditAmount: 0, credit: null });
+} catch {
+  underpaidBlocked = true;
+}
+assert(underpaidBlocked, 'RPC pembayaran kurang tanpa utang resmi ditolak');
+
+const creditPayload = {
+  id: creditId,
+  customer_id: creditCustomerId,
+  customer_name_snapshot: 'Ibu Sari',
+  transaction_id: creditTxId,
+  source: 'transaction',
+  principal_amount: 25000,
+  outstanding_amount: 25000,
+  status: 'unpaid',
+  note: 'Utang transaksi TRX-credit-1',
+  created_by: cashierA,
+  version: 1,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+  deleted_at: null,
+};
+assert(
+  (await callCreditTx({ amountReceived: 40000, creditAmount: 25000, credit: creditPayload })) ===
+    'accepted',
+  'RPC transaksi bayar sebagian utang kasir diterima',
+);
+const creditRow = await db.query(
+  `select outstanding_amount, status from public.customer_credits where id = $1`,
+  [creditId],
+);
+assert(
+  Number(creditRow.rows[0].outstanding_amount) === 25000 && creditRow.rows[0].status === 'unpaid',
+  'sisa utang server tercatat 25000 belum dibayar',
+);
+
+// Cicilan kasir mengurangi sisa; overpay ditolak; duplikat aman.
+const installment = (id, amount) =>
+  JSON.stringify({
+    id,
+    credit_id: creditId,
+    customer_id: creditCustomerId,
+    kind: 'installment',
+    amount,
+    excess_amount: 0,
+    outstanding_after: 0,
+    payment_method: 'cash',
+    refund_id: null,
+    actor_id: cashierA,
+    note: null,
+    created_at: new Date().toISOString(),
+  });
+const pay1 = await db.query(`select public.apply_credit_payment($1,$2::jsonb) as result`, [
+  storeA,
+  installment('abababab-abab-4aba-8aba-abababababab', 10000),
+]);
+assert(pay1.rows[0].result === 'accepted', 'RPC cicilan kasir diterima');
+let overpayBlocked = false;
+try {
+  await db.query(`select public.apply_credit_payment($1,$2::jsonb) as result`, [
+    storeA,
+    installment('cdcdcdcd-cdcd-4cdc-8cdc-cdcdcdcdcdcd', 15001),
+  ]);
+} catch {
+  overpayBlocked = true;
+}
+assert(overpayBlocked, 'RPC cicilan melebihi sisa ditolak');
+const payDup = await db.query(`select public.apply_credit_payment($1,$2::jsonb) as result`, [
+  storeA,
+  installment('abababab-abab-4aba-8aba-abababababab', 10000),
+]);
+assert(payDup.rows[0].result === 'duplicate', 'RPC cicilan duplikat aman');
+const afterPay = await db.query(
+  `select outstanding_amount, status from public.customer_credits where id = $1`,
+  [creditId],
+);
+assert(
+  Number(afterPay.rows[0].outstanding_amount) === 15000 &&
+    afterPay.rows[0].status === 'partially_paid',
+  'sisa utang server 15000 dibayar sebagian',
+);
+
+// Refund penuh Admin: sisa 15000 berkurang habis, kelebihan 50000 tercatat.
+await db.exec(`select set_config('test.uid', '${adminA}', false)`);
+const creditRefund = await db.query(
+  `select public.save_refund_atomic($1,$2,$3,$4,$5::jsonb,$6,$7,$8::jsonb,$9::jsonb,$10::jsonb) as result`,
+  [
+    storeA,
+    adminA,
+    'refund:credit-1',
+    'hash-refund-credit',
+    JSON.stringify({
+      id: 'efefefef-efef-4efe-8efe-efefefefefef',
+      transaction_id: creditTxId,
+      admin_id: adminA,
+      reason: 'Barang dikembalikan',
+      refund_total: 65000,
+      credit_adjustment_amount: 15000,
+      credit_excess_amount: 50000,
+      items: [],
+      created_at: new Date().toISOString(),
+    }),
+    creditTxId,
+    'refunded',
+    JSON.stringify([
+      {
+        id: '11111111-2222-4333-8444-555555555555',
+        product_id: productA,
+        delta: 1,
+        balance_after: 9,
+        reason: 'refund',
+        transaction_id: creditTxId,
+        actor_id: adminA,
+        note: 'Barang dikembalikan',
+        created_at: new Date().toISOString(),
+      },
+    ]),
+    '[]',
+    JSON.stringify([
+      {
+        id: '22222222-3333-4444-8555-666666666666',
+        credit_id: creditId,
+        customer_id: creditCustomerId,
+        kind: 'refund_adjustment',
+        amount: 15000,
+        excess_amount: 50000,
+        outstanding_after: 0,
+        payment_method: null,
+        refund_id: 'efefefef-efef-4efe-8efe-efefefefefef',
+        actor_id: adminA,
+        note: 'Refund: sisa utang berkurang; kelebihan dikembalikan tunai.',
+        created_at: new Date().toISOString(),
+      },
+    ]),
+  ],
+);
+assert(creditRefund.rows[0].result === 'accepted', 'RPC refund berutang Admin diterima');
+const afterRefund = await db.query(
+  `select outstanding_amount, status from public.customer_credits where id = $1`,
+  [creditId],
+);
+assert(
+  Number(afterRefund.rows[0].outstanding_amount) === 0 &&
+    afterRefund.rows[0].status === 'settled',
+  'sisa utang server 0 lunas setelah refund',
+);
+const excessRow = await db.query(
+  `select excess_amount from public.credit_payments where kind = 'refund_adjustment'`,
+);
+assert(Number(excessRow.rows[0].excess_amount) === 50000, 'kelebihan refund tercatat 50000');
+
+
+
+// --- Pembelian supplier (0011): stok bertambah, harga beli, utang, cicilan. ---
+const supplierId = '12121212-3434-4343-8343-343434343434';
+const purchaseId = '56565656-7878-4787-8787-787878787878';
+const purchaseItemId = '90909090-1212-4121-8121-121212121212';
+const purchaseMoveId = '34343434-5656-4565-8565-565656565656';
+const initialPaymentId = '78787878-9090-4909-8909-909090909090';
+const installmentId = 'abababab-cdcd-4cdc-8cdc-cdcdcdcdcdcd';
+await db.exec(`
+  insert into public.suppliers (id, store_id, name, phone, address)
+  values ('${supplierId}', '${storeA}', 'CV Sembako Makmur', '0812-3456-7890', 'Jl. Pasar 1');
+`);
+const stockBefore = await db.query(
+  `select stock_on_hand, last_purchase_cost from public.products where id = $1`,
+  [productA],
+);
+async function callSupplierPurchase({ total, paid, outstanding, status, key, hash }) {
+  const rows = await db.query(
+    `select public.save_supplier_purchase_atomic($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb) as result`,
+    [
+      storeA,
+      adminA,
+      key,
+      hash,
+      JSON.stringify({
+        id: purchaseId,
+        supplier_id: supplierId,
+        supplier_name_snapshot: 'CV Sembako Makmur',
+        purchase_date: '2026-12-22',
+        total_amount: total,
+        paid_amount: paid,
+        outstanding_amount: outstanding,
+        status,
+        note: null,
+        created_by: adminA,
+        version: 1,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }),
+      JSON.stringify([
+        {
+          id: purchaseItemId,
+          purchase_id: purchaseId,
+          product_id: productA,
+          product_name_snapshot: 'Beras A',
+          sku_snapshot: 'SKU-A',
+          quantity: 10,
+          unit_cost: 60000,
+          line_total: 600000,
+        },
+      ]),
+      JSON.stringify([
+        {
+          id: purchaseMoveId,
+          product_id: productA,
+          delta: 10,
+          balance_after: Number(stockBefore.rows[0].stock_on_hand) + 10,
+          reason: 'purchase',
+          transaction_id: null,
+          purchase_id: purchaseId,
+          actor_id: adminA,
+          note: 'Pembelian dari CV Sembako Makmur',
+          created_at: new Date().toISOString(),
+        },
+      ]),
+      paid > 0
+        ? JSON.stringify({
+            id: initialPaymentId,
+            purchase_id: purchaseId,
+            supplier_id: supplierId,
+            kind: 'initial',
+            amount: paid,
+            outstanding_after: outstanding,
+            payment_method: 'bank_transfer_manual',
+            actor_id: adminA,
+            note: null,
+            created_at: new Date().toISOString(),
+          })
+        : null,
+    ],
+  );
+  return rows.rows[0].result;
+}
+// Total tidak sesuai item ditolak dan tidak ada data sebagian.
+let badTotalRejected = false;
+try {
+  await callSupplierPurchase({
+    total: 500000, paid: 200000, outstanding: 300000, status: 'partially_paid',
+    key: 'supplier-purchase-bad-total', hash: 'hash-bad-total',
+  });
+} catch {
+  badTotalRejected = true;
+}
+assert(badTotalRejected, 'RPC pembelian supplier menolak total tidak sesuai item');
+const purchaseCountAfterBad = await db.query(
+  `select count(*)::int as n from public.supplier_purchases where id = $1`,
+  [purchaseId],
+);
+assert(purchaseCountAfterBad.rows[0].n === 0, 'pembelian gagal tidak meninggalkan data sebagian');
+
+const purchaseResult = await callSupplierPurchase({
+  total: 600000, paid: 200000, outstanding: 400000, status: 'partially_paid',
+  key: `supplier_purchase:create:${purchaseId}`, hash: 'hash-purchase-1',
+});
+assert(purchaseResult === 'accepted', 'RPC pembelian supplier Admin diterima');
+const stockAfter = await db.query(
+  `select stock_on_hand, last_purchase_cost from public.products where id = $1`,
+  [productA],
+);
+assert(
+  Number(stockAfter.rows[0].stock_on_hand) ===
+    Number(stockBefore.rows[0].stock_on_hand) + 10 &&
+    Number(stockAfter.rows[0].last_purchase_cost) === 60000,
+  'stok bertambah 10 dan harga beli terakhir 60000 setelah pembelian',
+);
+const moveRow = await db.query(
+  `select reason, delta from public.stock_movements where purchase_id = $1`,
+  [purchaseId],
+);
+assert(
+  moveRow.rows.length === 1 && moveRow.rows[0].reason === 'purchase' &&
+    Number(moveRow.rows[0].delta) === 10,
+  'movement pembelian tercatat alasan purchase delta +10',
+);
+// Pengiriman ulang payload sama duplikat; isi berbeda konflik; stok tidak ganda.
+assert(
+  (await callSupplierPurchase({
+    total: 600000, paid: 200000, outstanding: 400000, status: 'partially_paid',
+    key: `supplier_purchase:create:${purchaseId}`, hash: 'hash-purchase-1',
+  })) === 'duplicate',
+  'pembelian supplier sama duplikat aman',
+);
+assert(
+  (await callSupplierPurchase({
+    total: 600000, paid: 200000, outstanding: 400000, status: 'partially_paid',
+    key: `supplier_purchase:create:${purchaseId}`, hash: 'hash-purchase-lain',
+  })) === 'conflict',
+  'kunci sama isi pembelian berbeda konflik',
+);
+const stockAfterDup = await db.query(
+  `select stock_on_hand from public.products where id = $1`,
+  [productA],
+);
+assert(
+  Number(stockAfterDup.rows[0].stock_on_hand) === Number(stockAfter.rows[0].stock_on_hand),
+  'stok tidak bertambah ganda pada duplikat/konflik pembelian',
+);
+// Cicilan melebihi sisa ditolak; cicilan sah sampai lunas.
+async function callSupplierPayment(id, amount) {
+  const rows = await db.query(`select public.apply_supplier_payment($1,$2::jsonb) as result`, [
+    storeA,
+    JSON.stringify({
+      id,
+      purchase_id: purchaseId,
+      supplier_id: supplierId,
+      kind: 'installment',
+      amount,
+      outstanding_after: Math.max(0, 400000 - amount),
+      payment_method: 'cash',
+      actor_id: adminA,
+      note: null,
+      created_at: new Date().toISOString(),
+    }),
+  ]);
+  return rows.rows[0].result;
+}
+let overpayRejected = false;
+try {
+  await callSupplierPayment('cdcdcdcd-efef-4efe-8efe-efefefefefef', 400001);
+} catch {
+  overpayRejected = true;
+}
+assert(overpayRejected, 'cicilan utang supplier melebihi sisa ditolak server');
+assert(
+  (await callSupplierPayment(installmentId, 400000)) === 'accepted',
+  'cicilan utang supplier sampai lunas diterima',
+);
+assert(
+  (await callSupplierPayment(installmentId, 400000)) === 'duplicate',
+  'cicilan utang supplier sama duplikat aman',
+);
+const settledRow = await db.query(
+  `select paid_amount, outstanding_amount, status from public.supplier_purchases where id = $1`,
+  [purchaseId],
+);
+assert(
+  Number(settledRow.rows[0].paid_amount) === 600000 &&
+    Number(settledRow.rows[0].outstanding_amount) === 0 &&
+    settledRow.rows[0].status === 'settled',
+  'utang supplier lunas setelah cicilan',
+);
+// Kasir (token pengguna) ditolak RPC pembelian maupun pembayaran.
+await db.exec(`select set_config('test.uid', '${cashierA}', false)`);
+let cashierPurchaseRejected = false;
+try {
+  await callSupplierPurchase({
+    total: 600000, paid: 200000, outstanding: 400000, status: 'partially_paid',
+    key: 'supplier-purchase-cashier', hash: 'hash-cashier',
+  });
+} catch {
+  cashierPurchaseRejected = true;
+}
+let cashierPaymentRejected = false;
+try {
+  await callSupplierPayment('efefefef-1212-4121-8121-121212121212', 1000);
+} catch {
+  cashierPaymentRejected = true;
+}
+await db.exec(`select set_config('test.uid', '', false)`);
+assert(cashierPurchaseRejected, 'RPC pembelian supplier menolak Kasir');
+assert(cashierPaymentRejected, 'RPC pembayaran utang supplier menolak Kasir');
+
+
+// --- Shift kasir (0012): satu terbuka per kasir, RLS, RPC shift_id. ---
+const shiftId = '12121212-5656-4787-8787-787878787878';
+const shift2Id = '34343434-7878-4909-8909-909090909090';
+const shiftTxId = '56565656-9090-4aba-8aba-abababababab';
+await db.exec(`
+  insert into public.cashier_shifts (
+    id, store_id, cashier_id, cashier_name_snapshot, status,
+    opening_cash, opened_at, opened_by_id
+  ) values (
+    '${shiftId}', '${storeA}', '${cashierA}', 'Kasir A', 'open',
+    100000, now(), '${cashierA}'
+  );
+`);
+// Shift terbuka kedua untuk kasir yang sama ditolak indeks unik parsial.
+let doubleOpenBlocked = false;
+try {
+  await db.exec(`
+    insert into public.cashier_shifts (
+      id, store_id, cashier_id, cashier_name_snapshot, status,
+      opening_cash, opened_at, opened_by_id
+    ) values (
+      '${shift2Id}', '${storeA}', '${cashierA}', 'Kasir A', 'open',
+      50000, now(), '${cashierA}'
+    );
+  `);
+} catch {
+  doubleOpenBlocked = true;
+}
+assert(doubleOpenBlocked, 'shift terbuka kedua per kasir ditolak database');
+// Aritmetika penutupan yang salah ditolak check constraint.
+let badCloseBlocked = false;
+try {
+  await db.exec(`
+    update public.cashier_shifts
+    set status = 'closed', closed_at = now(), closed_by_id = '${cashierA}',
+        counted_cash = 999999, expected_cash = 100000, difference_amount = 0
+    where id = '${shiftId}';
+  `);
+} catch {
+  badCloseBlocked = true;
+}
+assert(badCloseBlocked, 'selisih kas yang tidak sesuai ditolak database');
+// RLS aktif dan kebijakan pemilik/Admin terpasang.
+const shiftRls = await db.query(`
+  select relrowsecurity from pg_class where relname = 'cashier_shifts'
+`);
+assert(shiftRls.rows[0].relrowsecurity === true, 'RLS cashier_shifts aktif');
+const shiftPolicies = await db.query(`
+  select policyname from pg_policies
+  where tablename = 'cashier_shifts' order by policyname
+`);
+assert(
+  shiftPolicies.rows.length === 3,
+  'kebijakan RLS shift: select pemilik/Admin, insert pemilik, update pemilik/Admin',
+);
+// Transaksi RPC terikat shift kasir yang sama diterima dan shift_id tersimpan.
+await db.exec(`select set_config('test.uid', '${cashierA}', false)`);
+async function callShiftTransaction({ txId: id, key, hash, cashierId, shift }) {
+  const rows = await db.query(
+    `select public.save_transaction_atomic($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb) as result`,
+    [
+      storeA,
+      cashierA,
+      key,
+      hash,
+      JSON.stringify({
+        id,
+        receipt_number: `TRX-SHIFT-${key}`,
+        cashier_id: cashierId,
+        device_id: 'dev-db',
+        status: 'completed',
+        subtotal: 65000,
+        discount_total: 0,
+        tax_total: 0,
+        grand_total: 65000,
+        payment_method: 'cash',
+        amount_received: 65000,
+        change_amount: 0,
+        payment_reference: null,
+        shift_id: shift,
+        created_at: new Date().toISOString(),
+      }),
+      JSON.stringify([
+        {
+          id: generateShiftUuid(),
+          transaction_id: id,
+          product_id: productA,
+          product_name_snapshot: 'Beras A',
+          sku_snapshot: 'SKU-A',
+          unit_price_snapshot: 65000,
+          quantity: 1,
+          discount_amount: 0,
+          line_total: 65000,
+        },
+      ]),
+      JSON.stringify([
+        {
+          id: generateShiftUuid(),
+          product_id: productA,
+          delta: -1,
+          balance_after: 0,
+          reason: 'sale',
+          transaction_id: id,
+          actor_id: cashierId,
+          note: null,
+          created_at: new Date().toISOString(),
+        },
+      ]),
+      '[]',
+      null,
+    ],
+  );
+  return rows.rows[0].result;
+}
+let shiftUuidCounter = 0;
+function generateShiftUuid() {
+  shiftUuidCounter += 1;
+  return `99999999-8888-4777-8666-${String(shiftUuidCounter).padStart(12, '0')}`;
+}
+assert(
+  (await callShiftTransaction({
+    txId: shiftTxId, key: 'tx-shift-1', hash: 'hash-shift-1',
+    cashierId: cashierA, shift: shiftId,
+  })) === 'accepted',
+  'RPC transaksi terikat shift pemilik diterima',
+);
+const shiftTxRow = await db.query(
+  `select shift_id from public.transactions where id = $1`,
+  [shiftTxId],
+);
+assert(shiftTxRow.rows[0].shift_id === shiftId, 'shift_id transaksi tersimpan di server');
+// Transaksi kasir lain yang merujuk shift ini ditolak RPC.
+let foreignShiftBlocked = false;
+try {
+  await callShiftTransaction({
+    txId: '78787878-abab-4aba-8aba-abababababab', key: 'tx-shift-2',
+    hash: 'hash-shift-2', cashierId: adminA, shift: shiftId,
+  });
+} catch {
+  foreignShiftBlocked = true;
+}
+assert(foreignShiftBlocked, 'RPC transaksi merujuk shift kasir lain ditolak');
+// Penutupan sah oleh Admin (menutupkan shift kasir) diterima.
+await db.exec(`
+  update public.cashier_shifts
+  set status = 'closed', closed_at = now(), closed_by_id = '${adminA}',
+      counted_cash = 165000, expected_cash = 165000, difference_amount = 0,
+      cash_sales_total = 65000, cash_received_total = 65000,
+      transaction_count = 1, version = 2, updated_at = now()
+  where id = '${shiftId}';
+`);
+const closedShiftRow = await db.query(
+  `select status, closed_by_id, difference_amount from public.cashier_shifts where id = $1`,
+  [shiftId],
+);
+assert(
+  closedShiftRow.rows[0].status === 'closed' &&
+    closedShiftRow.rows[0].closed_by_id === adminA &&
+    Number(closedShiftRow.rows[0].difference_amount) === 0,
+  'shift ditutupkan Admin tercatat closed_by_id Admin',
+);
+await db.exec(`select set_config('test.uid', '', false)`);
 
 console.log('\nSemua validasi migrasi lokal lulus.');
 await db.close();

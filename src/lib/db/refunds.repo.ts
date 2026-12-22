@@ -1,7 +1,11 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import { computeRefundCreditAdjustment, creditStatusFor } from '@/lib/customer-credit';
+import { computeRefundPointAdjustment } from '@/lib/loyalty';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import type {
+  CreditPaymentRecord,
+  PointLedgerRecord,
   RefundItemRecord,
   RefundRecord,
   StockMovementRecord,
@@ -50,6 +54,8 @@ export interface CreatedRefundResult {
   refund: RefundRecord;
   updatedTransaction: TransactionRecord;
   movements: StockMovementRecord[];
+  pointEntries?: PointLedgerRecord[];
+  creditAdjustments?: CreditPaymentRecord[];
 }
 
 /**
@@ -201,6 +207,8 @@ export async function createOfflineRefund(
   let savedRefund!: RefundRecord;
   let updatedTransaction!: TransactionRecord;
   let savedMovements: StockMovementRecord[] = [];
+  let savedPointEntries: PointLedgerRecord[] = [];
+  let savedCreditAdjustments: CreditPaymentRecord[] = [];
 
   await database.transaction(
     'rw',
@@ -209,6 +217,10 @@ export async function createOfflineRefund(
       database.transaction_items,
       database.refunds,
       database.products,
+      database.members,
+      database.point_ledger,
+      database.customer_credits,
+      database.credit_payments,
       database.stock_movements,
       database.outbox,
       database.audit_logs,
@@ -280,12 +292,58 @@ export async function createOfflineRefund(
           refund_amount: i.refundAmount,
         }));
 
+      // Penyesuaian poin tercatat mengikuti snapshot transaksi asli,
+      // walau saklar loyalitas kini mati: riwayat poin tidak boleh
+      // tertinggal. Poin hasil transaksi dikurangi proporsional dan
+      // poin yang ditukar dikembalikan proporsional (penuh bila refund
+      // penuh); transaksi asli tidak diubah.
+      const pointAdjustment = transaction.member_id
+        ? computeRefundPointAdjustment({
+            grandTotal: transaction.grand_total,
+            pointsEarned: transaction.points_earned ?? 0,
+            pointsRedeemed: transaction.points_redeemed ?? 0,
+            priorRefundTotal: existingRefunds.reduce((sum, r) => sum + r.refund_total, 0),
+            priorEarnedReversed: existingRefunds.reduce(
+              (sum, r) => sum + (r.points_earned_reversed ?? 0),
+              0,
+            ),
+            priorRedeemedReturned: existingRefunds.reduce(
+              (sum, r) => sum + (r.points_redeemed_returned ?? 0),
+              0,
+            ),
+            thisRefundTotal: preview.refundTotal,
+            isFullRefund: preview.willBeFullRefund,
+          })
+        : { pointsEarnedReversed: 0, pointsRedeemedReturned: 0 };
+
+      // Penyesuaian utang tercatat mengikuti utang transaksi asli, walau
+      // saklar utang kini mati: riwayat utang tidak boleh tertinggal.
+      // Sisa berkurang sebesar refund (tidak negatif); kelebihan refund
+      // dicatat jelas sebagai bagian yang dikembalikan tunai.
+      const linkedCredits = (
+        await database.customer_credits
+          .where('transaction_id')
+          .equals(transaction.id)
+          .toArray()
+      ).filter((credit) => credit.deleted_at === null);
+      const linkedCredit = linkedCredits[0] ?? null;
+      const creditAdjustment = linkedCredit
+        ? computeRefundCreditAdjustment({
+            outstandingBefore: linkedCredit.outstanding_amount,
+            refundTotal: preview.refundTotal,
+          })
+        : { adjustmentAmount: 0, excessAmount: 0, outstandingAfter: 0 };
+
       savedRefund = {
         id: refundId,
         transaction_id: transaction.id,
         admin_id: adminId,
         reason: trimmedReason,
         refund_total: preview.refundTotal,
+        points_earned_reversed: pointAdjustment.pointsEarnedReversed,
+        points_redeemed_returned: pointAdjustment.pointsRedeemedReturned,
+        credit_adjustment_amount: creditAdjustment.adjustmentAmount,
+        credit_excess_amount: creditAdjustment.excessAmount,
         items: refundItems,
         created_at: now,
         sync_status: 'pending',
@@ -340,6 +398,83 @@ export async function createOfflineRefund(
       await database.refunds.add(savedRefund);
       await database.stock_movements.bulkAdd(savedMovements);
 
+      savedPointEntries = [];
+      if (
+        transaction.member_id &&
+        (pointAdjustment.pointsEarnedReversed > 0 || pointAdjustment.pointsRedeemedReturned > 0)
+      ) {
+        const member = await database.members.get(transaction.member_id);
+        let balance = member?.points ?? 0;
+        if (pointAdjustment.pointsEarnedReversed > 0) {
+          balance -= pointAdjustment.pointsEarnedReversed;
+          savedPointEntries.push({
+            id: generateId(),
+            member_id: transaction.member_id,
+            delta: -pointAdjustment.pointsEarnedReversed,
+            balance_after: balance,
+            reason: 'refund_earn_reversal',
+            transaction_id: transaction.id,
+            refund_id: refundId,
+            actor_id: adminId,
+            note: `Refund ${transaction.receipt_number}: poin belanja dikurangi`,
+            created_at: now,
+            sync_status: 'pending',
+          });
+        }
+        if (pointAdjustment.pointsRedeemedReturned > 0) {
+          balance += pointAdjustment.pointsRedeemedReturned;
+          savedPointEntries.push({
+            id: generateId(),
+            member_id: transaction.member_id,
+            delta: pointAdjustment.pointsRedeemedReturned,
+            balance_after: balance,
+            reason: 'refund_redeem_return',
+            transaction_id: transaction.id,
+            refund_id: refundId,
+            actor_id: adminId,
+            note: `Refund ${transaction.receipt_number}: poin tukar dikembalikan`,
+            created_at: now,
+            sync_status: 'pending',
+          });
+        }
+        await database.point_ledger.bulkAdd(savedPointEntries);
+        if (member) {
+          await database.members.update(member.id, { points: balance, updated_at: now });
+        }
+      }
+
+      savedCreditAdjustments = [];
+      if (linkedCredit) {
+        const entry: CreditPaymentRecord = {
+          id: generateId(),
+          credit_id: linkedCredit.id,
+          customer_id: linkedCredit.customer_id,
+          kind: 'refund_adjustment',
+          amount: creditAdjustment.adjustmentAmount,
+          excess_amount: creditAdjustment.excessAmount,
+          outstanding_after: creditAdjustment.outstandingAfter,
+          payment_method: null,
+          refund_id: refundId,
+          actor_id: adminId,
+          note:
+            creditAdjustment.excessAmount > 0
+              ? `Refund ${transaction.receipt_number}: sisa utang berkurang Rp${creditAdjustment.adjustmentAmount.toLocaleString('id-ID')}; kelebihan Rp${creditAdjustment.excessAmount.toLocaleString('id-ID')} dikembalikan tunai ke pelanggan.`
+              : `Refund ${transaction.receipt_number}: sisa utang berkurang Rp${creditAdjustment.adjustmentAmount.toLocaleString('id-ID')}.`,
+          created_at: now,
+          sync_status: 'pending',
+        };
+        savedCreditAdjustments.push(entry);
+        await database.credit_payments.add(entry);
+        await database.customer_credits.update(linkedCredit.id, {
+          outstanding_amount: creditAdjustment.outstandingAfter,
+          status: creditStatusFor(
+            linkedCredit.principal_amount,
+            creditAdjustment.outstandingAfter,
+          ),
+          updated_at: now,
+        });
+      }
+
       await database.audit_logs.add({
         id: generateId(),
         action: 'refund',
@@ -351,6 +486,10 @@ export async function createOfflineRefund(
           refund_id: refundId,
           receipt_number: transaction.receipt_number,
           refund_total: preview.refundTotal,
+          points_earned_reversed: pointAdjustment.pointsEarnedReversed,
+          points_redeemed_returned: pointAdjustment.pointsRedeemedReturned,
+          credit_adjustment_amount: creditAdjustment.adjustmentAmount,
+          credit_excess_amount: creditAdjustment.excessAmount,
           full_refund: preview.willBeFullRefund,
           items_count: refundItems.reduce((sum, i) => sum + i.quantity, 0),
         },
@@ -367,6 +506,8 @@ export async function createOfflineRefund(
           transaction_id: transaction.id,
           transaction_status: nextStatus,
           stock_movements: savedMovements,
+          point_entries: savedPointEntries,
+          credit_adjustments: savedCreditAdjustments,
         },
         idempotency_key: refundId,
         attempt_count: 0,
@@ -385,6 +526,8 @@ export async function createOfflineRefund(
     refund: savedRefund,
     updatedTransaction,
     movements: savedMovements,
+    pointEntries: savedPointEntries,
+    creditAdjustments: savedCreditAdjustments,
   };
 }
 

@@ -21,11 +21,12 @@ import {
   LoadingState,
   MoneyText,
   PageHeader,
+  Tabs,
   useToast,
 } from '@/components/ui';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { getPosDatabase } from '@/lib/db/database';
-import type { PaymentMethod } from '@/lib/db/schema';
+import type { PaymentMethod, ProductRecord, UserCacheRecord } from '@/lib/db/schema';
 import {
   getStoreSettings,
   getTransactionDetail,
@@ -36,6 +37,9 @@ import {
   formatDateOnlyId,
   formatNumberId,
 } from '@/lib/format';
+import { isFeatureEnabled } from '@/lib/feature-flags';
+import { AdvancedReportsTab } from './AdvancedReportsTab';
+import { CustomerCreditTab } from './CustomerCreditTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
 import { createReportColumns } from './reports.columns';
 import {
@@ -68,12 +72,15 @@ export function ReportsPage() {
     (nextDate: string) => {
       const clamped = nextDate > todayKey ? todayKey : nextDate;
       void navigate({
-        search: clamped === todayKey ? {} : { date: clamped },
+        search: {
+          ...(clamped === todayKey ? {} : { date: clamped }),
+          ...(routeSearch.tab ? { tab: routeSearch.tab } : {}),
+        },
         replace: true,
         resetScroll: false,
       });
     },
-    [navigate, todayKey],
+    [navigate, routeSearch.tab, todayKey],
   );
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
@@ -82,7 +89,17 @@ export function ReportsPage() {
       listLocalHistorySnapshot(db),
       getStoreSettings(db),
     ]);
-    return { ...snapshot, settings };
+    // Produk + nama kasir hanya dibaca bila Laporan Lanjutan aktif;
+    // selama saklar mati jalur data halaman persis seperti MVP.
+    let products: ProductRecord[] = [];
+    let cashiers: UserCacheRecord[] = [];
+    if (isFeatureEnabled(settings, 'advanced_reports')) {
+      [products, cashiers] = await Promise.all([
+        db.products.toArray(),
+        db.users_cache.toArray(),
+      ]);
+    }
+    return { ...snapshot, settings, products, cashiers };
   }, []);
 
   const summary = useMemo(() => {
@@ -121,6 +138,28 @@ export function ReportsPage() {
   }
 
   const storeName = data.settings?.store_name ?? 'POS Kasir Offline';
+  // Tab Utang Pelanggan dan Laporan Lanjutan hanya ada saat saklar
+  // fiturnya aktif; selama keduanya mati halaman Laporan persis seperti
+  // MVP (tanpa tab, tanpa UI fitur).
+  const creditEnabled = isFeatureEnabled(data.settings, 'customer_credit');
+  const advancedEnabled = isFeatureEnabled(data.settings, 'advanced_reports');
+  type LaporanTab = 'penjualan' | 'utang' | 'lanjutan';
+  const activeTab: LaporanTab =
+    creditEnabled && routeSearch.tab === 'utang'
+      ? 'utang'
+      : advancedEnabled && routeSearch.tab === 'lanjutan'
+        ? 'lanjutan'
+        : 'penjualan';
+  const setActiveTab = (next: LaporanTab) => {
+    void navigate({
+      search: {
+        ...(selectedDate === todayKey ? {} : { date: selectedDate }),
+        ...(next === 'penjualan' ? {} : { tab: next }),
+      },
+      replace: true,
+      resetScroll: false,
+    });
+  };
 
   const handleExportCsv = () => {
     try {
@@ -160,9 +199,22 @@ export function ReportsPage() {
   return (
     <div data-sx="space-y-5">
       <PageHeader
-        title="Laporan Harian"
-        description={`Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`}
+        title={
+          activeTab === 'utang'
+            ? 'Utang Pelanggan'
+            : activeTab === 'lanjutan'
+              ? 'Laporan Lanjutan'
+              : 'Laporan Harian'
+        }
+        description={
+          activeTab === 'utang'
+            ? 'Laporan utang terpisah dari penjualan: total sisa, per pelanggan, dan riwayat cicilan.'
+            : activeTab === 'lanjutan'
+              ? 'Produk terlaris dan margin, penjualan per jam/kasir, dan prediksi stok dari data lokal perangkat ini.'
+              : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
+        }
         actions={
+          activeTab !== 'penjualan' ? undefined : (
           <>
             <Button
               variant="outline"
@@ -179,8 +231,40 @@ export function ReportsPage() {
               Simpan PDF / Cetak
             </Button>
           </>
+          )
         }
       />
+
+      {(creditEnabled || advancedEnabled) && (
+        <Tabs
+          ariaLabel="Jenis laporan"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { value: 'penjualan', label: 'Penjualan Harian' },
+            ...(creditEnabled ? [{ value: 'utang' as const, label: 'Utang Pelanggan' }] : []),
+            ...(advancedEnabled
+              ? [{ value: 'lanjutan' as const, label: 'Laporan Lanjutan' }]
+              : []),
+          ]}
+        />
+      )}
+
+      {activeTab === 'utang' ? (
+        <CustomerCreditTab />
+      ) : activeTab === 'lanjutan' ? (
+        <AdvancedReportsTab
+          transactions={data.transactions}
+          items={data.items}
+          refunds={data.refunds}
+          products={data.products}
+          cashiers={data.cashiers}
+          selectedDate={selectedDate}
+          todayKey={todayKey}
+          onSelectDate={setSelectedDate}
+        />
+      ) : (
+        <>
 
       {/* Navigasi Tanggal & Indikator Sinkronisasi Harian */}
       <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row)}>
@@ -374,6 +458,9 @@ export function ReportsPage() {
           columns={reportColumns}
         />
       </div>
+
+        </>
+      )}
 
       {/* Lembar Cetak / PDF Laporan Harian (selalu terang) */}
       <DailyReportPrintSheet summary={summary} settings={data.settings} />
