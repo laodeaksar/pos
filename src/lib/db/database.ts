@@ -138,6 +138,33 @@ export class PosDatabase extends Dexie {
           });
         }
       });
+
+    // Migrasi v5: saklar fitur masa depan pada pengaturan toko.
+    // Record lama tanpa feature_flags dibaca sebagai semua fitur mati.
+    this.version(5)
+      .stores({
+        categories: 'id, name, is_active, deleted_at, updated_at',
+        products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+        stock_movements: 'id, product_id, transaction_id, reason, sync_status, created_at',
+        transactions:
+          'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at',
+        transaction_items: 'id, transaction_id, product_id',
+        refunds: 'id, transaction_id, sync_status, created_at',
+        outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at',
+        settings: 'id',
+        users_cache: 'id, role, is_active',
+        session_meta: 'id',
+        sync_state: 'id',
+        sync_conflicts: 'id, entity_type, entity_id, status, detected_at',
+        audit_logs: 'id, action, entity_id, created_at',
+        cart_draft: 'id',
+      })
+      .upgrade(async (tx) => {
+        const settings = await tx.table('settings').get('default');
+        if (settings && settings.feature_flags === undefined) {
+          await tx.table('settings').update('default', { feature_flags: {} });
+        }
+      });
   }
 }
 
@@ -338,6 +365,7 @@ export async function ensureInitialLocalData(
         tax_rate_percent: 0,
         receipt_width_mm: 58,
         default_low_stock_threshold: 5,
+        feature_flags: {},
         version: 1,
         updated_at: now,
       });

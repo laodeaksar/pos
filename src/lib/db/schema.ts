@@ -111,6 +111,8 @@ export interface OutboxRecord {
   status: OutboxStatus;
 }
 
+import type { FeatureFlags } from '@/lib/feature-flags';
+
 export interface StoreSettingsRecord {
   id: 'default';
   store_name: string;
@@ -121,6 +123,8 @@ export interface StoreSettingsRecord {
   tax_rate_percent: number;
   receipt_width_mm: 58;
   default_low_stock_threshold: number;
+  /** Saklar fitur masa depan; kosong/tiada berarti semua mati. */
+  feature_flags?: FeatureFlags;
   version: number;
   updated_at: string;
 }

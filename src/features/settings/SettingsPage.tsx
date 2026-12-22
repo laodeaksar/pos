@@ -12,10 +12,11 @@ import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatDateTimeId } from '@/lib/format';
 import { AuditLogTab } from './AuditLogTab';
 import { BackupRestoreSection } from './BackupRestoreSection';
+import { FeaturesTab } from './FeaturesTab';
 import { StoreProfileTab } from './StoreProfileTab';
 import { UsersPinTab } from './UsersPinTab';
 
-type SettingsTab = 'store' | 'users' | 'backup' | 'audit';
+type SettingsTab = 'store' | 'users' | 'backup' | 'audit' | 'features';
 
 export function SettingsPage() {
   const { user, isAdmin, offlineSession, session, lockScreen } = useAuth();
@@ -195,6 +196,7 @@ export function SettingsPage() {
           { value: 'users', label: 'Pengguna & PIN', count: liveData.users.length },
           { value: 'backup', label: 'Cadangan & Sistem' },
           { value: 'audit', label: 'Riwayat Audit', count: liveData.auditLogs.length },
+          { value: 'features', label: 'Fitur' },
         ]}
       />
 
@@ -202,6 +204,7 @@ export function SettingsPage() {
       {activeTab === 'users' && <UsersPinTab users={liveData.users} />}
       {activeTab === 'backup' && <BackupRestoreSection />}
       {activeTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}
+      {activeTab === 'features' && <FeaturesTab settings={liveData.settings} />}
     </div>
   );
 }
