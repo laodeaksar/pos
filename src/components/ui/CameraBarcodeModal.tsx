@@ -1,6 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Button, Modal } from '@/components/ui';
+import { Alert } from './Alert';
+import { Button } from './Button';
+import { Modal } from './Modal';
 import { u } from '@/styles/utilities';
 
 interface DetectedBarcode {

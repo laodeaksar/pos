@@ -2,7 +2,17 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Alert, FormModal, NumberInput, Select, TextInput, ToggleField } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  CameraBarcodeModal,
+  FormModal,
+  NumberInput,
+  Select,
+  TextInput,
+  ToggleField,
+} from '@/components/ui';
+import { ScanBarcode } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { createProduct, updateProduct } from '@/lib/db/products.repo';
 import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
@@ -18,6 +28,7 @@ export interface ProductFormModalProps {
   editingProduct: ProductRecord | null;
   defaultLowStockThreshold?: number;
   wholesaleEnabled?: boolean;
+  cameraBarcodeEnabled?: boolean;
   onSaved: (product: ProductRecord, isEdit: boolean) => void;
 }
 
@@ -59,11 +70,13 @@ export function ProductFormModal({
   editingProduct,
   defaultLowStockThreshold = 5,
   wholesaleEnabled = false,
+  cameraBarcodeEnabled = false,
   onSaved,
 }: ProductFormModalProps) {
   const { user } = useAuth();
   const isEdit = editingProduct !== null;
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const schema = useMemo(() => createProductFormSchema(isEdit), [isEdit]);
 
@@ -224,14 +237,29 @@ export function ProductFormModal({
 
           <form.Field name="barcode">
             {(field) => (
-              <TextInput
-                label="Barcode (Opsional)"
-                placeholder="Pindai atau ketik barcode"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-                error={getFieldError(field.state.meta.errors)}
-              />
+              <div>
+                <TextInput
+                  label="Barcode (Opsional)"
+                  placeholder="Pindai atau ketik barcode"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  error={getFieldError(field.state.meta.errors)}
+                />
+                {cameraBarcodeEnabled && (
+                  <div {...stylex.props(u.mt_2)}>
+                    <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<ScanBarcode {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => setCameraOpen(true)}
+                  >
+                      Pindai Kamera
+                    </Button>
+                  </div>
+                )}
+              </div>
             )}
           </form.Field>
         </div>
@@ -325,6 +353,17 @@ export function ProductFormModal({
           )}
         </form.Field>
       </div>
+
+      {cameraBarcodeEnabled && (
+        <CameraBarcodeModal
+          open={cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onDetected={(code) => {
+            form.setFieldValue('barcode', code);
+            setCameraOpen(false);
+          }}
+        />
+      )}
     </FormModal>
   );
 }

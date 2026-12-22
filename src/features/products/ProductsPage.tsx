@@ -460,6 +460,7 @@ export function ProductsPage() {
         editingProduct={editingProduct}
         defaultLowStockThreshold={defaultLowStockThreshold}
         wholesaleEnabled={isFeatureEnabled(data?.settings, 'wholesale_price')}
+        cameraBarcodeEnabled={isFeatureEnabled(data?.settings, 'camera_barcode')}
         onSaved={(saved, isEdit) => {
           showToast(
             isEdit

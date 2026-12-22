@@ -56,6 +56,7 @@ export {
 } from './Select';
 export { StockBadge, type StockBadgeProps } from './StockBadge';
 export { SyncStatusBadge, type SyncStatusBadgeProps } from './SyncStatusBadge';
+export { CameraBarcodeModal, type CameraBarcodeModalProps } from './CameraBarcodeModal';
 export { Tabs, type TabItem, type TabsProps } from './Tabs';
 export { TextInput, type TextInputProps } from './TextInput';
 export { ThemeToggle, type ThemeToggleProps } from './ThemeToggle';
