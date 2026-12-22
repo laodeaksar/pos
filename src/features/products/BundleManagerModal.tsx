@@ -1,0 +1,385 @@
+import * as stylex from '@stylexjs/stylex';
+import { useEffect, useMemo, useState } from 'react';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { z } from 'zod';
+import {
+  Alert,
+  Button,
+  IconButton,
+  Modal,
+  MoneyText,
+  NumberInput,
+  Select,
+  TextInput,
+  useConfirm,
+} from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
+import {
+  createBundle,
+  softDeleteBundle,
+  updateBundle,
+} from '@/lib/db/bundles.repo';
+import { getPosDatabase } from '@/lib/db/database';
+import type { BundleItemRecord, BundleRecord, ProductRecord } from '@/lib/db/schema';
+import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
+import { u } from '@/styles/utilities';
+
+const bundleFormSchema = z.object({
+  name: z.string().trim().min(2, 'Nama paket minimal 2 karakter.').max(120),
+  package_price: integerFieldSchema({
+    requiredMessage: 'Harga paket wajib diisi.',
+    integerMessage: 'Harga paket harus bilangan bulat Rupiah.',
+    min: 0,
+    minMessage: 'Harga paket tidak boleh negatif.',
+  }),
+});
+
+interface BundleFormValues {
+  name: string;
+  package_price: NumberFieldValue;
+}
+
+export interface BundleManagerModalProps {
+  open: boolean;
+  onClose: () => void;
+  bundles: BundleRecord[];
+  products: ProductRecord[];
+  onChanged: (message: string) => void;
+}
+
+export function BundleManagerModal({
+  open,
+  onClose,
+  bundles,
+  products,
+  onChanged,
+}: BundleManagerModalProps) {
+  const confirm = useConfirm();
+  const { user } = useAuth();
+  const db = getPosDatabase();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [components, setComponents] = useState<BundleItemRecord[]>([]);
+  const [pickerProductId, setPickerProductId] = useState('');
+  const [pickerQty, setPickerQty] = useState<NumberFieldValue>(1);
+  const [error, setError] = useState<string | null>(null);
+
+  const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const activeProducts = useMemo(
+    () => products.filter((p) => p.is_active && p.deleted_at === null),
+    [products],
+  );
+
+  const form = useForm({
+    defaultValues: { name: '', package_price: '' } as BundleFormValues,
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: bundleFormSchema },
+    onSubmit: async ({ value }) => {
+      setError(null);
+      try {
+        const input = {
+          name: value.name.trim(),
+          items: components,
+          package_price: toIntegerOrDefault(value.package_price, 0),
+          actor_role: user?.role,
+        };
+        if (editingId) {
+          await updateBundle(editingId, input, db);
+          onChanged(`Paket "${input.name}" diperbarui.`);
+        } else {
+          await createBundle(input, db);
+          onChanged(`Paket "${input.name}" ditambahkan.`);
+        }
+        setEditingId(null);
+        setComponents([]);
+        form.reset({ name: '', package_price: '' });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Gagal menyimpan paket.');
+      }
+    },
+  });
+  const submitting = useSelector(form.store, (s) => s.isSubmitting);
+
+  useEffect(() => {
+    if (!open) return;
+    setError(null);
+    setEditingId(null);
+    setComponents([]);
+    form.reset({ name: '', package_price: '' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const grossTotal = components.reduce((sum, item) => {
+    const product = productMap.get(item.product_id);
+    return sum + (product ? product.price * item.quantity : 0);
+  }, 0);
+
+  const addComponent = () => {
+    const qty = toIntegerOrDefault(pickerQty, 0);
+    if (!pickerProductId || qty <= 0) {
+      setError('Pilih produk dan jumlah komponen minimal 1.');
+      return;
+    }
+    setError(null);
+    setComponents((prev) => {
+      const existing = prev.find((item) => item.product_id === pickerProductId);
+      if (existing) {
+        return prev.map((item) =>
+          item.product_id === pickerProductId
+            ? { ...item, quantity: item.quantity + qty }
+            : item,
+        );
+      }
+      return [...prev, { product_id: pickerProductId, quantity: qty }];
+    });
+  };
+
+  const startEdit = (bundle: BundleRecord) => {
+    setEditingId(bundle.id);
+    setComponents(bundle.items.map((item) => ({ ...item })));
+    form.reset({ name: bundle.name, package_price: bundle.package_price });
+  };
+
+  const handleDelete = async (bundle: BundleRecord) => {
+    const confirmed = await confirm({
+      title: 'Hapus Paket?',
+      message: `Paket "${bundle.name}" dihapus dari kasir. Riwayat transaksi lama tetap utuh.`,
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      confirmVariant: 'error',
+    });
+    if (!confirmed) return;
+    try {
+      await softDeleteBundle(bundle.id, db, user?.role);
+      onChanged(`Paket "${bundle.name}" dihapus.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghapus paket.');
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Paket Promo Bundle"
+      description="Paket resmi yang didefinisikan Admin. Kasir dapat menambah paket ke keranjang; selisih harga tercatat sebagai diskon paket."
+      size="lg"
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Tutup
+        </Button>
+      }
+    >
+      <div data-sx="space-y-4">
+        {error && <Alert variant="error">{error}</Alert>}
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            void form.handleSubmit();
+          }}
+          noValidate
+          data-sx="space-y-3"
+        >
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_1,
+              u.sm_grid_cols_2,
+              u.gap_3,
+              u.combo_grid_cols_1_sm_grid_cols_2,
+            )}
+          >
+            <form.Field name="name">
+              {(field) => (
+                <TextInput
+                  label="Nama Paket"
+                  required
+                  requiredMark
+                  placeholder="Contoh: Paket Sembako Hemat"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  error={getFieldError(field.state.meta.errors)}
+                />
+              )}
+            </form.Field>
+            <form.Field name="package_price">
+              {(field) => (
+                <NumberInput
+                  label="Harga Paket"
+                  required
+                  requiredMark
+                  prefixText="Rp"
+                  placeholder="0"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                  error={getFieldError(field.state.meta.errors)}
+                  helperText={`Total harga eceran komponen: Rp${grossTotal.toLocaleString('id-ID')}`}
+                />
+              )}
+            </form.Field>
+          </div>
+
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_1,
+              u.sm_grid_cols_3,
+              u.gap_3,
+              u.items_end,
+            )}
+          >
+            <Select
+              label="Komponen Produk"
+              value={pickerProductId}
+              onChange={(e) => setPickerProductId(e.target.value)}
+              placeholder="Pilih produk"
+              options={activeProducts.map((p) => ({
+                value: p.id,
+                label: `${p.name} (${p.sku})`,
+              }))}
+            />
+            <NumberInput
+              label="Jumlah"
+              suffixText="pcs"
+              value={pickerQty}
+              onValueChange={setPickerQty}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={addComponent}
+            >
+              Tambah Komponen
+            </Button>
+          </div>
+
+          {components.length > 0 && (
+            <ul data-sx="space-y-1">
+              {components.map((item) => {
+                const product = productMap.get(item.product_id);
+                return (
+                  <li
+                    key={item.product_id}
+                    {...stylex.props(
+                      u.flex,
+                      u.items_center,
+                      u.justify_between,
+                      u.gap_2,
+                      u.text_sm,
+                      u.text_base_content,
+                    )}
+                  >
+                    <span {...stylex.props(u.min_w_0, u.truncate)}>
+                      {product?.name ?? item.product_id} × {item.quantity}
+                    </span>
+                    <span {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+                      {product && <MoneyText amount={product.price * item.quantity} />}
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        className={[u.text_error]}
+                        label={`Hapus komponen ${product?.name ?? ''}`}
+                        onClick={() =>
+                          setComponents((prev) =>
+                            prev.filter((row) => row.product_id !== item.product_id),
+                          )
+                        }
+                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                      />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <div {...stylex.props(u.flex, u.justify_end, u.gap_2)}>
+            {editingId && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setEditingId(null);
+                  setComponents([]);
+                  form.reset({ name: '', package_price: '' });
+                }}
+              >
+                Batal Ubah
+              </Button>
+            )}
+            <Button type="submit" variant="primary" loading={submitting}>
+              {editingId ? 'Simpan Paket' : 'Tambah Paket'}
+            </Button>
+          </div>
+        </form>
+
+        <div data-sx="space-y-2">
+          <h3 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
+            Paket Tersimpan ({bundles.length})
+          </h3>
+          {bundles.length === 0 ? (
+            <p {...stylex.props(u.text_sm, u.text_base_content_65)}>
+              Belum ada paket. Buat paket pertama di atas.
+            </p>
+          ) : (
+            bundles.map((bundle) => (
+              <div
+                key={bundle.id}
+                {...stylex.props(
+                  u.flex,
+                  u.items_center,
+                  u.justify_between,
+                  u.gap_2,
+                  u.rounded_lg,
+                  u.border,
+                  u.border_base_300,
+                  u.px_3,
+                  u.py_2,
+                )}
+              >
+                <div {...stylex.props(u.min_w_0)}>
+                  <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
+                    {bundle.name}
+                  </p>
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+                    {bundle.items
+                      .map(
+                        (item) =>
+                          `${productMap.get(item.product_id)?.name ?? '?'} ×${item.quantity}`,
+                      )
+                      .join(', ')}
+                  </p>
+                </div>
+                <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                  <MoneyText
+                    amount={bundle.package_price}
+                    className={[u.font_bold, u.text_sm]}
+                  />
+                  <IconButton
+                    size="sm"
+                    label={`Ubah paket ${bundle.name}`}
+                    onClick={() => startEdit(bundle)}
+                    icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  />
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    className={[u.text_error]}
+                    label={`Hapus paket ${bundle.name}`}
+                    onClick={() => void handleDelete(bundle)}
+                    icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  />
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}

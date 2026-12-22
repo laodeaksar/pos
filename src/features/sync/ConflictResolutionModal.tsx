@@ -49,6 +49,101 @@ function renderVersionDetails(
     ];
   }
 
+  if (conflict.entity_type === 'member') {
+    return [
+      { label: 'Nama Member', value: String(data.name ?? '-') },
+      { label: 'Telepon', value: String(data.phone ?? '-') },
+      { label: 'Poin', value: `${String(data.points ?? 0)} poin` },
+      {
+        label: 'Status',
+        value: data.deleted_at ? 'Dihapus' : data.is_active ? 'Aktif' : 'Nonaktif',
+      },
+    ];
+  }
+
+  if (conflict.entity_type === 'credit_customer') {
+    return [
+      { label: 'Nama Pelanggan', value: String(data.name ?? '-') },
+      { label: 'Telepon', value: String(data.phone ?? '-') },
+      {
+        label: 'Status',
+        value: data.deleted_at ? 'Dihapus' : data.is_active ? 'Aktif' : 'Nonaktif',
+      },
+    ];
+  }
+
+  if (conflict.entity_type === 'customer_credit') {
+    return [
+      { label: 'Pelanggan', value: String(data.customer_name_snapshot ?? '-') },
+      {
+        label: 'Pokok Utang',
+        value:
+          typeof data.principal_amount === 'number'
+            ? formatRupiah(data.principal_amount)
+            : '-',
+      },
+      {
+        label: 'Sisa Utang',
+        value:
+          typeof data.outstanding_amount === 'number'
+            ? formatRupiah(data.outstanding_amount)
+            : '-',
+      },
+      { label: 'Status', value: data.deleted_at ? 'Dihapus' : String(data.status ?? '-') },
+    ];
+  }
+
+  if (conflict.entity_type === 'supplier') {
+    return [
+      { label: 'Nama Supplier', value: String(data.name ?? '-') },
+      { label: 'Telepon', value: String(data.phone ?? '-') },
+      { label: 'Alamat', value: String(data.address ?? '-') },
+      {
+        label: 'Status',
+        value: data.deleted_at ? 'Dihapus' : data.is_active ? 'Aktif' : 'Nonaktif',
+      },
+    ];
+  }
+
+  if (conflict.entity_type === 'cashier_shift') {
+    return [
+      { label: 'Kasir', value: String(data.cashier_name_snapshot ?? '-') },
+      {
+        label: 'Status',
+        value: data.status === 'open' ? 'Terbuka' : 'Ditutup',
+      },
+      {
+        label: 'Modal Awal',
+        value: typeof data.opening_cash === 'number' ? formatRupiah(data.opening_cash) : '-',
+      },
+      {
+        label: 'Kas Dihitung',
+        value: typeof data.counted_cash === 'number' ? formatRupiah(data.counted_cash) : '-',
+      },
+      {
+        label: 'Selisih Kas',
+        value:
+          typeof data.difference_amount === 'number'
+            ? formatRupiah(data.difference_amount)
+            : '-',
+      },
+    ];
+  }
+
+  if (conflict.entity_type === 'bundle') {
+    return [
+      { label: 'Nama Paket', value: String(data.name ?? '-') },
+      {
+        label: 'Harga Paket',
+        value: typeof data.package_price === 'number' ? formatRupiah(data.package_price) : '-',
+      },
+      {
+        label: 'Status',
+        value: data.deleted_at ? 'Dihapus' : data.is_active ? 'Aktif' : 'Nonaktif',
+      },
+    ];
+  }
+
   return [
     { label: 'Nama Toko', value: String(data.store_name ?? '-') },
     {

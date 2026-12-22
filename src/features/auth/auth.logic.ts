@@ -18,7 +18,12 @@ export type PosPermission =
   | 'users:manage'
   | 'audit:view'
   | 'conflicts:resolve'
-  | 'backup:manage';
+  | 'backup:manage'
+  | 'members:manage'
+  | 'credits:manage'
+  | 'credits:record'
+  | 'suppliers:manage'
+  | 'shifts:use';
 
 const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<PosPermission>> = {
   admin: new Set<PosPermission>([
@@ -37,12 +42,19 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<PosPermission>> = {
     'audit:view',
     'conflicts:resolve',
     'backup:manage',
+    'members:manage',
+    'credits:manage',
+    'credits:record',
+    'suppliers:manage',
+    'shifts:use',
   ]),
   cashier: new Set<PosPermission>([
     'pos:transact',
     'products:view',
     'transactions:view',
     'reports:view',
+    'credits:record',
+    'shifts:use',
   ]),
 };
 

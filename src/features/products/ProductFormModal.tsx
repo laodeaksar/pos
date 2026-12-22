@@ -17,6 +17,7 @@ export interface ProductFormModalProps {
   categories: CategoryRecord[];
   editingProduct: ProductRecord | null;
   defaultLowStockThreshold?: number;
+  wholesaleEnabled?: boolean;
   onSaved: (product: ProductRecord, isEdit: boolean) => void;
 }
 
@@ -32,6 +33,7 @@ export function buildProductFormDefaults(
       barcode: editingProduct.barcode ?? '',
       category_id: editingProduct.category_id ?? '',
       price: editingProduct.price,
+      wholesale_price: editingProduct.wholesale_price ?? '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
       is_active: editingProduct.is_active,
@@ -43,6 +45,7 @@ export function buildProductFormDefaults(
     barcode: '',
     category_id: categories[0]?.id ?? '',
     price: '',
+    wholesale_price: '',
     initial_stock: '',
     low_stock_threshold: defaultLowStockThreshold,
     is_active: true,
@@ -55,6 +58,7 @@ export function ProductFormModal({
   categories,
   editingProduct,
   defaultLowStockThreshold = 5,
+  wholesaleEnabled = false,
   onSaved,
 }: ProductFormModalProps) {
   const { user } = useAuth();
@@ -78,6 +82,8 @@ export function ProductFormModal({
       setSubmitError(null);
       try {
         const price = toIntegerOrDefault(value.price, 0);
+        const wholesalePrice =
+          value.wholesale_price === '' ? null : toIntegerOrDefault(value.wholesale_price, 0);
         const initialStock = toIntegerOrDefault(value.initial_stock, 0);
         const lowStockThreshold = toIntegerOrDefault(
           value.low_stock_threshold,
@@ -91,6 +97,7 @@ export function ProductFormModal({
               name: value.name.trim(),
               category_id: value.category_id || null,
               price,
+              wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
               actor_id: user?.id,
@@ -102,6 +109,7 @@ export function ProductFormModal({
               name: value.name.trim(),
               category_id: value.category_id || null,
               price,
+              wholesale_price: wholesaleEnabled ? wholesalePrice : null,
               initial_stock: initialStock,
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
@@ -283,6 +291,24 @@ export function ProductFormModal({
             lowStockField
           )}
         </div>
+
+        {wholesaleEnabled && (
+          <form.Field name="wholesale_price">
+            {(field) => (
+              <NumberInput
+                label="Harga Grosir (Opsional)"
+                prefixText="Rp"
+                placeholder="Kosongkan bila tidak ada"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+                validatorHint="Harga grosir harus bilangan bulat Rupiah atau kosong."
+                helperText="Kasir dapat memilih harga grosir per item di keranjang."
+              />
+            )}
+          </form.Field>
+        )}
 
         {!isEdit && lowStockField}
 

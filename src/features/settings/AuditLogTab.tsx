@@ -32,6 +32,22 @@ function formatAuditActionLabel(action: AuditLogRecord['action']): string {
       return 'Masuk Sesi';
     case 'logout':
       return 'Keluar Sesi';
+    case 'credit_recorded':
+      return 'Utang Dicatat';
+    case 'credit_payment':
+      return 'Cicilan Utang';
+    case 'credit_corrected':
+      return 'Koreksi Utang';
+    case 'credit_deleted':
+      return 'Utang Dihapus';
+    case 'supplier_purchase_recorded':
+      return 'Pembelian Supplier';
+    case 'supplier_payment':
+      return 'Pembayaran Utang Supplier';
+    case 'shift_opened':
+      return 'Shift Dibuka';
+    case 'shift_closed':
+      return 'Shift Ditutup';
     default:
       return action;
   }

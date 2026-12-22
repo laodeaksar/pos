@@ -17,6 +17,7 @@ export interface ProductFormValues {
   barcode: string;
   category_id: string;
   price: NumberFieldValue;
+  wholesale_price: NumberFieldValue;
   initial_stock: NumberFieldValue;
   low_stock_threshold: NumberFieldValue;
   is_active: boolean;
@@ -42,6 +43,12 @@ export function createProductFormSchema(isEdit: boolean) {
       min: 0,
       minMessage: 'Harga jual tidak boleh negatif.',
     }),
+    wholesale_price: z
+      .union([z.number(), z.literal('')])
+      .refine(
+        (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
+        'Harga grosir harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
+      ),
     initial_stock: isEdit
       ? z.union([z.number(), z.literal('')])
       : integerFieldSchema({

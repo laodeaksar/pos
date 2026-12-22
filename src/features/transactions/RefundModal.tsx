@@ -13,7 +13,10 @@ import {
   TextInput,
   useConfirm,
 } from '@/components/ui';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { computeRefundCreditAdjustment } from '@/lib/customer-credit';
+import { getPosDatabase } from '@/lib/db/database';
 import { verifyAdminPin } from '@/lib/db/pin.repo';
 import {
   computeRefundPreview,
@@ -26,6 +29,7 @@ import type {
   TransactionRecord,
 } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
+import { computeRefundPointAdjustment } from '@/lib/loyalty';
 import { getFieldError } from '@/lib/form';
 import { refundFormSchema, type RefundFormValues } from './schemas';
 
@@ -190,6 +194,43 @@ export function RefundModal({
     if (!transaction) return null;
     return computeRefundPreview(transaction, items, existingRefunds, qtyByItemId);
   }, [transaction, items, existingRefunds, qtyByItemId]);
+
+  const linkedCredit = useLiveQuery(async () => {
+    if (!open || !transaction?.credit_customer_id) return null;
+    const rows = await getPosDatabase()
+      .customer_credits.where('transaction_id')
+      .equals(transaction.id)
+      .toArray();
+    return rows.find((row) => row.deleted_at === null) ?? null;
+  }, [open, transaction?.id, transaction?.credit_customer_id]);
+
+  const pointAdjustmentPreview =
+    transaction?.member_id && preview
+      ? computeRefundPointAdjustment({
+          grandTotal: transaction.grand_total,
+          pointsEarned: transaction.points_earned ?? 0,
+          pointsRedeemed: transaction.points_redeemed ?? 0,
+          priorRefundTotal: existingRefunds.reduce((sum, r) => sum + r.refund_total, 0),
+          priorEarnedReversed: existingRefunds.reduce(
+            (sum, r) => sum + (r.points_earned_reversed ?? 0),
+            0,
+          ),
+          priorRedeemedReturned: existingRefunds.reduce(
+            (sum, r) => sum + (r.points_redeemed_returned ?? 0),
+            0,
+          ),
+          thisRefundTotal: preview.refundTotal,
+          isFullRefund: preview.willBeFullRefund,
+        })
+      : null;
+
+  const creditAdjustmentPreview =
+    linkedCredit && preview
+      ? computeRefundCreditAdjustment({
+          outstandingBefore: linkedCredit.outstanding_amount,
+          refundTotal: preview.refundTotal,
+        })
+      : null;
 
   if (!transaction || !preview) return null;
 
@@ -416,6 +457,41 @@ export function RefundModal({
             <span>Maksimal dapat direfund</span>
             <MoneyText amount={preview.remainingRefundableTotal} />
           </div>
+
+          {pointAdjustmentPreview &&
+            (pointAdjustmentPreview.pointsEarnedReversed > 0 ||
+              pointAdjustmentPreview.pointsRedeemedReturned > 0) && (
+              <div {...stylex.props(u.text_xs, u.text_base_content_70)} data-sx="space-y-1">
+                {pointAdjustmentPreview.pointsEarnedReversed > 0 && (
+                  <p>
+                    Poin belanja member dikurangi{' '}
+                    {pointAdjustmentPreview.pointsEarnedReversed.toLocaleString('id-ID')} poin.
+                  </p>
+                )}
+                {pointAdjustmentPreview.pointsRedeemedReturned > 0 && (
+                  <p>
+                    Poin yang ditukar dikembalikan{' '}
+                    {pointAdjustmentPreview.pointsRedeemedReturned.toLocaleString('id-ID')} poin.
+                  </p>
+                )}
+              </div>
+            )}
+
+          {linkedCredit && creditAdjustmentPreview && preview.refundTotal > 0 && (
+            <div {...stylex.props(u.text_xs, u.text_base_content_70)} data-sx="space-y-1">
+              <p>
+                Sisa utang {linkedCredit.customer_name_snapshot} berkurang{' '}
+                {formatRupiah(creditAdjustmentPreview.adjustmentAmount)} menjadi{' '}
+                {formatRupiah(creditAdjustmentPreview.outstandingAfter)}.
+              </p>
+              {creditAdjustmentPreview.excessAmount > 0 && (
+                <p>
+                  Kelebihan refund {formatRupiah(creditAdjustmentPreview.excessAmount)}{' '}
+                  dikembalikan tunai ke pelanggan dan tercatat jelas.
+                </p>
+              )}
+            </div>
+          )}
 
           {preview.alreadyRefundedTotal > 0 && (
             <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_base_content_75)}>

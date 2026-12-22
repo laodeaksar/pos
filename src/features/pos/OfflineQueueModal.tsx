@@ -80,6 +80,26 @@ function formatOutboxEntityLabel(entityType: OutboxRecord['entity_type']): strin
       return 'Refund';
     case 'settings':
       return 'Pengaturan Toko';
+    case 'bundle':
+      return 'Paket Promo';
+    case 'member':
+      return 'Member';
+    case 'point_ledger':
+      return 'Riwayat Poin';
+    case 'credit_customer':
+      return 'Pelanggan Utang';
+    case 'customer_credit':
+      return 'Utang Pelanggan';
+    case 'credit_payment':
+      return 'Pembayaran Utang';
+    case 'supplier':
+      return 'Supplier';
+    case 'supplier_purchase':
+      return 'Pembelian Supplier';
+    case 'supplier_payment':
+      return 'Pembayaran Utang Supplier';
+    case 'cashier_shift':
+      return 'Shift Kasir';
   }
 }
 

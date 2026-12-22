@@ -96,6 +96,8 @@ describe('Validasi URL Search Params (validateSearch)', () => {
 
     expect(validateLaporanSearch({ date: '2026-12-18' })).toEqual({ date: '2026-12-18' });
     expect(validateLaporanSearch({ date: 'not-a-date' })).toEqual({});
+    expect(validateLaporanSearch({ tab: 'utang' })).toEqual({ tab: 'utang' });
+    expect(validateLaporanSearch({ tab: 'penjualan' })).toEqual({});
 
     expect(validatePengaturanSearch({ tab: 'store' })).toEqual({});
     expect(validatePengaturanSearch({ tab: 'unknown' })).toEqual({});

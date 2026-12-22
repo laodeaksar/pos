@@ -1,9 +1,20 @@
 import type {
+  BundleRecord,
+  CashierShiftRecord,
   CategoryRecord,
+  CreditCustomerRecord,
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  MemberRecord,
+  PointLedgerRecord,
   ProductRecord,
   RefundRecord,
   StockMovementRecord,
   StoreSettingsRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseItemRecord,
+  SupplierPurchaseRecord,
+  SupplierRecord,
   TransactionItemRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
@@ -37,6 +48,68 @@ export interface SyncPersistenceStore {
   getProduct(storeId: string, id: string): Promise<ProductRecord | null>;
   upsertProduct(storeId: string, product: ProductRecord): Promise<void>;
 
+  getBundle(storeId: string, id: string): Promise<BundleRecord | null>;
+  upsertBundle(storeId: string, bundle: BundleRecord): Promise<void>;
+
+  getMember(storeId: string, id: string): Promise<MemberRecord | null>;
+  upsertMember(storeId: string, member: MemberRecord): Promise<void>;
+  /** Catat riwayat poin penyesuaian manual Admin dan terapkan deltanya ke saldo. */
+  appendPointLedger(storeId: string, entry: PointLedgerRecord): Promise<void>;
+
+  getCreditCustomer(storeId: string, id: string): Promise<CreditCustomerRecord | null>;
+  upsertCreditCustomer(storeId: string, customer: CreditCustomerRecord): Promise<void>;
+  getCustomerCredit(storeId: string, id: string): Promise<CustomerCreditRecord | null>;
+  getCreditByTransaction(
+    storeId: string,
+    transactionId: string,
+  ): Promise<CustomerCreditRecord | null>;
+  /** Simpan definisi utang manual/koreksi/hapus (sisa sudah diverifikasi service). */
+  upsertCustomerCredit(storeId: string, credit: CustomerCreditRecord): Promise<void>;
+  listCreditPayments(storeId: string, creditId: string): Promise<CreditPaymentRecord[]>;
+  /** Catat cicilan dan kurangi sisa atomik; melebihi sisa menggagalkan. */
+  appendCreditPayment(storeId: string, payment: CreditPaymentRecord): Promise<void>;
+
+  getSupplier(storeId: string, id: string): Promise<SupplierRecord | null>;
+  upsertSupplier(storeId: string, supplier: SupplierRecord): Promise<void>;
+  getSupplierPurchase(
+    storeId: string,
+    id: string,
+  ): Promise<SupplierPurchaseRecord | null>;
+  listSupplierPayments(
+    storeId: string,
+    purchaseId: string,
+  ): Promise<SupplierPaymentRecord[]>;
+  /**
+   * Simpan pembelian+item+movement stok+pembayaran awal+receipt dalam
+   * satu transaksi database; stok produk dan harga beli terakhir
+   * diperbarui atomik bersama movement pembelian.
+   */
+  saveSupplierPurchaseAtomic(input: {
+    storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
+    purchase: SupplierPurchaseRecord;
+    items: SupplierPurchaseItemRecord[];
+    movements: StockMovementRecord[];
+    initialPayment?: SupplierPaymentRecord | null;
+  }): Promise<'accepted' | 'duplicate' | 'conflict'>;
+  /** Catat cicilan utang supplier dan kurangi sisa atomik; overpay menggagalkan. */
+  appendSupplierPayment(storeId: string, payment: SupplierPaymentRecord): Promise<void>;
+
+  getCashierShift(storeId: string, id: string): Promise<CashierShiftRecord | null>;
+  /** Shift terbuka lain milik kasir ini (selain excludeId), bila ada. */
+  getOpenCashierShift(
+    storeId: string,
+    cashierId: string,
+    excludeId?: string,
+  ): Promise<CashierShiftRecord | null>;
+  /**
+   * Simpan shift; satu shift terbuka per kasir ditegakkan juga di sini
+   * (indeks unik parsial di Postgres, pemeriksaan di in-memory).
+   */
+  upsertCashierShift(storeId: string, shift: CashierShiftRecord): Promise<void>;
+
   getSettings(storeId: string): Promise<StoreSettingsRecord | null>;
   upsertSettings(storeId: string, settings: StoreSettingsRecord): Promise<void>;
 
@@ -53,8 +126,12 @@ export interface SyncPersistenceStore {
     transaction: TransactionRecord;
     items: TransactionItemRecord[];
     movements: StockMovementRecord[];
+    pointEntries?: PointLedgerRecord[];
+    credit?: CustomerCreditRecord | null;
   }): Promise<'accepted' | 'duplicate' | 'conflict'>;
 
+  getTransaction(storeId: string, id: string): Promise<TransactionRecord | null>;
+  listRefundsForTransaction(storeId: string, transactionId: string): Promise<RefundRecord[]>;
   hasRefund(storeId: string, id: string): Promise<boolean>;
   /** Simpan refund+status transaksi+movement+receipt dalam satu transaksi database (Fase 4). */
   saveRefundAtomic(input: {
@@ -66,6 +143,8 @@ export interface SyncPersistenceStore {
     transactionId: string;
     transactionStatus: TransactionRecord['status'];
     movements: StockMovementRecord[];
+    pointEntries?: PointLedgerRecord[];
+    creditAdjustments?: CreditPaymentRecord[];
   }): Promise<'accepted' | 'duplicate' | 'conflict'>;
 
   pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges>;
@@ -187,15 +266,393 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
 
   async getProduct(storeId: string, id: string): Promise<ProductRecord | null> {
     const rows = await this.getJson<ProductRecord[]>(
-      `products?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,sku,barcode,name,category_id,price,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+      `products?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,sku,barcode,name,category_id,price,wholesale_price,last_purchase_cost,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&limit=1`,
     );
-    return rows[0] ?? null;
+    const row = rows[0];
+    return row
+      ? {
+          ...row,
+          price: Number(row.price),
+          wholesale_price: row.wholesale_price == null ? null : Number(row.wholesale_price),
+          last_purchase_cost:
+            row.last_purchase_cost == null ? null : Number(row.last_purchase_cost),
+        }
+      : null;
   }
 
   async upsertProduct(storeId: string, product: ProductRecord): Promise<void> {
     await this.postJson(
       'products',
       { ...product, store_id: storeId },
+      'resolution=merge-duplicates,return=minimal',
+    );
+  }
+
+  async getBundle(storeId: string, id: string): Promise<BundleRecord | null> {
+    const rows = await this.getJson<BundleRecord[]>(
+      `bundles?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,name,items,package_price,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+    );
+    const row = rows[0];
+    return row ? { ...row, package_price: Number(row.package_price) } : null;
+  }
+
+  async upsertBundle(storeId: string, bundle: BundleRecord): Promise<void> {
+    await this.postJson(
+      'bundles',
+      { ...bundle, store_id: storeId },
+      'resolution=merge-duplicates,return=minimal',
+    );
+  }
+
+  async getMember(storeId: string, id: string): Promise<MemberRecord | null> {
+    const rows = await this.getJson<MemberRecord[]>(
+      `members?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,name,phone,points,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+    );
+    const row = rows[0];
+    return row ? { ...row, points: Number(row.points) } : null;
+  }
+
+  async upsertMember(storeId: string, member: MemberRecord): Promise<void> {
+    // Saldo poin server hanya berubah lewat point_ledger; pembaruan
+    // record member (nama/telepon/status) tidak menimpa saldo.
+    const existing = await this.getMember(storeId, member.id);
+    if (!existing) {
+      await this.postJson('members', { ...member, store_id: storeId });
+      return;
+    }
+    await this.patchJson(
+      `members?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(member.id)}`,
+      {
+        name: member.name,
+        phone: member.phone,
+        is_active: member.is_active,
+        version: member.version,
+        updated_at: member.updated_at,
+        deleted_at: member.deleted_at,
+      },
+    );
+  }
+
+  async appendPointLedger(storeId: string, entry: PointLedgerRecord): Promise<void> {
+    const resp = await fetch(`${this.config.url}/rest/v1/rpc/apply_manual_point_adjustment`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({
+        p_store_id: storeId,
+        p_entry: {
+          id: entry.id,
+          member_id: entry.member_id,
+          delta: entry.delta,
+          balance_after: entry.balance_after,
+          reason: entry.reason,
+          transaction_id: entry.transaction_id,
+          refund_id: entry.refund_id,
+          actor_id: entry.actor_id,
+          note: entry.note,
+          created_at: entry.created_at,
+        },
+      }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Gagal mencatat riwayat poin ke server (${resp.status}).`);
+    }
+  }
+
+  async getCreditCustomer(
+    storeId: string,
+    id: string,
+  ): Promise<CreditCustomerRecord | null> {
+    const rows = await this.getJson<CreditCustomerRecord[]>(
+      `credit_customers?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,name,phone,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+    );
+    return rows[0] ?? null;
+  }
+
+  async upsertCreditCustomer(storeId: string, customer: CreditCustomerRecord): Promise<void> {
+    await this.postJson(
+      'credit_customers',
+      { ...customer, store_id: storeId },
+      'resolution=merge-duplicates,return=minimal',
+    );
+  }
+
+  private mapCreditRow(
+    row: Omit<CustomerCreditRecord, never>,
+  ): CustomerCreditRecord {
+    return {
+      ...row,
+      principal_amount: Number(row.principal_amount),
+      outstanding_amount: Number(row.outstanding_amount),
+    };
+  }
+
+  async getCustomerCredit(
+    storeId: string,
+    id: string,
+  ): Promise<CustomerCreditRecord | null> {
+    const rows = await this.getJson<CustomerCreditRecord[]>(
+      `customer_credits?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at,deleted_at&limit=1`,
+    );
+    return rows[0] ? this.mapCreditRow(rows[0]) : null;
+  }
+
+  async getCreditByTransaction(
+    storeId: string,
+    transactionId: string,
+  ): Promise<CustomerCreditRecord | null> {
+    const rows = await this.getJson<CustomerCreditRecord[]>(
+      `customer_credits?store_id=eq.${encodeURIComponent(storeId)}&transaction_id=eq.${encodeURIComponent(transactionId)}&deleted_at=is.null&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at,deleted_at&limit=1`,
+    );
+    return rows[0] ? this.mapCreditRow(rows[0]) : null;
+  }
+
+  async upsertCustomerCredit(storeId: string, credit: CustomerCreditRecord): Promise<void> {
+    await this.postJson(
+      'customer_credits',
+      { ...credit, store_id: storeId },
+      'resolution=merge-duplicates,return=minimal',
+    );
+  }
+
+  async listCreditPayments(
+    storeId: string,
+    creditId: string,
+  ): Promise<CreditPaymentRecord[]> {
+    const rows = await this.getJson<Array<Omit<CreditPaymentRecord, 'sync_status'>>>(
+      `credit_payments?store_id=eq.${encodeURIComponent(storeId)}&credit_id=eq.${encodeURIComponent(creditId)}&select=id,credit_id,customer_id,kind,amount,excess_amount,outstanding_after,payment_method,refund_id,actor_id,note,created_at&order=created_at.asc`,
+    );
+    return rows.map((row) => ({
+      ...row,
+      amount: Number(row.amount),
+      excess_amount: Number(row.excess_amount ?? 0),
+      outstanding_after: Number(row.outstanding_after),
+      sync_status: 'synced' as const,
+    }));
+  }
+
+  async appendCreditPayment(storeId: string, payment: CreditPaymentRecord): Promise<void> {
+    const resp = await fetch(`${this.config.url}/rest/v1/rpc/apply_credit_payment`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({
+        p_store_id: storeId,
+        p_payment: {
+          id: payment.id,
+          credit_id: payment.credit_id,
+          customer_id: payment.customer_id,
+          kind: payment.kind,
+          amount: payment.amount,
+          excess_amount: payment.excess_amount,
+          outstanding_after: payment.outstanding_after,
+          payment_method: payment.payment_method,
+          refund_id: payment.refund_id,
+          actor_id: payment.actor_id,
+          note: payment.note,
+          created_at: payment.created_at,
+        },
+      }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Gagal mencatat pembayaran utang ke server (${resp.status}).`);
+    }
+  }
+
+  async getSupplier(storeId: string, id: string): Promise<SupplierRecord | null> {
+    const rows = await this.getJson<SupplierRecord[]>(
+      `suppliers?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,name,phone,address,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+    );
+    return rows[0] ?? null;
+  }
+
+  async upsertSupplier(storeId: string, supplier: SupplierRecord): Promise<void> {
+    await this.postJson(
+      'suppliers',
+      { ...supplier, store_id: storeId },
+      'resolution=merge-duplicates,return=minimal',
+    );
+  }
+
+  private mapSupplierPurchaseRow(row: SupplierPurchaseRecord): SupplierPurchaseRecord {
+    return {
+      ...row,
+      total_amount: Number(row.total_amount),
+      paid_amount: Number(row.paid_amount),
+      outstanding_amount: Number(row.outstanding_amount),
+      sync_status: 'synced' as const,
+    };
+  }
+
+  async getSupplierPurchase(
+    storeId: string,
+    id: string,
+  ): Promise<SupplierPurchaseRecord | null> {
+    const rows = await this.getJson<SupplierPurchaseRecord[]>(
+      `supplier_purchases?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,supplier_id,supplier_name_snapshot,purchase_date,total_amount,paid_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at&limit=1`,
+    );
+    return rows[0] ? this.mapSupplierPurchaseRow(rows[0]) : null;
+  }
+
+  async listSupplierPayments(
+    storeId: string,
+    purchaseId: string,
+  ): Promise<SupplierPaymentRecord[]> {
+    const rows = await this.getJson<Array<Omit<SupplierPaymentRecord, 'sync_status'>>>(
+      `supplier_payments?store_id=eq.${encodeURIComponent(storeId)}&purchase_id=eq.${encodeURIComponent(purchaseId)}&select=id,purchase_id,supplier_id,kind,amount,outstanding_after,payment_method,actor_id,note,created_at&order=created_at.asc`,
+    );
+    return rows.map((row) => ({
+      ...row,
+      amount: Number(row.amount),
+      outstanding_after: Number(row.outstanding_after),
+      sync_status: 'synced' as const,
+    }));
+  }
+
+  async saveSupplierPurchaseAtomic(input: {
+    storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
+    purchase: SupplierPurchaseRecord;
+    items: SupplierPurchaseItemRecord[];
+    movements: StockMovementRecord[];
+    initialPayment?: SupplierPaymentRecord | null;
+  }): Promise<'accepted' | 'duplicate' | 'conflict'> {
+    const { purchase, items, movements, initialPayment } = input;
+    return (await this.callRpc('save_supplier_purchase_atomic', {
+      p_store_id: input.storeId,
+      p_actor_id: input.actorId,
+      p_idempotency_key: input.idempotencyKey,
+      p_payload_hash: input.payloadHash,
+      p_purchase: {
+        id: purchase.id,
+        supplier_id: purchase.supplier_id,
+        supplier_name_snapshot: purchase.supplier_name_snapshot,
+        purchase_date: purchase.purchase_date,
+        total_amount: purchase.total_amount,
+        paid_amount: purchase.paid_amount,
+        outstanding_amount: purchase.outstanding_amount,
+        status: purchase.status,
+        note: purchase.note,
+        created_by: purchase.created_by,
+        version: purchase.version,
+        created_at: purchase.created_at,
+        updated_at: purchase.updated_at,
+      },
+      p_items: items.map((item) => ({
+        id: item.id,
+        purchase_id: item.purchase_id,
+        product_id: item.product_id,
+        product_name_snapshot: item.product_name_snapshot,
+        sku_snapshot: item.sku_snapshot,
+        quantity: item.quantity,
+        unit_cost: item.unit_cost,
+        line_total: item.line_total,
+      })),
+      p_movements: movements.map((m) => ({
+        id: m.id,
+        product_id: m.product_id,
+        delta: m.delta,
+        balance_after: m.balance_after,
+        reason: m.reason,
+        transaction_id: m.transaction_id,
+        purchase_id: m.purchase_id ?? null,
+        actor_id: m.actor_id,
+        note: m.note,
+        created_at: m.created_at,
+      })),
+      p_initial_payment: initialPayment
+        ? {
+            id: initialPayment.id,
+            purchase_id: initialPayment.purchase_id,
+            supplier_id: initialPayment.supplier_id,
+            kind: initialPayment.kind,
+            amount: initialPayment.amount,
+            outstanding_after: initialPayment.outstanding_after,
+            payment_method: initialPayment.payment_method,
+            actor_id: initialPayment.actor_id,
+            note: initialPayment.note,
+            created_at: initialPayment.created_at,
+          }
+        : null,
+    })) as 'accepted' | 'duplicate' | 'conflict';
+  }
+
+  async appendSupplierPayment(
+    storeId: string,
+    payment: SupplierPaymentRecord,
+  ): Promise<void> {
+    const resp = await fetch(`${this.config.url}/rest/v1/rpc/apply_supplier_payment`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({
+        p_store_id: storeId,
+        p_payment: {
+          id: payment.id,
+          purchase_id: payment.purchase_id,
+          supplier_id: payment.supplier_id,
+          kind: payment.kind,
+          amount: payment.amount,
+          outstanding_after: payment.outstanding_after,
+          payment_method: payment.payment_method,
+          actor_id: payment.actor_id,
+          note: payment.note,
+          created_at: payment.created_at,
+        },
+      }),
+    });
+    if (!resp.ok) {
+      throw new Error(`Gagal mencatat pembayaran utang supplier ke server (${resp.status}).`);
+    }
+  }
+
+
+  private mapCashierShiftRow(row: CashierShiftRecord): CashierShiftRecord {
+    return {
+      ...row,
+      opening_cash: Number(row.opening_cash),
+      counted_cash: row.counted_cash == null ? null : Number(row.counted_cash),
+      expected_cash: row.expected_cash == null ? null : Number(row.expected_cash),
+      difference_amount:
+        row.difference_amount == null ? null : Number(row.difference_amount),
+      cash_sales_total: Number(row.cash_sales_total),
+      cash_received_total: Number(row.cash_received_total),
+      non_cash_sales_total: Number(row.non_cash_sales_total),
+      transaction_count: Number(row.transaction_count),
+      refund_total: Number(row.refund_total),
+      cash_refund_total: Number(row.cash_refund_total),
+      sync_status: 'synced' as const,
+    };
+  }
+
+  private cashierShiftSelect =
+    'id,cashier_id,cashier_name_snapshot,status,opening_cash,opened_at,opened_by_id,closed_at,closed_by_id,counted_cash,expected_cash,difference_amount,cash_sales_total,cash_received_total,non_cash_sales_total,transaction_count,refund_total,cash_refund_total,note,version,created_at,updated_at';
+
+  async getCashierShift(storeId: string, id: string): Promise<CashierShiftRecord | null> {
+    const rows = await this.getJson<CashierShiftRecord[]>(
+      `cashier_shifts?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=${this.cashierShiftSelect}&limit=1`,
+    );
+    return rows[0] ? this.mapCashierShiftRow(rows[0]) : null;
+  }
+
+  async getOpenCashierShift(
+    storeId: string,
+    cashierId: string,
+    excludeId?: string,
+  ): Promise<CashierShiftRecord | null> {
+    const rows = await this.getJson<CashierShiftRecord[]>(
+      `cashier_shifts?store_id=eq.${encodeURIComponent(storeId)}&cashier_id=eq.${encodeURIComponent(cashierId)}&status=eq.open&select=${this.cashierShiftSelect}&order=opened_at.asc`,
+    );
+    const found = rows.find((row) => row.id !== excludeId);
+    return found ? this.mapCashierShiftRow(found) : null;
+  }
+
+  async upsertCashierShift(storeId: string, shift: CashierShiftRecord): Promise<void> {
+    const { sync_status: _syncStatus, ...row } = shift;
+    await this.postJson(
+      'cashier_shifts',
+      // updated_at waktu server agar penutupan selalu terunduh pull
+      // berikutnya walau jam perangkat kasir bergeser.
+      { ...row, store_id: storeId, updated_at: new Date().toISOString() },
       'resolution=merge-duplicates,return=minimal',
     );
   }
@@ -209,7 +666,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         receipt_footer: string;
         tax_enabled: boolean;
         tax_rate_percent: number;
-        receipt_width_mm: 58;
+        receipt_width_mm: number;
         default_low_stock_threshold: number;
         feature_flags: Record<string, boolean> | null;
         version: number;
@@ -228,7 +685,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       receipt_footer: row.receipt_footer,
       tax_enabled: row.tax_enabled,
       tax_rate_percent: Number(row.tax_rate_percent),
-      receipt_width_mm: 58,
+      receipt_width_mm: row.receipt_width_mm === 80 ? 80 : 58,
       default_low_stock_threshold: row.default_low_stock_threshold,
       feature_flags: row.feature_flags ?? {},
       version: row.version,
@@ -244,6 +701,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       receipt_footer: settings.receipt_footer,
       tax_enabled: settings.tax_enabled,
       tax_rate_percent: settings.tax_rate_percent,
+      receipt_width_mm: settings.receipt_width_mm,
       default_low_stock_threshold: settings.default_low_stock_threshold,
       feature_flags: settings.feature_flags ?? {},
       version: settings.version,
@@ -269,6 +727,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         balance_after: movement.balance_after,
         reason: movement.reason,
         transaction_id: movement.transaction_id,
+        purchase_id: movement.purchase_id ?? null,
         actor_id: movement.actor_id,
         note: movement.note,
         created_at: movement.created_at,
@@ -309,6 +768,8 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     transaction: TransactionRecord;
     items: TransactionItemRecord[];
     movements: StockMovementRecord[];
+    pointEntries?: PointLedgerRecord[];
+    credit?: CustomerCreditRecord | null;
   }): Promise<'accepted' | 'duplicate' | 'conflict'> {
     const { storeId, transaction, items, movements } = input;
     return (await this.callRpc('save_transaction_atomic', {
@@ -330,6 +791,15 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         amount_received: transaction.amount_received,
         change_amount: transaction.change_amount,
         payment_reference: transaction.payment_reference,
+        member_id: transaction.member_id ?? null,
+        member_name_snapshot: transaction.member_name_snapshot ?? null,
+        points_redeemed: transaction.points_redeemed ?? 0,
+        points_discount_amount: transaction.points_discount_amount ?? 0,
+        points_earned: transaction.points_earned ?? 0,
+        credit_customer_id: transaction.credit_customer_id ?? null,
+        credit_customer_name_snapshot: transaction.credit_customer_name_snapshot ?? null,
+        credit_amount: transaction.credit_amount ?? 0,
+        shift_id: transaction.shift_id ?? null,
         created_at: transaction.created_at,
       },
       p_items: items,
@@ -340,11 +810,83 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         balance_after: m.balance_after,
         reason: m.reason,
         transaction_id: m.transaction_id,
+        purchase_id: m.purchase_id ?? null,
         actor_id: m.actor_id,
         note: m.note,
         created_at: m.created_at,
       })),
+      p_point_entries: (input.pointEntries ?? []).map((entry) => ({
+        id: entry.id,
+        member_id: entry.member_id,
+        delta: entry.delta,
+        balance_after: entry.balance_after,
+        reason: entry.reason,
+        transaction_id: entry.transaction_id,
+        refund_id: entry.refund_id,
+        actor_id: entry.actor_id,
+        note: entry.note,
+        created_at: entry.created_at,
+      })),
+      p_credit: input.credit
+        ? {
+            id: input.credit.id,
+            customer_id: input.credit.customer_id,
+            customer_name_snapshot: input.credit.customer_name_snapshot,
+            transaction_id: input.credit.transaction_id,
+            source: input.credit.source,
+            principal_amount: input.credit.principal_amount,
+            outstanding_amount: input.credit.outstanding_amount,
+            status: input.credit.status,
+            note: input.credit.note,
+            created_by: input.credit.created_by,
+            version: input.credit.version,
+            created_at: input.credit.created_at,
+            updated_at: input.credit.updated_at,
+            deleted_at: input.credit.deleted_at,
+          }
+        : null,
     })) as 'accepted' | 'duplicate' | 'conflict';
+  }
+
+  async getTransaction(storeId: string, id: string): Promise<TransactionRecord | null> {
+    const rows = await this.getJson<Array<Omit<TransactionRecord, 'sync_status'>>>(
+      `transactions?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,receipt_number,cashier_id,device_id,status,subtotal,discount_total,tax_total,grand_total,payment_method,amount_received,change_amount,payment_reference,member_id,member_name_snapshot,points_redeemed,points_discount_amount,points_earned,credit_customer_id,credit_customer_name_snapshot,credit_amount,shift_id,created_at,synced_at&limit=1`,
+    );
+    const row = rows[0];
+    if (!row) return null;
+    return {
+      ...row,
+      subtotal: Number(row.subtotal),
+      discount_total: Number(row.discount_total),
+      tax_total: Number(row.tax_total),
+      grand_total: Number(row.grand_total),
+      amount_received: Number(row.amount_received),
+      change_amount: Number(row.change_amount),
+      points_redeemed: Number(row.points_redeemed ?? 0),
+      points_discount_amount: Number(row.points_discount_amount ?? 0),
+      points_earned: Number(row.points_earned ?? 0),
+      credit_amount: Number(row.credit_amount ?? 0),
+      shift_id: row.shift_id ?? null,
+      sync_status: 'synced',
+    };
+  }
+
+  async listRefundsForTransaction(
+    storeId: string,
+    transactionId: string,
+  ): Promise<RefundRecord[]> {
+    const rows = await this.getJson<Array<Omit<RefundRecord, 'sync_status'>>>(
+      `refunds?store_id=eq.${encodeURIComponent(storeId)}&transaction_id=eq.${encodeURIComponent(transactionId)}&select=id,transaction_id,admin_id,reason,refund_total,points_earned_reversed,points_redeemed_returned,credit_adjustment_amount,credit_excess_amount,items,created_at`,
+    );
+    return rows.map((row) => ({
+      ...row,
+      refund_total: Number(row.refund_total),
+      points_earned_reversed: Number(row.points_earned_reversed ?? 0),
+      points_redeemed_returned: Number(row.points_redeemed_returned ?? 0),
+      credit_adjustment_amount: Number(row.credit_adjustment_amount ?? 0),
+      credit_excess_amount: Number(row.credit_excess_amount ?? 0),
+      sync_status: 'synced' as const,
+    }));
   }
 
   async hasRefund(storeId: string, id: string): Promise<boolean> {
@@ -363,6 +905,8 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     transactionId: string;
     transactionStatus: TransactionRecord['status'];
     movements: StockMovementRecord[];
+    pointEntries?: PointLedgerRecord[];
+    creditAdjustments?: CreditPaymentRecord[];
   }): Promise<'accepted' | 'duplicate' | 'conflict'> {
     const { storeId, refund, movements } = input;
     return (await this.callRpc('save_refund_atomic', {
@@ -376,6 +920,10 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         admin_id: refund.admin_id,
         reason: refund.reason,
         refund_total: refund.refund_total,
+        points_earned_reversed: refund.points_earned_reversed ?? 0,
+        points_redeemed_returned: refund.points_redeemed_returned ?? 0,
+        credit_adjustment_amount: refund.credit_adjustment_amount ?? 0,
+        credit_excess_amount: refund.credit_excess_amount ?? 0,
         items: refund.items ?? [],
         created_at: refund.created_at,
       },
@@ -388,9 +936,36 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         balance_after: m.balance_after,
         reason: m.reason,
         transaction_id: m.transaction_id,
+        purchase_id: m.purchase_id ?? null,
         actor_id: m.actor_id,
         note: m.note,
         created_at: m.created_at,
+      })),
+      p_point_entries: (input.pointEntries ?? []).map((entry) => ({
+        id: entry.id,
+        member_id: entry.member_id,
+        delta: entry.delta,
+        balance_after: entry.balance_after,
+        reason: entry.reason,
+        transaction_id: entry.transaction_id,
+        refund_id: entry.refund_id,
+        actor_id: entry.actor_id,
+        note: entry.note,
+        created_at: entry.created_at,
+      })),
+      p_credit_adjustments: (input.creditAdjustments ?? []).map((entry) => ({
+        id: entry.id,
+        credit_id: entry.credit_id,
+        customer_id: entry.customer_id,
+        kind: entry.kind,
+        amount: entry.amount,
+        excess_amount: entry.excess_amount,
+        outstanding_after: entry.outstanding_after,
+        payment_method: entry.payment_method,
+        refund_id: entry.refund_id,
+        actor_id: entry.actor_id,
+        note: entry.note,
+        created_at: entry.created_at,
       })),
     })) as 'accepted' | 'duplicate' | 'conflict';
   }
@@ -421,23 +996,55 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     const syncedFilter = cursor ? `&synced_at=gt.${encodeURIComponent(cursor)}` : '';
     const pageLimit = PULL_HISTORY_PAGE_SIZE + 1;
 
-    const [categories, products, rawMovements, settings, rawTransactions, rawRefunds] =
+    const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, cashierShifts, rawMovements, settings, rawTransactions, rawRefunds] =
       await Promise.all([
         this.getJson<CategoryRecord[]>(
           `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<ProductRecord[]>(
-          `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+          `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,wholesale_price,last_purchase_cost,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<BundleRecord[]>(
+          `bundles?${storeFilter}${updatedFilter}&select=id,name,items,package_price,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<MemberRecord[]>(
+          `members?${storeFilter}${updatedFilter}&select=id,name,phone,points,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<Array<Omit<PointLedgerRecord, 'sync_status'> & { synced_at: string }>>(
+          `point_ledger?${storeFilter}${syncedFilter}&select=id,member_id,delta,balance_after,reason,transaction_id,refund_id,actor_id,note,created_at,synced_at&order=synced_at.asc`,
+        ),
+        this.getJson<CreditCustomerRecord[]>(
+          `credit_customers?${storeFilter}${updatedFilter}&select=id,name,phone,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<CustomerCreditRecord[]>(
+          `customer_credits?${storeFilter}${updatedFilter}&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<Array<Omit<CreditPaymentRecord, 'sync_status'> & { synced_at: string }>>(
+          `credit_payments?${storeFilter}${syncedFilter}&select=id,credit_id,customer_id,kind,amount,excess_amount,outstanding_after,payment_method,refund_id,actor_id,note,created_at,synced_at&order=synced_at.asc`,
+        ),
+        this.getJson<SupplierRecord[]>(
+          `suppliers?${storeFilter}${updatedFilter}&select=id,name,phone,address,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+        ),
+        this.getJson<SupplierPurchaseRecord[]>(
+          `supplier_purchases?${storeFilter}${updatedFilter}&select=id,supplier_id,supplier_name_snapshot,purchase_date,total_amount,paid_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at&order=updated_at.asc`,
+        ),
+        this.getJson<
+          Array<Omit<SupplierPaymentRecord, 'sync_status'> & { synced_at: string }>
+        >(
+          `supplier_payments?${storeFilter}${syncedFilter}&select=id,purchase_id,supplier_id,kind,amount,outstanding_after,payment_method,actor_id,note,created_at,synced_at&order=synced_at.asc`,
+        ),
+        this.getJson<CashierShiftRecord[]>(
+          `cashier_shifts?${storeFilter}${updatedFilter}&select=${this.cashierShiftSelect}&order=updated_at.asc`,
         ),
         this.getJson<Array<Omit<StockMovementRecord, 'sync_status'>>>(
-          `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,actor_id,note,created_at&order=synced_at.asc`,
+          `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,purchase_id,actor_id,note,created_at&order=synced_at.asc`,
         ),
         this.getSettings(storeId),
         this.getJson<Array<Omit<TransactionRecord, 'sync_status'> & { updated_at: string }>>(
-          `transactions?${storeFilter}${updatedFilter}&select=id,receipt_number,cashier_id,device_id,status,subtotal,discount_total,tax_total,grand_total,payment_method,amount_received,change_amount,payment_reference,created_at,synced_at,updated_at&order=updated_at.asc&limit=${pageLimit}`,
+          `transactions?${storeFilter}${updatedFilter}&select=id,receipt_number,cashier_id,device_id,status,subtotal,discount_total,tax_total,grand_total,payment_method,amount_received,change_amount,payment_reference,member_id,member_name_snapshot,points_redeemed,points_discount_amount,points_earned,credit_customer_id,credit_customer_name_snapshot,credit_amount,shift_id,created_at,synced_at,updated_at&order=updated_at.asc&limit=${pageLimit}`,
         ),
         this.getJson<Array<Omit<RefundRecord, 'sync_status'> & { synced_at: string }>>(
-          `refunds?${storeFilter}${syncedFilter}&select=id,transaction_id,admin_id,reason,refund_total,items,created_at,synced_at&order=synced_at.asc&limit=${pageLimit}`,
+          `refunds?${storeFilter}${syncedFilter}&select=id,transaction_id,admin_id,reason,refund_total,points_earned_reversed,points_redeemed_returned,credit_adjustment_amount,credit_excess_amount,items,created_at,synced_at&order=synced_at.asc&limit=${pageLimit}`,
         ),
       ]);
 
@@ -465,6 +1072,11 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         grand_total: Number(tx.grand_total),
         amount_received: Number(tx.amount_received),
         change_amount: Number(tx.change_amount),
+        points_redeemed: Number(tx.points_redeemed ?? 0),
+        points_discount_amount: Number(tx.points_discount_amount ?? 0),
+        points_earned: Number(tx.points_earned ?? 0),
+        credit_amount: Number(tx.credit_amount ?? 0),
+        shift_id: tx.shift_id ?? null,
         sync_status: 'synced' as const,
       }),
     );
@@ -474,13 +1086,29 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     for (let i = 0; i < transactions.length; i += 100) {
       const ids = transactions.slice(i, i + 100).map((tx) => tx.id);
       const rows = await this.getJson<TransactionItemRecord[]>(
-        `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,quantity,discount_amount,line_total`,
+        `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
       );
       transaction_items.push(
         ...rows.map((item) => ({
           ...item,
           unit_price_snapshot: Number(item.unit_price_snapshot),
           discount_amount: Number(item.discount_amount),
+          line_total: Number(item.line_total),
+        })),
+      );
+    }
+
+    // Item mengikuti pembelian pada pull ini agar detail pembelian utuh.
+    const supplier_purchase_items: SupplierPurchaseItemRecord[] = [];
+    for (let i = 0; i < supplierPurchases.length; i += 100) {
+      const ids = supplierPurchases.slice(i, i + 100).map((purchase) => purchase.id);
+      const rows = await this.getJson<SupplierPurchaseItemRecord[]>(
+        `supplier_purchase_items?${storeFilter}&purchase_id=in.(${ids.join(',')})&select=id,purchase_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
+      );
+      supplier_purchase_items.push(
+        ...rows.map((item) => ({
+          ...item,
+          unit_cost: Number(item.unit_cost),
           line_total: Number(item.line_total),
         })),
       );
@@ -493,13 +1121,55 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
 
     return {
       categories,
-      products: products.map((prod) => ({ ...prod, price: Number(prod.price) })),
+      bundles: bundles.map((bundle) => ({
+        ...bundle,
+        package_price: Number(bundle.package_price),
+      })),
+      members: members.map((member) => ({ ...member, points: Number(member.points) })),
+      point_ledger: rawPointLedger.map(({ synced_at: _syncedAt, ...entry }) => ({
+        ...entry,
+        delta: Number(entry.delta),
+        balance_after: Number(entry.balance_after),
+        sync_status: 'synced' as const,
+      })),
+      credit_customers: creditCustomers,
+      customer_credits: customerCredits.map((credit) => this.mapCreditRow(credit)),
+      credit_payments: rawCreditPayments.map(({ synced_at: _syncedAt, ...payment }) => ({
+        ...payment,
+        amount: Number(payment.amount),
+        excess_amount: Number(payment.excess_amount ?? 0),
+        outstanding_after: Number(payment.outstanding_after),
+        sync_status: 'synced' as const,
+      })),
+      suppliers,
+      supplier_purchases: supplierPurchases.map((purchase) =>
+        this.mapSupplierPurchaseRow(purchase),
+      ),
+      supplier_purchase_items,
+      supplier_payments: rawSupplierPayments.map(({ synced_at: _syncedAt, ...payment }) => ({
+        ...payment,
+        amount: Number(payment.amount),
+        outstanding_after: Number(payment.outstanding_after),
+        sync_status: 'synced' as const,
+      })),
+      cashier_shifts: cashierShifts.map((shift) => this.mapCashierShiftRow(shift)),
+      products: products.map((prod) => ({
+        ...prod,
+        price: Number(prod.price),
+        wholesale_price: prod.wholesale_price == null ? null : Number(prod.wholesale_price),
+        last_purchase_cost:
+          prod.last_purchase_cost == null ? null : Number(prod.last_purchase_cost),
+      })),
       stock_movements,
       transactions,
       transaction_items,
       refunds: refundPage.page.map(({ synced_at: _syncedAt, pull_at: _pullAt, ...r }) => ({
         ...r,
         refund_total: Number(r.refund_total),
+        points_earned_reversed: Number(r.points_earned_reversed ?? 0),
+        points_redeemed_returned: Number(r.points_redeemed_returned ?? 0),
+        credit_adjustment_amount: Number(r.credit_adjustment_amount ?? 0),
+        credit_excess_amount: Number(r.credit_excess_amount ?? 0),
         sync_status: 'synced' as const,
       })),
       settings: settings && (!cursor || settings.updated_at > cursor) ? settings : null,
@@ -523,6 +1193,20 @@ export class InMemorySyncStore implements SyncPersistenceStore {
   public readonly receiptPayloadHashes = new Map<string, string>();
   public readonly categories = new Map<string, Map<string, CategoryRecord>>();
   public readonly products = new Map<string, Map<string, ProductRecord>>();
+  public readonly bundles = new Map<string, Map<string, BundleRecord>>();
+  public readonly members = new Map<string, Map<string, MemberRecord>>();
+  public readonly pointLedger = new Map<string, Map<string, PointLedgerRecord>>();
+  public readonly pointLedgerReceivedAt = new Map<string, string>();
+  public readonly creditCustomers = new Map<string, Map<string, CreditCustomerRecord>>();
+  public readonly customerCredits = new Map<string, Map<string, CustomerCreditRecord>>();
+  public readonly creditPayments = new Map<string, Map<string, CreditPaymentRecord>>();
+  public readonly creditPaymentReceivedAt = new Map<string, string>();
+  public readonly suppliers = new Map<string, Map<string, SupplierRecord>>();
+  public readonly supplierPurchases = new Map<string, Map<string, SupplierPurchaseRecord>>();
+  public readonly supplierPurchaseItems = new Map<string, SupplierPurchaseItemRecord[]>();
+  public readonly supplierPayments = new Map<string, Map<string, SupplierPaymentRecord>>();
+  public readonly supplierPaymentReceivedAt = new Map<string, string>();
+  public readonly cashierShifts = new Map<string, Map<string, CashierShiftRecord>>();
   public readonly settings = new Map<string, StoreSettingsRecord>();
   public readonly stockMovements = new Map<string, Map<string, StockMovementRecord>>();
   public readonly stockMovementReceivedAt = new Map<string, string>();
@@ -578,6 +1262,310 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     this.getMap(this.products, storeId).set(product.id, { ...product });
   }
 
+  async getBundle(storeId: string, id: string): Promise<BundleRecord | null> {
+    return this.getMap(this.bundles, storeId).get(id) ?? null;
+  }
+
+  async upsertBundle(storeId: string, bundle: BundleRecord): Promise<void> {
+    this.getMap(this.bundles, storeId).set(bundle.id, { ...bundle });
+  }
+
+  async getMember(storeId: string, id: string): Promise<MemberRecord | null> {
+    const member = this.getMap(this.members, storeId).get(id);
+    return member ? { ...member } : null;
+  }
+
+  async upsertMember(storeId: string, member: MemberRecord): Promise<void> {
+    const map = this.getMap(this.members, storeId);
+    const existing = map.get(member.id);
+    // Saldo hanya berubah lewat point_ledger (lihat SupabaseSyncStore).
+    map.set(member.id, existing ? { ...member, points: existing.points } : { ...member });
+  }
+
+  async appendPointLedger(storeId: string, entry: PointLedgerRecord): Promise<void> {
+    const map = this.getMap(this.pointLedger, storeId);
+    if (!map.has(entry.id)) {
+      const memberMap = this.getMap(this.members, storeId);
+      const member = memberMap.get(entry.member_id);
+      if (!member) throw new Error(`Member ${entry.member_id} belum dikenal server.`);
+      const balance = member.points + entry.delta;
+      map.set(entry.id, { ...entry, balance_after: balance, sync_status: 'synced' });
+      this.pointLedgerReceivedAt.set(entry.id, this.nextMonotonicIso());
+      memberMap.set(entry.member_id, {
+        ...member,
+        points: balance,
+        updated_at: this.nextMonotonicIso(),
+      });
+    }
+  }
+
+  /** Terapkan entri poin transaksi/refund ke saldo member server secara atomik. */
+  private applyPointEntries(storeId: string, entries: PointLedgerRecord[]): void {
+    if (entries.length === 0) return;
+    const memberMap = this.getMap(this.members, storeId);
+    const memberId = entries[0]!.member_id;
+    const member = memberMap.get(memberId);
+    if (!member) {
+      throw new Error(`Member ${memberId} belum dikenal server.`);
+    }
+    let balance = member.points;
+    for (const entry of entries) {
+      balance += entry.delta;
+      const map = this.getMap(this.pointLedger, storeId);
+      if (!map.has(entry.id)) {
+        map.set(entry.id, { ...entry, balance_after: balance, sync_status: 'synced' });
+        this.pointLedgerReceivedAt.set(entry.id, this.nextMonotonicIso());
+      }
+    }
+    memberMap.set(memberId, {
+      ...member,
+      points: balance,
+      updated_at: this.nextMonotonicIso(),
+    });
+  }
+
+  async getCreditCustomer(
+    storeId: string,
+    id: string,
+  ): Promise<CreditCustomerRecord | null> {
+    const customer = this.getMap(this.creditCustomers, storeId).get(id);
+    return customer ? { ...customer } : null;
+  }
+
+  async upsertCreditCustomer(storeId: string, customer: CreditCustomerRecord): Promise<void> {
+    this.getMap(this.creditCustomers, storeId).set(customer.id, { ...customer });
+  }
+
+  async getCustomerCredit(
+    storeId: string,
+    id: string,
+  ): Promise<CustomerCreditRecord | null> {
+    const credit = this.getMap(this.customerCredits, storeId).get(id);
+    return credit ? { ...credit } : null;
+  }
+
+  async getCreditByTransaction(
+    storeId: string,
+    transactionId: string,
+  ): Promise<CustomerCreditRecord | null> {
+    const credit = Array.from(this.getMap(this.customerCredits, storeId).values()).find(
+      (row) => row.transaction_id === transactionId && row.deleted_at === null,
+    );
+    return credit ? { ...credit } : null;
+  }
+
+  async upsertCustomerCredit(storeId: string, credit: CustomerCreditRecord): Promise<void> {
+    this.getMap(this.customerCredits, storeId).set(credit.id, { ...credit });
+  }
+
+  async listCreditPayments(
+    storeId: string,
+    creditId: string,
+  ): Promise<CreditPaymentRecord[]> {
+    return Array.from(this.getMap(this.creditPayments, storeId).values())
+      .filter((payment) => payment.credit_id === creditId)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((payment) => ({ ...payment }));
+  }
+
+  async appendCreditPayment(storeId: string, payment: CreditPaymentRecord): Promise<void> {
+    const map = this.getMap(this.creditPayments, storeId);
+    if (map.has(payment.id)) return;
+    const creditMap = this.getMap(this.customerCredits, storeId);
+    const credit = creditMap.get(payment.credit_id);
+    if (!credit || credit.deleted_at !== null) {
+      throw new Error('Utang pembayaran ini belum dikenal server atau sudah dihapus.');
+    }
+    if (payment.amount > credit.outstanding_amount) {
+      throw new Error('Pembayaran cicilan melebihi sisa utang di server.');
+    }
+    const outstanding = credit.outstanding_amount - payment.amount;
+    map.set(payment.id, {
+      ...payment,
+      outstanding_after: outstanding,
+      sync_status: 'synced',
+    });
+    this.creditPaymentReceivedAt.set(payment.id, this.nextMonotonicIso());
+    creditMap.set(credit.id, {
+      ...credit,
+      outstanding_amount: outstanding,
+      status:
+        outstanding <= 0
+          ? 'settled'
+          : outstanding < credit.principal_amount
+            ? 'partially_paid'
+            : 'unpaid',
+      updated_at: this.nextMonotonicIso(),
+    });
+  }
+
+  async getSupplier(storeId: string, id: string): Promise<SupplierRecord | null> {
+    const supplier = this.getMap(this.suppliers, storeId).get(id);
+    return supplier ? { ...supplier } : null;
+  }
+
+  async upsertSupplier(storeId: string, supplier: SupplierRecord): Promise<void> {
+    this.getMap(this.suppliers, storeId).set(supplier.id, { ...supplier });
+  }
+
+  async getSupplierPurchase(
+    storeId: string,
+    id: string,
+  ): Promise<SupplierPurchaseRecord | null> {
+    const purchase = this.getMap(this.supplierPurchases, storeId).get(id);
+    return purchase ? { ...purchase } : null;
+  }
+
+  async listSupplierPayments(
+    storeId: string,
+    purchaseId: string,
+  ): Promise<SupplierPaymentRecord[]> {
+    return Array.from(this.getMap(this.supplierPayments, storeId).values())
+      .filter((payment) => payment.purchase_id === purchaseId)
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((payment) => ({ ...payment }));
+  }
+
+  async saveSupplierPurchaseAtomic(input: {
+    storeId: string;
+    actorId: string;
+    idempotencyKey: string;
+    payloadHash: string;
+    purchase: SupplierPurchaseRecord;
+    items: SupplierPurchaseItemRecord[];
+    movements: StockMovementRecord[];
+    initialPayment?: SupplierPaymentRecord | null;
+  }): Promise<'accepted' | 'duplicate' | 'conflict'> {
+    const receiptState = this.checkReceiptHash(
+      input.storeId,
+      input.idempotencyKey,
+      input.payloadHash,
+    );
+    if (receiptState !== 'new') return receiptState;
+
+    // Validasi seluruh bagian sebelum mengubah apa pun (atomik).
+    if (!this.getMap(this.suppliers, input.storeId).has(input.purchase.supplier_id)) {
+      throw new Error('Supplier pembelian ini belum dikenal server.');
+    }
+    const productMap = this.getMap(this.products, input.storeId);
+    for (const item of input.items) {
+      if (!productMap.has(item.product_id)) {
+        throw new Error(`Produk ${item.product_id} belum dikenal server.`);
+      }
+    }
+    for (const movement of input.movements) {
+      if (!productMap.has(movement.product_id)) {
+        throw new Error(`Produk ${movement.product_id} belum dikenal server.`);
+      }
+    }
+
+    const purchaseMap = this.getMap(this.supplierPurchases, input.storeId);
+    const alreadyExisted = purchaseMap.has(input.purchase.id);
+    if (!alreadyExisted) {
+      purchaseMap.set(input.purchase.id, {
+        ...input.purchase,
+        sync_status: 'synced',
+        updated_at: this.nextMonotonicIso(),
+      });
+      this.supplierPurchaseItems.set(input.purchase.id, [...input.items]);
+      for (const movement of input.movements) {
+        await this.appendStockMovement(input.storeId, movement);
+        const product = productMap.get(movement.product_id)!;
+        const lastItem = [...input.items]
+          .reverse()
+          .find((item) => item.product_id === movement.product_id);
+        productMap.set(movement.product_id, {
+          ...product,
+          stock_on_hand: product.stock_on_hand + movement.delta,
+          last_purchase_cost: lastItem?.unit_cost ?? product.last_purchase_cost ?? null,
+          updated_at: this.nextMonotonicIso(),
+        });
+      }
+      if (input.initialPayment) {
+        const paymentMap = this.getMap(this.supplierPayments, input.storeId);
+        if (!paymentMap.has(input.initialPayment.id)) {
+          paymentMap.set(input.initialPayment.id, {
+            ...input.initialPayment,
+            sync_status: 'synced',
+          });
+          this.supplierPaymentReceivedAt.set(
+            input.initialPayment.id,
+            this.nextMonotonicIso(),
+          );
+        }
+      }
+    }
+    await this.recordReceiptWithHash(input.storeId, input.idempotencyKey, input.payloadHash);
+    return alreadyExisted ? 'duplicate' : 'accepted';
+  }
+
+  async appendSupplierPayment(
+    storeId: string,
+    payment: SupplierPaymentRecord,
+  ): Promise<void> {
+    const map = this.getMap(this.supplierPayments, storeId);
+    if (map.has(payment.id)) return;
+    const purchaseMap = this.getMap(this.supplierPurchases, storeId);
+    const purchase = purchaseMap.get(payment.purchase_id);
+    if (!purchase) {
+      throw new Error('Pembelian pembayaran ini belum dikenal server.');
+    }
+    if (payment.amount > purchase.outstanding_amount) {
+      throw new Error('Pembayaran melebihi sisa utang supplier di server.');
+    }
+    const outstanding = purchase.outstanding_amount - payment.amount;
+    map.set(payment.id, {
+      ...payment,
+      outstanding_after: outstanding,
+      sync_status: 'synced',
+    });
+    this.supplierPaymentReceivedAt.set(payment.id, this.nextMonotonicIso());
+    purchaseMap.set(purchase.id, {
+      ...purchase,
+      paid_amount: purchase.paid_amount + payment.amount,
+      outstanding_amount: outstanding,
+      status:
+        outstanding <= 0
+          ? 'settled'
+          : outstanding < purchase.total_amount
+            ? 'partially_paid'
+            : 'unpaid',
+      updated_at: this.nextMonotonicIso(),
+    });
+  }
+
+
+  async getCashierShift(storeId: string, id: string): Promise<CashierShiftRecord | null> {
+    const shift = this.getMap(this.cashierShifts, storeId).get(id);
+    return shift ? { ...shift } : null;
+  }
+
+  async getOpenCashierShift(
+    storeId: string,
+    cashierId: string,
+    excludeId?: string,
+  ): Promise<CashierShiftRecord | null> {
+    const found = Array.from(this.getMap(this.cashierShifts, storeId).values()).find(
+      (shift) =>
+        shift.cashier_id === cashierId && shift.status === 'open' && shift.id !== excludeId,
+    );
+    return found ? { ...found } : null;
+  }
+
+  async upsertCashierShift(storeId: string, shift: CashierShiftRecord): Promise<void> {
+    if (shift.status === 'open') {
+      const otherOpen = await this.getOpenCashierShift(storeId, shift.cashier_id, shift.id);
+      if (otherOpen) {
+        throw new Error('Kasir ini masih memiliki shift terbuka lain di server.');
+      }
+    }
+    this.getMap(this.cashierShifts, storeId).set(shift.id, {
+      ...shift,
+      sync_status: 'synced',
+      updated_at: this.nextMonotonicIso(),
+    });
+  }
+
   async getSettings(storeId: string): Promise<StoreSettingsRecord | null> {
     return this.settings.get(storeId) ?? null;
   }
@@ -630,6 +1618,8 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     transaction: TransactionRecord;
     items: TransactionItemRecord[];
     movements: StockMovementRecord[];
+    pointEntries?: PointLedgerRecord[];
+    credit?: CustomerCreditRecord | null;
   }): Promise<'accepted' | 'duplicate' | 'conflict'> {
     const receiptState = this.checkReceiptHash(
       input.storeId,
@@ -650,6 +1640,18 @@ export class InMemorySyncStore implements SyncPersistenceStore {
         throw new Error(`Produk ${movement.product_id} belum dikenal server.`);
       }
     }
+    if (
+      (input.pointEntries ?? []).length > 0 &&
+      !this.getMap(this.members, input.storeId).has(input.pointEntries![0]!.member_id)
+    ) {
+      throw new Error('Member pada transaksi ini belum dikenal server.');
+    }
+    if (
+      input.credit &&
+      !this.getMap(this.creditCustomers, input.storeId).has(input.credit.customer_id)
+    ) {
+      throw new Error('Pelanggan utang pada transaksi ini belum dikenal server.');
+    }
 
     const txMap = this.getMap(this.transactions, input.storeId);
     const alreadyExisted = txMap.has(input.transaction.id);
@@ -665,8 +1667,34 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     for (const m of input.movements) {
       await this.appendStockMovement(input.storeId, m);
     }
+    if (!alreadyExisted) {
+      this.applyPointEntries(input.storeId, input.pointEntries ?? []);
+      if (input.credit) {
+        const creditMap = this.getMap(this.customerCredits, input.storeId);
+        if (!creditMap.has(input.credit.id)) {
+          creditMap.set(input.credit.id, {
+            ...input.credit,
+            updated_at: this.nextMonotonicIso(),
+          });
+        }
+      }
+    }
     await this.recordReceiptWithHash(input.storeId, input.idempotencyKey, input.payloadHash);
     return alreadyExisted ? 'duplicate' : 'accepted';
+  }
+
+  async getTransaction(storeId: string, id: string): Promise<TransactionRecord | null> {
+    const tx = this.getMap(this.transactions, storeId).get(id);
+    return tx ? { ...tx } : null;
+  }
+
+  async listRefundsForTransaction(
+    storeId: string,
+    transactionId: string,
+  ): Promise<RefundRecord[]> {
+    return Array.from(this.getMap(this.refunds, storeId).values())
+      .filter((refund) => refund.transaction_id === transactionId)
+      .map((refund) => ({ ...refund }));
   }
 
   async hasRefund(storeId: string, id: string): Promise<boolean> {
@@ -682,6 +1710,8 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     transactionId: string;
     transactionStatus: TransactionRecord['status'];
     movements: StockMovementRecord[];
+    pointEntries?: PointLedgerRecord[];
+    creditAdjustments?: CreditPaymentRecord[];
   }): Promise<'accepted' | 'duplicate' | 'conflict'> {
     const receiptState = this.checkReceiptHash(
       input.storeId,
@@ -714,6 +1744,12 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     for (const m of input.movements) {
       await this.appendStockMovement(input.storeId, m);
     }
+    if (!refundAlreadyExisted) {
+      this.applyPointEntries(input.storeId, input.pointEntries ?? []);
+      for (const adjustment of input.creditAdjustments ?? []) {
+        await this.appendCreditPayment(input.storeId, adjustment);
+      }
+    }
     await this.recordReceiptWithHash(input.storeId, input.idempotencyKey, input.payloadHash);
     return refundAlreadyExisted ? 'duplicate' : 'accepted';
   }
@@ -738,6 +1774,59 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     const prods = Array.from(this.getMap(this.products, storeId).values()).filter(
       (p) => !cursor || p.updated_at > cursor,
     );
+    const bundleRows = Array.from(this.getMap(this.bundles, storeId).values()).filter(
+      (b) => !cursor || b.updated_at > cursor,
+    );
+    const memberRows = Array.from(this.getMap(this.members, storeId).values()).filter(
+      (m) => !cursor || m.updated_at > cursor,
+    );
+    const pointLedgerRows = Array.from(this.getMap(this.pointLedger, storeId).values())
+      .filter((entry) => {
+        const receivedAt = this.pointLedgerReceivedAt.get(entry.id) ?? entry.created_at;
+        return !cursor || receivedAt > cursor;
+      })
+      .sort((a, b) => {
+        const ra = this.pointLedgerReceivedAt.get(a.id) ?? a.created_at;
+        const rb = this.pointLedgerReceivedAt.get(b.id) ?? b.created_at;
+        return ra.localeCompare(rb);
+      });
+    const creditCustomerRows = Array.from(
+      this.getMap(this.creditCustomers, storeId).values(),
+    ).filter((c) => !cursor || c.updated_at > cursor);
+    const customerCreditRows = Array.from(
+      this.getMap(this.customerCredits, storeId).values(),
+    ).filter((c) => !cursor || c.updated_at > cursor);
+    const creditPaymentRows = Array.from(this.getMap(this.creditPayments, storeId).values())
+      .filter((payment) => {
+        const receivedAt = this.creditPaymentReceivedAt.get(payment.id) ?? payment.created_at;
+        return !cursor || receivedAt > cursor;
+      })
+      .sort((a, b) => {
+        const ra = this.creditPaymentReceivedAt.get(a.id) ?? a.created_at;
+        const rb = this.creditPaymentReceivedAt.get(b.id) ?? b.created_at;
+        return ra.localeCompare(rb);
+      });
+    const supplierRows = Array.from(this.getMap(this.suppliers, storeId).values()).filter(
+      (supplier) => !cursor || supplier.updated_at > cursor,
+    );
+    const supplierPurchaseRows = Array.from(
+      this.getMap(this.supplierPurchases, storeId).values(),
+    ).filter((purchase) => !cursor || purchase.updated_at > cursor);
+    const supplierPaymentRows = Array.from(
+      this.getMap(this.supplierPayments, storeId).values(),
+    )
+      .filter((payment) => {
+        const receivedAt = this.supplierPaymentReceivedAt.get(payment.id) ?? payment.created_at;
+        return !cursor || receivedAt > cursor;
+      })
+      .sort((a, b) => {
+        const ra = this.supplierPaymentReceivedAt.get(a.id) ?? a.created_at;
+        const rb = this.supplierPaymentReceivedAt.get(b.id) ?? b.created_at;
+        return ra.localeCompare(rb);
+      });
+    const cashierShiftRows = Array.from(
+      this.getMap(this.cashierShifts, storeId).values(),
+    ).filter((shift) => !cursor || shift.updated_at > cursor);
     const moves = Array.from(this.getMap(this.stockMovements, storeId).values()).filter((m) => {
       const receivedAt = this.stockMovementReceivedAt.get(m.id) ?? m.created_at;
       return !cursor || receivedAt > cursor;
@@ -775,6 +1864,37 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     return {
       categories: cats.sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
       products: prods.sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      bundles: bundleRows.sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      members: memberRows
+        .map((member) => ({ ...member }))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      point_ledger: pointLedgerRows.map((entry) => ({ ...entry, sync_status: 'synced' as const })),
+      credit_customers: creditCustomerRows
+        .map((customer) => ({ ...customer }))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      customer_credits: customerCreditRows
+        .map((credit) => ({ ...credit }))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      credit_payments: creditPaymentRows.map((payment) => ({
+        ...payment,
+        sync_status: 'synced' as const,
+      })),
+      suppliers: supplierRows
+        .map((supplier) => ({ ...supplier }))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      supplier_purchases: supplierPurchaseRows
+        .map((purchase) => ({ ...purchase, sync_status: 'synced' as const }))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      supplier_purchase_items: supplierPurchaseRows.flatMap(
+        (purchase) => this.supplierPurchaseItems.get(purchase.id) ?? [],
+      ),
+      supplier_payments: supplierPaymentRows.map((payment) => ({
+        ...payment,
+        sync_status: 'synced' as const,
+      })),
+      cashier_shifts: cashierShiftRows
+        .map((shift) => ({ ...shift, sync_status: 'synced' as const }))
+        .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
       stock_movements: moves.sort((a, b) => {
         const ra = this.stockMovementReceivedAt.get(a.id) ?? a.created_at;
         const rb = this.stockMovementReceivedAt.get(b.id) ?? b.created_at;

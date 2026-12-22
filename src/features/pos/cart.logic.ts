@@ -113,6 +113,17 @@ export function evaluateStockViolations(
   return violations;
 }
 
+/** Harga satuan terpilih: grosir hanya bila fitur aktif dan produk punya harga grosir. */
+export function cartItemUnitPrice(
+  item: CartDraftItem,
+  product: ProductRecord,
+  wholesaleEnabled: boolean,
+): number {
+  return wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null
+    ? product.wholesale_price
+    : product.price;
+}
+
 export function computeLiveCartTotals(
   items: CartDraftItem[],
   productMap: Map<string, ProductRecord>,
@@ -121,6 +132,8 @@ export function computeLiveCartTotals(
     transactionDiscountValue: number;
     taxEnabled: boolean;
     taxRatePercent: number;
+    wholesaleEnabled?: boolean;
+    bundleLines?: Array<{ grossTotal: number; packageTotal: number }>;
   },
 ): CartTotalsResult {
   const validItems = items
@@ -128,7 +141,7 @@ export function computeLiveCartTotals(
       const product = productMap.get(item.product_id);
       if (!product) return null;
       return {
-        unitPrice: product.price,
+        unitPrice: cartItemUnitPrice(item, product, options.wholesaleEnabled ?? false),
         quantity: item.quantity,
         discountType: item.discount_type,
         discountValue: item.discount_value,
@@ -136,8 +149,14 @@ export function computeLiveCartTotals(
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
+  const bundleItems = (options.bundleLines ?? []).map((line) => ({
+    unitPrice: line.grossTotal,
+    quantity: 1,
+    discountType: 'nominal' as const,
+    discountValue: Math.max(0, line.grossTotal - line.packageTotal),
+  }));
   return calculateCartTotals({
-    items: validItems,
+    items: [...validItems, ...bundleItems],
     transactionDiscountType: options.transactionDiscountType,
     transactionDiscountValue: options.transactionDiscountValue,
     taxEnabled: options.taxEnabled,

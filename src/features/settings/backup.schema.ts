@@ -1,12 +1,23 @@
 import { z } from 'zod';
 import type {
   AuditLogRecord,
+  BundleRecord,
+  CashierShiftRecord,
   CategoryRecord,
+  CreditCustomerRecord,
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  MemberRecord,
+  PointLedgerRecord,
   OutboxRecord,
   ProductRecord,
   RefundRecord,
   StockMovementRecord,
   StoreSettingsRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseItemRecord,
+  SupplierPurchaseRecord,
+  SupplierRecord,
   TransactionItemRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
@@ -34,6 +45,8 @@ const productBackupSchema = z.object({
   name: z.string().min(1).max(200),
   category_id: z.string().min(1).nullable(),
   price: z.number().int().min(0),
+  wholesale_price: z.number().int().min(0).nullable().optional().default(null),
+  last_purchase_cost: z.number().int().min(0).nullable().optional().default(null),
   stock_on_hand: z.number().int(),
   low_stock_threshold: z.number().int().min(0),
   is_active: z.boolean(),
@@ -43,13 +56,184 @@ const productBackupSchema = z.object({
   deleted_at: isoStringSchema.nullable(),
 });
 
+const bundleBackupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(200),
+  items: z
+    .array(z.object({ product_id: z.string().min(1), quantity: z.number().int().min(1) }))
+    .min(1),
+  package_price: z.number().int().min(0),
+  is_active: z.boolean(),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  deleted_at: isoStringSchema.nullable(),
+});
+
+const memberBackupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  phone: z.string().max(20).nullable(),
+  points: z.number().int(),
+  is_active: z.boolean(),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  deleted_at: isoStringSchema.nullable(),
+});
+
+const pointLedgerBackupSchema = z.object({
+  id: z.string().min(1),
+  member_id: z.string().min(1),
+  delta: z.number().int().refine((n) => n !== 0, 'Perubahan poin tidak boleh 0.'),
+  balance_after: z.number().int(),
+  reason: z.enum([
+    'earn',
+    'redeem',
+    'refund_earn_reversal',
+    'refund_redeem_return',
+    'manual_adjustment',
+  ]),
+  transaction_id: z.string().min(1).nullable(),
+  refund_id: z.string().min(1).nullable(),
+  actor_id: z.string().min(1),
+  note: z.string().max(400).nullable(),
+  created_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const creditCustomerBackupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  phone: z.string().max(20).nullable(),
+  is_active: z.boolean(),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  deleted_at: isoStringSchema.nullable(),
+});
+
+const customerCreditBackupSchema = z.object({
+  id: z.string().min(1),
+  customer_id: z.string().min(1),
+  customer_name_snapshot: z.string().min(1).max(120),
+  transaction_id: z.string().min(1).nullable(),
+  source: z.enum(['transaction', 'manual']),
+  principal_amount: z.number().int().min(0),
+  outstanding_amount: z.number().int().min(0),
+  status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  note: z.string().max(400).nullable(),
+  created_by: z.string().min(1),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  deleted_at: isoStringSchema.nullable(),
+});
+
+const creditPaymentBackupSchema = z.object({
+  id: z.string().min(1),
+  credit_id: z.string().min(1),
+  customer_id: z.string().min(1),
+  kind: z.enum(['installment', 'refund_adjustment']),
+  amount: z.number().int().min(0),
+  excess_amount: z.number().int().min(0).optional().default(0),
+  outstanding_after: z.number().int().min(0),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']).nullable(),
+  refund_id: z.string().min(1).nullable(),
+  actor_id: z.string().min(1),
+  note: z.string().max(500).nullable(),
+  created_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const supplierBackupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(120),
+  phone: z.string().max(20).nullable(),
+  address: z.string().max(250).nullable(),
+  is_active: z.boolean(),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  deleted_at: isoStringSchema.nullable(),
+});
+
+const supplierPurchaseBackupSchema = z.object({
+  id: z.string().min(1),
+  supplier_id: z.string().min(1),
+  supplier_name_snapshot: z.string().min(1).max(120),
+  purchase_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  total_amount: z.number().int().min(0),
+  paid_amount: z.number().int().min(0),
+  outstanding_amount: z.number().int().min(0),
+  status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  note: z.string().max(400).nullable(),
+  created_by: z.string().min(1),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const supplierPurchaseItemBackupSchema = z.object({
+  id: z.string().min(1),
+  purchase_id: z.string().min(1),
+  product_id: z.string().min(1),
+  product_name_snapshot: z.string().min(1).max(200),
+  sku_snapshot: z.string().min(1).max(80),
+  quantity: z.number().int().min(1),
+  unit_cost: z.number().int().min(0),
+  line_total: z.number().int().min(0),
+});
+
+const supplierPaymentBackupSchema = z.object({
+  id: z.string().min(1),
+  purchase_id: z.string().min(1),
+  supplier_id: z.string().min(1),
+  kind: z.enum(['initial', 'installment']),
+  amount: z.number().int().min(1),
+  outstanding_after: z.number().int().min(0),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
+  actor_id: z.string().min(1),
+  note: z.string().max(400).nullable(),
+  created_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const cashierShiftBackupSchema = z.object({
+  id: z.string().min(1),
+  cashier_id: z.string().min(1),
+  cashier_name_snapshot: z.string().min(1).max(120),
+  status: z.enum(['open', 'closed']),
+  opening_cash: z.number().int().min(0),
+  opened_at: isoStringSchema,
+  opened_by_id: z.string().min(1),
+  closed_at: isoStringSchema.nullable(),
+  closed_by_id: z.string().min(1).nullable(),
+  counted_cash: z.number().int().min(0).nullable(),
+  expected_cash: z.number().int().nullable(),
+  difference_amount: z.number().int().nullable(),
+  cash_sales_total: z.number().int().min(0),
+  cash_received_total: z.number().int().min(0),
+  non_cash_sales_total: z.number().int().min(0),
+  transaction_count: z.number().int().min(0),
+  refund_total: z.number().int().min(0),
+  cash_refund_total: z.number().int().min(0),
+  note: z.string().max(400).nullable(),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
 const stockMovementBackupSchema = z.object({
   id: z.string().min(1),
   product_id: z.string().min(1),
   delta: z.number().int().refine((n) => n !== 0, 'Delta stok tidak boleh 0.'),
   balance_after: z.number().int(),
-  reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale']),
+  reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale', 'purchase']),
   transaction_id: z.string().min(1).nullable(),
+  purchase_id: z.string().min(1).nullable().optional().default(null),
   actor_id: z.string().min(1),
   note: z.string().max(400).nullable(),
   created_at: isoStringSchema,
@@ -70,6 +254,15 @@ const transactionBackupSchema = z.object({
   amount_received: z.number().int().min(0),
   change_amount: z.number().int().min(0),
   payment_reference: z.string().max(200).nullable(),
+  member_id: z.string().nullable().optional().default(null),
+  member_name_snapshot: z.string().max(120).nullable().optional().default(null),
+  points_redeemed: z.number().int().min(0).optional().default(0),
+  points_discount_amount: z.number().int().min(0).optional().default(0),
+  points_earned: z.number().int().min(0).optional().default(0),
+  credit_customer_id: z.string().nullable().optional().default(null),
+  credit_customer_name_snapshot: z.string().max(120).nullable().optional().default(null),
+  credit_amount: z.number().int().min(0).optional().default(0),
+  shift_id: z.string().nullable().optional().default(null),
   sync_status: syncStatusSchema,
   created_at: isoStringSchema,
   synced_at: isoStringSchema.nullable(),
@@ -82,6 +275,8 @@ const transactionItemBackupSchema = z.object({
   product_name_snapshot: z.string().min(1).max(200),
   sku_snapshot: z.string().min(1).max(80),
   unit_price_snapshot: z.number().int().min(0),
+  price_type: z.enum(['retail', 'wholesale']).optional().default('retail'),
+  bundle_id: z.string().nullable().optional().default(null),
   quantity: z.number().int().min(1),
   discount_amount: z.number().int().min(0),
   line_total: z.number().int().min(0),
@@ -102,6 +297,10 @@ const refundBackupSchema = z.object({
   admin_id: z.string().min(1),
   reason: z.string().min(1).max(500),
   refund_total: z.number().int().min(0),
+  points_earned_reversed: z.number().int().min(0).optional().default(0),
+  points_redeemed_returned: z.number().int().min(0).optional().default(0),
+  credit_adjustment_amount: z.number().int().min(0).optional().default(0),
+  credit_excess_amount: z.number().int().min(0).optional().default(0),
   items: z.array(refundItemBackupSchema).optional(),
   created_at: isoStringSchema,
   sync_status: syncStatusSchema,
@@ -112,6 +311,16 @@ const outboxBackupSchema = z.object({
   entity_type: z.enum([
     'category',
     'product',
+    'bundle',
+    'member',
+    'point_ledger',
+    'credit_customer',
+    'customer_credit',
+    'credit_payment',
+    'supplier',
+    'supplier_purchase',
+    'supplier_payment',
+    'cashier_shift',
     'stock_movement',
     'transaction',
     'refund',
@@ -136,7 +345,7 @@ const settingsBackupSchema = z.object({
   receipt_footer: z.string().max(300),
   tax_enabled: z.boolean(),
   tax_rate_percent: z.number().min(0).max(100),
-  receipt_width_mm: z.literal(58),
+  receipt_width_mm: z.union([z.literal(58), z.literal(80)]),
   default_low_stock_threshold: z.number().int().min(0),
   feature_flags: z.record(z.string(), z.boolean()).optional().default({}),
   version: z.number().int().min(1),
@@ -158,6 +367,14 @@ const auditLogBackupSchema = z.object({
     'pin_changed',
     'login_success',
     'logout',
+    'credit_recorded',
+    'credit_payment',
+    'credit_corrected',
+    'credit_deleted',
+    'supplier_purchase_recorded',
+    'supplier_payment',
+    'shift_opened',
+    'shift_closed',
   ]),
   actor_id: z.string().min(1),
   entity_type: z.string().min(1).max(80),
@@ -177,6 +394,20 @@ export const backupFileSchema = z.object({
   data: z.object({
     categories: z.array(categoryBackupSchema),
     products: z.array(productBackupSchema),
+    bundles: z.array(bundleBackupSchema).optional().default([]),
+    members: z.array(memberBackupSchema).optional().default([]),
+    point_ledger: z.array(pointLedgerBackupSchema).optional().default([]),
+    credit_customers: z.array(creditCustomerBackupSchema).optional().default([]),
+    customer_credits: z.array(customerCreditBackupSchema).optional().default([]),
+    credit_payments: z.array(creditPaymentBackupSchema).optional().default([]),
+    suppliers: z.array(supplierBackupSchema).optional().default([]),
+    supplier_purchases: z.array(supplierPurchaseBackupSchema).optional().default([]),
+    supplier_purchase_items: z
+      .array(supplierPurchaseItemBackupSchema)
+      .optional()
+      .default([]),
+    supplier_payments: z.array(supplierPaymentBackupSchema).optional().default([]),
+    cashier_shifts: z.array(cashierShiftBackupSchema).optional().default([]),
     stock_movements: z.array(stockMovementBackupSchema),
     transactions: z.array(transactionBackupSchema),
     transaction_items: z.array(transactionItemBackupSchema),
@@ -197,6 +428,17 @@ export interface BackupPayload {
   data: {
     categories: CategoryRecord[];
     products: ProductRecord[];
+    bundles?: BundleRecord[];
+    members?: MemberRecord[];
+    point_ledger?: PointLedgerRecord[];
+    credit_customers?: CreditCustomerRecord[];
+    customer_credits?: CustomerCreditRecord[];
+    credit_payments?: CreditPaymentRecord[];
+    suppliers?: SupplierRecord[];
+    supplier_purchases?: SupplierPurchaseRecord[];
+    supplier_purchase_items?: SupplierPurchaseItemRecord[];
+    supplier_payments?: SupplierPaymentRecord[];
+    cashier_shifts?: CashierShiftRecord[];
     stock_movements: StockMovementRecord[];
     transactions: TransactionRecord[];
     transaction_items: TransactionItemRecord[];
@@ -327,6 +569,16 @@ export function parseAndValidateBackupJson(rawText: string): ParseBackupResult {
     [payload.data.transactions, 'transaksi'],
     [payload.data.transaction_items, 'item transaksi'],
     [payload.data.refunds, 'refund'],
+    [payload.data.members ?? [], 'member'],
+    [payload.data.point_ledger ?? [], 'riwayat poin'],
+    [payload.data.credit_customers ?? [], 'pelanggan utang'],
+    [payload.data.customer_credits ?? [], 'utang pelanggan'],
+    [payload.data.credit_payments ?? [], 'pembayaran utang'],
+    [payload.data.suppliers ?? [], 'supplier'],
+    [payload.data.supplier_purchases ?? [], 'pembelian supplier'],
+    [payload.data.supplier_purchase_items ?? [], 'item pembelian supplier'],
+    [payload.data.supplier_payments ?? [], 'pembayaran utang supplier'],
+    [payload.data.cashier_shifts ?? [], 'shift kasir'],
     [payload.data.outbox, 'antrean sinkronisasi'],
   ];
 
@@ -334,6 +586,38 @@ export function parseAndValidateBackupJson(rawText: string): ParseBackupResult {
     const dupErr = assertUniqueIds(rows, label);
     if (dupErr) {
       return { ok: false, message: dupErr };
+    }
+  }
+
+  const purchaseIds = new Set((payload.data.supplier_purchases ?? []).map((row) => row.id));
+  for (const item of payload.data.supplier_purchase_items ?? []) {
+    if (!purchaseIds.has(item.purchase_id)) {
+      return {
+        ok: false,
+        message:
+          'Ada item pembelian supplier yang tidak memiliki pembelian induk di dalam file cadangan.',
+      };
+    }
+  }
+
+  const shiftIds = new Set((payload.data.cashier_shifts ?? []).map((row) => row.id));
+  const openShiftCashiers = new Set<string>();
+  for (const shift of payload.data.cashier_shifts ?? []) {
+    if (shift.status !== 'open') continue;
+    if (openShiftCashiers.has(shift.cashier_id)) {
+      return {
+        ok: false,
+        message: 'Ada kasir dengan lebih dari satu shift terbuka di dalam file cadangan.',
+      };
+    }
+    openShiftCashiers.add(shift.cashier_id);
+  }
+  for (const transaction of payload.data.transactions) {
+    if (transaction.shift_id && !shiftIds.has(transaction.shift_id)) {
+      return {
+        ok: false,
+        message: 'Ada transaksi yang merujuk shift kasir yang tidak ada di dalam file cadangan.',
+      };
     }
   }
 

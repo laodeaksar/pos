@@ -7,7 +7,9 @@ import {
   FolderCog,
   History,
   Package,
+  PackageOpen,
   Pencil,
+  Printer,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -28,6 +30,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { listBundles } from '@/lib/db/bundles.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
@@ -35,6 +38,9 @@ import type { ProductRecord } from '@/lib/db/schema';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatNumberId } from '@/lib/format';
 import { CategoryManagerModal } from './CategoryManagerModal';
+import { isFeatureEnabled } from '@/lib/feature-flags';
+import { BundleManagerModal } from './BundleManagerModal';
+import { PriceLabelsModal } from './PriceLabelsModal';
 import { ProductFormModal } from './ProductFormModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockHistoryModal } from './StockHistoryModal';
@@ -52,12 +58,13 @@ export function ProductsPage() {
   const db = getPosDatabase();
 
   const data = useLiveQuery(async () => {
-    const [products, categories, settings] = await Promise.all([
+    const [products, categories, settings, bundles] = await Promise.all([
       listProducts({ includeInactive: true }, db),
       listActiveCategories(db),
       getStoreSettings(db),
+      listBundles({ includeInactive: true }, db),
     ]);
-    return { products, categories, settings };
+    return { products, categories, settings, bundles };
   }, []);
 
   const routeSearch = useSearch({ from: '/_app/produk' });
@@ -103,6 +110,8 @@ export function ProductsPage() {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<ProductRecord | null>(null);
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const [bundlesOpen, setBundlesOpen] = useState(false);
 
   const products = data?.products ?? [];
   const categories = data?.categories ?? [];
@@ -235,6 +244,24 @@ export function ProductsPage() {
                   onClick={() => setCategoryModalOpen(true)}
                 >
                   Kategori ({formatNumberId(metrics.categoryCount)})
+                </Button>
+              )}
+              {isFeatureEnabled(data?.settings, 'bundle_promo') && (
+                <Button
+                  variant="outline"
+                  leftIcon={<PackageOpen {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  onClick={() => setBundlesOpen(true)}
+                >
+                  Paket Promo
+                </Button>
+              )}
+              {isFeatureEnabled(data?.settings, 'price_labels') && (
+                <Button
+                  variant="outline"
+                  leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  onClick={() => setLabelsOpen(true)}
+                >
+                  Cetak Label
                 </Button>
               )}
               <Button
@@ -432,6 +459,7 @@ export function ProductsPage() {
         categories={categories}
         editingProduct={editingProduct}
         defaultLowStockThreshold={defaultLowStockThreshold}
+        wholesaleEnabled={isFeatureEnabled(data?.settings, 'wholesale_price')}
         onSaved={(saved, isEdit) => {
           showToast(
             isEdit
@@ -460,6 +488,24 @@ export function ProductsPage() {
           );
         }}
       />
+
+      {isFeatureEnabled(data?.settings, 'price_labels') && (
+        <PriceLabelsModal
+          open={labelsOpen}
+          onClose={() => setLabelsOpen(false)}
+          products={filteredProducts}
+        />
+      )}
+
+      {isFeatureEnabled(data?.settings, 'bundle_promo') && (
+        <BundleManagerModal
+          open={bundlesOpen}
+          onClose={() => setBundlesOpen(false)}
+          bundles={data.bundles}
+          products={products}
+          onChanged={(msg) => showToast(msg, 'success')}
+        />
+      )}
 
       <StockHistoryModal
         open={historyProduct !== null}

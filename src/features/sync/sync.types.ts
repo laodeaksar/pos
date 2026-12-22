@@ -1,11 +1,22 @@
 import { z } from 'zod';
 import type {
+  BundleRecord,
+  CashierShiftRecord,
   CategoryRecord,
+  CreditCustomerRecord,
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  MemberRecord,
+  PointLedgerRecord,
   OutboxRecord,
   ProductRecord,
   RefundRecord,
   StockMovementRecord,
   StoreSettingsRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseItemRecord,
+  SupplierPurchaseRecord,
+  SupplierRecord,
   TransactionItemRecord,
   TransactionRecord,
   SyncConflictEntityType,
@@ -16,6 +27,16 @@ export const outboxPushItemSchema = z.object({
   entity_type: z.enum([
     'category',
     'product',
+    'bundle',
+    'member',
+    'point_ledger',
+    'credit_customer',
+    'customer_credit',
+    'credit_payment',
+    'supplier',
+    'supplier_purchase',
+    'supplier_payment',
+    'cashier_shift',
     'stock_movement',
     'transaction',
     'refund',
@@ -69,6 +90,17 @@ export interface SyncPushResponse {
 export interface SyncPullChanges {
   categories: CategoryRecord[];
   products: ProductRecord[];
+  bundles?: BundleRecord[];
+  members?: MemberRecord[];
+  point_ledger?: PointLedgerRecord[];
+  credit_customers?: CreditCustomerRecord[];
+  customer_credits?: CustomerCreditRecord[];
+  credit_payments?: CreditPaymentRecord[];
+  suppliers?: SupplierRecord[];
+  supplier_purchases?: SupplierPurchaseRecord[];
+  supplier_purchase_items?: SupplierPurchaseItemRecord[];
+  supplier_payments?: SupplierPaymentRecord[];
+  cashier_shifts?: CashierShiftRecord[];
   stock_movements: StockMovementRecord[];
   transactions: TransactionRecord[];
   transaction_items: TransactionItemRecord[];
@@ -103,6 +135,8 @@ const txItemPayloadSchema = z.object({
   product_name_snapshot: z.string().min(1),
   sku_snapshot: z.string().min(1),
   unit_price_snapshot: z.number().int().min(0),
+  price_type: z.enum(['retail', 'wholesale']).optional(),
+  bundle_id: z.string().nullable().optional(),
   quantity: z.number().int().min(1),
   discount_amount: z.number().int().min(0),
   line_total: z.number().int().min(0),
@@ -122,6 +156,181 @@ const txPayloadSchema = z.object({
   amount_received: z.number().int().min(0),
   change_amount: z.number().int().min(0),
   payment_reference: z.string().nullable().optional(),
+  member_id: z.string().nullable().optional(),
+  member_name_snapshot: z.string().nullable().optional(),
+  points_redeemed: z.number().int().min(0).optional(),
+  points_discount_amount: z.number().int().min(0).optional(),
+  points_earned: z.number().int().min(0).optional(),
+  credit_customer_id: z.string().nullable().optional(),
+  credit_customer_name_snapshot: z.string().nullable().optional(),
+  credit_amount: z.number().int().min(0).optional(),
+  shift_id: z.string().nullable().optional(),
+  created_at: z.string().min(1),
+});
+
+export const creditCustomerPayloadSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(2).max(120),
+  phone: z.string().max(20).nullable(),
+  is_active: z.boolean(),
+  version: z.number().int().min(1),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+  deleted_at: z.string().nullable(),
+});
+
+export const customerCreditPayloadSchema = z.object({
+  id: z.string().min(1),
+  customer_id: z.string().min(1),
+  customer_name_snapshot: z.string().min(1).max(120),
+  transaction_id: z.string().nullable(),
+  source: z.enum(['transaction', 'manual']),
+  principal_amount: z.number().int().min(0),
+  outstanding_amount: z.number().int().min(0),
+  status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  note: z.string().max(400).nullable().optional(),
+  created_by: z.string().min(1),
+  version: z.number().int().min(1),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+  deleted_at: z.string().nullable(),
+});
+
+export const creditPaymentPayloadSchema = z.object({
+  id: z.string().min(1),
+  credit_id: z.string().min(1),
+  customer_id: z.string().min(1),
+  kind: z.enum(['installment', 'refund_adjustment']),
+  amount: z.number().int().min(0),
+  excess_amount: z.number().int().min(0).optional().default(0),
+  outstanding_after: z.number().int().min(0),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']).nullable(),
+  refund_id: z.string().nullable(),
+  actor_id: z.string().min(1),
+  note: z.string().max(500).nullable().optional(),
+  created_at: z.string().min(1),
+});
+
+export const supplierPayloadSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(2).max(120),
+  phone: z.string().max(20).nullable(),
+  address: z.string().max(250).nullable(),
+  is_active: z.boolean(),
+  version: z.number().int().min(1),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+  deleted_at: z.string().nullable(),
+});
+
+export const supplierPurchasePayloadSchema = z.object({
+  id: z.string().min(1),
+  supplier_id: z.string().min(1),
+  supplier_name_snapshot: z.string().min(1).max(120),
+  purchase_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  total_amount: z.number().int().min(0),
+  paid_amount: z.number().int().min(0),
+  outstanding_amount: z.number().int().min(0),
+  status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  note: z.string().max(400).nullable().optional(),
+  created_by: z.string().min(1),
+  version: z.number().int().min(1),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+});
+
+export const supplierPurchaseItemPayloadSchema = z.object({
+  id: z.string().min(1),
+  purchase_id: z.string().min(1),
+  product_id: z.string().min(1),
+  product_name_snapshot: z.string().min(1).max(200),
+  sku_snapshot: z.string().min(1).max(80),
+  quantity: z.number().int().min(1),
+  unit_cost: z.number().int().min(0),
+  line_total: z.number().int().min(0),
+});
+
+export const supplierPaymentPayloadSchema = z.object({
+  id: z.string().min(1),
+  purchase_id: z.string().min(1),
+  supplier_id: z.string().min(1),
+  kind: z.enum(['initial', 'installment']),
+  amount: z.number().int().min(1),
+  outstanding_after: z.number().int().min(0),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
+  actor_id: z.string().min(1),
+  note: z.string().max(400).nullable().optional(),
+  created_at: z.string().min(1),
+});
+
+/** Pembelian supplier atomik: pembelian + item + movement stok + pembayaran awal. */
+export const supplierPurchasePushPayloadSchema = z.object({
+  purchase: supplierPurchasePayloadSchema,
+  items: z.array(supplierPurchaseItemPayloadSchema).min(1),
+  stock_movements: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        product_id: z.string().min(1),
+        delta: z.number().int().min(1),
+        balance_after: z.number().int(),
+        reason: z.literal('purchase'),
+        transaction_id: z.string().nullable(),
+        purchase_id: z.string().min(1),
+        actor_id: z.string().min(1),
+        note: z.string().nullable().optional(),
+        created_at: z.string().min(1),
+      }),
+    )
+    .min(1),
+  initial_payment: supplierPaymentPayloadSchema.nullable().optional(),
+});
+
+export type VerifiedSupplierPurchasePushPayload = z.infer<
+  typeof supplierPurchasePushPayloadSchema
+>;
+
+export const cashierShiftPayloadSchema = z.object({
+  id: z.string().min(1),
+  cashier_id: z.string().min(1),
+  cashier_name_snapshot: z.string().min(1).max(120),
+  status: z.enum(['open', 'closed']),
+  opening_cash: z.number().int().min(0),
+  opened_at: z.string().min(1),
+  opened_by_id: z.string().min(1),
+  closed_at: z.string().nullable(),
+  closed_by_id: z.string().nullable(),
+  counted_cash: z.number().int().min(0).nullable(),
+  expected_cash: z.number().int().nullable(),
+  difference_amount: z.number().int().nullable(),
+  cash_sales_total: z.number().int().min(0),
+  cash_received_total: z.number().int().min(0),
+  non_cash_sales_total: z.number().int().min(0),
+  transaction_count: z.number().int().min(0),
+  refund_total: z.number().int().min(0),
+  cash_refund_total: z.number().int().min(0),
+  note: z.string().max(400).nullable().optional(),
+  version: z.number().int().min(1),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+});
+
+export const pointLedgerPayloadSchema = z.object({
+  id: z.string().min(1),
+  member_id: z.string().min(1),
+  delta: z.number().int().refine((d) => d !== 0, 'Perubahan poin tidak boleh nol.'),
+  balance_after: z.number().int(),
+  reason: z.enum([
+    'earn',
+    'redeem',
+    'refund_earn_reversal',
+    'refund_redeem_return',
+    'manual_adjustment',
+  ]),
+  transaction_id: z.string().nullable(),
+  refund_id: z.string().nullable(),
+  actor_id: z.string().min(1),
+  note: z.string().nullable().optional(),
   created_at: z.string().min(1),
 });
 
@@ -137,12 +346,15 @@ export const transactionPushPayloadSchema = z.object({
         balance_after: z.number().int(),
         reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale']),
         transaction_id: z.string().nullable(),
+        purchase_id: z.string().nullable().optional(),
         actor_id: z.string().min(1),
         note: z.string().nullable().optional(),
         created_at: z.string().min(1),
       }),
     )
     .default([]),
+  point_entries: z.array(pointLedgerPayloadSchema).optional(),
+  credit: customerCreditPayloadSchema.nullable().optional(),
 });
 
 export type VerifiedTransactionPushPayload = z.infer<typeof transactionPushPayloadSchema>;
@@ -192,7 +404,40 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
     return { ok: false, message: 'Total akhir transaksi tidak sesuai hasil perhitungan ulang server.' };
   }
 
-  if (transaction.payment_method === 'cash') {
+  const creditAmount = transaction.credit_amount ?? 0;
+  const credit = payload.credit ?? null;
+  if (creditAmount > 0 || credit) {
+    // Pembayaran sebagian resmi: hanya sah bila ada catatan utang yang
+    // persis menutup kekurangan dan merujuk transaksi/pelanggan ini.
+    if (!credit || creditAmount <= 0) {
+      return { ok: false, message: 'Data utang transaksi tidak lengkap.' };
+    }
+    if (
+      credit.source !== 'transaction' ||
+      credit.transaction_id !== transaction.id ||
+      credit.customer_id !== transaction.credit_customer_id ||
+      credit.principal_amount !== creditAmount ||
+      credit.outstanding_amount !== creditAmount ||
+      credit.deleted_at !== null
+    ) {
+      return { ok: false, message: 'Catatan utang tidak sesuai transaksi ini.' };
+    }
+    if (transaction.amount_received >= transaction.grand_total) {
+      return {
+        ok: false,
+        message: 'Transaksi utang harus dibayar sebagian; uang diterima mencapai total.',
+      };
+    }
+    if (transaction.amount_received + creditAmount !== transaction.grand_total) {
+      return {
+        ok: false,
+        message: 'Uang diterima ditambah sisa utang tidak sama dengan total transaksi.',
+      };
+    }
+    if (transaction.change_amount !== 0) {
+      return { ok: false, message: 'Transaksi utang tidak boleh memiliki kembalian.' };
+    }
+  } else if (transaction.payment_method === 'cash') {
     if (transaction.amount_received < transaction.grand_total) {
       return { ok: false, message: 'Nominal tunai diterima kurang dari total transaksi.' };
     }

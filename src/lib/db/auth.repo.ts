@@ -74,6 +74,7 @@ export interface UpdateStoreSettingsInput {
   receipt_footer: string;
   tax_enabled: boolean;
   tax_rate_percent: number;
+  receipt_width_mm?: 58 | 80;
   default_low_stock_threshold: number;
   actorId?: string;
   actorRole?: UserRole;
@@ -575,7 +576,10 @@ export async function updateStoreSettings(
         receipt_footer: input.receipt_footer.trim(),
         tax_enabled: Boolean(input.tax_enabled),
         tax_rate_percent: input.tax_enabled ? Math.round(taxRate * 100) / 100 : 0,
-        receipt_width_mm: 58,
+        receipt_width_mm:
+          input.receipt_width_mm === 80 || input.receipt_width_mm === 58
+            ? input.receipt_width_mm
+            : (current?.receipt_width_mm ?? 58),
         default_low_stock_threshold: lowStock,
         feature_flags: normalizeFeatureFlags(current?.feature_flags),
         version: nextVersion,

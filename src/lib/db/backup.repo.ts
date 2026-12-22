@@ -105,6 +105,17 @@ export async function exportLocalBackup(
   const [
     categories,
     products,
+    bundles,
+    members,
+    point_ledger,
+    credit_customers,
+    customer_credits,
+    credit_payments,
+    suppliers,
+    supplier_purchases,
+    supplier_purchase_items,
+    supplier_payments,
+    cashier_shifts,
     stock_movements,
     transactions,
     transaction_items,
@@ -115,6 +126,17 @@ export async function exportLocalBackup(
   ] = await Promise.all([
     database.categories.toArray(),
     database.products.toArray(),
+    database.bundles.toArray(),
+    database.members.toArray(),
+    database.point_ledger.toArray(),
+    database.credit_customers.toArray(),
+    database.customer_credits.toArray(),
+    database.credit_payments.toArray(),
+    database.suppliers.toArray(),
+    database.supplier_purchases.toArray(),
+    database.supplier_purchase_items.toArray(),
+    database.supplier_payments.toArray(),
+    database.cashier_shifts.toArray(),
     database.stock_movements.toArray(),
     database.transactions.toArray(),
     database.transaction_items.toArray(),
@@ -150,6 +172,17 @@ export async function exportLocalBackup(
     data: {
       categories,
       products,
+      bundles,
+      members,
+      point_ledger,
+      credit_customers,
+      customer_credits,
+      credit_payments,
+      suppliers,
+      supplier_purchases,
+      supplier_purchase_items,
+      supplier_payments,
+      cashier_shifts,
       stock_movements,
       transactions,
       transaction_items,
@@ -220,6 +253,17 @@ export async function restoreLocalBackup(
     [
       database.categories,
       database.products,
+      database.bundles,
+      database.members,
+      database.point_ledger,
+      database.credit_customers,
+      database.customer_credits,
+      database.credit_payments,
+      database.suppliers,
+      database.supplier_purchases,
+      database.supplier_purchase_items,
+      database.supplier_payments,
+      database.cashier_shifts,
       database.stock_movements,
       database.transactions,
       database.transaction_items,
@@ -234,6 +278,17 @@ export async function restoreLocalBackup(
     async () => {
       await database.categories.clear();
       await database.products.clear();
+      await database.bundles.clear();
+      await database.members.clear();
+      await database.point_ledger.clear();
+      await database.credit_customers.clear();
+      await database.customer_credits.clear();
+      await database.credit_payments.clear();
+      await database.suppliers.clear();
+      await database.supplier_purchases.clear();
+      await database.supplier_purchase_items.clear();
+      await database.supplier_payments.clear();
+      await database.cashier_shifts.clear();
       await database.stock_movements.clear();
       await database.transactions.clear();
       await database.transaction_items.clear();
@@ -247,6 +302,41 @@ export async function restoreLocalBackup(
       }
       if (validPayload.data.products.length > 0) {
         await database.products.bulkPut(validPayload.data.products);
+      }
+      if ((validPayload.data.bundles?.length ?? 0) > 0) {
+        await database.bundles.bulkPut(validPayload.data.bundles ?? [] );
+      }
+      if ((validPayload.data.members?.length ?? 0) > 0) {
+        await database.members.bulkPut(validPayload.data.members ?? []);
+      }
+      if ((validPayload.data.point_ledger?.length ?? 0) > 0) {
+        await database.point_ledger.bulkPut(validPayload.data.point_ledger ?? []);
+      }
+      if ((validPayload.data.credit_customers?.length ?? 0) > 0) {
+        await database.credit_customers.bulkPut(validPayload.data.credit_customers ?? []);
+      }
+      if ((validPayload.data.customer_credits?.length ?? 0) > 0) {
+        await database.customer_credits.bulkPut(validPayload.data.customer_credits ?? []);
+      }
+      if ((validPayload.data.credit_payments?.length ?? 0) > 0) {
+        await database.credit_payments.bulkPut(validPayload.data.credit_payments ?? []);
+      }
+      if ((validPayload.data.suppliers?.length ?? 0) > 0) {
+        await database.suppliers.bulkPut(validPayload.data.suppliers ?? []);
+      }
+      if ((validPayload.data.supplier_purchases?.length ?? 0) > 0) {
+        await database.supplier_purchases.bulkPut(validPayload.data.supplier_purchases ?? []);
+      }
+      if ((validPayload.data.supplier_purchase_items?.length ?? 0) > 0) {
+        await database.supplier_purchase_items.bulkPut(
+          validPayload.data.supplier_purchase_items ?? [],
+        );
+      }
+      if ((validPayload.data.supplier_payments?.length ?? 0) > 0) {
+        await database.supplier_payments.bulkPut(validPayload.data.supplier_payments ?? []);
+      }
+      if ((validPayload.data.cashier_shifts?.length ?? 0) > 0) {
+        await database.cashier_shifts.bulkPut(validPayload.data.cashier_shifts ?? []);
       }
       if (validPayload.data.stock_movements.length > 0) {
         await database.stock_movements.bulkPut(validPayload.data.stock_movements);

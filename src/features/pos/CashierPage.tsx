@@ -6,6 +6,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CreditCard,
   ReceiptText,
+  ScanBarcode,
   ShoppingBag,
   Tag,
   Trash2,
@@ -18,17 +19,22 @@ import {
   LoadingState,
   Modal,
   MoneyText,
+  NumberInput,
   SearchInput,
+  Select,
   Tabs,
   useConfirm,
   useToast,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { expandBundle, listBundles } from '@/lib/db/bundles.repo';
 import { clearCartDraft, loadCartDraft, saveCartDraft } from '@/lib/db/cart.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
+import { listCreditCustomers } from '@/lib/db/credits.repo';
+import { listMembers } from '@/lib/db/members.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts } from '@/lib/db/products.repo';
-import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
+import type { CartBundleItem, CartDraftItem, MemberRecord, ProductRecord } from '@/lib/db/schema';
 import {
   completeOfflineTransaction,
   getStoreSettings,
@@ -36,6 +42,12 @@ import {
   listRecentTransactions,
   type CompletedTransactionDetail,
 } from '@/lib/db/transactions.repo';
+import { isFeatureEnabled } from '@/lib/feature-flags';
+import {
+  computePointsDiscountAmount,
+  computePointsEarned,
+  maxRedeemablePoints,
+} from '@/lib/loyalty';
 import type { DiscountType } from '@/lib/money';
 import { useOnlineStatus } from '@/lib/pwa';
 import { AdminPinModal, type AdminPinModalMode } from './AdminPinModal';
@@ -46,6 +58,9 @@ import {
   removeCartItem,
   updateCartItemQuantity,
 } from './cart.logic';
+import { BundleCard } from './BundleCard';
+import { CameraBarcodeModal } from './CameraBarcodeModal';
+import { CashierShiftPanel } from './CashierShiftPanel';
 import { CartItemRow } from './CartItemRow';
 import { PaymentModal, type PaymentConfirmPayload } from './PaymentModal';
 import { ProductCard } from './ProductCard';
@@ -77,16 +92,23 @@ export function CashierPage() {
   const checkoutBlockedBySession = !offlineSession.canCreateTransactions;
 
   const liveData = useLiveQuery(async () => {
-    const [products, categories, settings, latestTransactions] = await Promise.all([
-      listProducts({ includeInactive: false }, db),
-      listActiveCategories(db),
-      getStoreSettings(db),
-      listRecentTransactions(1, db),
-    ]);
+    const [products, categories, settings, latestTransactions, bundles, members, creditCustomers] =
+      await Promise.all([
+        listProducts({ includeInactive: false }, db),
+        listActiveCategories(db),
+        getStoreSettings(db),
+        listRecentTransactions(1, db),
+        listBundles({}, db),
+        listMembers({}, db),
+        listCreditCustomers({}, db),
+      ]);
     return {
       products,
       categories,
       settings,
+      bundles,
+      members,
+      creditCustomers,
       latestTransaction: latestTransactions[0] ?? null,
     };
   }, []);
@@ -122,10 +144,13 @@ export function CashierPage() {
   // Cart state (hydrated from IndexedDB cart_draft)
   const [cartHydrated, setCartHydrated] = useState(false);
   const [cartItems, setCartItems] = useState<CartDraftItem[]>([]);
+  const [cartBundles, setCartBundles] = useState<CartBundleItem[]>([]);
   const [txDiscountType, setTxDiscountType] = useState<DiscountType>('none');
   const [txDiscountValue, setTxDiscountValue] = useState(0);
   const [discountReason, setDiscountReason] = useState('');
   const [discountAuthorized, setDiscountAuthorized] = useState(false);
+  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [pointsRedeemedInput, setPointsRedeemedInput] = useState<number | ''>(0);
   const [stockOverrideReason, setStockOverrideReason] = useState<string | null>(null);
 
   // Modals
@@ -133,6 +158,7 @@ export function CashierPage() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [adminPinMode, setAdminPinMode] = useState<AdminPinModalMode | null>(null);
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [isNewCheckoutReceipt, setIsNewCheckoutReceipt] = useState(false);
 
   const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
@@ -146,9 +172,12 @@ export function CashierPage() {
         if (!active) return;
         if (draft) {
           setCartItems(draft.items);
+          setCartBundles(draft.bundles ?? []);
           setTxDiscountType(draft.transaction_discount_type);
           setTxDiscountValue(draft.transaction_discount_value);
           setDiscountReason(draft.discount_reason);
+          setSelectedMemberId(draft.member_id ?? '');
+          setPointsRedeemedInput(draft.points_redeemed ?? 0);
           if (
             draft.transaction_discount_value > 0 ||
             draft.items.some((i) => i.discount_value > 0)
@@ -172,15 +201,30 @@ export function CashierPage() {
     void saveCartDraft(
       {
         items: cartItems,
+        bundles: cartBundles,
         transaction_discount_type: txDiscountType,
         transaction_discount_value: txDiscountValue,
         discount_reason: discountReason,
+        member_id: selectedMemberId || null,
+        points_redeemed: pointsRedeemedInput === '' ? 0 : pointsRedeemedInput,
       },
       db,
     );
-  }, [cartHydrated, cartItems, txDiscountType, txDiscountValue, discountReason, db]);
+  }, [
+    cartHydrated,
+    cartItems,
+    cartBundles,
+    txDiscountType,
+    txDiscountValue,
+    discountReason,
+    selectedMemberId,
+    pointsRedeemedInput,
+    db,
+  ]);
 
   const products = liveData?.products ?? [];
+  const bundles = liveData?.bundles ?? [];
+  const members: MemberRecord[] = liveData?.members ?? [];
   const categories = liveData?.categories ?? [];
   const settings = liveData?.settings;
 
@@ -204,8 +248,20 @@ export function CashierPage() {
   const quantityByProductId = useMemo(() => {
     const map = new Map<string, number>();
     for (const item of cartItems) map.set(item.product_id, item.quantity);
+    if (isFeatureEnabled(settings, 'bundle_promo')) {
+      for (const entry of cartBundles) {
+        const bundle = bundles.find((b) => b.id === entry.bundle_id);
+        if (!bundle) continue;
+        for (const component of bundle.items) {
+          map.set(
+            component.product_id,
+            (map.get(component.product_id) ?? 0) + component.quantity * entry.quantity,
+          );
+        }
+      }
+    }
     return map;
-  }, [cartItems]);
+  }, [cartItems, cartBundles, bundles, settings]);
 
   const categoryTabItems = useMemo(() => {
     const countByCategory = new Map<string, number>();
@@ -237,6 +293,20 @@ export function CashierPage() {
     });
   }, [products, search, selectedCategory]);
 
+  const bundleEnabled = isFeatureEnabled(settings, 'bundle_promo');
+  const bundleExpansions = useMemo(() => {
+    if (!bundleEnabled) return [];
+    return cartBundles.flatMap((entry) => {
+      const bundle = bundles.find((b) => b.id === entry.bundle_id);
+      if (!bundle) return [];
+      try {
+        return [expandBundle(bundle, entry.quantity, productMap)];
+      } catch {
+        return [];
+      }
+    });
+  }, [bundleEnabled, cartBundles, bundles, productMap]);
+
   const totals = useMemo(
     () =>
       computeLiveCartTotals(cartItems, productMap, {
@@ -244,19 +314,56 @@ export function CashierPage() {
         transactionDiscountValue: txDiscountValue,
         taxEnabled: settings?.tax_enabled ?? false,
         taxRatePercent: settings?.tax_rate_percent ?? 0,
+        wholesaleEnabled: isFeatureEnabled(settings, 'wholesale_price'),
+        bundleLines: bundleExpansions.map((e) => ({
+          grossTotal: e.grossTotal,
+          packageTotal: e.packageTotal,
+        })),
       }),
-    [cartItems, productMap, txDiscountType, txDiscountValue, settings],
+    [cartItems, productMap, txDiscountType, txDiscountValue, settings, bundleExpansions],
   );
+
+  const loyaltyEnabled = isFeatureEnabled(settings, 'loyalty');
+  const selectedMember = loyaltyEnabled
+    ? (members.find((member) => member.id === selectedMemberId) ?? null)
+    : null;
+  const maxRedeemable = selectedMember
+    ? maxRedeemablePoints(selectedMember.points, totals.grandTotal)
+    : 0;
+  const requestedPoints = pointsRedeemedInput === '' ? 0 : pointsRedeemedInput;
+  const effectivePointsRedeemed = selectedMember
+    ? Math.min(Math.max(0, requestedPoints), maxRedeemable)
+    : 0;
+  const pointsDiscountAmount = computePointsDiscountAmount(effectivePointsRedeemed);
+  const finalGrandTotal = totals.grandTotal - pointsDiscountAmount;
+  const pointsEarnedPreview = selectedMember ? computePointsEarned(finalGrandTotal) : 0;
 
   const totalItemUnits = useMemo(
-    () => cartItems.reduce((acc, item) => acc + item.quantity, 0),
-    [cartItems],
+    () =>
+      cartItems.reduce((acc, item) => acc + item.quantity, 0) +
+      bundleExpansions.reduce(
+        (acc, e) => acc + e.lines.reduce((sum, line) => sum + line.quantity, 0),
+        0,
+      ),
+    [cartItems, bundleExpansions],
   );
 
-  const stockViolations = useMemo(
-    () => evaluateStockViolations(cartItems, productMap),
-    [cartItems, productMap],
-  );
+  const stockViolations = useMemo(() => {
+    const violations = evaluateStockViolations(cartItems, productMap);
+    const seen = new Set(violations.map((v) => v.productId));
+    for (const [productId, requested] of quantityByProductId.entries()) {
+      const product = productMap.get(productId);
+      if (product && requested > product.stock_on_hand && !seen.has(productId)) {
+        violations.push({
+          productId,
+          productName: product.name,
+          available: product.stock_on_hand,
+          requested,
+        });
+      }
+    }
+    return violations;
+  }, [cartItems, productMap, quantityByProductId]);
 
   const handleAddProduct = (product: ProductRecord) => {
     const hasOverride = stockOverrideReason !== null;
@@ -281,6 +388,18 @@ export function CashierPage() {
     setCartItems(result.items);
   };
 
+  const handleAddBundle = (bundleId: string) => {
+    setCartBundles((prev) => {
+      const existing = prev.find((entry) => entry.bundle_id === bundleId);
+      if (existing) {
+        return prev.map((entry) =>
+          entry.bundle_id === bundleId ? { ...entry, quantity: entry.quantity + 1 } : entry,
+        );
+      }
+      return [...prev, { bundle_id: bundleId, quantity: 1 }];
+    });
+  };
+
   const handleBarcodeOrSearchEnter = (query: string) => {
     const q = query.trim().toLowerCase();
     if (!q) return;
@@ -300,6 +419,23 @@ export function CashierPage() {
     if (filteredProducts.length === 1 && filteredProducts[0]) {
       handleAddProduct(filteredProducts[0]);
       setSearch('');
+    }
+  };
+
+  const handleCameraDetected = (code: string) => {
+    setCameraOpen(false);
+    const q = code.trim().toLowerCase();
+    const exactMatch = products.find(
+      (prod) =>
+        prod.sku.toLowerCase() === q ||
+        (prod.barcode !== null && prod.barcode.toLowerCase() === q),
+    );
+    if (exactMatch) {
+      handleAddProduct(exactMatch);
+      showToast(`${exactMatch.name} ditambahkan ke keranjang.`, 'success');
+    } else {
+      setSearch(code.trim());
+      showToast(`Barcode ${code.trim()} tidak ditemukan di katalog.`, 'warning');
     }
   };
 
@@ -337,10 +473,13 @@ export function CashierPage() {
     if (!confirmed) return;
 
     setCartItems([]);
+    setCartBundles([]);
     setTxDiscountType('none');
     setTxDiscountValue(0);
     setDiscountReason('');
     setDiscountAuthorized(false);
+    setSelectedMemberId('');
+    setPointsRedeemedInput(0);
     setStockOverrideReason(null);
     setMobileCartOpen(false);
     await clearCartDraft(db);
@@ -391,7 +530,7 @@ export function CashierPage() {
   };
 
   const handleOpenPayment = () => {
-    if (cartItems.length === 0) return;
+    if (cartItems.length === 0 && cartBundles.length === 0) return;
     if (checkoutBlockedBySession) {
       showToast(
         offlineSession.message ??
@@ -435,7 +574,13 @@ export function CashierPage() {
             quantity: item.quantity,
             discountType: item.discount_type,
             discountValue: item.discount_value,
+            priceType: isFeatureEnabled(settings, 'wholesale_price')
+              ? item.price_type
+              : undefined,
           })),
+          bundles: bundleEnabled
+            ? cartBundles.map((entry) => ({ bundleId: entry.bundle_id, quantity: entry.quantity }))
+            : undefined,
           transactionDiscountType: txDiscountType,
           transactionDiscountValue: txDiscountValue,
           discountReason,
@@ -446,16 +591,24 @@ export function CashierPage() {
           amountReceived: payload.amountReceived,
           paymentProofChecked: payload.paymentProofChecked,
           paymentReference: payload.paymentReference,
+          memberId: selectedMember?.id ?? null,
+          pointsRedeemed: effectivePointsRedeemed,
+          credit: isFeatureEnabled(settings, 'customer_credit')
+            ? (payload.credit ?? null)
+            : null,
           cashierId: user?.id,
         },
         db,
       );
 
       setCartItems([]);
+      setCartBundles([]);
       setTxDiscountType('none');
       setTxDiscountValue(0);
       setDiscountReason('');
       setDiscountAuthorized(false);
+      setSelectedMemberId('');
+      setPointsRedeemedInput(0);
       setStockOverrideReason(null);
       setPaymentModalOpen(false);
 
@@ -491,7 +644,7 @@ export function CashierPage() {
 
   const cartPanelBody = (
     <div {...stylex.props(u.flex, u.flex_col, u.h_full)}>
-      {cartItems.length === 0 ? (
+      {cartItems.length === 0 && cartBundles.length === 0 ? (
         <div {...stylex.props(u.flex_1, u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.py_10, u.px_4)}>
           <div {...stylex.props(u.h_12, u.w_12, u.rounded_xl, u.bg_base_200, u.flex, u.items_center, u.justify_center, u.text_base_content_50, u.mb_3)}>
             <ShoppingBag {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
@@ -516,10 +669,82 @@ export function CashierPage() {
                   onDecrement={() => handleDecrement(product)}
                   onRemove={() => handleRemove(product.id)}
                   onRequestItemDiscount={() => handleOpenItemDiscount(item, product)}
+                  wholesaleEnabled={isFeatureEnabled(settings, 'wholesale_price')}
+                  onTogglePriceType={() =>
+                    setCartItems((prev) =>
+                      prev.map((row) =>
+                        row.product_id === item.product_id
+                          ? {
+                              ...row,
+                              price_type: row.price_type === 'wholesale' ? 'retail' : 'wholesale',
+                            }
+                          : row,
+                      ),
+                    )
+                  }
                 />
               );
             })}
           </div>
+
+          {bundleExpansions.length > 0 && (
+            <div data-sx="space-y-2">
+              {bundleExpansions.map((expansion) => (
+                <div
+                  key={expansion.bundle.id}
+                  {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
+                >
+                  <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                    <div {...stylex.props(u.min_w_0)}>
+                      <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
+                        {expansion.bundle.name} × {expansion.quantity}
+                      </p>
+                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                        {expansion.lines
+                          .map((line) => `${line.product.name} ×${line.quantity}`)
+                          .join(', ')}
+                      </p>
+                      {expansion.discountTotal > 0 && (
+                        <p {...stylex.props(u.text_xs, u.text_success, u.font_medium)}>
+                          Diskon paket -Rp{expansion.discountTotal.toLocaleString('id-ID')}
+                        </p>
+                      )}
+                    </div>
+                    <MoneyText
+                      amount={expansion.packageTotal}
+                      className={[u.text_sm, u.font_bold, u.text_base_content]}
+                    />
+                  </div>
+                  <div {...stylex.props(u.flex, u.justify_end, u.gap_1, u.mt_1)}>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() =>
+                        setCartBundles((prev) =>
+                          prev.flatMap((entry) =>
+                            entry.bundle_id === expansion.bundle.id
+                              ? entry.quantity > 1
+                                ? [{ ...entry, quantity: entry.quantity - 1 }]
+                                : []
+                              : [entry],
+                          ),
+                        )
+                      }
+                    >
+                      Kurangi Paket
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => handleAddBundle(expansion.bundle.id)}
+                    >
+                      Tambah Paket
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div {...stylex.props(u.pt_3, u.mt_3, u.border_t, u.border_base_300, u.text_sm)} data-sx="space-y-2">
             <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
@@ -550,9 +775,61 @@ export function CashierPage() {
               </div>
             )}
 
+            {loyaltyEnabled && (
+              <div
+                {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
+                data-sx="space-y-2"
+              >
+                <Select
+                  label="Member"
+                  value={selectedMemberId}
+                  onChange={(e) => {
+                    setSelectedMemberId(e.target.value);
+                    setPointsRedeemedInput(0);
+                  }}
+                  options={[
+                    { value: '', label: 'Tanpa member' },
+                    ...members.map((member) => ({
+                      value: member.id,
+                      label: `${member.name} · ${member.points.toLocaleString('id-ID')} poin`,
+                    })),
+                  ]}
+                  helperText="1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100."
+                />
+                {selectedMember && (
+                  <>
+                    <NumberInput
+                      label="Tukar Poin"
+                      suffixText="poin"
+                      value={pointsRedeemedInput}
+                      onValueChange={setPointsRedeemedInput}
+                      helperText={`Saldo ${selectedMember.points.toLocaleString('id-ID')} poin · maksimal tukar ${maxRedeemable.toLocaleString('id-ID')} poin untuk transaksi ini.`}
+                      error={
+                        requestedPoints > maxRedeemable
+                          ? `Melebihi batas; yang dipakai ${effectivePointsRedeemed.toLocaleString('id-ID')} poin.`
+                          : undefined
+                      }
+                    />
+                    {pointsDiscountAmount > 0 && (
+                      <div {...stylex.props(u.flex, u.justify_between, u.text_success, u.font_semibold)}>
+                        <span>
+                          Potongan poin ({effectivePointsRedeemed.toLocaleString('id-ID')} poin)
+                        </span>
+                        <MoneyText amount={-pointsDiscountAmount} />
+                      </div>
+                    )}
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      Poin didapat dari transaksi ini: +{pointsEarnedPreview.toLocaleString('id-ID')}{' '}
+                      poin
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+
             <div {...stylex.props(u.flex, u.items_baseline, u.justify_between, u.pt_2, u.border_t, u.border_base_300)}>
               <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Total</span>
-              <MoneyText amount={totals.grandTotal} className={[u.text_2xl, u.font_bold, u.text_primary]} />
+              <MoneyText amount={finalGrandTotal} className={[u.text_2xl, u.font_bold, u.text_primary]} />
             </div>
 
             {stockOverrideReason && (
@@ -576,6 +853,8 @@ export function CashierPage() {
         </Alert>
       )}
 
+      {isFeatureEnabled(settings, 'cashier_shift') && <CashierShiftPanel />}
+
       <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_1fr_390px, u.xl_grid_cols_1fr_420px, u.gap_5, u.items_start, u.combo_grid_cols_1_lg_grid_cols_1fr_390px_xl_grid_cols_1fr_420px)}>
         {/* Kiri: Pencarian, Kategori, Katalog Produk */}
         <section {...stylex.props(u.min_w_0)} data-sx="space-y-3.5">
@@ -590,6 +869,17 @@ export function CashierPage() {
                 suggestions={searchSuggestions}
               />
             </div>
+
+            {isFeatureEnabled(settings, 'camera_barcode') && (
+              <Button
+                variant="outline"
+                size="md"
+                leftIcon={<ScanBarcode {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                onClick={() => setCameraOpen(true)}
+              >
+                Pindai Kamera
+              </Button>
+            )}
 
             {liveData.latestTransaction && (
               <Button
@@ -611,6 +901,33 @@ export function CashierPage() {
             onChange={setSelectedCategory}
             items={categoryTabItems}
           />
+
+          {bundleEnabled && bundles.length > 0 && (
+            <div data-sx="space-y-2">
+              <h2 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
+                Paket Promo
+              </h2>
+              <div
+                {...stylex.props(
+                  u.grid,
+                  u.grid_cols_2,
+                  u.sm_grid_cols_3,
+                  u.xl_grid_cols_4,
+                  u.gap_2_5,
+                  u.combo_grid_cols_2_sm_grid_cols_3_xl_grid_cols_4_gap_2_5_sm_gap_3,
+                )}
+              >
+                {bundles.map((bundle) => (
+                  <BundleCard
+                    key={bundle.id}
+                    bundle={bundle}
+                    productMap={productMap}
+                    onAdd={handleAddBundle}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Grid Produk */}
           {filteredProducts.length === 0 ? (
@@ -654,7 +971,7 @@ export function CashierPage() {
                   : 'Siap melayani transaksi'}
               </p>
             </div>
-            {cartItems.length > 0 && (
+            {cartItems.length + cartBundles.length > 0 && (
               <Button
                 size="xs"
                 variant="ghost"
@@ -674,20 +991,20 @@ export function CashierPage() {
               variant="primary"
               size="lg"
               fullWidth
-              disabled={cartItems.length === 0 || checkoutBlockedBySession}
+              disabled={cartItems.length === 0 && cartBundles.length === 0 || checkoutBlockedBySession}
               leftIcon={<CreditCard {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
               {checkoutBlockedBySession
                 ? 'Sesi Offline Berakhir'
-                : `Bayar ${cartItems.length > 0 ? `· ${totals.grandTotal.toLocaleString('id-ID')}` : ''}`}
+                : `Bayar ${cartItems.length + cartBundles.length > 0 ? `· ${finalGrandTotal.toLocaleString('id-ID')}` : ''}`}
             </Button>
           </div>
         </aside>
       </div>
 
       {/* Mobile Floating Cart Summary Bar (mengambang tepat di atas menu bar bawah floating) */}
-      {cartItems.length > 0 && (
+      {cartItems.length + cartBundles.length > 0 && (
         <div {...stylex.props(u.lg_hidden, u.fixed, u.inset_x_3, u.bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_375rem, u.sm_bottom_4, u.z_20, u.pointer_events_none, u.flex, u.justify_center, u.combo_lg_hidden_flex_bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_37)}>
           <Button
             variant="primary"
@@ -714,7 +1031,7 @@ export function CashierPage() {
             ]}
           >
             <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.whitespace_nowrap)}>
-              <MoneyText amount={totals.grandTotal} className={[u.text_base, u.font_bold]} />
+              <MoneyText amount={finalGrandTotal} className={[u.text_base, u.font_bold]} />
               <span {...stylex.props(u.text_xs, u.font_semibold, u.underline, u.underline_offset_2)}>
                 Bayar
               </span>
@@ -735,14 +1052,14 @@ export function CashierPage() {
             <Button
               variant="ghost"
               className={[u.text_error]}
-              disabled={cartItems.length === 0}
+              disabled={cartItems.length === 0 && cartBundles.length === 0}
               onClick={() => void handleResetCart()}
             >
               Kosongkan
             </Button>
             <Button
               variant="primary"
-              disabled={cartItems.length === 0 || checkoutBlockedBySession}
+              disabled={cartItems.length === 0 && cartBundles.length === 0 || checkoutBlockedBySession}
               leftIcon={<CreditCard {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               onClick={handleOpenPayment}
             >
@@ -758,16 +1075,26 @@ export function CashierPage() {
       <PaymentModal
         open={paymentModalOpen}
         onClose={() => setPaymentModalOpen(false)}
-        grandTotal={totals.grandTotal}
+        grandTotal={finalGrandTotal}
         itemCount={totalItemUnits}
         isOnline={isOnline}
         submitting={checkoutSubmitting}
         errorMessage={checkoutError}
         onConfirmPayment={handleConfirmPayment}
+        creditEnabled={isFeatureEnabled(settings, 'customer_credit')}
+        creditCustomers={liveData.creditCustomers}
       />
 
       {/* Admin PIN Modal (Diskon & Override Stok) */}
       <AdminPinModal mode={adminPinMode} onClose={() => setAdminPinMode(null)} />
+
+      {isFeatureEnabled(settings, 'camera_barcode') && (
+        <CameraBarcodeModal
+          open={cameraOpen}
+          onClose={() => setCameraOpen(false)}
+          onDetected={handleCameraDetected}
+        />
+      )}
 
       {/* Receipt 58mm Modal */}
       <ReceiptModal
