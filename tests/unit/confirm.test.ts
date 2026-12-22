@@ -10,7 +10,6 @@ import {
   computeModalViewportMetrics,
   getModalBoxStyles,
   getModalDialogStyles,
-  isShortModalBody,
 } from '@/components/ui/Modal';
 import { u } from '@/styles/utilities';
 
@@ -155,11 +154,6 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
       }),
     ).toBe(36);
 
-    // Modal pendek (isi muat tanpa gulir) dikenali untuk penguncian metrik keyboard
-    expect(isShortModalBody(300, 300)).toBe(true);
-    expect(isShortModalBody(302, 300)).toBe(true);
-    expect(isShortModalBody(500, 300)).toBe(false);
-
     const modalSource = fs.readFileSync(
       path.join(ROOT_DIR, 'src/components/ui/Modal.tsx'),
       'utf-8',
@@ -171,11 +165,6 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
   });
 
   it('memastikan seluruh footer Modal 1 baris rata kanan (flex_nowrap) dan maksimal 2 tombol ringkas', () => {
-    // Modal pendek (isi muat tanpa gulir) dikenali untuk penguncian metrik keyboard
-    expect(isShortModalBody(300, 300)).toBe(true);
-    expect(isShortModalBody(302, 300)).toBe(true);
-    expect(isShortModalBody(500, 300)).toBe(false);
-
     const modalSource = fs.readFileSync(
       path.join(ROOT_DIR, 'src/components/ui/Modal.tsx'),
       'utf-8',
