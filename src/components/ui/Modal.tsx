@@ -116,11 +116,6 @@ export function computeModalViewportMetrics(params: {
   };
 }
 
-/** Modal pendek: isi badan muat tanpa gulir saat keyboard belum naik. */
-export function isShortModalBody(scrollHeight: number, clientHeight: number): boolean {
-  return scrollHeight <= clientHeight + 2;
-}
-
 export function computeBodyScrollAdjustment(params: {
   bodyTop: number;
   bodyBottom: number;
@@ -160,7 +155,6 @@ export function Modal({
   const focusSettleTimerRef = useRef<number | null>(null);
   const bodySlackBlurTimerRef = useRef<number | null>(null);
   const focusedControlRef = useRef<HTMLElement | null>(null);
-  const isShortModalRef = useRef(false);
   const cancelBodyScrollAnimRef = useRef<(() => void) | null>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -218,12 +212,6 @@ export function Modal({
 
     let rafId: number | null = null;
 
-    // Ukur modal pendek sebelum keyboard naik: isi muat tanpa gulir
-    const bodyAtOpen = bodyRef.current;
-    if (bodyAtOpen && viewportRef.current.keyboardInset === 0) {
-      isShortModalRef.current = isShortModalBody(bodyAtOpen.scrollHeight, bodyAtOpen.clientHeight);
-    }
-
     const clearCloseTimer = () => {
       if (keyboardCloseTimerRef.current !== null) {
         window.clearTimeout(keyboardCloseTimerRef.current);
@@ -255,13 +243,6 @@ export function Modal({
       });
 
       const current = viewportRef.current;
-      // Modal pendek: kunci metrik keyboard pertama supaya perubahan kecil
-      // tinggi keyboard (bar saran/autofill) saat pindah input tidak
-      // menggerakkan modal; kunci lepas saat keyboard benar-benar tertutup.
-      if (isShortModalRef.current && current.keyboardInset > 0 && next.keyboardInset > 0) {
-        clearCloseTimer();
-        return;
-      }
       if (next.keyboardInset >= current.keyboardInset) {
         // Keyboard baru terbuka atau tetap terbuka: terapkan langsung agar input tidak tertutup
         clearCloseTimer();
@@ -316,12 +297,10 @@ export function Modal({
       const body = bodyRef.current;
       if (!body || !target.isConnected || document.activeElement !== target) return;
 
-      const isShort = isShortModalRef.current;
-      const centerAlways = !isShort && isCompactOrTouchViewport(viewportRef.current.keyboardInset);
+      const centerAlways = isCompactOrTouchViewport(viewportRef.current.keyboardInset);
       // Tambahkan ruang gulir bawah sementara HANYA jika badan modal sudah melampaui tinggi
       // maksimumnya (scrollable), sehingga tinggi kotak modal tidak pernah berubah/loncat.
-      // Modal pendek tidak diberi ruang tambahan agar isinya tidak bergeser.
-      if (!isShort && centerAlways && body.scrollHeight > body.clientHeight + 2) {
+      if (centerAlways && body.scrollHeight > body.clientHeight + 2) {
         const slackPx = Math.max(88, Math.round(body.clientHeight * 0.42));
         body.style.paddingBottom = `${slackPx}px`;
       }

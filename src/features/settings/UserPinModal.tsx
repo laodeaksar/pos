@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Alert, FormModal, PasswordInput, useToast } from '@/components/ui';
+import * as stylex from '@stylexjs/stylex';
+import { Alert, Badge, FormModal, PasswordInput, useToast } from '@/components/ui';
+import { u } from '@/styles/utilities';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateUserPin } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -90,6 +92,44 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
       <div data-sx="space-y-3.5">
         {pinError && <Alert variant="error">{pinError}</Alert>}
 
+        {targetUser && (
+          <div
+            {...stylex.props(
+              u.flex,
+              u.flex_wrap,
+              u.items_center,
+              u.justify_between,
+              u.gap_2,
+              u.rounded_lg,
+              u.border,
+              u.border_base_300,
+              u.bg_base_200_50,
+              u.px_3,
+              u.py_2_5,
+            )}
+          >
+            <div {...stylex.props(u.min_w_0)}>
+              <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
+                {targetUser.name}
+              </p>
+              {targetUser.email && (
+                <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+                  {targetUser.email}
+                </p>
+              )}
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                {targetUser.pin_hash
+                  ? 'Sudah punya PIN — PIN lama langsung tidak berlaku setelah disimpan.'
+                  : 'Belum punya PIN di perangkat ini.'}
+                {targetUser.pin_must_change ? ' Wajib ganti PIN.' : ''}
+              </p>
+            </div>
+            <Badge variant={targetUser.role === 'admin' ? 'primary' : 'info'} size="xs">
+              {targetUser.role === 'admin' ? 'Admin' : 'Kasir'}
+            </Badge>
+          </div>
+        )}
+
         <pinForm.Field name="newPin">
           {(field) => (
             <PasswordInput
@@ -104,6 +144,7 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
               maxLength={8}
               pattern="[0-9]{4,8}"
               validatorHint="PIN harus 4 sampai 8 digit angka."
+              helperText="4–8 digit angka. PIN lama langsung tidak berlaku setelah disimpan."
               placeholder="Masukkan PIN baru"
               value={field.state.value}
               onBlur={field.handleBlur}
