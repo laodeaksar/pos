@@ -237,27 +237,30 @@ export function ProductFormModal({
 
           <form.Field name="barcode">
             {(field) => (
-              <div>
-                <TextInput
-                  label="Barcode (Opsional)"
-                  placeholder="Pindai atau ketik barcode"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  error={getFieldError(field.state.meta.errors)}
-                />
+              <div {...stylex.props(u.flex, u.items_end, u.gap_2)}>
+                <div {...stylex.props(u.grow, u.min_w_0)}>
+                  <TextInput
+                    label="Barcode (Opsional)"
+                    placeholder="Pindai atau ketik barcode"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.value)}
+                    error={getFieldError(field.state.meta.errors)}
+                  />
+                </div>
                 {cameraBarcodeEnabled && (
-                  <div {...stylex.props(u.mt_2)}>
-                    <Button
+                  <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    leftIcon={<ScanBarcode {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    size="md"
+                    aria-label="Pindai barcode dengan kamera"
+                    leftIcon={<ScanBarcode {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
                     onClick={() => setCameraOpen(true)}
                   >
-                      Pindai Kamera
-                    </Button>
-                  </div>
+                    <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
+                      Pindai
+                    </span>
+                  </Button>
                 )}
               </div>
             )}
