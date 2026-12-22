@@ -18,7 +18,7 @@ import {
   type RowData,
   type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { u, type SxStyles } from '@/styles/utilities';
 import { Button } from './Button';
@@ -243,31 +243,78 @@ export function DataTable<TData extends RowData>({
       </div>
 
       {showPagination && (
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.px_1, u.py_2)}>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65, u.whitespace_nowrap)}>
-            Menampilkan {firstShown}–{lastShown} dari {rows.length}
-          </p>
-          <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
-            <Select
-              aria-label="Baris per halaman"
-              value={String(pagination.pageSize)}
-              onChange={(event) => table.setPageSize(Number(event.target.value))}
-              options={PAGE_SIZE_OPTIONS.map((size) => ({ value: String(size), label: `${size} / halaman` }))}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!table.getCanPreviousPage()}
-              onClick={() => table.previousPage()}
-            >
-              Sebelumnya
-            </Button>
-            <span {...stylex.props(u.text_xs, u.text_base_content_65, u.whitespace_nowrap)}>
-              {pageCount === 0 ? 0 : pageIndex + 1} / {pageCount}
+        <div
+          {...stylex.props(
+            u.flex,
+            u.flex_wrap,
+            u.items_center,
+            u.justify_between,
+            u.gap_3,
+            u.px_1,
+            u.py_2,
+            u.text_xs,
+            u.text_base_content_65,
+          )}
+        >
+          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_3)}>
+            <span {...stylex.props(u.tabular_nums, u.whitespace_nowrap)}>
+              Menampilkan{' '}
+              <strong {...stylex.props(u.text_base_content)}>{firstShown}</strong>–
+              <strong {...stylex.props(u.text_base_content)}>{lastShown}</strong> dari{' '}
+              <strong {...stylex.props(u.text_base_content)}>{rows.length}</strong> data
             </span>
-            <Button size="sm" variant="outline" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
-              Berikutnya
-            </Button>
+
+            <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5)}>
+              <span>Baris:</span>
+              <Select
+                aria-label="Jumlah baris per halaman"
+                value={String(pagination.pageSize)}
+                onChange={(event) => {
+                  table.setPageSize(Number(event.target.value));
+                  table.setPageIndex(0);
+                }}
+                options={PAGE_SIZE_OPTIONS.map((size) => ({
+                  value: String(size),
+                  label: String(size),
+                }))}
+              />
+            </label>
+          </div>
+
+          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+            <span {...stylex.props(u.tabular_nums, u.whitespace_nowrap)}>
+              Halaman{' '}
+              <strong {...stylex.props(u.text_base_content)}>
+                {pageCount === 0 ? 0 : pageIndex + 1}
+              </strong>{' '}
+              / {pageCount}
+            </span>
+            <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!table.getCanPreviousPage()}
+                onClick={() => table.previousPage()}
+                aria-label="Halaman sebelumnya"
+                leftIcon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              >
+                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
+                  Sebelumnya
+                </span>
+              </Button>
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={!table.getCanNextPage()}
+                onClick={() => table.nextPage()}
+                aria-label="Halaman berikutnya"
+                rightIcon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              >
+                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
+                  Berikutnya
+                </span>
+              </Button>
+            </div>
           </div>
         </div>
       )}
