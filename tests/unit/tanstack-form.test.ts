@@ -15,6 +15,8 @@ import {
   createUserFormSchema,
   storeSettingsFormSchema,
 } from '@/features/settings/schemas';
+import { buildStoreSettingsDefaults } from '@/features/settings/StoreProfileTab';
+import { buildUserFormDefaults } from '@/features/settings/UserFormModal';
 import { refundFormSchema } from '@/features/transactions/schemas';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault } from '@/lib/form';
 
@@ -253,7 +255,9 @@ describe('Skema Zod seluruh form aplikasi', () => {
       'src/features/pos/PaymentModal.tsx',
       'src/features/pos/AdminPinModal.tsx',
       'src/features/transactions/RefundModal.tsx',
-      'src/features/settings/SettingsPage.tsx',
+      'src/features/settings/StoreProfileTab.tsx',
+      'src/features/settings/UserFormModal.tsx',
+      'src/features/settings/UserPinModal.tsx',
     ];
 
     for (const relPath of formFiles) {
@@ -261,8 +265,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
       expect(content, `${relPath} harus memakai @tanstack/react-form`).toContain(
         '@tanstack/react-form',
       );
-      expect(content, `${relPath} harus memakai revalidateLogic()`).toContain(
-        'validationLogic: revalidateLogic()',
+      expect(content, `${relPath} harus memakai revalidateLogic`).toContain(
+        'validationLogic: revalidateLogic(',
       );
       expect(content, `${relPath} harus memakai validators onDynamic`).toContain('onDynamic:');
     }
@@ -318,4 +322,83 @@ describe('Skema Zod seluruh form aplikasi', () => {
     expect(productModalSrc).toContain('[open, targetKey, form]');
     expect(productModalSrc).not.toContain('[open, defaultValues, form]');
   });
+
+  it('memecah Pengaturan per tab/modal, mengisi data tersimpan pada Profil Toko & Ubah Pengguna, dan menstabilkan modal Atur PIN', () => {
+    const storeDefaults = buildStoreSettingsDefaults({
+      id: 'default',
+      store_name: 'Toko Sembako Jaya',
+      store_address: 'Jl. Merdeka 10',
+      store_phone: '08123456789',
+      receipt_footer: 'Terima kasih',
+      tax_enabled: true,
+      tax_rate_percent: 11,
+      receipt_width_mm: 58,
+      default_low_stock_threshold: 8,
+      version: 2,
+      updated_at: '2026-12-21T00:00:00.000Z',
+    });
+    expect(storeDefaults).toEqual({
+      store_name: 'Toko Sembako Jaya',
+      store_address: 'Jl. Merdeka 10',
+      store_phone: '08123456789',
+      receipt_footer: 'Terima kasih',
+      tax_enabled: true,
+      tax_rate_percent: 11,
+      default_low_stock_threshold: 8,
+    });
+
+    const editUserDefaults = buildUserFormDefaults({
+      id: 'user-2',
+      name: 'Siti Rahma',
+      email: 'siti@toko.id',
+      role: 'cashier',
+      is_active: false,
+      pin_hash: 'hash',
+      pin_salt: 'salt',
+      updated_at: '2026-12-21T00:00:00.000Z',
+    });
+    expect(editUserDefaults).toEqual({
+      name: 'Siti Rahma',
+      email: 'siti@toko.id',
+      role: 'cashier',
+      is_active: false,
+      pin: '',
+    });
+
+    const newUserDefaults = buildUserFormDefaults(null);
+    expect(newUserDefaults).toEqual({
+      name: '',
+      email: '',
+      role: 'cashier',
+      is_active: true,
+      pin: '',
+    });
+
+    // Pastikan defaultValues pada StoreProfileTab & UserFormModal diturunkan langsung dari data tersimpan
+    // (bukan objek kosong statis yang menimpa form.reset saat re-render)
+    const storeTabSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/settings/StoreProfileTab.tsx'),
+      'utf-8',
+    );
+    expect(storeTabSrc).toContain('buildStoreSettingsDefaults(settings)');
+    expect(storeTabSrc).toContain('Belum diatur');
+
+    const userModalSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/settings/UserFormModal.tsx'),
+      'utf-8',
+    );
+    expect(userModalSrc).toContain('buildUserFormDefaults(editingUser)');
+    expect(userModalSrc).not.toContain('data-autofocus');
+
+    // Modal Atur PIN: validasi saat simpan saja, nonaktifkan validator-hint :user-invalid, tanpa autofokus
+    const pinModalSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/settings/UserPinModal.tsx'),
+      'utf-8',
+    );
+    expect(pinModalSrc).toContain("mode: 'submit'");
+    expect(pinModalSrc).toContain("modeAfterSubmission: 'submit'");
+    expect(pinModalSrc).toContain('validator={false}');
+    expect(pinModalSrc).not.toContain('data-autofocus');
+  });
 });
+
