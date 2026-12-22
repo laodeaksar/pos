@@ -183,7 +183,7 @@ Seluruh 6 rute halaman memasang `validateSearch` memakai skema **Zod v4** terpus
 | `/produk` (`/_app/produk`) | `validateProdukSearch` | `q`, `category` (selain `'all'`), `stock` (`'low' \| 'out'`) |
 | `/riwayat` (`/_app/riwayat`) | `validateRiwayatSearch` | `scope` (`'all'`), `date` (`YYYY-MM-DD` valid, dihapus saat `scope === 'all'`), `q`, `payment`, `status` |
 | `/laporan` (`/_app/laporan`) | `validateLaporanSearch` | `date` (`YYYY-MM-DD` valid; default hari ini dihapus dari URL) |
-| `/pengaturan` (`/_app/pengaturan`) | `validatePengaturanSearch` | `tab` (`'users' \| 'backup' \| 'audit'`; default `'store'` dihapus) |
+| `/pengaturan` (`/_app/pengaturan`) | `validatePengaturanSearch` | `tab` (`'users' \| 'backup' \| 'audit' \| 'features'`; default `'store'` dihapus) |
 | `/login` | `validateLoginSearch` | `tab` (`'local'`; default `'online'` dihapus), `redirect` (disanitasi via `sanitizeInternalRedirect`) |
 
 Aturan teknis `validateSearch`:
@@ -259,7 +259,7 @@ Outbox ditulis dalam transaksi database lokal yang sama dengan perubahan datanya
 
 ### 5.8 Tabel pendukung
 
-- `settings`: nama toko, pajak aktif/persen, ukuran struk, dan pengaturan Admin lain.
+- `settings`: nama toko, pajak aktif/persen, ukuran struk, saklar fitur masa depan (`feature_flags`, kosong berarti semua mati), dan pengaturan Admin lain. Registri fitur di `src/lib/feature-flags.ts`; fitur `planned` belum punya kode dan tidak boleh menyala, perubahan saklar hanya Admin dan tercatat di audit log. Kolom server `stores.feature_flags` jsonb (migrasi `0005`).
 - `users_cache`: ID, nama, peran, status aktif. **Jangan simpan kata sandi.**
 - `session_meta`: pengguna terakhir, waktu login online terakhir, batas sesi offline 7 hari, pemeriksa PIN yang sudah di-hash dengan salt.
 - `sync_state`: waktu sinkronisasi terakhir, kursor unduhan server, jumlah antrean, kesalahan terakhir.

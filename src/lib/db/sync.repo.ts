@@ -524,7 +524,9 @@ export async function applySyncPullChanges(
           hasUnsyncedSettings &&
           (localSettings.store_name !== remoteSettings.store_name ||
             localSettings.tax_enabled !== remoteSettings.tax_enabled ||
-            localSettings.tax_rate_percent !== remoteSettings.tax_rate_percent)
+            localSettings.tax_rate_percent !== remoteSettings.tax_rate_percent ||
+            JSON.stringify(localSettings.feature_flags ?? {}) !==
+              JSON.stringify(remoteSettings.feature_flags ?? {}))
         ) {
           await upsertOpenConflict(
             database,

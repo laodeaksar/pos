@@ -16,6 +16,7 @@ import {
   type SyncPushRequest,
   type SyncPushResponse,
 } from '@/features/sync/sync.types';
+import { normalizeFeatureFlags } from '@/lib/feature-flags';
 import type { VerifiedServerUser } from './auth';
 import type { SyncPersistenceStore } from './sync.store';
 
@@ -111,6 +112,7 @@ const settingsPayloadSchema = z.object({
   tax_rate_percent: z.number().min(0).max(100),
   receipt_width_mm: z.literal(58),
   default_low_stock_threshold: z.number().int().min(0),
+  feature_flags: z.record(z.string(), z.boolean()).optional().default({}),
   version: z.number().int().min(1),
   updated_at: z.string().min(1),
 });
@@ -542,14 +544,19 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        const incoming: StoreSettingsRecord = parsed.data;
+        const incoming: StoreSettingsRecord = {
+          ...parsed.data,
+          feature_flags: normalizeFeatureFlags(parsed.data.feature_flags),
+        };
         const existing = await store.getSettings(user.storeId);
         if (
           existing &&
           existing.version >= incoming.version &&
           (existing.store_name !== incoming.store_name ||
             existing.tax_enabled !== incoming.tax_enabled ||
-            existing.tax_rate_percent !== incoming.tax_rate_percent)
+            existing.tax_rate_percent !== incoming.tax_rate_percent ||
+            JSON.stringify(existing.feature_flags ?? {}) !==
+              JSON.stringify(incoming.feature_flags ?? {}))
         ) {
           results.push({
             ...baseMeta,

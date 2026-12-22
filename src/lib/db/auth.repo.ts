@@ -1,6 +1,11 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import {
+  getFeatureDefinition,
+  normalizeFeatureFlags,
+  type FeatureKey,
+} from '@/lib/feature-flags';
+import {
   DEFAULT_LOCAL_ADMIN_ID,
   getPosDatabase,
   hashPinWithSalt,
@@ -572,6 +577,7 @@ export async function updateStoreSettings(
         tax_rate_percent: input.tax_enabled ? Math.round(taxRate * 100) / 100 : 0,
         receipt_width_mm: 58,
         default_low_stock_threshold: lowStock,
+        feature_flags: normalizeFeatureFlags(current?.feature_flags),
         version: nextVersion,
         updated_at: now,
       };
@@ -614,6 +620,95 @@ export async function updateStoreSettings(
 
   return updated;
 }
+
+export interface UpdateFeatureFlagInput {
+  key: FeatureKey;
+  enabled: boolean;
+  actorId?: string;
+  actorRole?: UserRole;
+}
+
+/**
+ * Mengaktifkan/menonaktifkan satu fitur masa depan. Hanya Admin.
+ * Fitur berstatus planned belum punya kode dan tidak boleh menyala.
+ * Perubahan dicatat ke audit log dan antrean sinkronisasi pengaturan.
+ */
+export async function updateFeatureFlag(
+  input: UpdateFeatureFlagInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<StoreSettingsRecord> {
+  const actorRole = await resolveActorRole(input.actorRole, database);
+  assertRolePermission(
+    actorRole,
+    'settings:manage',
+    'Hanya Admin yang dapat mengubah saklar fitur.',
+  );
+
+  const definition = getFeatureDefinition(input.key);
+  if (!definition) {
+    throw new Error('Fitur tidak dikenal.');
+  }
+  if (input.enabled && definition.status === 'planned') {
+    throw new Error(`Fitur ${definition.label} belum tersedia.`);
+  }
+
+  const now = nowUtcIso();
+  let updated!: StoreSettingsRecord;
+
+  await database.transaction(
+    'rw',
+    [database.settings, database.outbox, database.audit_logs, database.sync_state],
+    async () => {
+      const current = await database.settings.get('default');
+      if (!current) {
+        throw new Error('Pengaturan toko belum tersedia.');
+      }
+      const flags = normalizeFeatureFlags(current.feature_flags);
+      if (input.enabled) {
+        flags[input.key] = true;
+      } else {
+        delete flags[input.key];
+      }
+      const nextVersion = current.version + 1;
+      updated = {
+        ...current,
+        feature_flags: flags,
+        version: nextVersion,
+        updated_at: now,
+      };
+
+      await database.settings.put(updated);
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'settings',
+        entity_id: 'default',
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: `settings:update:default:v${nextVersion}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'settings_updated',
+        actor_id: input.actorId ?? DEFAULT_LOCAL_ADMIN_ID,
+        entity_type: 'settings',
+        entity_id: 'default',
+        reason: `Fitur ${definition.label} ${input.enabled ? 'diaktifkan' : 'dinonaktifkan'}`,
+        metadata: { feature_key: input.key, feature_enabled: input.enabled },
+        created_at: now,
+      });
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
 
 export async function listAuditLogs(
   limit = 60,

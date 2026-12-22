@@ -30,7 +30,7 @@ export const TRANSACTION_STATUS_SEARCH_VALUES = [
 export type TransactionStatusSearchFilter =
   (typeof TRANSACTION_STATUS_SEARCH_VALUES)[number];
 
-export const SETTINGS_TAB_SEARCH_VALUES = ['users', 'backup', 'audit'] as const;
+export const SETTINGS_TAB_SEARCH_VALUES = ['users', 'backup', 'audit', 'features'] as const;
 export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
 
 export const LOGIN_TAB_SEARCH_VALUES = ['local'] as const;
