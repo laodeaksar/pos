@@ -124,24 +124,28 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
   // Desktop langsung membuka modal pembayaran; HP membuka modal keranjang
   // dulu. Tunggu salah satunya muncul — memeriksa isVisible() seketika
   // bisa terlewat sebelum modal keranjang selesai digambar (flaky).
-  const lanjutBayar = page.getByRole('button', { name: 'Lanjut Bayar' });
+  // Label tombol dipendekkan (3ca361a): keranjang "Bayar", submit pembayaran
+  // "Bayar", struk "Baru". Bedakan tombol Bayar per konteks dialog.
+  const cartDialog = page.getByRole('dialog', { name: /Keranjang/ });
+  const paymentDialog = page.getByRole('dialog', { name: /Pembayaran/ });
   const uangDiterima = page.getByLabel(/Uang Diterima/);
   await expect
-    .poll(async () => (await lanjutBayar.isVisible()) || (await uangDiterima.isVisible()), {
+    .poll(async () => (await cartDialog.isVisible()) || (await uangDiterima.isVisible()), {
       timeout: 15_000,
     })
     .toBe(true);
-  if (await lanjutBayar.isVisible().catch(() => false)) {
-    await lanjutBayar.click();
+  if (await cartDialog.isVisible().catch(() => false)) {
+    await cartDialog.getByRole('button', { name: 'Bayar', exact: true }).click();
   }
+  await expect(uangDiterima).toBeVisible({ timeout: 15_000 });
   await uangDiterima.fill('100000');
-  await page.getByRole('button', { name: 'Selesaikan Transaksi' }).click();
+  await paymentDialog.getByRole('button', { name: 'Bayar', exact: true }).click();
   await expect(page.getByText(/berhasil|tersimpan/i).first()).toBeVisible({ timeout: 15_000 });
 
   // Stok berkurang dari 10 menjadi 9.
   await expect(page.getByText(/Stok:?\s*9/).first()).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole('button', { name: 'Transaksi Baru' }).click();
+  await page.getByRole('button', { name: 'Baru', exact: true }).click();
 
   // Online lagi: transaksi terkirim ke server tepat sekali.
   await context.setOffline(false);
