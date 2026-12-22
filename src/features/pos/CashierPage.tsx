@@ -15,6 +15,7 @@ import {
 import {
   Alert,
   Button,
+  CameraBarcodeModal,
   EmptyState,
   LoadingState,
   Modal,
@@ -59,7 +60,6 @@ import {
   updateCartItemQuantity,
 } from './cart.logic';
 import { BundleCard } from './BundleCard';
-import { CameraBarcodeModal } from './CameraBarcodeModal';
 import { CashierShiftPanel } from './CashierShiftPanel';
 import { CartItemRow } from './CartItemRow';
 import { PaymentModal, type PaymentConfirmPayload } from './PaymentModal';
