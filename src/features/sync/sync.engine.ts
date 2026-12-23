@@ -30,9 +30,80 @@ export interface SyncCycleSummary {
   pulledMovements: number;
   pulledTransactions: number;
   pulledRefunds: number;
+  pulledBundles: number;
+  pulledMembers: number;
+  pulledPointEntries: number;
+  pulledCreditCustomers: number;
+  pulledCredits: number;
+  pulledCreditPayments: number;
+  pulledSuppliers: number;
+  pulledSupplierPurchases: number;
+  pulledSupplierPayments: number;
+  pulledCashierShifts: number;
+  pulledSettings: number;
   pullConflicts: number;
   syncedAt: string | null;
   error: string | null;
+}
+
+const EMPTY_PULLED_TOTALS = {
+  pulledCategories: 0,
+  pulledProducts: 0,
+  pulledMovements: 0,
+  pulledTransactions: 0,
+  pulledRefunds: 0,
+  pulledBundles: 0,
+  pulledMembers: 0,
+  pulledPointEntries: 0,
+  pulledCreditCustomers: 0,
+  pulledCredits: 0,
+  pulledCreditPayments: 0,
+  pulledSuppliers: 0,
+  pulledSupplierPurchases: 0,
+  pulledSupplierPayments: 0,
+  pulledCashierShifts: 0,
+  pulledSettings: 0,
+} as const;
+
+export function countTotalPulledRecords(
+  summary: Pick<
+    SyncCycleSummary,
+    | 'pulledCategories'
+    | 'pulledProducts'
+    | 'pulledMovements'
+    | 'pulledTransactions'
+    | 'pulledRefunds'
+    | 'pulledBundles'
+    | 'pulledMembers'
+    | 'pulledPointEntries'
+    | 'pulledCreditCustomers'
+    | 'pulledCredits'
+    | 'pulledCreditPayments'
+    | 'pulledSuppliers'
+    | 'pulledSupplierPurchases'
+    | 'pulledSupplierPayments'
+    | 'pulledCashierShifts'
+    | 'pulledSettings'
+  >,
+): number {
+  return (
+    summary.pulledCategories +
+    summary.pulledProducts +
+    summary.pulledMovements +
+    summary.pulledTransactions +
+    summary.pulledRefunds +
+    summary.pulledBundles +
+    summary.pulledMembers +
+    summary.pulledPointEntries +
+    summary.pulledCreditCustomers +
+    summary.pulledCredits +
+    summary.pulledCreditPayments +
+    summary.pulledSuppliers +
+    summary.pulledSupplierPurchases +
+    summary.pulledSupplierPayments +
+    summary.pulledCashierShifts +
+    summary.pulledSettings
+  );
 }
 
 export async function fetchSyncServerStatus(): Promise<SyncStatusResponse> {
@@ -195,11 +266,7 @@ export async function runFullSyncCycle(options: {
         pushedDuplicate,
         pushedConflict,
         pushedRejected,
-        pulledCategories: 0,
-        pulledProducts: 0,
-        pulledMovements: 0,
-        pulledTransactions: 0,
-        pulledRefunds: 0,
+        ...EMPTY_PULLED_TOTALS,
         pullConflicts: 0,
         syncedAt,
         error: friendlyMessage,
@@ -217,6 +284,17 @@ export async function runFullSyncCycle(options: {
       appliedMovements: 0,
       appliedTransactions: 0,
       appliedRefunds: 0,
+      appliedBundles: 0,
+      appliedMembers: 0,
+      appliedPointEntries: 0,
+      appliedCreditCustomers: 0,
+      appliedCredits: 0,
+      appliedCreditPayments: 0,
+      appliedSuppliers: 0,
+      appliedSupplierPurchases: 0,
+      appliedSupplierPayments: 0,
+      appliedCashierShifts: 0,
+      appliedSettings: 0,
       detectedConflicts: 0,
     };
     for (let page = 0; page < 200; page += 1) {
@@ -227,6 +305,17 @@ export async function runFullSyncCycle(options: {
       totals.appliedMovements += pullSummary.appliedMovements;
       totals.appliedTransactions += pullSummary.appliedTransactions;
       totals.appliedRefunds += pullSummary.appliedRefunds;
+      totals.appliedBundles += pullSummary.appliedBundles;
+      totals.appliedMembers += pullSummary.appliedMembers;
+      totals.appliedPointEntries += pullSummary.appliedPointEntries;
+      totals.appliedCreditCustomers += pullSummary.appliedCreditCustomers;
+      totals.appliedCredits += pullSummary.appliedCredits;
+      totals.appliedCreditPayments += pullSummary.appliedCreditPayments;
+      totals.appliedSuppliers += pullSummary.appliedSuppliers;
+      totals.appliedSupplierPurchases += pullSummary.appliedSupplierPurchases;
+      totals.appliedSupplierPayments += pullSummary.appliedSupplierPayments;
+      totals.appliedCashierShifts += pullSummary.appliedCashierShifts;
+      totals.appliedSettings += pullSummary.appliedSettings ? 1 : 0;
       totals.detectedConflicts += pullSummary.detectedConflicts;
       syncedAt = pullResp.server_time;
       if (!pullResp.has_more || pullResp.next_cursor === cursor) break;
@@ -248,6 +337,17 @@ export async function runFullSyncCycle(options: {
       pulledMovements: totals.appliedMovements,
       pulledTransactions: totals.appliedTransactions,
       pulledRefunds: totals.appliedRefunds,
+      pulledBundles: totals.appliedBundles,
+      pulledMembers: totals.appliedMembers,
+      pulledPointEntries: totals.appliedPointEntries,
+      pulledCreditCustomers: totals.appliedCreditCustomers,
+      pulledCredits: totals.appliedCredits,
+      pulledCreditPayments: totals.appliedCreditPayments,
+      pulledSuppliers: totals.appliedSuppliers,
+      pulledSupplierPurchases: totals.appliedSupplierPurchases,
+      pulledSupplierPayments: totals.appliedSupplierPayments,
+      pulledCashierShifts: totals.appliedCashierShifts,
+      pulledSettings: totals.appliedSettings,
       pullConflicts: totals.detectedConflicts,
       syncedAt,
       error: lastError,
@@ -264,11 +364,7 @@ export async function runFullSyncCycle(options: {
       pushedDuplicate,
       pushedConflict,
       pushedRejected,
-      pulledCategories: 0,
-      pulledProducts: 0,
-      pulledMovements: 0,
-      pulledTransactions: 0,
-      pulledRefunds: 0,
+      ...EMPTY_PULLED_TOTALS,
       pullConflicts: 0,
       syncedAt,
       error: friendlyMessage,

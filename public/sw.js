@@ -1,15 +1,18 @@
 /*
  * Service Worker manual untuk POS Kasir Offline.
- * - Menyimpan app shell & aset statis agar aplikasi dapat dipasang dan dibuka saat offline.
+ * - Menyimpan app shell, aset statis build, dan font resmi agar aplikasi siap offline.
  * - Tidak pernah meng-cache endpoint login, sinkronisasi, server function, atau data sensitif.
  * - Tidak memaksa reload di tengah transaksi; pembaruan diterapkan hanya saat kasir siap.
  */
-const CACHE_VERSION = 'pos-kasir-v8';
+const CACHE_VERSION = 'pos-kasir-v9';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_ASSET_CACHE = `${CACHE_VERSION}-assets`;
+const FONT_CACHE = `${CACHE_VERSION}-fonts`;
+
+const ACTIVE_CACHES = new Set([APP_SHELL_CACHE, STATIC_ASSET_CACHE, FONT_CACHE]);
+const FONT_ORIGINS = new Set(['https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
 
 const PRECACHE_URLS = [
-  '/',
   '/login',
   '/kasir',
   '/produk',
@@ -24,7 +27,12 @@ const PRECACHE_URLS = [
   '/icons/icon-maskable-512.png',
 ];
 
+function isCacheableFontOrigin(url) {
+  return FONT_ORIGINS.has(url.origin);
+}
+
 function shouldBypassCache(url) {
+  if (isCacheableFontOrigin(url)) return false;
   const path = url.pathname;
   return (
     path.startsWith('/_serverFn') ||
@@ -54,7 +62,7 @@ async function cacheUrlsSafely(cacheName, urls) {
       const parsed = new URL(rawUrl, self.location.origin);
       if (shouldBypassCache(parsed)) continue;
       const response = await fetch(parsed.href, { cache: 'reload' });
-      if (response.ok) {
+      if (response.ok && !response.redirected) {
         await cache.put(parsed.href, response);
         cachedCount += 1;
       }
@@ -91,7 +99,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== APP_SHELL_CACHE && key !== STATIC_ASSET_CACHE)
+            .filter((key) => !ACTIVE_CACHES.has(key))
             .map((key) => caches.delete(key)),
         ),
       )
@@ -112,14 +120,29 @@ self.addEventListener('message', (event) => {
     const port = event.ports && event.ports[0];
     event.waitUntil(
       (async () => {
+        const fontUrls = [];
+        const assetUrls = [];
+        for (const rawUrl of data.urls) {
+          try {
+            const parsed = new URL(rawUrl, self.location.origin);
+            if (isCacheableFontOrigin(parsed)) {
+              fontUrls.push(parsed.href);
+            } else {
+              assetUrls.push(parsed.href);
+            }
+          } catch {
+            // Abaikan URL tidak valid
+          }
+        }
         const shellCount = await cacheUrlsSafely(APP_SHELL_CACHE, PRECACHE_URLS);
         const assetCount =
-          (await cacheUrlsSafely(STATIC_ASSET_CACHE, data.urls)) + (await precacheBuildAssets());
+          (await cacheUrlsSafely(STATIC_ASSET_CACHE, assetUrls)) + (await precacheBuildAssets());
+        const fontCount = await cacheUrlsSafely(FONT_CACHE, fontUrls);
         if (port) {
           port.postMessage({
             ok: true,
             cacheVersion: CACHE_VERSION,
-            cachedCount: shellCount + assetCount,
+            cachedCount: shellCount + assetCount + fontCount,
           });
         }
       })(),
@@ -145,16 +168,36 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (shouldBypassCache(url)) return;
 
+  // Font Google (Geist & Geist Mono): Cache-first di ruang cache khusus font
+  if (isCacheableFontOrigin(url)) {
+    event.respondWith(
+      caches.open(FONT_CACHE).then(async (cache) => {
+        const cached = await cache.match(request, { ignoreVary: true });
+        if (cached) return cached;
+        try {
+          const response = await fetch(request);
+          if (response.ok || response.type === 'opaque') {
+            cache.put(request, response.clone());
+          }
+          return response;
+        } catch {
+          return new Response('', { status: 504 });
+        }
+      }),
+    );
+    return;
+  }
+
   // Navigasi halaman: Network-first saat online, jatuh ke app shell cache saat offline
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (response.ok && !response.redirected) {
             const copy = response.clone();
             caches.open(APP_SHELL_CACHE).then((cache) => {
               cache.put(request, copy);
-              if (url.pathname === '/' || url.pathname === '/kasir') {
+              if (url.pathname === '/kasir') {
                 cache.put('/kasir', response.clone());
               }
             });
@@ -165,7 +208,7 @@ self.addEventListener('fetch', (event) => {
           const cached =
             (await caches.match(request, { ignoreSearch: true })) ||
             (await caches.match('/kasir')) ||
-            (await caches.match('/'));
+            (await caches.match('/login'));
           if (cached) return cached;
           return new Response(
             '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POS Kasir Offline</title></head><body style="font-family:system-ui;padding:24px;line-height:1.5"><h1>Mode Offline</h1><p>Halaman ini belum tersimpan di perangkat. Sambungkan internet sekali lalu buka layar Kasir agar aplikasi siap digunakan tanpa internet.</p></body></html>',
@@ -176,14 +219,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Aset statis build, CSS, font, dan ikon: Cache-first dengan pembaruan latar belakang
+  // Aset statis build, CSS, font lokal, dan ikon: Cache-first dengan pembaruan latar belakang
   if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(STATIC_ASSET_CACHE).then(async (cache) => {
         const cached = await cache.match(request, { ignoreVary: true });
         const networkPromise = fetch(request)
           .then((response) => {
-            if (response.ok) {
+            if (response.ok && !response.redirected) {
               cache.put(request, response.clone());
             }
             return response;

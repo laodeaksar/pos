@@ -27,6 +27,7 @@ import {
 } from '@/lib/db/transactions.repo';
 import { formatDateTimeId, formatPaymentMethodLabel } from '@/lib/format';
 import {
+  checkForServiceWorkerUpdate,
   formatStorageBytes,
   precacheActiveAppShell,
   requestAndInspectStorage,
@@ -47,6 +48,8 @@ export interface OfflineQueueModalProps {
   onStorageStatusUpdated: (next: StorageStatusInfo) => void;
   onViewReceipt: (detail: CompletedTransactionDetail) => void;
   onOpenConflicts: () => void;
+  applySwUpdate?: (() => void) | null;
+  hasActiveCart?: boolean;
 }
 
 function getSwStatusMeta(status: ServiceWorkerReadiness): {
@@ -115,6 +118,8 @@ export function OfflineQueueModal({
   onStorageStatusUpdated,
   onViewReceipt,
   onOpenConflicts,
+  applySwUpdate = null,
+  hasActiveCart = false,
 }: OfflineQueueModalProps) {
   const { showToast } = useToast();
   const { isAdmin } = useAuth();
@@ -122,6 +127,7 @@ export function OfflineQueueModal({
     useSync();
   const db = getPosDatabase();
   const [cachingBusy, setCachingBusy] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const modalData = useLiveQuery(async () => {
     if (!open) return null;
@@ -165,6 +171,30 @@ export function OfflineQueueModal({
     }
   };
 
+  const handleCheckUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForServiceWorkerUpdate();
+      if (result === 'update_found') {
+        showToast('Pembaruan aplikasi ditemukan dan sedang disiapkan.', 'info');
+      } else if (result === 'up_to_date') {
+        showToast('Aplikasi sudah menggunakan versi terbaru.', 'success');
+      } else if (result === 'unsupported') {
+        showToast(
+          'Service worker belum aktif di tab ini. Muat ulang halaman sekali saat online.',
+          'warning',
+        );
+      } else {
+        showToast(
+          'Gagal memeriksa pembaruan. Pastikan koneksi internet stabil lalu coba lagi.',
+          'error',
+        );
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
+
   const swMeta = getSwStatusMeta(swStatus);
   const recentTransactions = modalData?.recentTransactions ?? [];
   const unsyncedOutboxItems = (modalData?.outboxOverview.recentItems ?? []).filter(
@@ -204,6 +234,28 @@ export function OfflineQueueModal({
       }
     >
       <div data-sx="space-y-4">
+        {applySwUpdate && (
+          <Alert
+            variant="info"
+            title="Versi baru tersedia"
+            action={
+              <Button
+                size="xs"
+                variant="primary"
+                disabled={hasActiveCart}
+                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                onClick={applySwUpdate}
+              >
+                Perbarui Sekarang
+              </Button>
+            }
+          >
+            {hasActiveCart
+              ? 'Ada transaksi yang sedang berjalan di keranjang. Selesaikan atau kosongkan keranjang terlebih dahulu sebelum memperbarui aplikasi.'
+              : 'Pembaruan siap diterapkan tanpa menghapus data transaksi lokal Anda.'}
+          </Alert>
+        )}
+
         {storageStatus?.isCritical && (
           <Alert variant="error" title="Penyimpanan Perangkat Hampir Penuh">
             Ruang penyimpanan browser sudah terpakai lebih dari 90%. Segera kosongkan ruang
@@ -376,11 +428,24 @@ export function OfflineQueueModal({
             </div>
           </div>
 
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2, u.text_xs, u.text_base_content_65)}>
-            <span>Versi Aplikasi & Cache</span>
-            <span {...stylex.props(u.font_money)}>
-              v{APP_VERSION} · {SW_CACHE_VERSION}
-            </span>
+          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5, u.text_xs, u.text_base_content_65)}>
+            <div>
+              <span>Versi Aplikasi &amp; Cache</span>
+              <p {...stylex.props(u.font_money, u.font_semibold, u.text_base_content, u.mt_0_5)}>
+                v{APP_VERSION} · {SW_CACHE_VERSION}
+              </p>
+            </div>
+            {showCacheButton && (
+              <Button
+                size="xs"
+                variant="outline"
+                loading={checkingUpdate}
+                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />}
+                onClick={() => void handleCheckUpdate()}
+              >
+                Cek Pembaruan
+              </Button>
+            )}
           </div>
         </div>
 

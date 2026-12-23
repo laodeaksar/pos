@@ -46,7 +46,7 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
     setThemeState(stored);
     applyThemePreference(stored, { suppressTransitions: false });
 
-    registerServiceWorker({
+    const disposeSw = registerServiceWorker({
       onStatusChange: (status) => setSwStatus(status),
       onUpdateAvailable: (triggerUpdate) => {
         setApplySwUpdate(() => triggerUpdate);
@@ -62,6 +62,10 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
           'Penyimpanan lokal IndexedDB tidak dapat dibuka pada browser ini. Pastikan mode privasi tidak memblokir penyimpanan lokal.',
         );
       });
+
+    return () => {
+      disposeSw();
+    };
   }, []);
 
   const setTheme = useCallback((next: ThemePreference) => {

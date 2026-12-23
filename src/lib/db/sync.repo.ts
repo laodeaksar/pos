@@ -429,6 +429,7 @@ export async function applySyncPullChanges(
   appliedMovements: number;
   appliedTransactions: number;
   appliedRefunds: number;
+  appliedBundles: number;
   appliedMembers: number;
   appliedPointEntries: number;
   appliedCreditCustomers: number;
@@ -446,6 +447,7 @@ export async function applySyncPullChanges(
   let appliedMovements = 0;
   let appliedTransactions = 0;
   let appliedRefunds = 0;
+  let appliedBundles = 0;
   let appliedMembers = 0;
   let appliedPointEntries = 0;
   let appliedCreditCustomers = 0;
@@ -579,6 +581,7 @@ export async function applySyncPullChanges(
         if (localBundle && unsyncedBundleIds.has(remoteBundle.id)) continue;
         if (!localBundle || remoteBundle.version >= localBundle.version) {
           await database.bundles.put(remoteBundle);
+          appliedBundles += 1;
         }
       }
 
@@ -1116,6 +1119,7 @@ export async function applySyncPullChanges(
     appliedMovements,
     appliedTransactions,
     appliedRefunds,
+    appliedBundles,
     appliedMembers,
     appliedPointEntries,
     appliedCreditCustomers,

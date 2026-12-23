@@ -15,6 +15,8 @@ import type { CategoryRecord } from '@/lib/db/schema';
 import { getFieldError } from '@/lib/form';
 import { categorySchema } from './schemas';
 
+const EMPTY_CATEGORY_EDIT = { name: '' };
+
 export interface CategoryManagerModalProps {
   open: boolean;
   onClose: () => void;
@@ -33,6 +35,7 @@ export function CategoryManagerModal({
   const db = getPosDatabase();
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDefaults, setEditDefaults] = useState(EMPTY_CATEGORY_EDIT);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [addFormSession, setAddFormSession] = useState({ prevOpen: open, key: 0 });
@@ -66,9 +69,7 @@ export function CategoryManagerModal({
   });
 
   const editForm = useForm({
-    defaultValues: {
-      name: '',
-    },
+    defaultValues: editDefaults,
     validationLogic: revalidateLogic(),
     validators: {
       onDynamic: categorySchema,
@@ -80,7 +81,8 @@ export function CategoryManagerModal({
         const trimmed = value.name.trim();
         await updateCategory(editingId, trimmed, db, user?.role);
         setEditingId(null);
-        editForm.reset({ name: '' });
+        setEditDefaults(EMPTY_CATEGORY_EDIT);
+        editForm.reset(EMPTY_CATEGORY_EDIT);
         onChanged(`Kategori diperbarui menjadi "${trimmed}".`);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal memperbarui kategori.');
@@ -96,8 +98,9 @@ export function CategoryManagerModal({
     if (!open) return;
     setError(null);
     setEditingId(null);
+    setEditDefaults(EMPTY_CATEGORY_EDIT);
     addForm.reset({ name: '' });
-    editForm.reset({ name: '' });
+    editForm.reset(EMPTY_CATEGORY_EDIT);
   }, [open, addForm, editForm]);
 
   const handleDelete = async (cat: CategoryRecord) => {
@@ -119,6 +122,11 @@ export function CategoryManagerModal({
     setDeleting(true);
     try {
       await softDeleteCategory(cat.id, db, user?.role);
+      if (editingId === cat.id) {
+        setEditingId(null);
+        setEditDefaults(EMPTY_CATEGORY_EDIT);
+        editForm.reset(EMPTY_CATEGORY_EDIT);
+      }
       onChanged(`Kategori "${cat.name}" dihapus.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus kategori.');
@@ -240,7 +248,8 @@ export function CategoryManagerModal({
                         size="sm"
                         onClick={() => {
                           setEditingId(null);
-                          editForm.reset({ name: '' });
+                          setEditDefaults(EMPTY_CATEGORY_EDIT);
+                          editForm.reset(EMPTY_CATEGORY_EDIT);
                         }}
                         icon={<X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
@@ -256,8 +265,10 @@ export function CategoryManagerModal({
                           size="sm"
                           disabled={busy}
                           onClick={() => {
+                            const nextDefaults = { name: cat.name };
                             setEditingId(cat.id);
-                            editForm.reset({ name: cat.name });
+                            setEditDefaults(nextDefaults);
+                            editForm.reset(nextDefaults);
                             setError(null);
                           }}
                           icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}

@@ -1,10 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import {
   Alert,
+  Badge,
   Button,
   IconButton,
   Modal,
@@ -23,7 +24,18 @@ import {
 import { getPosDatabase } from '@/lib/db/database';
 import type { BundleItemRecord, BundleRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
+import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
+
+const styles = stylex.create({
+  bundleCardActive: {
+    borderTopColor: colors.primary,
+    borderRightColor: colors.primary,
+    borderBottomColor: colors.primary,
+    borderLeftColor: colors.primary,
+    backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, transparent)`,
+  },
+});
 
 const bundleFormSchema = z.object({
   name: z.string().trim().min(2, 'Nama paket minimal 2 karakter.').max(120),
@@ -39,6 +51,11 @@ interface BundleFormValues {
   name: string;
   package_price: NumberFieldValue;
 }
+
+const EMPTY_BUNDLE_FORM: BundleFormValues = {
+  name: '',
+  package_price: '',
+};
 
 export interface BundleManagerModalProps {
   open: boolean;
@@ -58,7 +75,9 @@ export function BundleManagerModal({
   const confirm = useConfirm();
   const { user } = useAuth();
   const db = getPosDatabase();
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formDefaults, setFormDefaults] = useState<BundleFormValues>(EMPTY_BUNDLE_FORM);
   const [components, setComponents] = useState<BundleItemRecord[]>([]);
   const [pickerProductId, setPickerProductId] = useState('');
   const [pickerQty, setPickerQty] = useState<NumberFieldValue>(1);
@@ -71,7 +90,7 @@ export function BundleManagerModal({
   );
 
   const form = useForm({
-    defaultValues: { name: '', package_price: '' } as BundleFormValues,
+    defaultValues: formDefaults,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: bundleFormSchema },
     onSubmit: async ({ value }) => {
@@ -91,8 +110,11 @@ export function BundleManagerModal({
           onChanged(`Paket "${input.name}" ditambahkan.`);
         }
         setEditingId(null);
+        setFormDefaults(EMPTY_BUNDLE_FORM);
         setComponents([]);
-        form.reset({ name: '', package_price: '' });
+        setPickerProductId('');
+        setPickerQty(1);
+        form.reset(EMPTY_BUNDLE_FORM);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal menyimpan paket.');
       }
@@ -100,12 +122,19 @@ export function BundleManagerModal({
   });
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
-  useEffect(() => {
-    if (!open) return;
+  const resetToCreateMode = () => {
     setError(null);
     setEditingId(null);
+    setFormDefaults(EMPTY_BUNDLE_FORM);
     setComponents([]);
-    form.reset({ name: '', package_price: '' });
+    setPickerProductId('');
+    setPickerQty(1);
+    form.reset(EMPTY_BUNDLE_FORM);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    resetToCreateMode();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -135,9 +164,21 @@ export function BundleManagerModal({
   };
 
   const startEdit = (bundle: BundleRecord) => {
+    const nextDefaults: BundleFormValues = {
+      name: bundle.name,
+      package_price: bundle.package_price,
+    };
+    setError(null);
     setEditingId(bundle.id);
+    setFormDefaults(nextDefaults);
     setComponents(bundle.items.map((item) => ({ ...item })));
-    form.reset({ name: bundle.name, package_price: bundle.package_price });
+    setPickerProductId('');
+    setPickerQty(1);
+    form.reset(nextDefaults);
+    requestAnimationFrame(() => {
+      nameInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      nameInputRef.current?.focus();
+    });
   };
 
   const handleDelete = async (bundle: BundleRecord) => {
@@ -151,6 +192,9 @@ export function BundleManagerModal({
     if (!confirmed) return;
     try {
       await softDeleteBundle(bundle.id, db, user?.role);
+      if (editingId === bundle.id) {
+        resetToCreateMode();
+      }
       onChanged(`Paket "${bundle.name}" dihapus.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus paket.');
@@ -194,6 +238,7 @@ export function BundleManagerModal({
             <form.Field name="name">
               {(field) => (
                 <TextInput
+                  ref={nameInputRef}
                   label="Nama Paket"
                   required
                   requiredMark
@@ -303,11 +348,7 @@ export function BundleManagerModal({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => {
-                  setEditingId(null);
-                  setComponents([]);
-                  form.reset({ name: '', package_price: '' });
-                }}
+                onClick={resetToCreateMode}
               >
                 Batal Ubah
               </Button>
@@ -327,34 +368,44 @@ export function BundleManagerModal({
               Belum ada paket. Buat paket pertama di atas.
             </p>
           ) : (
-            bundles.map((bundle) => (
-              <div
-                key={bundle.id}
-                {...stylex.props(
-                  u.flex,
-                  u.items_center,
-                  u.justify_between,
-                  u.gap_2,
-                  u.rounded_lg,
-                  u.border,
-                  u.border_base_300,
-                  u.px_3,
-                  u.py_2,
-                )}
-              >
-                <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
-                    {bundle.name}
-                  </p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
-                    {bundle.items
-                      .map(
-                        (item) =>
-                          `${productMap.get(item.product_id)?.name ?? '?'} ×${item.quantity}`,
-                      )
-                      .join(', ')}
-                  </p>
-                </div>
+            bundles.map((bundle) => {
+              const isEditing = editingId === bundle.id;
+              return (
+                <div
+                  key={bundle.id}
+                  data-editing={isEditing ? 'true' : undefined}
+                  {...stylex.props(
+                    u.flex,
+                    u.items_center,
+                    u.justify_between,
+                    u.gap_2,
+                    u.rounded_lg,
+                    u.border,
+                    isEditing ? styles.bundleCardActive : u.border_base_300,
+                    u.px_3,
+                    u.py_2,
+                  )}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.min_w_0)}>
+                      <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
+                        {bundle.name}
+                      </p>
+                      {isEditing && (
+                        <Badge variant="primary" size="xs">
+                          Sedang diubah
+                        </Badge>
+                      )}
+                    </div>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+                      {bundle.items
+                        .map(
+                          (item) =>
+                            `${productMap.get(item.product_id)?.name ?? '?'} ×${item.quantity}`,
+                        )
+                        .join(', ')}
+                    </p>
+                  </div>
                 <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
                   <MoneyText
                     amount={bundle.package_price}
@@ -376,7 +427,8 @@ export function BundleManagerModal({
                   />
                 </span>
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

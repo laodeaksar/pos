@@ -377,6 +377,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         onStorageStatusUpdated={setStorageStatus}
         onViewReceipt={(detail) => setInspectReceipt(detail)}
         onOpenConflicts={() => setConflictModalOpen(true)}
+        applySwUpdate={applySwUpdate}
+        hasActiveCart={hasActiveCart}
       />
 
       <ConflictResolutionModal

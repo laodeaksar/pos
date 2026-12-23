@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { countTotalPulledRecords } from '@/features/sync/sync.engine';
 import {
   computeNextRetryAt,
   isOutboxReadyForRetry,
@@ -501,5 +502,29 @@ describe('Fase 5: otorisasi transaksi Kasir di server', () => {
     const mismatchRes = await pushTx(store, CASHIER_USER, mismatch);
     expect(mismatchRes.results[0]!.status).toBe('rejected');
     expect(mismatchRes.results[0]!.message).toMatch(/Riwayat stok/);
+  });
+});
+
+describe('Ringkasan total data hasil pull sinkronisasi', () => {
+  it('menjumlahkan seluruh 16 entitas termasuk promo, member, kasbon, supplier, shift, dan pengaturan', () => {
+    const total = countTotalPulledRecords({
+      pulledCategories: 1,
+      pulledProducts: 2,
+      pulledMovements: 3,
+      pulledTransactions: 4,
+      pulledRefunds: 1,
+      pulledBundles: 2,
+      pulledMembers: 3,
+      pulledPointEntries: 5,
+      pulledCreditCustomers: 1,
+      pulledCredits: 2,
+      pulledCreditPayments: 1,
+      pulledSuppliers: 2,
+      pulledSupplierPurchases: 1,
+      pulledSupplierPayments: 1,
+      pulledCashierShifts: 2,
+      pulledSettings: 1,
+    });
+    expect(total).toBe(32);
   });
 });

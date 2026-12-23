@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  createSafeSwUpdateTrigger,
   formatStorageBytes,
+  isCacheableFontOrigin,
   isStorageNearlyFull,
   shouldBypassServiceWorkerCache,
 } from '@/lib/pwa';
-import { SW_CACHE_VERSION } from '@/lib/version';
+import { APP_VERSION, SW_CACHE_VERSION } from '@/lib/version';
 
 const PUBLIC_DIR = path.resolve(import.meta.dirname, '../../public');
 
@@ -55,8 +57,12 @@ describe('PWA manifest, icons, service worker policy, and storage guards', () =>
 
     const swCode = fs.readFileSync(swPath, 'utf-8');
     expect(swCode).toContain(`const CACHE_VERSION = '${SW_CACHE_VERSION}'`);
+    expect(swCode).toContain("const FONT_CACHE = `${CACHE_VERSION}-fonts`");
+    expect(swCode).toContain('!response.redirected');
     expect(swCode).toContain("data.type === 'SKIP_WAITING'");
     expect(swCode).toContain("data.type === 'PRECACHE_ASSETS'");
+    expect(APP_VERSION).toBe('1.1.0');
+    expect(SW_CACHE_VERSION).toBe('pos-kasir-v9');
     // Pastikan skipWaiting hanya dipanggil saat ada pesan eksplisit, bukan otomatis di install
     const installBlock = swCode.slice(
       swCode.indexOf("addEventListener('install'"),
@@ -65,18 +71,66 @@ describe('PWA manifest, icons, service worker policy, and storage guards', () =>
     expect(installBlock).not.toContain('skipWaiting()');
   });
 
-  it('tidak pernah meng-cache endpoint login, sinkronisasi, API, atau server function', () => {
+  it('tidak pernah meng-cache endpoint login, sinkronisasi, API, atau server function tetapi mengizinkan font Google', () => {
     expect(shouldBypassServiceWorkerCache('/_serverFn/syncPush', true)).toBe(true);
     expect(shouldBypassServiceWorkerCache('/api/sync', true)).toBe(true);
     expect(shouldBypassServiceWorkerCache('/auth/login', true)).toBe(true);
     expect(shouldBypassServiceWorkerCache('/sync/pull', true)).toBe(true);
     expect(shouldBypassServiceWorkerCache('/kasir', false)).toBe(true);
+    expect(shouldBypassServiceWorkerCache('/api/data', false, 'https://example.com')).toBe(true);
+
+    // Font Google diperbolehkan untuk cache offline
+    expect(isCacheableFontOrigin('https://fonts.googleapis.com')).toBe(true);
+    expect(isCacheableFontOrigin('https://fonts.gstatic.com')).toBe(true);
+    expect(isCacheableFontOrigin('https://evil.example')).toBe(false);
+    expect(
+      shouldBypassServiceWorkerCache('/css2?family=Inter', false, 'https://fonts.googleapis.com'),
+    ).toBe(false);
+    expect(
+      shouldBypassServiceWorkerCache('/s/inter/v18/font.woff2', false, 'https://fonts.gstatic.com'),
+    ).toBe(false);
 
     // Rute app shell & aset statis diperbolehkan untuk di-cache offline
     expect(shouldBypassServiceWorkerCache('/kasir', true)).toBe(false);
     expect(shouldBypassServiceWorkerCache('/produk', true)).toBe(false);
     expect(shouldBypassServiceWorkerCache('/assets/main-abc123.js', true)).toBe(false);
     expect(shouldBypassServiceWorkerCache('/icons/icon-192.png', true)).toBe(false);
+  });
+
+  it('menunggu controllerchange sebelum reload saat menerapkan pembaruan Service Worker', () => {
+    vi.useFakeTimers();
+    try {
+      const postMessage = vi.fn();
+      const reload = vi.fn();
+      const listeners = new Map<string, () => void>();
+      const container = {
+        addEventListener: vi.fn((type: string, cb: EventListenerOrEventListenerObject) => {
+          if (typeof cb === 'function') listeners.set(type, cb as () => void);
+        }),
+        removeEventListener: vi.fn((type: string) => {
+          listeners.delete(type);
+        }),
+      } as unknown as Pick<ServiceWorkerContainer, 'addEventListener' | 'removeEventListener'>;
+
+      const trigger = createSafeSwUpdateTrigger({ postMessage }, container, reload);
+      trigger();
+      // Klik ganda tidak mengirim SKIP_WAITING dua kali
+      trigger();
+
+      expect(postMessage).toHaveBeenCalledTimes(1);
+      expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+      expect(reload).not.toHaveBeenCalled();
+
+      // Saat controllerchange datang, langsung reload tepat satu kali
+      listeners.get('controllerchange')?.();
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      // Fallback timer tidak memicu reload kedua
+      vi.advanceTimersByTime(5_000);
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('mendeteksi kapasitas penyimpanan hampir penuh dan memformat ukuran penyimpanan', () => {

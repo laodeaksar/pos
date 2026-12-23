@@ -181,8 +181,23 @@ export function SuppliersTab() {
     (purchase) => purchase.outstanding_amount > 0,
   );
 
+  const EMPTY_SUPPLIER_FORM: SupplierFormValues = {
+    name: '',
+    phone: '',
+    address: '',
+    is_active: true,
+  };
+  const EMPTY_PAYMENT_FORM: PaymentFormValues = {
+    purchaseId: '',
+    amount: 0,
+    paymentMethod: 'cash',
+    note: '',
+  };
+  const [supplierDefaults, setSupplierDefaults] = useState<SupplierFormValues>(EMPTY_SUPPLIER_FORM);
+  const [paymentDefaults, setPaymentDefaults] = useState<PaymentFormValues>(EMPTY_PAYMENT_FORM);
+
   const supplierForm = useForm({
-    defaultValues: { name: '', phone: '', address: '', is_active: true } as SupplierFormValues,
+    defaultValues: supplierDefaults,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: supplierFormSchema },
     onSubmit: async ({ value }) => {
@@ -204,7 +219,8 @@ export function SuppliersTab() {
           showToast(`Supplier "${input.name}" ditambahkan.`, 'success');
         }
         setEditingId(null);
-        supplierForm.reset({ name: '', phone: '', address: '', is_active: true });
+        setSupplierDefaults(EMPTY_SUPPLIER_FORM);
+        supplierForm.reset(EMPTY_SUPPLIER_FORM);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal menyimpan supplier.');
       }
@@ -273,12 +289,7 @@ export function SuppliersTab() {
     purchaseTotal - toIntegerOrDefault(purchaseValues.paidAmount, 0);
 
   const paymentForm = useForm({
-    defaultValues: {
-      purchaseId: '',
-      amount: 0,
-      paymentMethod: 'cash',
-      note: '',
-    } as PaymentFormValues,
+    defaultValues: paymentDefaults,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: paymentFormSchema },
     onSubmit: async ({ value }) => {
@@ -296,7 +307,8 @@ export function SuppliersTab() {
           db,
         );
         showToast('Pembayaran utang supplier tercatat.', 'success');
-        paymentForm.reset({ purchaseId: '', amount: 0, paymentMethod: 'cash', note: '' });
+        setPaymentDefaults(EMPTY_PAYMENT_FORM);
+        paymentForm.reset(EMPTY_PAYMENT_FORM);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal mencatat pembayaran utang supplier.');
       }
@@ -307,14 +319,16 @@ export function SuppliersTab() {
   const selectedDebt = unsettledPurchases.find((purchase) => purchase.id === paymentPurchaseId);
 
   const startEditSupplier = (supplier: SupplierRecord) => {
-    setEditingId(supplier.id);
-    setError(null);
-    supplierForm.reset({
+    const nextDefaults: SupplierFormValues = {
       name: supplier.name,
       phone: supplier.phone ?? '',
       address: supplier.address ?? '',
       is_active: supplier.is_active,
-    });
+    };
+    setEditingId(supplier.id);
+    setSupplierDefaults(nextDefaults);
+    setError(null);
+    supplierForm.reset(nextDefaults);
   };
 
   const handleDeleteSupplier = async (supplier: SupplierRecord) => {
@@ -328,7 +342,11 @@ export function SuppliersTab() {
     if (!confirmed) return;
     try {
       await softDeleteSupplier(supplier.id, db, user?.role);
-      if (editingId === supplier.id) setEditingId(null);
+      if (editingId === supplier.id) {
+        setEditingId(null);
+        setSupplierDefaults(EMPTY_SUPPLIER_FORM);
+        supplierForm.reset(EMPTY_SUPPLIER_FORM);
+      }
       showToast(`Supplier "${supplier.name}" dihapus.`, 'success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus supplier.');
@@ -336,14 +354,16 @@ export function SuppliersTab() {
   };
 
   const startPayment = (purchase: SupplierPurchaseRecord) => {
-    setSection('debt');
-    setError(null);
-    paymentForm.reset({
+    const nextDefaults: PaymentFormValues = {
       purchaseId: purchase.id,
       amount: purchase.outstanding_amount,
       paymentMethod: 'cash',
       note: '',
-    });
+    };
+    setSection('debt');
+    setPaymentDefaults(nextDefaults);
+    setError(null);
+    paymentForm.reset(nextDefaults);
   };
 
   const detailPurchase = data?.purchases.find((purchase) => purchase.id === detailPurchaseId);
@@ -456,7 +476,8 @@ export function SuppliersTab() {
                     variant="ghost"
                     onClick={() => {
                       setEditingId(null);
-                      supplierForm.reset({ name: '', phone: '', address: '', is_active: true });
+                      setSupplierDefaults(EMPTY_SUPPLIER_FORM);
+                      supplierForm.reset(EMPTY_SUPPLIER_FORM);
                     }}
                   >
                     Batal Ubah

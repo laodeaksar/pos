@@ -408,5 +408,40 @@ describe('Skema Zod seluruh form aplikasi', () => {
     );
     expect(modalSrc).not.toContain('lockedMinHeightRef');
   });
+
+  it('menyinkronkan defaultValues form ubah (Bundle, Kategori, Member, Supplier) agar input tidak kembali kosong setelah form.reset', () => {
+    const bundleSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/products/BundleManagerModal.tsx'),
+      'utf-8',
+    );
+    expect(bundleSrc).toContain('defaultValues: formDefaults');
+    expect(bundleSrc).toContain('setFormDefaults(nextDefaults)');
+    expect(bundleSrc).toContain('Sedang diubah');
+    expect(bundleSrc).toContain('nameInputRef.current?.focus()');
+
+    const categorySrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/products/CategoryManagerModal.tsx'),
+      'utf-8',
+    );
+    expect(categorySrc).toContain('defaultValues: editDefaults');
+    expect(categorySrc).toContain('setEditDefaults(nextDefaults)');
+
+    const membersSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/settings/MembersTab.tsx'),
+      'utf-8',
+    );
+    expect(membersSrc).toContain('defaultValues: formDefaults');
+    expect(membersSrc).toContain('setFormDefaults(nextDefaults)');
+
+    const suppliersSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/settings/SuppliersTab.tsx'),
+      'utf-8',
+    );
+    expect(suppliersSrc).toContain('defaultValues: supplierDefaults');
+    expect(suppliersSrc).toContain('setSupplierDefaults(nextDefaults)');
+    expect(suppliersSrc).toContain('defaultValues: paymentDefaults');
+    expect(suppliersSrc).toContain('setPaymentDefaults(nextDefaults)');
+  });
 });
+
 

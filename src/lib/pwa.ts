@@ -16,12 +16,29 @@ export interface StorageStatusInfo {
   isCritical: boolean;
 }
 
+const CACHEABLE_FONT_ORIGINS = new Set([
+  'https://fonts.googleapis.com',
+  'https://fonts.gstatic.com',
+]);
+
+export type SwUpdateCheckResult = 'update_found' | 'up_to_date' | 'unsupported' | 'error';
+
+export function isCacheableFontOrigin(origin: string): boolean {
+  return CACHEABLE_FONT_ORIGINS.has(origin);
+}
+
 /**
  * Pure helper matching public/sw.js bypass rules (testable in Vitest).
  * Login, sync, server functions, and API responses must NEVER be cached.
  */
-export function shouldBypassServiceWorkerCache(pathname: string, sameOrigin = true): boolean {
-  if (!sameOrigin) return true;
+export function shouldBypassServiceWorkerCache(
+  pathname: string,
+  sameOrigin = true,
+  origin?: string,
+): boolean {
+  if (!sameOrigin) {
+    return !(origin ? isCacheableFontOrigin(origin) : false);
+  }
   return (
     pathname.startsWith('/_serverFn') ||
     pathname.startsWith('/api/') ||
@@ -193,6 +210,7 @@ function collectCurrentPageAssetUrls(): string[] {
       return !shouldBypassServiceWorkerCache(
         parsed.pathname,
         parsed.origin === window.location.origin,
+        parsed.origin,
       );
     } catch {
       return false;
@@ -239,26 +257,97 @@ export async function precacheActiveAppShell(): Promise<{
   });
 }
 
+const SW_UPDATE_CHECK_COOLDOWN_MS = 5 * 60 * 1000;
+const SW_CONTROLLER_CHANGE_FALLBACK_MS = 3_000;
+
+export function createSafeSwUpdateTrigger(
+  worker: Pick<ServiceWorker, 'postMessage'>,
+  container: Pick<ServiceWorkerContainer, 'addEventListener' | 'removeEventListener'> | undefined = typeof navigator !== 'undefined'
+    ? navigator.serviceWorker
+    : undefined,
+  reload: () => void = () => window.location.reload(),
+): () => void {
+  let triggered = false;
+  return () => {
+    if (triggered) return;
+    triggered = true;
+
+    let reloaded = false;
+    const finishReload = () => {
+      if (reloaded) return;
+      reloaded = true;
+      globalThis.clearTimeout(fallbackTimer);
+      container?.removeEventListener('controllerchange', finishReload);
+      reload();
+    };
+
+    const fallbackTimer = globalThis.setTimeout(finishReload, SW_CONTROLLER_CHANGE_FALLBACK_MS);
+    container?.addEventListener('controllerchange', finishReload, { once: true });
+    worker.postMessage({ type: 'SKIP_WAITING' });
+  };
+}
+
+export async function checkForServiceWorkerUpdate(): Promise<SwUpdateCheckResult> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return 'unsupported';
+  }
+  try {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    if (!registration) return 'unsupported';
+    await registration.update();
+    if (registration.waiting || registration.installing) {
+      return 'update_found';
+    }
+    return 'up_to_date';
+  } catch {
+    return 'error';
+  }
+}
+
 export interface RegisterSwCallbacks {
   onStatusChange?: (status: ServiceWorkerReadiness) => void;
   onUpdateAvailable?: (applyUpdate: () => void) => void;
 }
 
-export function registerServiceWorker(callbacks: RegisterSwCallbacks = {}): void {
+export function registerServiceWorker(callbacks: RegisterSwCallbacks = {}): () => void {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     callbacks.onStatusChange?.('unsupported');
-    return;
+    return () => {};
   }
 
+  let disposed = false;
+  let lastUpdateCheckAt = Date.now();
+  let activeRegistration: ServiceWorkerRegistration | null = null;
+
+  const notifyWaitingWorker = (worker: ServiceWorker) => {
+    if (disposed) return;
+    callbacks.onUpdateAvailable?.(createSafeSwUpdateTrigger(worker));
+  };
+
+  const handleVisibilityCheck = () => {
+    if (disposed || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    if (!activeRegistration) return;
+    if (Date.now() - lastUpdateCheckAt < SW_UPDATE_CHECK_COOLDOWN_MS) return;
+    lastUpdateCheckAt = Date.now();
+    void activeRegistration.update().catch(() => {});
+  };
+
+  document.addEventListener('visibilitychange', handleVisibilityCheck);
+
   const runRegistration = () => {
+    if (disposed) return;
     callbacks.onStatusChange?.('registering');
 
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .then((registration) => {
+        if (disposed) return;
+        activeRegistration = registration;
+
         const markReady = () => {
+          if (disposed) return;
           callbacks.onStatusChange?.('ready');
-          // Pastikan aset JS/CSS halaman aktif langsung tersimpan di cache offline
+          // Pastikan aset JS/CSS halaman aktif & font langsung tersimpan di cache offline
           void precacheActiveAppShell();
         };
 
@@ -266,16 +355,12 @@ export function registerServiceWorker(callbacks: RegisterSwCallbacks = {}): void
           markReady();
         } else {
           navigator.serviceWorker.ready.then(markReady).catch(() => {
-            callbacks.onStatusChange?.('error');
+            if (!disposed) callbacks.onStatusChange?.('error');
           });
         }
 
         if (registration.waiting && navigator.serviceWorker.controller) {
-          const waiting = registration.waiting;
-          callbacks.onUpdateAvailable?.(() => {
-            waiting.postMessage({ type: 'SKIP_WAITING' });
-            window.location.reload();
-          });
+          notifyWaitingWorker(registration.waiting);
         }
 
         registration.addEventListener('updatefound', () => {
@@ -283,16 +368,13 @@ export function registerServiceWorker(callbacks: RegisterSwCallbacks = {}): void
           if (!installing) return;
           installing.addEventListener('statechange', () => {
             if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-              callbacks.onUpdateAvailable?.(() => {
-                installing.postMessage({ type: 'SKIP_WAITING' });
-                window.location.reload();
-              });
+              notifyWaitingWorker(installing);
             }
           });
         });
       })
       .catch(() => {
-        callbacks.onStatusChange?.('error');
+        if (!disposed) callbacks.onStatusChange?.('error');
       });
   };
 
@@ -301,4 +383,10 @@ export function registerServiceWorker(callbacks: RegisterSwCallbacks = {}): void
   } else {
     window.addEventListener('load', runRegistration, { once: true });
   }
+
+  return () => {
+    disposed = true;
+    document.removeEventListener('visibilitychange', handleVisibilityCheck);
+    window.removeEventListener('load', runRegistration);
+  };
 }

@@ -72,7 +72,14 @@ export function MembersTab() {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const db = getPosDatabase();
+  const EMPTY_MEMBER_FORM: MemberFormValues = {
+    name: '',
+    phone: '',
+    points: 0,
+    is_active: true,
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formDefaults, setFormDefaults] = useState<MemberFormValues>(EMPTY_MEMBER_FORM);
   const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,7 +91,7 @@ export function MembersTab() {
   const historyMember = members?.find((member) => member.id === historyMemberId);
 
   const form = useForm({
-    defaultValues: { name: '', phone: '', points: 0, is_active: true } as MemberFormValues,
+    defaultValues: formDefaults,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: memberFormSchema },
     onSubmit: async ({ value }) => {
@@ -106,7 +113,8 @@ export function MembersTab() {
           showToast(`Member "${input.name}" ditambahkan.`, 'success');
         }
         setEditingId(null);
-        form.reset({ name: '', phone: '', points: 0, is_active: true });
+        setFormDefaults(EMPTY_MEMBER_FORM);
+        form.reset(EMPTY_MEMBER_FORM);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal menyimpan member.');
       }
@@ -115,14 +123,16 @@ export function MembersTab() {
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
   const startEdit = (member: MemberRecord) => {
-    setEditingId(member.id);
-    setError(null);
-    form.reset({
+    const nextDefaults: MemberFormValues = {
       name: member.name,
       phone: member.phone ?? '',
       points: member.points,
       is_active: member.is_active,
-    });
+    };
+    setEditingId(member.id);
+    setFormDefaults(nextDefaults);
+    setError(null);
+    form.reset(nextDefaults);
   };
 
   const handleDelete = async (member: MemberRecord) => {
@@ -137,7 +147,11 @@ export function MembersTab() {
     try {
       await softDeleteMember(member.id, db, user?.role);
       if (historyMemberId === member.id) setHistoryMemberId(null);
-      if (editingId === member.id) setEditingId(null);
+      if (editingId === member.id) {
+        setEditingId(null);
+        setFormDefaults(EMPTY_MEMBER_FORM);
+        form.reset(EMPTY_MEMBER_FORM);
+      }
       showToast(`Member "${member.name}" dihapus.`, 'success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus member.');
@@ -239,7 +253,8 @@ export function MembersTab() {
                 variant="ghost"
                 onClick={() => {
                   setEditingId(null);
-                  form.reset({ name: '', phone: '', points: 0, is_active: true });
+                  setFormDefaults(EMPTY_MEMBER_FORM);
+                  form.reset(EMPTY_MEMBER_FORM);
                 }}
               >
                 Batal Ubah
