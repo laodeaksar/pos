@@ -77,7 +77,7 @@ describe('Gelombang B: shift kasir (cashier_shift)', () => {
   }
 
   it('selama saklar mati: logika shift ditolak, transaksi MVP tanpa shift tetap jalan', async () => {
-    expect(db.verno).toBe(11);
+    expect(db.verno).toBe(12);
     await expect(openCashierShift({ openingCash: 100000, ...CASHIER_ACTOR }, db)).rejects.toThrow(
       /Shift Kasir belum aktif/,
     );

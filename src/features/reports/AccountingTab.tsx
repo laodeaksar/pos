@@ -1,0 +1,622 @@
+import * as stylex from '@stylexjs/stylex';
+import { useCallback, useMemo, useState } from 'react';
+import { BookOpenCheck, Download, Plus, Scale } from 'lucide-react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Calendar,
+  Card,
+  DataTable,
+  EmptyState,
+  MoneyText,
+  Tabs,
+  useConfirm,
+  useToast,
+} from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
+import {
+  buildAccountBalances,
+  buildAccountingJournal,
+  buildBalanceSheet,
+  buildProfitLoss,
+  buildTrialBalance,
+  generateJournalCsv,
+  generateProfitLossCsv,
+  type AccountingJournalEntry,
+} from '@/lib/accounting';
+import { resolveAdvancedReportPeriod } from '@/lib/advanced-reports';
+import { getPosDatabase } from '@/lib/db/database';
+import { reverseJournalEntry } from '@/lib/db/journal.repo';
+import type {
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  JournalEntryRecord,
+  ProductRecord,
+  RefundRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseRecord,
+  TransactionItemRecord,
+  TransactionRecord,
+} from '@/lib/db/schema';
+import { formatDateOnlyId, formatNumberId, formatShortDateId } from '@/lib/format';
+import { u } from '@/styles/utilities';
+import {
+  createJournalColumns,
+  createLedgerColumns,
+  createTrialBalanceColumns,
+  flattenJournalLines,
+} from './accounting.columns';
+import { ManualJournalModal } from './ManualJournalModal';
+import { getLocalDateKey } from './reports.logic';
+
+type PeriodPreset = '1' | '7' | '30' | 'all';
+
+const toolbarStyles = stylex.create({
+  bar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+    minWidth: '0',
+  },
+});
+
+export interface AccountingTabProps {
+  transactions: TransactionRecord[];
+  items: TransactionItemRecord[];
+  refunds: RefundRecord[];
+  products: ProductRecord[];
+  customerCredits: CustomerCreditRecord[];
+  creditPayments: CreditPaymentRecord[];
+  supplierPurchases: SupplierPurchaseRecord[];
+  supplierPayments: SupplierPaymentRecord[];
+  manualEntries: JournalEntryRecord[];
+  selectedDate: string;
+  todayKey: string;
+  onSelectDate: (dateKey: string) => void;
+}
+
+function downloadCsv(filename: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function SummaryRow({
+  label,
+  amount,
+  strong = false,
+}: {
+  label: string;
+  amount: number;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      {...stylex.props(
+        u.list_item_py_2_5_flush,
+        u.flex,
+        u.items_center,
+        u.justify_between,
+        u.gap_3,
+      )}
+    >
+      <span
+        {...stylex.props(
+          u.text_sm,
+          strong ? u.font_bold : u.font_medium,
+          u.text_base_content,
+        )}
+      >
+        {label}
+      </span>
+      <MoneyText
+        amount={amount}
+        className={[u.text_sm, strong ? u.font_bold : u.font_semibold, u.shrink_0]}
+      />
+    </div>
+  );
+}
+
+/**
+ * Tab Akuntansi (fitur beta `full_accounting`). Hanya dirender saat
+ * saklar aktif. Jurnal otomatis diturunkan dari data lokal; jurnal
+ * manual Admin tersimpan append-only dan dibatalkan lewat entri
+ * pembalik.
+ */
+export function AccountingTab({
+  transactions,
+  items,
+  refunds,
+  products,
+  customerCredits,
+  creditPayments,
+  supplierPurchases,
+  supplierPayments,
+  manualEntries,
+  selectedDate,
+  todayKey,
+  onSelectDate,
+}: AccountingTabProps) {
+  const { user, isAdmin } = useAuth();
+  const { showToast } = useToast();
+  const confirm = useConfirm();
+  const db = getPosDatabase();
+  const [preset, setPreset] = useState<PeriodPreset>('30');
+  const [journalModalOpen, setJournalModalOpen] = useState(false);
+
+  const journal = useMemo(
+    () =>
+      buildAccountingJournal({
+        transactions,
+        items,
+        refunds,
+        products,
+        customerCredits,
+        creditPayments,
+        supplierPurchases,
+        supplierPayments,
+        manualEntries,
+      }),
+    [
+      transactions,
+      items,
+      refunds,
+      products,
+      customerCredits,
+      creditPayments,
+      supplierPurchases,
+      supplierPayments,
+      manualEntries,
+    ],
+  );
+
+  const period = useMemo(() => {
+    if (preset === 'all') {
+      const first = journal.entries[0]?.dateKey;
+      return {
+        startDateKey: first && first < selectedDate ? first : selectedDate,
+        endDateKey: selectedDate,
+      };
+    }
+    return resolveAdvancedReportPeriod(selectedDate, Number(preset));
+  }, [journal.entries, preset, selectedDate]);
+
+  const balances = useMemo(
+    () => buildAccountBalances(journal.entries, period),
+    [journal.entries, period],
+  );
+  const trialBalance = useMemo(() => buildTrialBalance(balances), [balances]);
+  const profitLoss = useMemo(
+    () => buildProfitLoss(journal.entries, period),
+    [journal.entries, period],
+  );
+  const balanceSheet = useMemo(() => buildBalanceSheet(balances), [balances]);
+
+  const periodEntries = useMemo(
+    () =>
+      journal.entries.filter(
+        (entry) => entry.dateKey >= period.startDateKey && entry.dateKey <= period.endDateKey,
+      ),
+    [journal.entries, period],
+  );
+  const journalRows = useMemo(() => flattenJournalLines(periodEntries), [periodEntries]);
+  const ledgerRows = useMemo(
+    () =>
+      balances.filter(
+        (row) =>
+          row.openingBalance !== 0 || row.periodDebit !== 0 || row.periodCredit !== 0,
+      ),
+    [balances],
+  );
+
+  const handleReverse = useCallback(
+    async (entry: AccountingJournalEntry) => {
+      if (!entry.manualEntryId) return;
+      const ok = await confirm({
+        title: 'Batalkan jurnal manual?',
+        message: `Jurnal "${entry.description}" akan dibatalkan dengan entri pembalik bertanggal hari ini. Jurnal asal tetap tampil dan ditandai sudah dibatalkan.`,
+        confirmLabel: 'Batalkan Jurnal',
+        cancelLabel: 'Kembali',
+        confirmVariant: 'error',
+      });
+      if (!ok) return;
+      try {
+        await reverseJournalEntry(
+          {
+            entryId: entry.manualEntryId,
+            entryDate: getLocalDateKey(new Date()),
+            reason: 'Dibatalkan dari tab Akuntansi',
+            actor_role: user?.role,
+            actor_id: user?.id,
+          },
+          db,
+        );
+        showToast('Jurnal dibatalkan dengan entri pembalik.', 'success');
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Gagal membatalkan jurnal.',
+          'error',
+        );
+      }
+    },
+    [confirm, db, showToast, user?.id, user?.role],
+  );
+
+  const journalColumns = useMemo(
+    () =>
+      createJournalColumns({
+        isAdmin,
+        onReverse: (entry) => void handleReverse(entry),
+      }),
+    [handleReverse, isAdmin],
+  );
+  const ledgerColumns = useMemo(() => createLedgerColumns(), []);
+  const trialColumns = useMemo(() => createTrialBalanceColumns(), []);
+
+  const periodKey = `${period.startDateKey}_${period.endDateKey}`;
+  const shortPeriodLabel =
+    period.startDateKey === period.endDateKey
+      ? formatShortDateId(period.endDateKey)
+      : `${formatShortDateId(period.startDateKey)} s.d. ${formatShortDateId(period.endDateKey)}`;
+  const fullPeriodLabel =
+    period.startDateKey === period.endDateKey
+      ? formatDateOnlyId(period.endDateKey)
+      : `${formatDateOnlyId(period.startDateKey)} s.d. ${formatDateOnlyId(period.endDateKey)}`;
+  const { warnings } = journal;
+
+  return (
+    <div data-sx="space-y-4">
+      <Alert variant="info" title="Akuntansi lengkap (beta)">
+        Jurnal otomatis diturunkan dari penjualan, refund, utang pelanggan dari transaksi, dan
+        pembelian supplier di perangkat ini. HPP memakai harga beli terakhir, bukan FIFO.
+        Persediaan dan modal awal tidak otomatis: catat lewat jurnal manual Admin. Pajak belum
+        dijurnal terpisah. Ini alat bantu pencatatan, bukan pengganti akuntan.
+      </Alert>
+
+      {warnings.cogsIncomplete && (
+        <Alert variant="warning" title="HPP belum lengkap">
+          {formatNumberId(warnings.cogsUnavailableQuantity)} item terjual/direfund belum punya
+          harga beli terakhir, jadi HPP dan pengurangan persediaannya tidak dijurnal. Laba dan
+          persediaan dapat terlihat lebih besar dari sebenarnya sampai harga beli tercatat dari
+          pembelian supplier.
+        </Alert>
+      )}
+      {(warnings.excludedManualCreditCount > 0 ||
+        warnings.excludedManualCreditPaymentCount > 0) && (
+        <Alert variant="warning" title="Utang manual tidak dijurnal otomatis">
+          {formatNumberId(warnings.excludedManualCreditCount)} utang pelanggan manual dan{' '}
+          {formatNumberId(warnings.excludedManualCreditPaymentCount)} cicilannya dikecualikan
+          karena asal ekonominya tidak diketahui aplikasi. Catat lewat jurnal manual bila perlu
+          agar piutang lengkap.
+        </Alert>
+      )}
+      {warnings.refundWithoutTransactionCount > 0 && (
+        <Alert variant="warning" title="Refund tanpa transaksi asal">
+          {formatNumberId(warnings.refundWithoutTransactionCount)} refund transaksi asalnya
+          belum ada di perangkat ini; jurnalnya memakai akun Kas. Sinkronkan data terlebih dahulu
+          agar metode pembayaran asalnya terbaca.
+        </Alert>
+      )}
+
+      <div {...stylex.props(toolbarStyles.bar)}>
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.min_w_0)}>
+          <Calendar
+            value={selectedDate}
+            onChange={onSelectDate}
+            maxDate={todayKey}
+            todayKey={todayKey}
+            showDayNavigation
+            ariaLabel="Pilih tanggal akhir periode akuntansi"
+          />
+          <Tabs
+            ariaLabel="Panjang periode akuntansi"
+            size="xs"
+            value={preset}
+            onChange={setPreset}
+            items={[
+              { value: '1', label: 'Tanggal terpilih' },
+              { value: '7', label: '7 hari' },
+              { value: '30', label: '30 hari' },
+              { value: 'all', label: 'Semua' },
+            ]}
+          />
+        </div>
+        <Badge variant="neutral" size="sm" wrap title={`Periode: ${fullPeriodLabel}`}>
+          Periode: {shortPeriodLabel}
+        </Badge>
+      </div>
+
+      <div
+        {...stylex.props(
+          u.grid,
+          u.grid_cols_2,
+          u.lg_grid_cols_4,
+          u.gap_3,
+          u.combo_grid_cols_2_lg_grid_cols_4,
+        )}
+      >
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
+            Laba Bersih Periode
+          </p>
+          <p
+            {...stylex.props(
+              u.mt_1,
+              u.text_xl,
+              u.sm_text_2xl,
+              u.font_bold,
+              profitLoss.netProfit >= 0 ? u.text_success : u.text_error,
+              u.truncate,
+              u.combo_text_xl_sm_text_2xl,
+            )}
+          >
+            <MoneyText amount={profitLoss.netProfit} />
+          </p>
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+            Pendapatan <MoneyText amount={profitLoss.totalIncome} /> · HPP{' '}
+            <MoneyText amount={profitLoss.cogs} />
+          </p>
+        </div>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
+            Total Aset (akhir periode)
+          </p>
+          <p
+            {...stylex.props(
+              u.mt_1,
+              u.text_xl,
+              u.sm_text_2xl,
+              u.font_bold,
+              u.text_primary,
+              u.truncate,
+              u.combo_text_xl_sm_text_2xl,
+            )}
+          >
+            <MoneyText amount={balanceSheet.totalAssets} />
+          </p>
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+            Kas + Bank + Piutang + Persediaan
+          </p>
+        </div>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
+            Kewajiban + Ekuitas
+          </p>
+          <p
+            {...stylex.props(
+              u.mt_1,
+              u.text_xl,
+              u.sm_text_2xl,
+              u.font_bold,
+              u.text_base_content,
+              u.truncate,
+              u.combo_text_xl_sm_text_2xl,
+            )}
+          >
+            <MoneyText amount={balanceSheet.totalLiabilitiesAndEquity} />
+          </p>
+          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+            Utang supplier + modal + laba ditahan
+          </p>
+        </div>
+        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
+            Neraca Saldo
+          </p>
+          <p {...stylex.props(u.mt_1)}>
+            <Badge variant={trialBalance.balanced ? 'success' : 'error'} size="sm">
+              {trialBalance.balanced ? 'Seimbang' : 'Tidak seimbang'}
+            </Badge>
+          </p>
+          <p {...stylex.props(u.mt_1, u.text_11px, u.text_base_content_60)}>
+            Debit <MoneyText amount={trialBalance.totalDebit} /> · Kredit{' '}
+            <MoneyText amount={trialBalance.totalCredit} />
+          </p>
+        </div>
+      </div>
+
+      {!balanceSheet.balanced && (
+        <Alert variant="error" title="Neraca tidak seimbang">
+          Selisih aset terhadap kewajiban + ekuitas sebesar{' '}
+          <MoneyText amount={balanceSheet.difference} />. Periksa jurnal manual saldo awal dan
+          data yang belum tersinkron ke perangkat ini.
+        </Alert>
+      )}
+
+      <Card
+        title="Jurnal Umum"
+        subtitle="Jurnal manual dan otomatis periode terpilih. Jurnal manual tidak dapat diedit; pembatalan memakai entri pembalik."
+        actions={
+          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+            <Button
+              size="sm"
+              variant="outline"
+              leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={() => {
+                downloadCsv(
+                  `jurnal-akuntansi-${period.startDateKey}-${period.endDateKey}.csv`,
+                  generateJournalCsv(journal.entries, period),
+                );
+                showToast('CSV jurnal berhasil diunduh.', 'success');
+              }}
+            >
+              Ekspor Jurnal CSV
+            </Button>
+            {isAdmin && (
+              <Button
+                size="sm"
+                variant="primary"
+                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                onClick={() => setJournalModalOpen(true)}
+              >
+                Tambah Jurnal Manual
+              </Button>
+            )}
+          </div>
+        }
+      >
+        <DataTable
+          caption="Jurnal umum akuntansi periode terpilih"
+          rows={journalRows}
+          rowKey={(row) => row.id}
+          pageSize={10}
+          resetPageKey={periodKey}
+          emptyState={
+            <EmptyState
+              icon={<BookOpenCheck {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              title="Belum ada jurnal pada periode ini"
+              description="Penjualan, pembelian supplier, atau jurnal manual Admin akan muncul di sini."
+            />
+          }
+          columns={journalColumns}
+        />
+      </Card>
+
+      <Card
+        title="Buku Besar"
+        subtitle="Saldo awal sebelum periode, mutasi debit/kredit periode, dan saldo akhir per akun mengikuti sisi normalnya."
+      >
+        <DataTable
+          caption="Buku besar per akun periode terpilih"
+          rows={ledgerRows}
+          rowKey={(row) => row.account.code}
+          pageSize={10}
+          resetPageKey={periodKey}
+          emptyState={
+            <EmptyState
+              icon={<Scale {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              title="Belum ada saldo akun"
+              description="Buku besar terisi setelah ada jurnal pada atau sebelum periode ini."
+            />
+          }
+          columns={ledgerColumns}
+        />
+      </Card>
+
+      <div
+        {...stylex.props(
+          u.grid,
+          u.grid_cols_1,
+          u.lg_grid_cols_12,
+          u.gap_4,
+          u.combo_grid_cols_1_lg_grid_cols_12,
+        )}
+      >
+        <div {...stylex.props(u.lg_col_span_7)}>
+          <Card
+            title="Neraca Saldo"
+            subtitle="Saldo kumulatif seluruh akun per akhir periode."
+          >
+            <DataTable
+              caption="Neraca saldo per akhir periode"
+              rows={trialBalance.rows}
+              rowKey={(row) => row.account.code}
+              emptyState={
+                <EmptyState
+                  icon={<Scale {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  title="Belum ada saldo"
+                  description="Neraca saldo terisi setelah ada jurnal."
+                />
+              }
+              columns={trialColumns}
+            />
+            <div data-sx="divide-y divide-base-300">
+              <SummaryRow label="Total Debit" amount={trialBalance.totalDebit} strong />
+              <SummaryRow label="Total Kredit" amount={trialBalance.totalCredit} strong />
+            </div>
+          </Card>
+        </div>
+
+        <div {...stylex.props(u.lg_col_span_5)}>
+          <Card
+            title="Laba Rugi Periode"
+            subtitle="Pendapatan dikurangi potongan, HPP, dan beban pada periode terpilih."
+            actions={
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                onClick={() => {
+                  downloadCsv(
+                    `laba-rugi-${period.startDateKey}-${period.endDateKey}.csv`,
+                    generateProfitLossCsv(profitLoss, period),
+                  );
+                  showToast('CSV laba rugi berhasil diunduh.', 'success');
+                }}
+              >
+                Ekspor CSV
+              </Button>
+            }
+          >
+            <div data-sx="divide-y divide-base-300">
+              <SummaryRow label="Penjualan" amount={profitLoss.sales} />
+              <SummaryRow label="Potongan Penjualan" amount={-profitLoss.salesDiscount} />
+              <SummaryRow label="Pendapatan Lain" amount={profitLoss.otherIncome} />
+              <SummaryRow label="Total Pendapatan" amount={profitLoss.totalIncome} strong />
+              <SummaryRow label="Harga Pokok Penjualan" amount={-profitLoss.cogs} />
+              <SummaryRow label="Laba Kotor" amount={profitLoss.grossProfit} strong />
+              <SummaryRow label="Beban Operasional" amount={-profitLoss.operatingExpense} />
+              <SummaryRow label="Beban Lain" amount={-profitLoss.otherExpense} />
+              <SummaryRow label="Laba Bersih" amount={profitLoss.netProfit} strong />
+            </div>
+          </Card>
+        </div>
+      </div>
+
+      <Card
+        title="Neraca Sederhana"
+        subtitle="Posisi per akhir periode. Laba ditahan adalah laba kumulatif sampai akhir periode, termasuk periode berjalan."
+      >
+        <div
+          {...stylex.props(
+            u.grid,
+            u.grid_cols_1,
+            u.lg_grid_cols_12,
+            u.gap_4,
+            u.combo_grid_cols_1_lg_grid_cols_12,
+          )}
+        >
+          <div {...stylex.props(u.lg_col_span_5)}>
+            <div data-sx="divide-y divide-base-300">
+              <SummaryRow label="Kas" amount={balanceSheet.cash} />
+              <SummaryRow label="Bank/QRIS/Transfer" amount={balanceSheet.bank} />
+              <SummaryRow label="Piutang Pelanggan" amount={balanceSheet.receivable} />
+              <SummaryRow label="Persediaan" amount={balanceSheet.inventory} />
+              <SummaryRow label="Total Aset" amount={balanceSheet.totalAssets} strong />
+            </div>
+          </div>
+          <div {...stylex.props(u.lg_col_span_7)}>
+            <div data-sx="divide-y divide-base-300">
+              <SummaryRow label="Utang Supplier" amount={balanceSheet.payable} />
+              <SummaryRow label="Modal Pemilik" amount={balanceSheet.capital} />
+              <SummaryRow label="Laba Ditahan" amount={balanceSheet.retainedEarnings} />
+              <SummaryRow label="Total Ekuitas" amount={balanceSheet.totalEquity} />
+              <SummaryRow
+                label="Total Kewajiban + Ekuitas"
+                amount={balanceSheet.totalLiabilitiesAndEquity}
+                strong
+              />
+            </div>
+          </div>
+        </div>
+        <p {...stylex.props(u.mt_3, u.text_xs, u.text_base_content_65)}>
+          {balanceSheet.balanced
+            ? 'Neraca seimbang: total aset sama dengan kewajiban + ekuitas.'
+            : 'Neraca belum seimbang; lihat selisih di atas.'}{' '}
+          Saldo persediaan hanya benar bila saldo awal dicatat Admin dan HPP lengkap.
+        </p>
+      </Card>
+
+      <ManualJournalModal open={journalModalOpen} onClose={() => setJournalModalOpen(false)} />
+    </div>
+  );
+}

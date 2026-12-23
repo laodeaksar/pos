@@ -26,7 +26,16 @@ import {
 } from '@/components/ui';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { getPosDatabase } from '@/lib/db/database';
-import type { PaymentMethod, ProductRecord, UserCacheRecord } from '@/lib/db/schema';
+import type {
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  JournalEntryRecord,
+  PaymentMethod,
+  ProductRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseRecord,
+  UserCacheRecord,
+} from '@/lib/db/schema';
 import {
   getStoreSettings,
   getTransactionDetail,
@@ -38,6 +47,7 @@ import {
   formatNumberId,
 } from '@/lib/format';
 import { isFeatureEnabled } from '@/lib/feature-flags';
+import { AccountingTab } from './AccountingTab';
 import { AdvancedReportsTab } from './AdvancedReportsTab';
 import { CustomerCreditTab } from './CustomerCreditTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
@@ -89,17 +99,44 @@ export function ReportsPage() {
       listLocalHistorySnapshot(db),
       getStoreSettings(db),
     ]);
-    // Produk + nama kasir hanya dibaca bila Laporan Lanjutan aktif;
-    // selama saklar mati jalur data halaman persis seperti MVP.
+    // Data tambahan hanya dibaca bila fiturnya aktif; selama saklar
+    // mati jalur data halaman persis seperti MVP.
     let products: ProductRecord[] = [];
     let cashiers: UserCacheRecord[] = [];
-    if (isFeatureEnabled(settings, 'advanced_reports')) {
-      [products, cashiers] = await Promise.all([
-        db.products.toArray(),
-        db.users_cache.toArray(),
-      ]);
+    let customerCredits: CustomerCreditRecord[] = [];
+    let creditPayments: CreditPaymentRecord[] = [];
+    let supplierPurchases: SupplierPurchaseRecord[] = [];
+    let supplierPayments: SupplierPaymentRecord[] = [];
+    let manualEntries: JournalEntryRecord[] = [];
+    const advancedEnabled = isFeatureEnabled(settings, 'advanced_reports');
+    const accountingEnabled = isFeatureEnabled(settings, 'full_accounting');
+    if (advancedEnabled || accountingEnabled) {
+      products = await db.products.toArray();
     }
-    return { ...snapshot, settings, products, cashiers };
+    if (advancedEnabled) {
+      cashiers = await db.users_cache.toArray();
+    }
+    if (accountingEnabled) {
+      [customerCredits, creditPayments, supplierPurchases, supplierPayments, manualEntries] =
+        await Promise.all([
+          db.customer_credits.toArray(),
+          db.credit_payments.toArray(),
+          db.supplier_purchases.toArray(),
+          db.supplier_payments.toArray(),
+          db.journal_entries.toArray(),
+        ]);
+    }
+    return {
+      ...snapshot,
+      settings,
+      products,
+      cashiers,
+      customerCredits,
+      creditPayments,
+      supplierPurchases,
+      supplierPayments,
+      manualEntries,
+    };
   }, []);
 
   const summary = useMemo(() => {
@@ -143,13 +180,16 @@ export function ReportsPage() {
   // MVP (tanpa tab, tanpa UI fitur).
   const creditEnabled = isFeatureEnabled(data.settings, 'customer_credit');
   const advancedEnabled = isFeatureEnabled(data.settings, 'advanced_reports');
-  type LaporanTab = 'penjualan' | 'utang' | 'lanjutan';
+  const accountingEnabled = isFeatureEnabled(data.settings, 'full_accounting');
+  type LaporanTab = 'penjualan' | 'utang' | 'lanjutan' | 'akuntansi';
   const activeTab: LaporanTab =
     creditEnabled && routeSearch.tab === 'utang'
       ? 'utang'
       : advancedEnabled && routeSearch.tab === 'lanjutan'
         ? 'lanjutan'
-        : 'penjualan';
+        : accountingEnabled && routeSearch.tab === 'akuntansi'
+          ? 'akuntansi'
+          : 'penjualan';
   const setActiveTab = (next: LaporanTab) => {
     void navigate({
       search: {
@@ -204,14 +244,18 @@ export function ReportsPage() {
             ? 'Utang Pelanggan'
             : activeTab === 'lanjutan'
               ? 'Laporan Lanjutan'
-              : 'Laporan Harian'
+              : activeTab === 'akuntansi'
+                ? 'Akuntansi'
+                : 'Laporan Harian'
         }
         description={
           activeTab === 'utang'
             ? 'Laporan utang terpisah dari penjualan: total sisa, per pelanggan, dan riwayat cicilan.'
             : activeTab === 'lanjutan'
               ? 'Produk terlaris dan margin, penjualan per jam/kasir, dan prediksi stok dari data lokal perangkat ini.'
-              : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
+              : activeTab === 'akuntansi'
+                ? 'Jurnal, buku besar, neraca saldo, laba rugi, dan neraca sederhana dari data lokal perangkat ini.'
+                : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
         }
         actions={
           activeTab !== 'penjualan' ? undefined : (
@@ -235,7 +279,7 @@ export function ReportsPage() {
         }
       />
 
-      {(creditEnabled || advancedEnabled) && (
+      {(creditEnabled || advancedEnabled || accountingEnabled) && (
         <Tabs
           ariaLabel="Jenis laporan"
           value={activeTab}
@@ -246,12 +290,30 @@ export function ReportsPage() {
             ...(advancedEnabled
               ? [{ value: 'lanjutan' as const, label: 'Laporan Lanjutan' }]
               : []),
+            ...(accountingEnabled
+              ? [{ value: 'akuntansi' as const, label: 'Akuntansi' }]
+              : []),
           ]}
         />
       )}
 
       {activeTab === 'utang' ? (
         <CustomerCreditTab />
+      ) : activeTab === 'akuntansi' ? (
+        <AccountingTab
+          transactions={data.transactions}
+          items={data.items}
+          refunds={data.refunds}
+          products={data.products}
+          customerCredits={data.customerCredits}
+          creditPayments={data.creditPayments}
+          supplierPurchases={data.supplierPurchases}
+          supplierPayments={data.supplierPayments}
+          manualEntries={data.manualEntries}
+          selectedDate={selectedDate}
+          todayKey={todayKey}
+          onSelectDate={setSelectedDate}
+        />
       ) : activeTab === 'lanjutan' ? (
         <AdvancedReportsTab
           transactions={data.transactions}

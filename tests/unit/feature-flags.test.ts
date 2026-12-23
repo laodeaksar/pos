@@ -4,7 +4,7 @@ import {
   isFeatureEnabled,
   normalizeFeatureFlags,
 } from '@/lib/feature-flags';
-import { validatePengaturanSearch } from '@/lib/route-search';
+import { validateLaporanSearch, validatePengaturanSearch } from '@/lib/route-search';
 
 describe('saklar fitur masa depan', () => {
   it('semua fitur terdaftar mati secara bawaan', () => {
@@ -80,6 +80,17 @@ describe('saklar fitur masa depan', () => {
     expect(isFeatureEnabled({ feature_flags: {} }, 'advanced_reports')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { advanced_reports: true } }, 'advanced_reports')).toBe(true);
     expect(normalizeFeatureFlags({ advanced_reports: true })).toEqual({ advanced_reports: true });
+  });
+
+  it('akuntansi lengkap Gelombang C berstatus beta dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'full_accounting')?.status).toBe('beta');
+    expect(isFeatureEnabled({ feature_flags: {} }, 'full_accounting')).toBe(false);
+    expect(isFeatureEnabled({ feature_flags: { full_accounting: true } }, 'full_accounting')).toBe(true);
+    expect(normalizeFeatureFlags({ full_accounting: true })).toEqual({ full_accounting: true });
+    expect(validateLaporanSearch({ tab: 'akuntansi' })).toEqual({ tab: 'akuntansi' });
+    for (const key of ['qris_connected', 'multi_branch', 'online_store']) {
+      expect(FEATURE_REGISTRY.find((f) => f.key === key)?.status).toBe('planned');
+    }
   });
 
   it('tab Fitur valid pada validateSearch Pengaturan', () => {

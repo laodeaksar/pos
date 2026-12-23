@@ -80,7 +80,7 @@ describe('Gelombang B: pembelian supplier (supplier_purchases)', () => {
   }
 
   it('selama saklar mati: logika supplier ditolak, MVP tidak berubah; kasir selalu ditolak', async () => {
-    expect(db.verno).toBe(11);
+    expect(db.verno).toBe(12);
     await expect(
       createSupplier({ name: 'CV Sembako Makmur', actor_role: 'admin' }, db),
     ).rejects.toThrow(/Pembelian Supplier belum aktif/);

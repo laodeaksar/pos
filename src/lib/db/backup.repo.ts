@@ -116,6 +116,7 @@ export async function exportLocalBackup(
     supplier_purchase_items,
     supplier_payments,
     cashier_shifts,
+    journal_entries,
     stock_movements,
     transactions,
     transaction_items,
@@ -137,6 +138,7 @@ export async function exportLocalBackup(
     database.supplier_purchase_items.toArray(),
     database.supplier_payments.toArray(),
     database.cashier_shifts.toArray(),
+    database.journal_entries.toArray(),
     database.stock_movements.toArray(),
     database.transactions.toArray(),
     database.transaction_items.toArray(),
@@ -183,6 +185,7 @@ export async function exportLocalBackup(
       supplier_purchase_items,
       supplier_payments,
       cashier_shifts,
+      journal_entries,
       stock_movements,
       transactions,
       transaction_items,
@@ -264,6 +267,7 @@ export async function restoreLocalBackup(
       database.supplier_purchase_items,
       database.supplier_payments,
       database.cashier_shifts,
+      database.journal_entries,
       database.stock_movements,
       database.transactions,
       database.transaction_items,
@@ -289,6 +293,7 @@ export async function restoreLocalBackup(
       await database.supplier_purchase_items.clear();
       await database.supplier_payments.clear();
       await database.cashier_shifts.clear();
+      await database.journal_entries.clear();
       await database.stock_movements.clear();
       await database.transactions.clear();
       await database.transaction_items.clear();
@@ -337,6 +342,9 @@ export async function restoreLocalBackup(
       }
       if ((validPayload.data.cashier_shifts?.length ?? 0) > 0) {
         await database.cashier_shifts.bulkPut(validPayload.data.cashier_shifts ?? []);
+      }
+      if ((validPayload.data.journal_entries?.length ?? 0) > 0) {
+        await database.journal_entries.bulkPut(validPayload.data.journal_entries ?? []);
       }
       if (validPayload.data.stock_movements.length > 0) {
         await database.stock_movements.bulkPut(validPayload.data.stock_movements);

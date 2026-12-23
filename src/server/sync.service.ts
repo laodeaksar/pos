@@ -6,6 +6,7 @@ import type {
   CreditCustomerRecord,
   CreditPaymentRecord,
   CustomerCreditRecord,
+  JournalEntryRecord,
   MemberRecord,
   PointLedgerRecord,
   ProductRecord,
@@ -22,6 +23,7 @@ import {
   creditCustomerPayloadSchema,
   creditPaymentPayloadSchema,
   customerCreditPayloadSchema,
+  journalEntryPayloadSchema,
   pointLedgerPayloadSchema,
   supplierPayloadSchema,
   supplierPaymentPayloadSchema,
@@ -41,6 +43,7 @@ import {
 } from '@/lib/customer-credit';
 import { supplierPurchaseStatusFor } from '@/lib/supplier-purchases';
 import { validateShiftRecordConsistency } from '@/lib/cashier-shift';
+import { getAccount, isAccountCode, validateManualJournalInput } from '@/lib/accounting';
 import {
   computePointsDiscountAmount,
   computePointsEarned,
@@ -203,6 +206,7 @@ function isAdminOnlyEntity(item: OutboxPushItem): boolean {
     item.entity_type === 'supplier' ||
     item.entity_type === 'supplier_purchase' ||
     item.entity_type === 'supplier_payment' ||
+    item.entity_type === 'journal_entry' ||
     item.entity_type === 'point_ledger' ||
     item.entity_type === 'refund' ||
     item.entity_type === 'settings'
@@ -1500,6 +1504,107 @@ export async function processSyncPushBatch(
           });
         } catch {
           // Audit gagal tidak membatalkan shift yang sudah tersimpan.
+        }
+      } else if (item.entity_type === 'journal_entry') {
+        // Jurnal manual khusus Admin, append-only. Server memvalidasi
+        // bagan akun dan entri pembalik: jurnal asal wajib ada di toko
+        // ini, akun tertukar, nominal sama, dan belum pernah dibatalkan.
+        const parsed = journalEntryPayloadSchema.safeParse(item.payload);
+        if (!parsed.success) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: parsed.error.issues[0]?.message ?? 'Format jurnal manual tidak valid.',
+          });
+          continue;
+        }
+        const entry: JournalEntryRecord = { ...parsed.data, sync_status: 'synced' };
+        const validation = validateManualJournalInput({
+          entryDate: entry.entry_date,
+          debitAccount: entry.debit_account,
+          creditAccount: entry.credit_account,
+          amount: entry.amount,
+          description: entry.description,
+        });
+        if (
+          entry.id !== item.entity_id ||
+          item.operation !== 'create' ||
+          !validation.ok ||
+          !isAccountCode(entry.debit_account) ||
+          !isAccountCode(entry.credit_account)
+        ) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: validation.ok
+              ? 'Jurnal manual tidak dapat diubah atau dihapus.'
+              : validation.message,
+          });
+          continue;
+        }
+        if (entry.created_by !== user.id) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Pencatat jurnal tidak sesuai akun Admin yang masuk.',
+          });
+          continue;
+        }
+        const alreadyRecorded = await store.getJournalEntry(user.storeId, entry.id);
+        if (entry.reversal_of_id && !alreadyRecorded) {
+          const original = await store.getJournalEntry(user.storeId, entry.reversal_of_id);
+          if (!original) {
+            results.push({
+              ...baseMeta,
+              status: 'rejected',
+              message:
+                'Jurnal asal pembalik ini belum diterima server. Sinkronkan jurnal asal terlebih dahulu, lalu coba lagi.',
+            });
+            continue;
+          }
+          const existingReversal = await store.getJournalReversal(
+            user.storeId,
+            entry.reversal_of_id,
+          );
+          if (
+            original.reversal_of_id !== null ||
+            existingReversal !== null ||
+            entry.debit_account !== original.credit_account ||
+            entry.credit_account !== original.debit_account ||
+            entry.amount !== original.amount
+          ) {
+            results.push({
+              ...baseMeta,
+              status: 'rejected',
+              message: 'Entri pembalik tidak sesuai jurnal asal atau jurnal sudah dibatalkan.',
+            });
+            continue;
+          }
+        }
+        await store.appendJournalEntry(user.storeId, entry);
+        if (!alreadyRecorded) {
+          try {
+            await store.recordAuditLog({
+              storeId: user.storeId,
+              action: entry.reversal_of_id ? 'journal_reversed' : 'journal_created',
+              actorId: user.id,
+              entityType: 'journal_entry',
+              entityId: entry.reversal_of_id ?? entry.id,
+              reason: entry.reversal_of_id
+                ? `Jurnal manual dibatalkan dengan entri pembalik: ${entry.description}`
+                : `Jurnal manual ${entry.entry_date}: Debit ${getAccount(entry.debit_account)?.label ?? entry.debit_account}, Kredit ${getAccount(entry.credit_account)?.label ?? entry.credit_account}`,
+              metadata: {
+                entry_id: entry.id,
+                reversal_of_id: entry.reversal_of_id,
+                entry_date: entry.entry_date,
+                debit_account: entry.debit_account,
+                credit_account: entry.credit_account,
+                amount: entry.amount,
+              },
+            });
+          } catch {
+            // Audit gagal tidak membatalkan jurnal yang sudah tersimpan.
+          }
         }
       } else if (item.entity_type === 'stock_movement') {
         const parsed = stockMovementPayloadSchema.safeParse(item.payload);
