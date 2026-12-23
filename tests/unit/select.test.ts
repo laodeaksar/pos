@@ -112,6 +112,30 @@ describe('Custom Select dropdown & footer ringkas OfflineQueueModal', () => {
     expect(calSrc).toContain('useFloatingAnchor(');
   });
 
+  it('menjaga lebar minimal menu dropdown tetap terbaca untuk Select ringkas (size="xs")', () => {
+    const pos = computeSelectMenuPosition({
+      triggerRect: { top: 200, bottom: 232, left: 24, width: 56 },
+      viewportHeight: 700,
+      viewportWidth: 360,
+      optionCount: 3,
+    });
+
+    expect(pos.width).toBe(88);
+    expect(pos.left).toBe(24);
+  });
+
+  it('menyediakan prop size dan fullWidth pada Select untuk kontrol ringkas', () => {
+    const src = readProjectFile('src/components/ui/Select.tsx');
+    expect(src).toContain("export type SelectSize = 'xs' | 'sm' | 'md'");
+    expect(src).toContain('size?: SelectSize');
+    expect(src).toContain('fullWidth?: boolean');
+    expect(src).toContain('u.select_trigger_xs');
+
+    const styleSrc = readProjectFile('src/styles/controls/select.ts');
+    expect(styleSrc).toContain('select_trigger_xs');
+    expect(styleSrc).toContain('minHeight: "2rem"');
+  });
+
   it('menyusun footer modal Status Offline, Sinkronisasi & PWA seperti modal lain, tanpa grid', () => {
     const modalSrc = readProjectFile('src/features/pos/OfflineQueueModal.tsx');
     const footerSrc = modalSrc.slice(modalSrc.indexOf('footer={'), modalSrc.indexOf('>\n      <div data-sx="space-y-4">'));

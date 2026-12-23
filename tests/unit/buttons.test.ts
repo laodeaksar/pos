@@ -83,5 +83,18 @@ describe('IconButton shape (square/circle) & standardisasi tombol aplikasi', () 
     expect(refundSrc).toContain('u.text_2xl');
     expect(refundSrc).toContain('<Alert variant="warning">');
   });
+
+  it('menjaga Button ikon-saja di mobile berbentuk persegi simetris tanpa celah spasi tersisa', () => {
+    const buttonSrc = readProjectFile('src/components/ui/Button.tsx');
+    expect(buttonSrc).toContain('iconOnlyOnMobile?: boolean');
+    expect(buttonSrc).not.toContain('<span>{children}</span>');
+    expect(buttonSrc).toContain("gap: {\n      default: '0'");
+    expect(buttonSrc).toContain("paddingLeft: {\n      default: '0'");
+    expect(buttonSrc).toContain('u.combo_hidden_sm_inline');
+
+    const dataTableSrc = readProjectFile('src/components/ui/DataTable.tsx');
+    expect(dataTableSrc).toContain('iconOnlyOnMobile');
+  });
 });
+
 

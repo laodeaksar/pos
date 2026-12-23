@@ -49,6 +49,7 @@ export function computeSelectMenuPosition(params: {
   offset?: number;
   viewportPadding?: number;
   preferredMaxHeight?: number;
+  minMenuWidth?: number;
 }): SelectMenuPosition {
   const {
     triggerRect,
@@ -61,6 +62,7 @@ export function computeSelectMenuPosition(params: {
     offset = 6,
     viewportPadding = 12,
     preferredMaxHeight = 256,
+    minMenuWidth = 88,
   } = params;
 
   const visibleTop = viewportOffsetTop;
@@ -73,7 +75,8 @@ export function computeSelectMenuPosition(params: {
   const spaceAbove = Math.max(0, triggerRect.top - visibleTop - offset - viewportPadding);
   const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
 
-  const width = Math.min(triggerRect.width, Math.max(120, viewportWidth - viewportPadding * 2));
+  const desiredWidth = Math.max(triggerRect.width, minMenuWidth);
+  const width = Math.min(desiredWidth, Math.max(120, viewportWidth - viewportPadding * 2));
   const left = Math.max(
     visibleLeft + viewportPadding,
     Math.min(triggerRect.left, visibleRight - viewportPadding - width),
@@ -116,8 +119,12 @@ function isSameMenuPosition(a: SelectMenuPosition | null, b: SelectMenuPosition)
   );
 }
 
+export type SelectSize = 'xs' | 'sm' | 'md';
+
 export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size' | 'className'> {
   className?: SxStyles;
+  size?: SelectSize;
+  fullWidth?: boolean;
   label?: string;
   helperText?: string;
   validatorHint?: string;
@@ -133,6 +140,8 @@ interface InternalOption extends SelectOption {
 }
 
 export function Select({
+  size = 'md',
+  fullWidth = true,
   label,
   helperText,
   validatorHint,
@@ -444,7 +453,7 @@ export function Select({
   const menuStylex = stylex.props(u.select_menu);
 
   return (
-    <div {...stylex.props(u.form_control, u.w_full)}>
+    <div {...stylex.props(u.form_control, fullWidth ? u.w_full : u.select_wrapper_auto)}>
       {label && (
         <label id={labelId} htmlFor={selectId} {...stylex.props(u.label, u.py_1)}>
           <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
@@ -485,6 +494,9 @@ export function Select({
         onBlur={handleTriggerBlur}
         {...stylex.props(
           u.select_trigger,
+          !fullWidth && u.select_trigger_auto,
+          size === 'xs' && u.select_trigger_xs,
+          size === 'sm' && u.select_trigger_sm,
           open && u.select_trigger_open,
           !!error && u.select_trigger_error,
           disabled && u.select_trigger_disabled,
@@ -495,13 +507,18 @@ export function Select({
         <span
           {...stylex.props(
             u.select_trigger_text,
+            !fullWidth && u.select_trigger_text_auto,
             isShowingPlaceholder && u.select_trigger_placeholder,
           )}
         >
           {displayLabel}
         </span>
         <ChevronDown
-          {...stylex.props(u.select_chevron, open && u.select_chevron_open)}
+          {...stylex.props(
+            u.select_chevron,
+            size === 'xs' && u.select_chevron_xs,
+            open && u.select_chevron_open,
+          )}
           aria-hidden="true"
         />
       </button>

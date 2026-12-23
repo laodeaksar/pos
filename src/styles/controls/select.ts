@@ -121,6 +121,30 @@ export const selectStyles = stylex.create({
     transitionProperty: "border-color, background-color, color, box-shadow",
     transitionDuration: "150ms",
   },
+  select_wrapper_auto: {
+    width: "auto",
+  },
+  select_trigger_auto: {
+    width: "auto",
+  },
+  select_trigger_xs: {
+    minHeight: "2rem",
+    height: "2rem",
+    paddingLeft: "0.5rem",
+    paddingRight: "0.375rem",
+    gap: "0.375rem",
+    fontSize: "0.75rem",
+    lineHeight: "1rem",
+  },
+  select_trigger_sm: {
+    minHeight: "2.25rem",
+    height: "2.25rem",
+    paddingLeft: "0.625rem",
+    paddingRight: "0.5rem",
+    gap: "0.375rem",
+    fontSize: "0.8125rem",
+    lineHeight: "1.125rem",
+  },
   select_trigger_open: {
     "--input-color": colors.baseContent,
     outlineStyle: "solid",
@@ -143,6 +167,9 @@ export const selectStyles = stylex.create({
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
   },
+  select_trigger_text_auto: {
+    flex: "0 1 auto",
+  },
   select_trigger_placeholder: {
     color: `color-mix(in oklab, ${colors.baseContent} 50%, transparent)`,
   },
@@ -153,6 +180,10 @@ export const selectStyles = stylex.create({
     color: `color-mix(in oklab, ${colors.baseContent} 55%, transparent)`,
     transitionProperty: "transform, color",
     transitionDuration: "150ms",
+  },
+  select_chevron_xs: {
+    width: "0.875rem",
+    height: "0.875rem",
   },
   select_chevron_open: {
     transform: "rotate(180deg)",

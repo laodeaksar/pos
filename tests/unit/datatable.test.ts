@@ -1,8 +1,16 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { columnHelperFor, dataTableFeatures } from '@/components/ui/DataTable';
 import { createProductColumns } from '@/features/products/products.columns';
 import { stockHistoryColumns } from '@/features/products/stock-history.columns';
 import type { ProductRecord } from '@/lib/db/schema';
+
+const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
+
+function readProjectFile(relativePath: string): string {
+  return fs.readFileSync(path.join(ROOT_DIR, relativePath), 'utf-8');
+}
 
 interface Row {
   id: string;
@@ -79,5 +87,26 @@ describe('DataTable TanStack Table', () => {
     const productHelper = columnHelperFor<ProductRecord>();
     const cols = productHelper.columns([productHelper.accessor('sku', { header: 'SKU' })]);
     expect(cols).toHaveLength(1);
+  });
+
+  it('menyatukan footer pagination DataTable di dalam bingkai tabel dengan Select xs ringkas', () => {
+    const tableSrc = readProjectFile('src/components/ui/DataTable.tsx');
+    expect(tableSrc).toContain('u.overflow_hidden');
+    expect(tableSrc).toContain('u.border_t');
+    expect(tableSrc).toContain('u.bg_base_200_40');
+    expect(tableSrc).toContain('size="xs"');
+    expect(tableSrc).toContain('fullWidth={false}');
+    expect(tableSrc).toContain('iconOnlyOnMobile');
+  });
+
+  it('mengizinkan bungkus baris pada Badge dan memakai tanggal ringkas pada badge Periode Laporan Lanjutan', () => {
+    const badgeSrc = readProjectFile('src/components/ui/Badge.tsx');
+    expect(badgeSrc).toContain('wrap?: boolean');
+    expect(badgeSrc).toContain("whiteSpace: 'normal'");
+    expect(badgeSrc).toContain("maxWidth: '100%'");
+
+    const advSrc = readProjectFile('src/features/reports/AdvancedReportsTab.tsx');
+    expect(advSrc).toContain('formatShortDateId');
+    expect(advSrc).toMatch(/<Badge[\s\S]*?wrap[\s\S]*?>[\s\S]*?Periode:/);
   });
 });

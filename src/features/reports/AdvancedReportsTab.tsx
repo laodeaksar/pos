@@ -22,7 +22,7 @@ import type {
   TransactionRecord,
   UserCacheRecord,
 } from '@/lib/db/schema';
-import { formatDateOnlyId, formatNumberId } from '@/lib/format';
+import { formatDateOnlyId, formatNumberId, formatShortDateId } from '@/lib/format';
 import { u } from '@/styles/utilities';
 import {
   createAdvancedCashierColumns,
@@ -32,6 +32,17 @@ import {
 } from './advanced-reports.columns';
 
 type PeriodPreset = '1' | '7' | '30';
+
+const toolbarStyles = stylex.create({
+  bar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+    minWidth: '0',
+  },
+});
 
 export interface AdvancedReportsTabProps {
   transactions: TransactionRecord[];
@@ -85,7 +96,11 @@ export function AdvancedReportsTab({
   const forecastColumns = useMemo(() => createStockForecastColumns(), []);
 
   const activeHours = report.hourly.filter((row) => row.transactionCount > 0);
-  const periodLabel =
+  const shortPeriodLabel =
+    report.period.startDateKey === report.period.endDateKey
+      ? formatShortDateId(report.period.endDateKey)
+      : `${formatShortDateId(report.period.startDateKey)} s.d. ${formatShortDateId(report.period.endDateKey)}`;
+  const fullPeriodLabel =
     report.period.startDateKey === report.period.endDateKey
       ? formatDateOnlyId(report.period.endDateKey)
       : `${formatDateOnlyId(report.period.startDateKey)} s.d. ${formatDateOnlyId(report.period.endDateKey)}`;
@@ -99,18 +114,8 @@ export function AdvancedReportsTab({
         terakhir dari pembelian supplier; bila belum tercatat tampil “tidak tersedia”.
       </Alert>
 
-      <div
-        {...stylex.props(
-          u.flex,
-          u.flex_col,
-          u.gap_3,
-          u.sm_flex_row,
-          u.sm_items_center,
-          u.sm_justify_between,
-          u.combo_flex_col_sm_flex_row,
-        )}
-      >
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+      <div {...stylex.props(toolbarStyles.bar)}>
+        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.min_w_0)}>
           <Calendar
             value={selectedDate}
             onChange={onSelectDate}
@@ -131,8 +136,13 @@ export function AdvancedReportsTab({
             ]}
           />
         </div>
-        <Badge variant="neutral" size="sm">
-          Periode: {periodLabel} ({formatNumberId(report.dayCount)} hari)
+        <Badge
+          variant="neutral"
+          size="sm"
+          wrap
+          title={`Periode: ${fullPeriodLabel} (${formatNumberId(report.dayCount)} hari)`}
+        >
+          Periode: {shortPeriodLabel} ({formatNumberId(report.dayCount)} hari)
         </Badge>
       </div>
 

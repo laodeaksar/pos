@@ -88,6 +88,34 @@ const alignClass = {
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50];
 
+const paginationStyles = stylex.create({
+  footer: {
+    display: 'flex',
+    flexDirection: {
+      default: 'column',
+      '@media (min-width: 40rem)': 'row',
+    },
+    alignItems: {
+      default: 'stretch',
+      '@media (min-width: 40rem)': 'center',
+    },
+    justifyContent: {
+      default: 'flex-start',
+      '@media (min-width: 40rem)': 'space-between',
+    },
+    gap: '0.75rem',
+  },
+  navGroup: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: {
+      default: 'space-between',
+      '@media (min-width: 40rem)': 'flex-end',
+    },
+    gap: '0.5rem',
+  },
+});
+
 export function DataTable<TData extends RowData>({
   columns,
   rows,
@@ -144,17 +172,17 @@ export function DataTable<TData extends RowData>({
   const lastShown = pageIndex * pagination.pageSize + pageRows.length;
 
   return (
-    <div>
-      <div
-        {...stylex.props(
-          u.overflow_x_auto,
-          u.rounded_box,
-          u.border,
-          u.border_base_300,
-          u.bg_base_100,
-          className as StyleXStyles,
-        )}
-      >
+    <div
+      {...stylex.props(
+        u.rounded_box,
+        u.border,
+        u.border_base_300,
+        u.bg_base_100,
+        u.overflow_hidden,
+        className as StyleXStyles,
+      )}
+    >
+      <div {...stylex.props(u.overflow_x_auto)}>
         <table data-sx="data-table" {...stylex.props(u.table, u.w_full, u.combo_table_table_sm_sm_table_md)}>
           {caption && <caption {...stylex.props(u.sr_only)}>{caption}</caption>}
           <thead {...stylex.props(u.bg_base_200_80, u.text_base_content_75)}>
@@ -245,19 +273,18 @@ export function DataTable<TData extends RowData>({
       {showPagination && (
         <div
           {...stylex.props(
-            u.flex,
-            u.flex_wrap,
-            u.items_center,
-            u.justify_between,
-            u.gap_3,
-            u.px_1,
-            u.py_2,
+            paginationStyles.footer,
+            u.border_t,
+            u.border_base_300,
+            u.bg_base_200_40,
+            u.px_4,
+            u.py_3,
             u.text_xs,
-            u.text_base_content_65,
+            u.text_base_content_75,
           )}
         >
           <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_3)}>
-            <span {...stylex.props(u.tabular_nums, u.whitespace_nowrap)}>
+            <span {...stylex.props(u.tabular_nums)}>
               Menampilkan{' '}
               <strong {...stylex.props(u.text_base_content)}>{firstShown}</strong>–
               <strong {...stylex.props(u.text_base_content)}>{lastShown}</strong> dari{' '}
@@ -267,6 +294,9 @@ export function DataTable<TData extends RowData>({
             <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5)}>
               <span>Baris:</span>
               <Select
+                size="xs"
+                fullWidth={false}
+                className={u.tabular_nums}
                 aria-label="Jumlah baris per halaman"
                 value={String(pagination.pageSize)}
                 onChange={(event) => {
@@ -281,7 +311,7 @@ export function DataTable<TData extends RowData>({
             </label>
           </div>
 
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+          <div {...stylex.props(paginationStyles.navGroup)}>
             <span {...stylex.props(u.tabular_nums, u.whitespace_nowrap)}>
               Halaman{' '}
               <strong {...stylex.props(u.text_base_content)}>
@@ -293,26 +323,24 @@ export function DataTable<TData extends RowData>({
               <Button
                 variant="outline"
                 size="xs"
+                iconOnlyOnMobile
                 disabled={!table.getCanPreviousPage()}
                 onClick={() => table.previousPage()}
                 aria-label="Halaman sebelumnya"
                 leftIcon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               >
-                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
-                  Sebelumnya
-                </span>
+                Sebelumnya
               </Button>
               <Button
                 variant="outline"
                 size="xs"
+                iconOnlyOnMobile
                 disabled={!table.getCanNextPage()}
                 onClick={() => table.nextPage()}
                 aria-label="Halaman berikutnya"
                 rightIcon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               >
-                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
-                  Berikutnya
-                </span>
+                Berikutnya
               </Button>
             </div>
           </div>
