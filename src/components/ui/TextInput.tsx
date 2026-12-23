@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
 import { u, type SxStyles } from '@/styles/utilities';
-import { forwardRef, useId, type InputHTMLAttributes } from 'react';
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'className'> {
   className?: SxStyles;
@@ -11,7 +11,27 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   error?: string;
   requiredMark?: boolean;
   validator?: boolean;
+  /** Aksi kecil di dalam input sebelah kanan, mis. tombol pindai barcode. */
+  trailingAction?: ReactNode;
 }
+
+const styles = stylex.create({
+  trailingWrap: {
+    position: 'relative',
+    width: '100%',
+  },
+  trailingInput: {
+    paddingRight: '7.5rem',
+  },
+  trailingAction: {
+    position: 'absolute',
+    right: '0.375rem',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    display: 'flex',
+    alignItems: 'center',
+  },
+});
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
   {
@@ -21,6 +41,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
     error,
     requiredMark,
     validator = true,
+    trailingAction,
     id,
     className,
     ...rest
@@ -41,13 +62,26 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
           </span>
         </label>
       )}
-      <input
-        ref={ref}
-        id={inputId}
-        aria-invalid={error ? true : undefined}
-        {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
-        {...rest}
-      />
+      {trailingAction ? (
+        <div {...stylex.props(styles.trailingWrap)}>
+          <input
+            ref={ref}
+            id={inputId}
+            aria-invalid={error ? true : undefined}
+            {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, styles.trailingInput, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
+            {...rest}
+          />
+          <div {...stylex.props(styles.trailingAction)}>{trailingAction}</div>
+        </div>
+      ) : (
+        <input
+          ref={ref}
+          id={inputId}
+          aria-invalid={error ? true : undefined}
+          {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
+          {...rest}
+        />
+      )}
       {error ? (
         <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
           {error}
