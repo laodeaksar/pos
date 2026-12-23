@@ -47,8 +47,12 @@ import {
   formatNumberId,
 } from '@/lib/format';
 import { isFeatureEnabled } from '@/lib/feature-flags';
-import { AccountingTab } from './AccountingTab';
-import { AdvancedReportsTab } from './AdvancedReportsTab';
+import {
+  LAPORAN_AKUNTANSI_SECTION_VALUES,
+  LAPORAN_LANJUTAN_SECTION_VALUES,
+} from '@/lib/route-search';
+import { AccountingTab, type AccountingSection } from './AccountingTab';
+import { AdvancedReportsTab, type AdvancedReportSection } from './AdvancedReportsTab';
 import { CustomerCreditTab } from './CustomerCreditTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
 import { createReportColumns } from './reports.columns';
@@ -85,12 +89,13 @@ export function ReportsPage() {
         search: {
           ...(clamped === todayKey ? {} : { date: clamped }),
           ...(routeSearch.tab ? { tab: routeSearch.tab } : {}),
+          ...(routeSearch.section ? { section: routeSearch.section } : {}),
         },
         replace: true,
         resetScroll: false,
       });
     },
-    [navigate, routeSearch.tab, todayKey],
+    [navigate, routeSearch.section, routeSearch.tab, todayKey],
   );
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
@@ -195,6 +200,44 @@ export function ReportsPage() {
       search: {
         ...(selectedDate === todayKey ? {} : { date: selectedDate }),
         ...(next === 'penjualan' ? {} : { tab: next }),
+      },
+      replace: true,
+      resetScroll: false,
+    });
+  };
+
+  const activeAdvancedSection: AdvancedReportSection =
+    activeTab === 'lanjutan' &&
+    routeSearch.section &&
+    (LAPORAN_LANJUTAN_SECTION_VALUES as readonly string[]).includes(routeSearch.section)
+      ? (routeSearch.section as AdvancedReportSection)
+      : 'produk';
+
+  const setAdvancedSection = (next: AdvancedReportSection) => {
+    void navigate({
+      search: {
+        ...(selectedDate === todayKey ? {} : { date: selectedDate }),
+        tab: 'lanjutan',
+        ...(next === 'produk' ? {} : { section: next }),
+      },
+      replace: true,
+      resetScroll: false,
+    });
+  };
+
+  const activeAccountingSection: AccountingSection =
+    activeTab === 'akuntansi' &&
+    routeSearch.section &&
+    (LAPORAN_AKUNTANSI_SECTION_VALUES as readonly string[]).includes(routeSearch.section)
+      ? (routeSearch.section as AccountingSection)
+      : 'jurnal';
+
+  const setAccountingSection = (next: AccountingSection) => {
+    void navigate({
+      search: {
+        ...(selectedDate === todayKey ? {} : { date: selectedDate }),
+        tab: 'akuntansi',
+        ...(next === 'jurnal' ? {} : { section: next }),
       },
       replace: true,
       resetScroll: false,
@@ -313,6 +356,8 @@ export function ReportsPage() {
           selectedDate={selectedDate}
           todayKey={todayKey}
           onSelectDate={setSelectedDate}
+          activeSection={activeAccountingSection}
+          onSelectSection={setAccountingSection}
         />
       ) : activeTab === 'lanjutan' ? (
         <AdvancedReportsTab
@@ -324,6 +369,8 @@ export function ReportsPage() {
           selectedDate={selectedDate}
           todayKey={todayKey}
           onSelectDate={setSelectedDate}
+          activeSection={activeAdvancedSection}
+          onSelectSection={setAdvancedSection}
         />
       ) : (
         <>

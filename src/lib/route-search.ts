@@ -36,6 +36,23 @@ export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
 export const LAPORAN_TAB_SEARCH_VALUES = ['utang', 'lanjutan', 'akuntansi'] as const;
 export type LaporanTabSearch = (typeof LAPORAN_TAB_SEARCH_VALUES)[number];
 
+export const LAPORAN_LANJUTAN_SECTION_VALUES = ['jam', 'kasir', 'stok'] as const;
+export type LaporanLanjutanSectionSearch = (typeof LAPORAN_LANJUTAN_SECTION_VALUES)[number];
+
+export const LAPORAN_AKUNTANSI_SECTION_VALUES = [
+  'buku-besar',
+  'neraca-saldo',
+  'laba-rugi',
+  'neraca',
+] as const;
+export type LaporanAkuntansiSectionSearch = (typeof LAPORAN_AKUNTANSI_SECTION_VALUES)[number];
+
+export const LAPORAN_SECTION_SEARCH_VALUES = [
+  ...LAPORAN_LANJUTAN_SECTION_VALUES,
+  ...LAPORAN_AKUNTANSI_SECTION_VALUES,
+] as const;
+export type LaporanSectionSearch = (typeof LAPORAN_SECTION_SEARCH_VALUES)[number];
+
 export const LOGIN_TAB_SEARCH_VALUES = ['local'] as const;
 export type LoginTabSearch = (typeof LOGIN_TAB_SEARCH_VALUES)[number];
 
@@ -61,6 +78,7 @@ export interface RiwayatSearch {
 export interface LaporanSearch {
   date?: string;
   tab?: LaporanTabSearch;
+  section?: LaporanSectionSearch;
 }
 
 export interface PengaturanSearch {
@@ -155,6 +173,10 @@ const optionalStatusSchema = z.enum(TRANSACTION_STATUS_SEARCH_VALUES).optional()
 const optionalSettingsTabSchema = z.enum(SETTINGS_TAB_SEARCH_VALUES).optional().catch(undefined);
 const optionalLoginTabSchema = z.enum(LOGIN_TAB_SEARCH_VALUES).optional().catch(undefined);
 const optionalLaporanTabSchema = z.enum(LAPORAN_TAB_SEARCH_VALUES).optional().catch(undefined);
+const optionalLaporanSectionSchema = z
+  .enum(LAPORAN_SECTION_SEARCH_VALUES)
+  .optional()
+  .catch(undefined);
 
 export const kasirSearchSchema = z.object({
   q: droppedQuerySchema,
@@ -183,10 +205,36 @@ export const riwayatSearchSchema = z
     }),
   );
 
-export const laporanSearchSchema = z.object({
-  date: optionalDateSchema,
-  tab: optionalLaporanTabSchema,
-});
+export const laporanSearchSchema = z
+  .object({
+    date: optionalDateSchema,
+    tab: optionalLaporanTabSchema,
+    section: optionalLaporanSectionSchema,
+  })
+  .transform((val): LaporanSearch => {
+    let section = val.section;
+    if (val.tab === 'lanjutan') {
+      if (
+        section &&
+        !(LAPORAN_LANJUTAN_SECTION_VALUES as readonly string[]).includes(section)
+      ) {
+        section = undefined;
+      }
+    } else if (val.tab === 'akuntansi') {
+      if (
+        section &&
+        !(LAPORAN_AKUNTANSI_SECTION_VALUES as readonly string[]).includes(section)
+      ) {
+        section = undefined;
+      }
+    } else {
+      section = undefined;
+    }
+    return {
+      ...val,
+      section,
+    };
+  });
 
 export const pengaturanSearchSchema = z.object({
   tab: optionalSettingsTabSchema,

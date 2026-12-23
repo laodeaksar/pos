@@ -52,6 +52,13 @@ import { getLocalDateKey } from './reports.logic';
 
 type PeriodPreset = '1' | '7' | '30' | 'all';
 
+export type AccountingSection =
+  | 'jurnal'
+  | 'buku-besar'
+  | 'neraca-saldo'
+  | 'laba-rugi'
+  | 'neraca';
+
 const toolbarStyles = stylex.create({
   bar: {
     display: 'flex',
@@ -76,6 +83,8 @@ export interface AccountingTabProps {
   selectedDate: string;
   todayKey: string;
   onSelectDate: (dateKey: string) => void;
+  activeSection?: AccountingSection;
+  onSelectSection?: (section: AccountingSection) => void;
 }
 
 function downloadCsv(filename: string, content: string): void {
@@ -145,13 +154,25 @@ export function AccountingTab({
   selectedDate,
   todayKey,
   onSelectDate,
+  activeSection: controlledSection,
+  onSelectSection,
 }: AccountingTabProps) {
   const { user, isAdmin } = useAuth();
   const { showToast } = useToast();
   const confirm = useConfirm();
   const db = getPosDatabase();
   const [preset, setPreset] = useState<PeriodPreset>('30');
+  const [localSection, setLocalSection] = useState<AccountingSection>('jurnal');
   const [journalModalOpen, setJournalModalOpen] = useState(false);
+
+  const activeSection = controlledSection ?? localSection;
+  const handleSelectSection = (next: AccountingSection) => {
+    if (onSelectSection) {
+      onSelectSection(next);
+    } else {
+      setLocalSection(next);
+    }
+  };
 
   const journal = useMemo(
     () =>
@@ -272,6 +293,23 @@ export function AccountingTab({
       ? formatDateOnlyId(period.endDateKey)
       : `${formatDateOnlyId(period.startDateKey)} s.d. ${formatDateOnlyId(period.endDateKey)}`;
   const { warnings } = journal;
+  const profitLossActiveCount = [
+    profitLoss.sales,
+    profitLoss.salesDiscount,
+    profitLoss.otherIncome,
+    profitLoss.cogs,
+    profitLoss.operatingExpense,
+    profitLoss.otherExpense,
+  ].filter((value) => value !== 0).length;
+  const balanceSheetActiveCount = [
+    balanceSheet.cash,
+    balanceSheet.bank,
+    balanceSheet.receivable,
+    balanceSheet.inventory,
+    balanceSheet.payable,
+    balanceSheet.capital,
+    balanceSheet.retainedEarnings,
+  ].filter((value) => value !== 0).length;
 
   return (
     <div data-sx="space-y-4">
@@ -432,86 +470,91 @@ export function AccountingTab({
         </Alert>
       )}
 
-      <Card
-        title="Jurnal Umum"
-        subtitle="Jurnal manual dan otomatis periode terpilih. Jurnal manual tidak dapat diedit; pembatalan memakai entri pembalik."
-        actions={
-          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
-            <Button
-              size="sm"
-              variant="outline"
-              leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              onClick={() => {
-                downloadCsv(
-                  `jurnal-akuntansi-${period.startDateKey}-${period.endDateKey}.csv`,
-                  generateJournalCsv(journal.entries, period),
-                );
-                showToast('CSV jurnal berhasil diunduh.', 'success');
-              }}
-            >
-              Ekspor<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Jurnal</span> CSV
-            </Button>
-            {isAdmin && (
-              <Button
-                size="sm"
-                variant="primary"
-                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                onClick={() => setJournalModalOpen(true)}
-              >
-                Tambah Jurnal<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Manual</span>
-              </Button>
-            )}
-          </div>
-        }
-      >
-        <DataTable
-          caption="Jurnal umum akuntansi periode terpilih"
-          rows={journalRows}
-          rowKey={(row) => row.id}
-          pageSize={10}
-          resetPageKey={periodKey}
-          emptyState={
-            <EmptyState
-              icon={<BookOpenCheck {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
-              title="Belum ada jurnal pada periode ini"
-              description="Penjualan, pembelian supplier, atau jurnal manual Admin akan muncul di sini."
-            />
-          }
-          columns={journalColumns}
-        />
-      </Card>
+      <Tabs
+        ariaLabel="Bagian akuntansi"
+        value={activeSection}
+        onChange={handleSelectSection}
+        items={[
+          { value: 'jurnal', label: 'Jurnal Umum', count: journalRows.length },
+          { value: 'buku-besar', label: 'Buku Besar', count: ledgerRows.length },
+          { value: 'neraca-saldo', label: 'Neraca Saldo', count: trialBalance.rows.length },
+          { value: 'laba-rugi', label: 'Laba Rugi', count: profitLossActiveCount },
+          { value: 'neraca', label: 'Neraca Sederhana', count: balanceSheetActiveCount },
+        ]}
+      />
 
-      <Card
-        title="Buku Besar"
-        subtitle="Saldo awal sebelum periode, mutasi debit/kredit periode, dan saldo akhir per akun mengikuti sisi normalnya."
-      >
-        <DataTable
-          caption="Buku besar per akun periode terpilih"
-          rows={ledgerRows}
-          rowKey={(row) => row.account.code}
-          pageSize={10}
-          resetPageKey={periodKey}
-          emptyState={
-            <EmptyState
-              icon={<Scale {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
-              title="Belum ada saldo akun"
-              description="Buku besar terisi setelah ada jurnal pada atau sebelum periode ini."
+      <div role="tabpanel">
+        {activeSection === 'jurnal' ? (
+          <Card
+            title="Jurnal Umum"
+            subtitle="Jurnal manual dan otomatis periode terpilih. Jurnal manual tidak dapat diedit; pembatalan memakai entri pembalik."
+            actions={
+              <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  onClick={() => {
+                    downloadCsv(
+                      `jurnal-akuntansi-${period.startDateKey}-${period.endDateKey}.csv`,
+                      generateJournalCsv(journal.entries, period),
+                    );
+                    showToast('CSV jurnal berhasil diunduh.', 'success');
+                  }}
+                >
+                  Ekspor<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Jurnal</span> CSV
+                </Button>
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => setJournalModalOpen(true)}
+                  >
+                    Tambah Jurnal<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Manual</span>
+                  </Button>
+                )}
+              </div>
+            }
+          >
+            <DataTable
+              caption="Jurnal umum akuntansi periode terpilih"
+              rows={journalRows}
+              rowKey={(row) => row.id}
+              pageSize={10}
+              resetPageKey={periodKey}
+              emptyState={
+                <EmptyState
+                  icon={<BookOpenCheck {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  title="Belum ada jurnal pada periode ini"
+                  description="Penjualan, pembelian supplier, atau jurnal manual Admin akan muncul di sini."
+                />
+              }
+              columns={journalColumns}
             />
-          }
-          columns={ledgerColumns}
-        />
-      </Card>
-
-      <div
-        {...stylex.props(
-          u.grid,
-          u.grid_cols_1,
-          u.lg_grid_cols_12,
-          u.gap_4,
-          u.combo_grid_cols_1_lg_grid_cols_12,
-        )}
-      >
-        <div {...stylex.props(u.lg_col_span_7)}>
+          </Card>
+        ) : activeSection === 'buku-besar' ? (
+          <Card
+            title="Buku Besar"
+            subtitle="Saldo awal sebelum periode, mutasi debit/kredit periode, dan saldo akhir per akun mengikuti sisi normalnya."
+          >
+            <DataTable
+              caption="Buku besar per akun periode terpilih"
+              rows={ledgerRows}
+              rowKey={(row) => row.account.code}
+              pageSize={10}
+              resetPageKey={periodKey}
+              emptyState={
+                <EmptyState
+                  icon={<Scale {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  title="Belum ada saldo akun"
+                  description="Buku besar terisi setelah ada jurnal pada atau sebelum periode ini."
+                />
+              }
+              columns={ledgerColumns}
+            />
+          </Card>
+        ) : activeSection === 'neraca-saldo' ? (
           <Card
             title="Neraca Saldo"
             subtitle="Saldo kumulatif seluruh akun per akhir periode."
@@ -534,9 +577,7 @@ export function AccountingTab({
               <SummaryRow label="Total Kredit" amount={trialBalance.totalCredit} strong />
             </div>
           </Card>
-        </div>
-
-        <div {...stylex.props(u.lg_col_span_5)}>
+        ) : activeSection === 'laba-rugi' ? (
           <Card
             title="Laba Rugi Periode"
             subtitle="Pendapatan dikurangi potongan, HPP, dan beban pada periode terpilih."
@@ -569,52 +610,52 @@ export function AccountingTab({
               <SummaryRow label="Laba Bersih" amount={profitLoss.netProfit} strong />
             </div>
           </Card>
-        </div>
+        ) : (
+          <Card
+            title="Neraca Sederhana"
+            subtitle="Posisi per akhir periode. Laba ditahan adalah laba kumulatif sampai akhir periode, termasuk periode berjalan."
+          >
+            <div
+              {...stylex.props(
+                u.grid,
+                u.grid_cols_1,
+                u.lg_grid_cols_12,
+                u.gap_4,
+                u.combo_grid_cols_1_lg_grid_cols_12,
+              )}
+            >
+              <div {...stylex.props(u.lg_col_span_5)}>
+                <div data-sx="divide-y divide-base-300">
+                  <SummaryRow label="Kas" amount={balanceSheet.cash} />
+                  <SummaryRow label="Bank/QRIS/Transfer" amount={balanceSheet.bank} />
+                  <SummaryRow label="Piutang Pelanggan" amount={balanceSheet.receivable} />
+                  <SummaryRow label="Persediaan" amount={balanceSheet.inventory} />
+                  <SummaryRow label="Total Aset" amount={balanceSheet.totalAssets} strong />
+                </div>
+              </div>
+              <div {...stylex.props(u.lg_col_span_7)}>
+                <div data-sx="divide-y divide-base-300">
+                  <SummaryRow label="Utang Supplier" amount={balanceSheet.payable} />
+                  <SummaryRow label="Modal Pemilik" amount={balanceSheet.capital} />
+                  <SummaryRow label="Laba Ditahan" amount={balanceSheet.retainedEarnings} />
+                  <SummaryRow label="Total Ekuitas" amount={balanceSheet.totalEquity} />
+                  <SummaryRow
+                    label="Total Kewajiban + Ekuitas"
+                    amount={balanceSheet.totalLiabilitiesAndEquity}
+                    strong
+                  />
+                </div>
+              </div>
+            </div>
+            <p {...stylex.props(u.mt_3, u.text_xs, u.text_base_content_65)}>
+              {balanceSheet.balanced
+                ? 'Neraca seimbang: total aset sama dengan kewajiban + ekuitas.'
+                : 'Neraca belum seimbang; lihat selisih di atas.'}{' '}
+              Saldo persediaan hanya benar bila saldo awal dicatat Admin dan HPP lengkap.
+            </p>
+          </Card>
+        )}
       </div>
-
-      <Card
-        title="Neraca Sederhana"
-        subtitle="Posisi per akhir periode. Laba ditahan adalah laba kumulatif sampai akhir periode, termasuk periode berjalan."
-      >
-        <div
-          {...stylex.props(
-            u.grid,
-            u.grid_cols_1,
-            u.lg_grid_cols_12,
-            u.gap_4,
-            u.combo_grid_cols_1_lg_grid_cols_12,
-          )}
-        >
-          <div {...stylex.props(u.lg_col_span_5)}>
-            <div data-sx="divide-y divide-base-300">
-              <SummaryRow label="Kas" amount={balanceSheet.cash} />
-              <SummaryRow label="Bank/QRIS/Transfer" amount={balanceSheet.bank} />
-              <SummaryRow label="Piutang Pelanggan" amount={balanceSheet.receivable} />
-              <SummaryRow label="Persediaan" amount={balanceSheet.inventory} />
-              <SummaryRow label="Total Aset" amount={balanceSheet.totalAssets} strong />
-            </div>
-          </div>
-          <div {...stylex.props(u.lg_col_span_7)}>
-            <div data-sx="divide-y divide-base-300">
-              <SummaryRow label="Utang Supplier" amount={balanceSheet.payable} />
-              <SummaryRow label="Modal Pemilik" amount={balanceSheet.capital} />
-              <SummaryRow label="Laba Ditahan" amount={balanceSheet.retainedEarnings} />
-              <SummaryRow label="Total Ekuitas" amount={balanceSheet.totalEquity} />
-              <SummaryRow
-                label="Total Kewajiban + Ekuitas"
-                amount={balanceSheet.totalLiabilitiesAndEquity}
-                strong
-              />
-            </div>
-          </div>
-        </div>
-        <p {...stylex.props(u.mt_3, u.text_xs, u.text_base_content_65)}>
-          {balanceSheet.balanced
-            ? 'Neraca seimbang: total aset sama dengan kewajiban + ekuitas.'
-            : 'Neraca belum seimbang; lihat selisih di atas.'}{' '}
-          Saldo persediaan hanya benar bila saldo awal dicatat Admin dan HPP lengkap.
-        </p>
-      </Card>
 
       <ManualJournalModal open={journalModalOpen} onClose={() => setJournalModalOpen(false)} />
     </div>

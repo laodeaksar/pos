@@ -33,6 +33,8 @@ import {
 
 type PeriodPreset = '1' | '7' | '30';
 
+export type AdvancedReportSection = 'produk' | 'jam' | 'kasir' | 'stok';
+
 const toolbarStyles = stylex.create({
   bar: {
     display: 'flex',
@@ -54,6 +56,8 @@ export interface AdvancedReportsTabProps {
   selectedDate: string;
   todayKey: string;
   onSelectDate: (dateKey: string) => void;
+  activeSection?: AdvancedReportSection;
+  onSelectSection?: (section: AdvancedReportSection) => void;
 }
 
 /**
@@ -70,8 +74,19 @@ export function AdvancedReportsTab({
   selectedDate,
   todayKey,
   onSelectDate,
+  activeSection: controlledSection,
+  onSelectSection,
 }: AdvancedReportsTabProps) {
   const [preset, setPreset] = useState<PeriodPreset>('7');
+  const [localSection, setLocalSection] = useState<AdvancedReportSection>('produk');
+  const activeSection = controlledSection ?? localSection;
+  const handleSelectSection = (next: AdvancedReportSection) => {
+    if (onSelectSection) {
+      onSelectSection(next);
+    } else {
+      setLocalSection(next);
+    }
+  };
 
   const period = useMemo(
     () => resolveAdvancedReportPeriod(selectedDate, Number(preset)),
@@ -242,37 +257,41 @@ export function AdvancedReportsTab({
         </div>
       </div>
 
-      <Card
-        title="Produk Terlaris & Margin"
-        subtitle="Qty dan omzet bersih setelah refund. Margin = omzet bersih − qty bersih × harga beli terakhir; perkiraan karena harga beli terakhir, bukan harga beli historis. Diskon per transaksi dan pajak tidak dialokasikan ke produk."
-      >
-        <DataTable
-          caption="Produk terlaris dan margin periode terpilih"
-          rows={report.products}
-          rowKey={(row) => row.productId}
-          pageSize={10}
-          resetPageKey={periodKey}
-          emptyState={
-            <EmptyState
-              icon={<TrendingUp {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
-              title="Belum ada penjualan bersih pada periode ini"
-              description="Pilih periode lain atau selesaikan transaksi di layar Kasir."
-            />
-          }
-          columns={productColumns}
-        />
-      </Card>
+      <Tabs
+        ariaLabel="Bagian laporan lanjutan"
+        value={activeSection}
+        onChange={handleSelectSection}
+        items={[
+          { value: 'produk', label: 'Produk & Margin', count: report.products.length },
+          { value: 'jam', label: 'Per Jam', count: activeHours.length },
+          { value: 'kasir', label: 'Per Kasir', count: report.cashiers.length },
+          { value: 'stok', label: 'Prediksi Stok', count: report.stockForecast.length },
+        ]}
+      />
 
-      <div
-        {...stylex.props(
-          u.grid,
-          u.grid_cols_1,
-          u.lg_grid_cols_12,
-          u.gap_4,
-          u.combo_grid_cols_1_lg_grid_cols_12,
-        )}
-      >
-        <div {...stylex.props(u.lg_col_span_7)}>
+      <div role="tabpanel">
+        {activeSection === 'produk' ? (
+          <Card
+            title="Produk Terlaris & Margin"
+            subtitle="Qty dan omzet bersih setelah refund. Margin = omzet bersih − qty bersih × harga beli terakhir; perkiraan karena harga beli terakhir, bukan harga beli historis. Diskon per transaksi dan pajak tidak dialokasikan ke produk."
+          >
+            <DataTable
+              caption="Produk terlaris dan margin periode terpilih"
+              rows={report.products}
+              rowKey={(row) => row.productId}
+              pageSize={10}
+              resetPageKey={periodKey}
+              emptyState={
+                <EmptyState
+                  icon={<TrendingUp {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  title="Belum ada penjualan bersih pada periode ini"
+                  description="Pilih periode lain atau selesaikan transaksi di layar Kasir."
+                />
+              }
+              columns={productColumns}
+            />
+          </Card>
+        ) : activeSection === 'jam' ? (
           <Card
             title="Penjualan per Jam"
             subtitle="Jam mengikuti zona waktu perangkat; total bersih setelah refund. Jam tanpa transaksi tidak ditampilkan."
@@ -291,8 +310,7 @@ export function AdvancedReportsTab({
               columns={hourlyColumns}
             />
           </Card>
-        </div>
-        <div {...stylex.props(u.lg_col_span_5)}>
+        ) : activeSection === 'kasir' ? (
           <Card
             title="Penjualan per Kasir"
             subtitle="Total bersih setelah refund atas transaksi kasir tersebut."
@@ -311,29 +329,29 @@ export function AdvancedReportsTab({
               columns={cashierColumns}
             />
           </Card>
-        </div>
-      </div>
-
-      <Card
-        title="Prediksi Stok Menipis"
-        subtitle="Perkiraan hari habis = stok saat ini ÷ rata-rata penjualan bersih harian periode terpilih. Produk tanpa penjualan ditandai tidak ada data, bukan berarti stok aman."
-      >
-        <DataTable
-          caption="Prediksi stok menipis berdasarkan periode terpilih"
-          rows={report.stockForecast}
-          rowKey={(row) => row.productId}
-          pageSize={10}
-          resetPageKey={periodKey}
-          emptyState={
-            <EmptyState
-              icon={<PackageSearch {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
-              title="Belum ada produk aktif"
-              description="Tambahkan produk aktif agar prediksi stok dapat dihitung."
+        ) : (
+          <Card
+            title="Prediksi Stok Menipis"
+            subtitle="Perkiraan hari habis = stok saat ini ÷ rata-rata penjualan bersih harian periode terpilih. Produk tanpa penjualan ditandai tidak ada data, bukan berarti stok aman."
+          >
+            <DataTable
+              caption="Prediksi stok menipis berdasarkan periode terpilih"
+              rows={report.stockForecast}
+              rowKey={(row) => row.productId}
+              pageSize={10}
+              resetPageKey={periodKey}
+              emptyState={
+                <EmptyState
+                  icon={<PackageSearch {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  title="Belum ada produk aktif"
+                  description="Tambahkan produk aktif agar prediksi stok dapat dihitung."
+                />
+              }
+              columns={forecastColumns}
             />
-          }
-          columns={forecastColumns}
-        />
-      </Card>
+          </Card>
+        )}
+      </div>
 
       <p {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_60)}>
         <BarChart3 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />

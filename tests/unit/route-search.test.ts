@@ -99,6 +99,55 @@ describe('Validasi URL Search Params (validateSearch)', () => {
     expect(validateLaporanSearch({ tab: 'utang' })).toEqual({ tab: 'utang' });
     expect(validateLaporanSearch({ tab: 'penjualan' })).toEqual({});
 
+    // Validasi sub-tab (`section`) pada Laporan Lanjutan & Akuntansi
+    expect(validateLaporanSearch({ tab: 'lanjutan', section: 'jam' })).toEqual({
+      tab: 'lanjutan',
+      section: 'jam',
+    });
+    expect(validateLaporanSearch({ tab: 'lanjutan', section: 'kasir' })).toEqual({
+      tab: 'lanjutan',
+      section: 'kasir',
+    });
+    expect(validateLaporanSearch({ tab: 'lanjutan', section: 'stok' })).toEqual({
+      tab: 'lanjutan',
+      section: 'stok',
+    });
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'buku-besar' })).toEqual({
+      tab: 'akuntansi',
+      section: 'buku-besar',
+    });
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'neraca-saldo' })).toEqual({
+      tab: 'akuntansi',
+      section: 'neraca-saldo',
+    });
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'laba-rugi' })).toEqual({
+      tab: 'akuntansi',
+      section: 'laba-rugi',
+    });
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'neraca' })).toEqual({
+      tab: 'akuntansi',
+      section: 'neraca',
+    });
+    // Nilai default, lintas tab, atau tidak dikenal harus dibersihkan tanpa kebocoran
+    expect(validateLaporanSearch({ tab: 'lanjutan', section: 'produk' })).toEqual({
+      tab: 'lanjutan',
+    });
+    expect(validateLaporanSearch({ tab: 'lanjutan', section: 'buku-besar' })).toEqual({
+      tab: 'lanjutan',
+    });
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'jurnal' })).toEqual({
+      tab: 'akuntansi',
+    });
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'jam' })).toEqual({
+      tab: 'akuntansi',
+    });
+    expect(validateLaporanSearch({ tab: 'utang', section: 'jam' })).toEqual({
+      tab: 'utang',
+    });
+    const rawCrossTab = { tab: 'lanjutan', section: 'neraca' } as Record<string, unknown>;
+    const mergedCrossTab = { ...rawCrossTab, ...validateLaporanSearch(rawCrossTab) };
+    expect(mergedCrossTab.section).toBeUndefined();
+
     expect(validatePengaturanSearch({ tab: 'store' })).toEqual({});
     expect(validatePengaturanSearch({ tab: 'unknown' })).toEqual({});
     expect(validatePengaturanSearch({ tab: 'backup' })).toEqual({ tab: 'backup' });
