@@ -449,7 +449,7 @@ export function AccountingTab({
                 showToast('CSV jurnal berhasil diunduh.', 'success');
               }}
             >
-              Ekspor Jurnal CSV
+              Ekspor<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Jurnal</span> CSV
             </Button>
             {isAdmin && (
               <Button
@@ -458,7 +458,7 @@ export function AccountingTab({
                 leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                 onClick={() => setJournalModalOpen(true)}
               >
-                Tambah Jurnal Manual
+                Tambah Jurnal<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Manual</span>
               </Button>
             )}
           </div>

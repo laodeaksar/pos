@@ -30,7 +30,7 @@ export function Card({
             {title && <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content, u.truncate)}>{title}</h2>}
             {subtitle && <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>{subtitle}</p>}
           </div>
-          {actions && <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>{actions}</div>}
+          {actions && <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.min_w_0, u.max_w_full)}>{actions}</div>}
         </div>
       )}
       <div {...stylex.props(u.card_body, u.p_4, u.sm_p_5, u.combo_card_body_p_4_sm_p_5, bodyClassName as StyleXStyles)}>{children}</div>
