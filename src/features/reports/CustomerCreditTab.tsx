@@ -1,147 +1,99 @@
 import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
-import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { HandCoins, History, Pencil, Trash2 } from 'lucide-react';
-import { z } from 'zod';
+import { HandCoins, History, Pencil, Plus, Trash2 } from 'lucide-react';
 import {
-  Alert,
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   IconButton,
   LoadingState,
   MoneyText,
-  NumberInput,
-  Select,
-  TextInput,
-  useConfirm,
-  useToast,
+  SearchInput,
+  Tabs,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { buildCreditReportSummary } from '@/lib/customer-credit';
 import {
-  correctCustomerCredit,
-  createManualCredit,
   listAllCreditPayments,
   listCreditCustomers,
   listCustomerCredits,
-  recordCreditPayment,
-  softDeleteCustomerCredit,
 } from '@/lib/db/credits.repo';
 import { getPosDatabase } from '@/lib/db/database';
-import type {
-  CustomerCreditRecord,
-  CustomerCreditStatus,
-  PaymentMethod,
-} from '@/lib/db/schema';
+import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
-import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
 import { u } from '@/styles/utilities';
+import { CreditCorrectionModal } from './CreditCorrectionModal';
+import { createCustomerCreditColumns } from './customer-credit.columns';
+import {
+  CREDIT_STATUS_BADGE_VARIANT,
+  CREDIT_STATUS_LABELS,
+  filterCustomerCredits,
+  type CreditStatusFilter,
+} from './customer-credit.schemas';
+import { CustomerCreditDetailModal } from './CustomerCreditDetailModal';
+import { DeleteCreditModal } from './DeleteCreditModal';
+import { ManualCreditModal } from './ManualCreditModal';
 
-const STATUS_LABELS: Record<CustomerCreditStatus, string> = {
-  unpaid: 'Belum dibayar',
-  partially_paid: 'Dibayar sebagian',
-  settled: 'Lunas',
-};
-
-const METHOD_LABELS: Record<PaymentMethod, string> = {
-  cash: 'Tunai',
-  bank_transfer_manual: 'Transfer Manual',
-  qris_manual: 'QRIS Manual',
-};
-
-const installmentSchema = z.object({
-  amount: integerFieldSchema({
-    requiredMessage: 'Nominal cicilan wajib diisi.',
-    integerMessage: 'Nominal cicilan harus bilangan bulat.',
-  }),
-  paymentMethod: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
-  note: z.string().trim().max(200),
+const layoutStyles = stylex.create({
+  sectionHeader: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.75rem',
+  },
+  filterBar: {
+    display: 'flex',
+    flexDirection: {
+      default: 'column',
+      '@media (min-width: 48rem)': 'row',
+    },
+    alignItems: {
+      default: 'stretch',
+      '@media (min-width: 48rem)': 'center',
+    },
+    justifyContent: {
+      default: 'flex-start',
+      '@media (min-width: 48rem)': 'space-between',
+    },
+    gap: '0.75rem',
+  },
+  searchBox: {
+    width: '100%',
+    maxWidth: {
+      default: '100%',
+      '@media (min-width: 48rem)': '20rem',
+    },
+  },
+  customerRowBtn: {
+    width: '100%',
+    textAlign: 'left',
+    backgroundColor: 'transparent',
+    borderWidth: '0',
+    cursor: 'pointer',
+  },
 });
-
-const manualSchema = z
-  .object({
-    customerId: z.string(),
-    newName: z.string().trim().max(120),
-    newPhone: z.string().trim().max(20),
-    amount: integerFieldSchema({
-      requiredMessage: 'Nominal utang wajib diisi.',
-      integerMessage: 'Nominal utang harus bilangan bulat.',
-    }),
-    note: z.string().trim().max(200),
-  })
-  .superRefine((data, ctx) => {
-    if (!data.customerId) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['customerId'],
-        message: 'Pilih pelanggan atau buat pelanggan baru.',
-      });
-    }
-    if (data.customerId === '__new' && data.newName.length < 2) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['newName'],
-        message: 'Nama pelanggan baru minimal 2 karakter.',
-      });
-    }
-    if (
-      data.customerId === '__new' &&
-      data.newPhone !== '' &&
-      !/^[0-9+\-\s()]{6,20}$/.test(data.newPhone)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['newPhone'],
-        message: 'Nomor telepon pelanggan tidak valid.',
-      });
-    }
-  });
-
-const correctionSchema = z.object({
-  principalAmount: integerFieldSchema({
-    requiredMessage: 'Pokok utang hasil koreksi wajib diisi.',
-    integerMessage: 'Pokok utang harus bilangan bulat.',
-  }),
-  reason: z.string().trim().min(3, 'Alasan koreksi wajib diisi (minimal 3 karakter).').max(200),
-});
-
-interface InstallmentValues {
-  amount: NumberFieldValue;
-  paymentMethod: PaymentMethod;
-  note: string;
-}
-
-interface ManualValues {
-  customerId: string;
-  newName: string;
-  newPhone: string;
-  amount: NumberFieldValue;
-  note: string;
-}
-
-interface CorrectionValues {
-  principalAmount: NumberFieldValue;
-  reason: string;
-}
 
 /**
  * Laporan + daftar Utang Pelanggan (tab Laporan > Utang Pelanggan, hanya
  * dirender saat saklar fitur aktif). Terpisah dari laporan penjualan:
- * total sisa, per pelanggan, lunas/belum, riwayat pembayaran cicilan.
+ * total sisa, per pelanggan, lunas/belum, dan riwayat pembayaran cicilan.
  * Kasir boleh mencatat cicilan; utang manual/koreksi/hapus khusus Admin.
  */
 export function CustomerCreditTab() {
-  const { user, isAdmin } = useAuth();
-  const { showToast } = useToast();
-  const confirm = useConfirm();
+  const { isAdmin } = useAuth();
   const db = getPosDatabase();
-  const [selectedCreditId, setSelectedCreditId] = useState<string | null>(null);
-  const [correctingId, setCorrectingId] = useState<string | null>(null);
-  const [deleteReason, setDeleteReason] = useState('');
-  const [error, setError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<CreditStatusFilter>('all');
+
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [detailCreditId, setDetailCreditId] = useState<string | null>(null);
+  const [correctCreditId, setCorrectCreditId] = useState<string | null>(null);
+  const [deleteCreditId, setDeleteCreditId] = useState<string | null>(null);
 
   const data = useLiveQuery(async () => {
     const [credits, customers, payments] = await Promise.all([
@@ -156,155 +108,72 @@ export function CustomerCreditTab() {
     () => (data ? buildCreditReportSummary(data.credits) : null),
     [data],
   );
-  const selectedCredit = data?.credits.find((credit) => credit.id === selectedCreditId) ?? null;
-  const selectedPayments = useMemo(
+
+  const filteredCredits = useMemo(
     () =>
-      selectedCredit
-        ? (data?.payments.filter((payment) => payment.credit_id === selectedCredit.id) ?? [])
+      data
+        ? filterCustomerCredits(data.credits, { search, status: statusFilter })
         : [],
-    [data, selectedCredit],
+    [data, search, statusFilter],
   );
 
-  const installmentForm = useForm({
-    defaultValues: { amount: '', paymentMethod: 'cash', note: '' } as InstallmentValues,
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: installmentSchema },
-    onSubmit: async ({ value }) => {
-      if (!selectedCredit) return;
-      setError(null);
-      try {
-        await recordCreditPayment(
-          {
-            creditId: selectedCredit.id,
-            amount: toIntegerOrDefault(value.amount, 0),
-            paymentMethod: value.paymentMethod,
-            note: value.note.trim() || undefined,
-            actor_role: user?.role,
-            actor_id: user?.id,
-          },
-          db,
-        );
-        showToast(`Cicilan utang ${selectedCredit.customer_name_snapshot} tercatat.`, 'success');
-        installmentForm.reset({ amount: '', paymentMethod: 'cash', note: '' });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal mencatat cicilan.');
-      }
-    },
-  });
-  const installmentSubmitting = useSelector(installmentForm.store, (s) => s.isSubmitting);
+  const customerSuggestions = useMemo(() => {
+    if (!data) return [];
+    return Array.from(new Set(data.credits.map((credit) => credit.customer_name_snapshot)));
+  }, [data]);
 
-  const manualForm = useForm({
-    defaultValues: {
-      customerId: '',
-      newName: '',
-      newPhone: '',
-      amount: '',
-      note: '',
-    } as ManualValues,
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: manualSchema },
-    onSubmit: async ({ value }) => {
-      setError(null);
-      try {
-        await createManualCredit(
-          {
-            customerId: value.customerId === '__new' ? null : value.customerId,
-            newCustomer:
-              value.customerId === '__new'
-                ? { name: value.newName.trim(), phone: value.newPhone.trim() || null }
-                : null,
-            amount: toIntegerOrDefault(value.amount, 0),
-            note: value.note.trim() || undefined,
-            actor_role: user?.role,
-            actor_id: user?.id,
-          },
-          db,
-        );
-        showToast('Utang manual tercatat.', 'success');
-        manualForm.reset({ customerId: '', newName: '', newPhone: '', amount: '', note: '' });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal mencatat utang manual.');
-      }
-    },
-  });
-  const manualSubmitting = useSelector(manualForm.store, (s) => s.isSubmitting);
-  const manualCustomerId = useSelector(manualForm.store, (s) => s.values.customerId);
+  const detailCredit = useMemo(
+    () => data?.credits.find((credit) => credit.id === detailCreditId) ?? null,
+    [data, detailCreditId],
+  );
+  const detailPayments = useMemo(
+    () =>
+      detailCredit
+        ? (data?.payments.filter((payment) => payment.credit_id === detailCredit.id) ?? [])
+        : [],
+    [data, detailCredit],
+  );
+  const correctCredit = useMemo(
+    () => data?.credits.find((credit) => credit.id === correctCreditId) ?? null,
+    [data, correctCreditId],
+  );
+  const deleteCredit = useMemo(
+    () => data?.credits.find((credit) => credit.id === deleteCreditId) ?? null,
+    [data, deleteCreditId],
+  );
 
-  const correctionForm = useForm({
-    defaultValues: { principalAmount: '', reason: '' } as CorrectionValues,
-    validationLogic: revalidateLogic(),
-    validators: { onDynamic: correctionSchema },
-    onSubmit: async ({ value }) => {
-      if (!correctingId) return;
-      setError(null);
-      try {
-        await correctCustomerCredit(
-          {
-            creditId: correctingId,
-            principalAmount: toIntegerOrDefault(value.principalAmount, 0),
-            reason: value.reason.trim(),
-            actor_role: user?.role,
-            actor_id: user?.id,
-          },
-          db,
-        );
-        showToast('Koreksi utang tercatat.', 'success');
-        setCorrectingId(null);
-        correctionForm.reset({ principalAmount: '', reason: '' });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal mengoreksi utang.');
-      }
-    },
-  });
-  const correctionSubmitting = useSelector(correctionForm.store, (s) => s.isSubmitting);
+  const columns = useMemo(
+    () =>
+      createCustomerCreditColumns({
+        isAdmin,
+        onOpenDetail: (credit: CustomerCreditRecord) => setDetailCreditId(credit.id),
+        onOpenCorrect: (credit: CustomerCreditRecord) => setCorrectCreditId(credit.id),
+        onOpenDelete: (credit: CustomerCreditRecord) => setDeleteCreditId(credit.id),
+      }),
+    [isAdmin],
+  );
 
   if (!data || !summary) {
     return <LoadingState label="Memuat data utang pelanggan dari database lokal..." />;
   }
 
-  const handleDelete = async (credit: CustomerCreditRecord) => {
-    const reason = deleteReason.trim();
-    if (reason.length < 3) {
-      setError('Isi alasan menghapus utang (minimal 3 karakter) pada panel detail utang.');
-      setSelectedCreditId(credit.id);
-      return;
-    }
-    const confirmed = await confirm({
-      title: 'Hapus Utang Pelanggan?',
-      message: (
-        <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
-          Utang {credit.customer_name_snapshot} akan dihapus dari daftar (soft delete).
-          Riwayat pembayaran tetap tersimpan dan penghapusan tercatat di audit log.
-        </p>
-      ),
-      confirmLabel: 'Hapus Utang',
-      cancelLabel: 'Batal',
-      confirmVariant: 'error',
-    });
-    if (!confirmed) return;
-    setError(null);
-    try {
-      await softDeleteCustomerCredit(
-        credit.id,
-        { reason, actor_role: user?.role, actor_id: user?.id },
-        db,
-      );
-      showToast('Utang dihapus dan tercatat di audit log.', 'success');
-      setDeleteReason('');
-      if (selectedCreditId === credit.id) setSelectedCreditId(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus utang.');
-    }
-  };
+  const hasActiveFilter = search.trim().length > 0 || statusFilter !== 'all';
 
   return (
     <div data-sx="space-y-4">
-      {error && <Alert variant="error">{error}</Alert>}
-
-      <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
+      {/* KPI Ringkasan Utang */}
+      <div
+        {...stylex.props(
+          u.grid,
+          u.grid_cols_2,
+          u.lg_grid_cols_4,
+          u.gap_3,
+          u.combo_grid_cols_2_lg_grid_cols_4,
+        )}
+      >
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Sisa Utang</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.text_warning)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.text_warning, u.truncate)}>
             <MoneyText amount={summary.totalOutstanding} />
           </p>
           <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
@@ -320,13 +189,24 @@ export function CustomerCreditTab() {
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Sudah Lunas</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_success)}>
+          <p
+            {...stylex.props(
+              u.mt_1,
+              u.text_2xl,
+              u.font_bold,
+              u.font_money,
+              u.tabular_nums,
+              u.text_success,
+            )}
+          >
             {formatNumberId(summary.settledCount)}
           </p>
           <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>catatan utang</p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Pelanggan Berutang</p>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
+            Pelanggan Berutang
+          </p>
           <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
             {formatNumberId(summary.perCustomer.filter((row) => row.outstandingTotal > 0).length)}
           </p>
@@ -334,9 +214,10 @@ export function CustomerCreditTab() {
         </div>
       </div>
 
+      {/* Ringkasan per Pelanggan */}
       <Card
         title="Sisa Utang per Pelanggan"
-        subtitle="Laporan utang terpisah dari laporan penjualan."
+        subtitle="Ketuk nama pelanggan untuk menyaring daftar utang di bawah."
       >
         {summary.perCustomer.length === 0 ? (
           <p {...stylex.props(u.text_sm, u.text_base_content_65, u.py_4, u.text_center)}>
@@ -344,351 +225,362 @@ export function CustomerCreditTab() {
           </p>
         ) : (
           <div data-sx="divide-y divide-base-300">
-            {summary.perCustomer.map((row) => (
-              <div
-                key={row.customerId}
-                {...stylex.props(u.list_item_py_3_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
-              >
-                <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.text_sm, u.font_semibold, u.truncate)}>{row.customerName}</p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                    {row.unsettledCount} belum lunas · {row.settledCount} lunas
-                  </p>
-                </div>
-                <MoneyText
-                  amount={row.outstandingTotal}
-                  className={[u.text_base, u.font_bold, u.shrink_0]}
-                />
-              </div>
-            ))}
+            {summary.perCustomer.map((row) => {
+              const isSelected = search.trim().toLowerCase() === row.customerName.toLowerCase();
+              return (
+                <button
+                  key={row.customerId}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSearch(isSelected ? '' : row.customerName)}
+                  {...stylex.props(
+                    layoutStyles.customerRowBtn,
+                    u.list_item_py_3_flush,
+                    u.flex,
+                    u.items_center,
+                    u.justify_between,
+                    u.gap_3,
+                    u.hover_bg_base_200_45,
+                    u.transition_colors,
+                  )}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p
+                      {...stylex.props(
+                        u.text_sm,
+                        u.font_semibold,
+                        isSelected ? u.text_primary : u.text_base_content,
+                        u.truncate,
+                      )}
+                    >
+                      {row.customerName}
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      {row.unsettledCount} belum lunas · {row.settledCount} lunas
+                    </p>
+                  </div>
+                  <MoneyText
+                    amount={row.outstandingTotal}
+                    className={[
+                      u.text_base,
+                      u.font_bold,
+                      u.shrink_0,
+                      row.outstandingTotal > 0 ? u.text_warning : u.text_success,
+                    ]}
+                  />
+                </button>
+              );
+            })}
           </div>
         )}
       </Card>
 
-      {isAdmin && (
-        <Card
-          title="Catat Utang Manual (Admin)"
-          subtitle="Utang tanpa transaksi penjualan hanya dapat dicatat Admin."
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void manualForm.handleSubmit();
-            }}
-            data-sx="space-y-3"
-          >
-            <manualForm.Field name="customerId">
-              {(field) => (
-                <Select
-                  label="Pelanggan"
-                  value={field.state.value}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  options={[
-                    { value: '', label: 'Pilih pelanggan' },
-                    ...data.customers
-                      .filter((customer) => customer.deleted_at === null && customer.is_active)
-                      .map((customer) => ({
-                        value: customer.id,
-                        label: customer.phone
-                          ? `${customer.name} · ${customer.phone}`
-                          : customer.name,
-                      })),
-                    { value: '__new', label: '+ Pelanggan baru' },
-                  ]}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </manualForm.Field>
-            {manualCustomerId === '__new' && (
-              <>
-                <manualForm.Field name="newName">
-                  {(field) => (
-                    <TextInput
-                      label="Nama Pelanggan Baru"
-                      required
-                      requiredMark
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </manualForm.Field>
-                <manualForm.Field name="newPhone">
-                  {(field) => (
-                    <TextInput
-                      label="Telepon (Opsional)"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </manualForm.Field>
-              </>
-            )}
-            <manualForm.Field name="amount">
-              {(field) => (
-                <NumberInput
-                  label="Nominal Utang"
-                  required
-                  requiredMark
-                  prefixText="Rp"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </manualForm.Field>
-            <manualForm.Field name="note">
-              {(field) => (
-                <TextInput
-                  label="Catatan (Opsional)"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </manualForm.Field>
-            <Button type="submit" variant="primary" disabled={manualSubmitting}>
+      {/* Daftar Utang: Toolbar, DataTable Desktop & Kartu Mobile */}
+      <div data-sx="space-y-3">
+        <div {...stylex.props(layoutStyles.sectionHeader)}>
+          <div {...stylex.props(u.min_w_0)}>
+            <h2 {...stylex.props(u.text_base, u.font_semibold, u.text_base_content)}>
+              Daftar Utang ({formatNumberId(filteredCredits.length)})
+            </h2>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+              Pilih baris atau tekan tombol riwayat untuk melihat cicilan dan mencatat pembayaran.
+            </p>
+          </div>
+          {isAdmin && (
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={() => setManualModalOpen(true)}
+            >
               Catat Utang Manual
             </Button>
-          </form>
-        </Card>
-      )}
+          )}
+        </div>
 
-      <Card title="Daftar Utang" subtitle="Pilih utang untuk melihat riwayat dan mencatat cicilan.">
-        {data.credits.length === 0 ? (
-          <EmptyState
-            icon={<HandCoins {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
-            title="Belum ada utang pelanggan"
-            description="Utang muncul dari transaksi bayar sebagian di Kasir atau catatan manual Admin."
+        {/* Pencarian & Filter Status */}
+        <div {...stylex.props(layoutStyles.filterBar)}>
+          <div {...stylex.props(layoutStyles.searchBox)}>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Cari nama pelanggan atau catatan..."
+              ariaLabel="Cari utang pelanggan"
+              suggestions={customerSuggestions}
+            />
+          </div>
+          <Tabs
+            ariaLabel="Filter status utang"
+            size="sm"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            items={[
+              { value: 'all', label: 'Semua' },
+              { value: 'unpaid', label: 'Belum Dibayar' },
+              { value: 'partially_paid', label: 'Sebagian' },
+              { value: 'settled', label: 'Lunas' },
+            ]}
           />
-        ) : (
-          <div data-sx="divide-y divide-base-300">
-            {data.credits.map((credit) => (
+        </div>
+
+        {/* Tabel Desktop (>= 768px) */}
+        <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
+          <DataTable
+            caption="Daftar utang pelanggan"
+            rows={filteredCredits}
+            rowKey={(credit) => credit.id}
+            pageSize={10}
+            resetPageKey={`${search}|${statusFilter}`}
+            onRowClick={(credit) => setDetailCreditId(credit.id)}
+            emptyState={
+              <EmptyState
+                icon={<HandCoins {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                title={
+                  hasActiveFilter
+                    ? 'Tidak ada utang yang cocok'
+                    : 'Belum ada utang pelanggan'
+                }
+                description={
+                  hasActiveFilter
+                    ? 'Ubah kata kunci pencarian atau pilih filter status lain.'
+                    : 'Utang muncul dari transaksi bayar sebagian di Kasir atau catatan manual Admin.'
+                }
+                action={
+                  hasActiveFilter ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSearch('');
+                        setStatusFilter('all');
+                      }}
+                    >
+                      Reset Filter
+                    </Button>
+                  ) : isAdmin ? (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                      onClick={() => setManualModalOpen(true)}
+                    >
+                      Catat Utang Manual
+                    </Button>
+                  ) : undefined
+                }
+              />
+            }
+            columns={columns}
+          />
+        </div>
+
+        {/* Daftar Kartu Mobile (< 768px) */}
+        <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
+          {filteredCredits.length === 0 ? (
+            <EmptyState
+              icon={<HandCoins {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              title={
+                hasActiveFilter
+                  ? 'Tidak ada utang yang cocok'
+                  : 'Belum ada utang pelanggan'
+              }
+              description={
+                hasActiveFilter
+                  ? 'Ubah kata kunci pencarian atau pilih filter status lain.'
+                  : 'Utang muncul dari transaksi bayar sebagian di Kasir atau catatan manual Admin.'
+              }
+              action={
+                hasActiveFilter ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSearch('');
+                      setStatusFilter('all');
+                    }}
+                  >
+                    Reset Filter
+                  </Button>
+                ) : isAdmin ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => setManualModalOpen(true)}
+                  >
+                    Catat Utang Manual
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            filteredCredits.map((credit) => (
               <div
                 key={credit.id}
-                {...stylex.props(u.list_item_py_3_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                {...stylex.props(
+                  u.rounded_box,
+                  u.border,
+                  u.border_base_300,
+                  u.bg_base_100,
+                  u.p_3_5,
+                )}
+                data-sx="space-y-2.5"
               >
-                <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.text_sm, u.font_semibold, u.truncate)}>
-                    {credit.customer_name_snapshot}
-                  </p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                    {credit.source === 'transaction' ? 'Dari transaksi' : 'Manual Admin'} ·{' '}
-                    {formatDateTimeId(credit.created_at)} · Pokok{' '}
-                    <MoneyText amount={credit.principal_amount} />
-                  </p>
-                  <Badge
-                    variant={credit.status === 'settled' ? 'success' : 'warning'}
-                    size="sm"
-                  >
-                    {STATUS_LABELS[credit.status]}
+                {/* Header Kartu */}
+                <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                  <div {...stylex.props(u.min_w_0, u.flex_1)}>
+                    <p
+                      {...stylex.props(
+                        u.text_sm,
+                        u.font_semibold,
+                        u.text_base_content,
+                        u.truncate,
+                      )}
+                    >
+                      {credit.customer_name_snapshot}
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
+                      {credit.source === 'transaction' ? 'Dari transaksi' : 'Manual Admin'} ·{' '}
+                      {formatDateTimeId(credit.created_at)}
+                    </p>
+                  </div>
+                  <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="sm">
+                    {CREDIT_STATUS_LABELS[credit.status]}
                   </Badge>
                 </div>
-                <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>
-                  <div {...stylex.props(u.text_right)}>
-                    <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Sisa</p>
-                    <MoneyText amount={credit.outstanding_amount} className={[u.font_bold]} />
-                  </div>
-                  <IconButton
-                    label={`Riwayat utang ${credit.customer_name_snapshot}`}
-                    icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    onClick={() =>
-                      setSelectedCreditId(selectedCreditId === credit.id ? null : credit.id)
-                    }
-                  />
-                  {isAdmin && (
-                    <>
-                      <IconButton
-                        label={`Koreksi utang ${credit.customer_name_snapshot}`}
-                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                        onClick={() => {
-                          setSelectedCreditId(credit.id);
-                          setCorrectingId(credit.id);
-                          correctionForm.reset({
-                            principalAmount: credit.principal_amount,
-                            reason: '',
-                          });
-                        }}
-                      />
-                      <IconButton
-                        label={`Hapus utang ${credit.customer_name_snapshot}`}
-                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                        onClick={() => void handleDelete(credit)}
-                      />
-                    </>
+
+                {/* Ringkasan Pokok & Sisa */}
+                <div
+                  {...stylex.props(
+                    u.grid,
+                    u.grid_cols_2,
+                    u.gap_2,
+                    u.rounded_box,
+                    u.bg_base_200_40,
+                    u.p_2_5,
                   )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {selectedCredit && (
-        <Card
-          title={`Utang ${selectedCredit.customer_name_snapshot}`}
-          subtitle={`Pokok ${formatNumberId(selectedCredit.principal_amount)} · sisa ${formatNumberId(selectedCredit.outstanding_amount)} · ${STATUS_LABELS[selectedCredit.status]}${selectedCredit.note ? ` · ${selectedCredit.note}` : ''}`}
-        >
-          <div data-sx="space-y-4">
-            <div>
-              <h3 {...stylex.props(u.text_sm, u.font_semibold)}>Riwayat Pembayaran</h3>
-              {selectedPayments.length === 0 ? (
-                <p {...stylex.props(u.text_sm, u.text_base_content_65)}>
-                  Belum ada pembayaran cicilan tercatat.
-                </p>
-              ) : (
-                <div data-sx="divide-y divide-base-300">
-                  {selectedPayments.map((payment) => (
-                    <div
-                      key={payment.id}
-                      {...stylex.props(u.list_item_py_2_5_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
-                    >
-                      <div {...stylex.props(u.min_w_0)}>
-                        <p {...stylex.props(u.text_sm, u.font_medium)}>
-                          {payment.kind === 'installment'
-                            ? `Cicilan ${payment.payment_method ? METHOD_LABELS[payment.payment_method] : ''}`
-                            : 'Penyesuaian refund'}
-                        </p>
-                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                          {formatDateTimeId(payment.created_at)} · oleh {payment.actor_id}
-                          {payment.note ? ` · ${payment.note}` : ''}
-                          {payment.excess_amount > 0
-                            ? ` · kelebihan refund dikembalikan tunai`
-                            : ''}
-                        </p>
-                      </div>
-                      <div {...stylex.props(u.text_right, u.shrink_0)}>
-                        <MoneyText amount={payment.amount} className={[u.font_semibold]} />
-                        <p {...stylex.props(u.text_11px, u.text_base_content_60)}>
-                          Sisa <MoneyText amount={payment.outstanding_after} />
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {selectedCredit.outstanding_amount > 0 && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void installmentForm.handleSubmit();
-                }}
-                data-sx="space-y-3"
-              >
-                <h3 {...stylex.props(u.text_sm, u.font_semibold)}>Catat Pembayaran Cicilan</h3>
-                <installmentForm.Field name="amount">
-                  {(field) => (
-                    <NumberInput
-                      label="Nominal Cicilan"
-                      required
-                      requiredMark
-                      prefixText="Rp"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onValueChange={field.handleChange}
-                      helperText={`Tidak boleh melebihi sisa utang.`}
-                      error={getFieldError(field.state.meta.errors)}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Pokok Utang</p>
+                    <MoneyText
+                      amount={credit.principal_amount}
+                      className={[u.text_sm, u.font_semibold, u.text_base_content]}
                     />
-                  )}
-                </installmentForm.Field>
-                <installmentForm.Field name="paymentMethod">
-                  {(field) => (
-                    <Select
-                      label="Metode Pembayaran"
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value as PaymentMethod)}
-                      options={[
-                        { value: 'cash', label: 'Tunai' },
-                        { value: 'bank_transfer_manual', label: 'Transfer Manual' },
-                        { value: 'qris_manual', label: 'QRIS Manual' },
+                  </div>
+                  <div {...stylex.props(u.min_w_0, u.text_right)}>
+                    <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Sisa Utang</p>
+                    <MoneyText
+                      amount={credit.outstanding_amount}
+                      className={[
+                        u.text_sm,
+                        u.font_bold,
+                        credit.outstanding_amount > 0 ? u.text_warning : u.text_success,
                       ]}
                     />
-                  )}
-                </installmentForm.Field>
-                <installmentForm.Field name="note">
-                  {(field) => (
-                    <TextInput
-                      label="Catatan (Opsional)"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </installmentForm.Field>
-                <Button type="submit" variant="primary" disabled={installmentSubmitting}>
-                  Catat Cicilan
-                </Button>
-              </form>
-            )}
-
-            {isAdmin && correctingId === selectedCredit.id && (
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void correctionForm.handleSubmit();
-                }}
-                data-sx="space-y-3"
-              >
-                <h3 {...stylex.props(u.text_sm, u.font_semibold)}>Koreksi Utang (Admin)</h3>
-                <correctionForm.Field name="principalAmount">
-                  {(field) => (
-                    <NumberInput
-                      label="Pokok Utang Hasil Koreksi"
-                      required
-                      requiredMark
-                      prefixText="Rp"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onValueChange={field.handleChange}
-                      helperText="Sisa dihitung ulang dari pembayaran yang sudah tercatat."
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </correctionForm.Field>
-                <correctionForm.Field name="reason">
-                  {(field) => (
-                    <TextInput
-                      label="Alasan Koreksi"
-                      required
-                      requiredMark
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </correctionForm.Field>
-                <div {...stylex.props(u.flex, u.gap_2)}>
-                  <Button type="submit" variant="primary" disabled={correctionSubmitting}>
-                    Simpan Koreksi
-                  </Button>
-                  <Button variant="ghost" onClick={() => setCorrectingId(null)}>
-                    Batal
-                  </Button>
+                  </div>
                 </div>
-              </form>
-            )}
 
-            {isAdmin && (
-              <div data-sx="space-y-2">
-                <TextInput
-                  label="Alasan Menghapus Utang (Admin)"
-                  placeholder="Wajib diisi sebelum menekan ikon hapus"
-                  value={deleteReason}
-                  onChange={(e) => setDeleteReason(e.target.value)}
-                />
+                {credit.note && (
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+                    Catatan: {credit.note}
+                  </p>
+                )}
+
+                {/* Aksi Kartu */}
+                <div
+                  {...stylex.props(
+                    u.border_t,
+                    u.border_base_300,
+                    u.pt_2_5,
+                    u.flex,
+                    u.items_center,
+                    u.justify_between,
+                    u.gap_2,
+                  )}
+                >
+                  <Button
+                    variant={credit.outstanding_amount > 0 ? 'primary' : 'outline'}
+                    size="xs"
+                    leftIcon={<History {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                    onClick={() => setDetailCreditId(credit.id)}
+                  >
+                    {credit.outstanding_amount > 0 ? 'Bayar & Riwayat' : 'Lihat Riwayat'}
+                  </Button>
+                  {isAdmin && (
+                    <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+                      <IconButton
+                        size="xs"
+                        variant="ghost"
+                        label={`Koreksi utang ${credit.customer_name_snapshot}`}
+                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        onClick={() => setCorrectCreditId(credit.id)}
+                      />
+                      <IconButton
+                        size="xs"
+                        variant="ghost"
+                        label={`Hapus utang ${credit.customer_name_snapshot}`}
+                        icon={
+                          <Trash2
+                            {...stylex.props(u.w_4, u.h_4, u.text_error)}
+                            aria-hidden="true"
+                          />
+                        }
+                        onClick={() => setDeleteCreditId(credit.id)}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
-        </Card>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Modal 1: Detail Riwayat & Bayar Cicilan */}
+      <CustomerCreditDetailModal
+        open={detailCredit !== null}
+        onClose={() => setDetailCreditId(null)}
+        credit={detailCredit}
+        payments={detailPayments}
+        isAdmin={isAdmin}
+        onRequestCorrect={(credit) => {
+          setDetailCreditId(null);
+          setCorrectCreditId(credit.id);
+        }}
+        onRequestDelete={(credit) => {
+          setDetailCreditId(null);
+          setDeleteCreditId(credit.id);
+        }}
+      />
+
+      {/* Modal 2: Catat Utang Manual (Admin) */}
+      {isAdmin && (
+        <ManualCreditModal
+          open={manualModalOpen}
+          onClose={() => setManualModalOpen(false)}
+          customers={data.customers}
+        />
+      )}
+
+      {/* Modal 3: Koreksi Pokok Utang (Admin) */}
+      {isAdmin && (
+        <CreditCorrectionModal
+          open={correctCredit !== null}
+          onClose={() => setCorrectCreditId(null)}
+          credit={correctCredit}
+        />
+      )}
+
+      {/* Modal 4: Hapus Utang dengan Alasan (Admin) */}
+      {isAdmin && (
+        <DeleteCreditModal
+          open={deleteCredit !== null}
+          onClose={() => setDeleteCreditId(null)}
+          credit={deleteCredit}
+          onDeleted={(deletedId) => {
+            if (detailCreditId === deletedId) setDetailCreditId(null);
+          }}
+        />
       )}
     </div>
   );

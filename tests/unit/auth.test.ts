@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   MS_PER_DAY,
   assertRolePermission,
   canPerformAction,
   evaluateOfflineSession,
+  isSessionLocked,
+  resolveBootLockState,
 } from '@/features/auth/auth.logic';
 import { extractBearerToken, normalizeServerRole } from '@/server/auth';
 
@@ -119,3 +123,38 @@ describe('Helper autentikasi server (least privilege)', () => {
     expect(normalizeServerRole(undefined)).toBeNull();
   });
 });
+
+describe('Gerbang kunci PIN fail-closed saat muat ulang', () => {
+  it('langsung menganggap sesi aktif terkunci sejak status pending (tanpa celah frame terbuka)', () => {
+    expect(isSessionLocked(true, 'pending')).toBe(true);
+    expect(isSessionLocked(true, 'locked')).toBe(true);
+    expect(isSessionLocked(true, 'unlocked')).toBe(false);
+    expect(isSessionLocked(false, 'pending')).toBe(false);
+    expect(isSessionLocked(false, 'locked')).toBe(false);
+    expect(isSessionLocked(false, 'unlocked')).toBe(false);
+  });
+
+  it('selalu mengunci sesi aktif pada awal boot/muat ulang dan membiarkan sesi kosong terbuka ke login', () => {
+    expect(resolveBootLockState({ is_authenticated: true })).toBe('locked');
+    expect(resolveBootLockState({ is_authenticated: false })).toBe('unlocked');
+    expect(resolveBootLockState(null)).toBe('unlocked');
+    expect(resolveBootLockState(undefined)).toBe('unlocked');
+  });
+
+  it('merender layar loading penuh dan PinLockScreen penuh di WorkspaceShell sebelum AppShell dimuat', () => {
+    const shellSource = readFileSync(
+      resolve(process.cwd(), 'src/components/layout/WorkspaceShell.tsx'),
+      'utf8',
+    );
+    const loadingGateIdx = shellSource.indexOf('if (!dbReady || !authReady)');
+    const unauthGateIdx = shellSource.indexOf('if (!isAuthenticated)');
+    const lockGateIdx = shellSource.indexOf('if (isLocked)');
+    const appShellIdx = shellSource.indexOf('<AppShell');
+
+    expect(loadingGateIdx).toBeGreaterThan(-1);
+    expect(unauthGateIdx).toBeGreaterThan(loadingGateIdx);
+    expect(lockGateIdx).toBeGreaterThan(unauthGateIdx);
+    expect(appShellIdx).toBeGreaterThan(lockGateIdx);
+  });
+});
+

@@ -108,7 +108,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   // Arahkan pengguna yang belum masuk ke halaman /login sambil menyimpan tujuan asal yang aman
   useEffect(() => {
-    if (authReady && !isAuthenticated) {
+    if (dbReady && authReady && !isAuthenticated) {
       const safeRedirect = sanitizeInternalRedirect(currentHref);
       void navigate({
         to: '/login',
@@ -116,10 +116,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         replace: true,
       });
     }
-  }, [authReady, isAuthenticated, currentHref, navigate]);
+  }, [dbReady, authReady, isAuthenticated, currentHref, navigate]);
+
+  const canLoadWorkspace = dbReady && authReady && isAuthenticated && !isLocked;
 
   const liveMeta = useLiveQuery(async () => {
-    if (!dbReady) return null;
+    if (!canLoadWorkspace) return null;
     const db = getPosDatabase();
     const [syncState, settings, activeCart] = await Promise.all([
       getSyncStateSummary(db),
@@ -131,7 +133,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       settings,
       hasActiveCart: Boolean(activeCart && activeCart.items.length > 0),
     };
-  }, [dbReady]);
+  }, [canLoadWorkspace]);
 
   const navItems = useMemo(
     () => (isAdmin ? [...BASE_NAV_ITEMS, ADMIN_SETTINGS_NAV_ITEM] : BASE_NAV_ITEMS),
@@ -242,6 +244,42 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     return undefined;
   })();
 
+  if (dbError) {
+    return (
+      <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.p_4, u.text_base_content)}>
+        <div {...stylex.props(u.w_full, u.max_w_md)}>
+          <Alert variant="error" title="Penyimpanan Lokal Bermasalah">
+            {dbError}
+          </Alert>
+        </div>
+      </div>
+    );
+  }
+
+  if (!dbReady || !authReady) {
+    return (
+      <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
+        <LoadingState label="Membuka database lokal perangkat..." />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
+        <LoadingState label="Mengarahkan ke halaman masuk..." />
+      </div>
+    );
+  }
+
+  if (isLocked) {
+    return (
+      <PinLockScreen
+        onSwitchAccount={() => void navigate({ to: '/login', replace: true })}
+      />
+    );
+  }
+
   return (
     <AppShell
       brandName={liveMeta?.settings?.store_name || 'POS Kasir Offline'}
@@ -325,52 +363,34 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       }
       updateBanner={topBanner}
     >
-      {dbError ? (
-        <Alert variant="error" title="Penyimpanan Lokal Bermasalah">
-          {dbError}
-        </Alert>
-      ) : !dbReady || !authReady ? (
-        <LoadingState label="Membuka database lokal perangkat..." />
-      ) : !isAuthenticated ? (
-        <LoadingState label="Mengarahkan ke halaman masuk..." />
-      ) : (
-        children
-      )}
+      {children}
 
-      {dbReady && isAuthenticated && isLocked && (
-        <PinLockScreen onSwitchAccount={() => void navigate({ to: '/login' })} />
-      )}
+      <OfflineQueueModal
+        open={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        isOnline={isOnline}
+        pendingCount={liveMeta?.syncState.pending_count ?? 0}
+        lastSyncedAt={liveMeta?.syncState.last_synced_at ?? null}
+        lastSyncError={liveMeta?.syncState.last_error ?? null}
+        swStatus={swStatus}
+        storageStatus={storageStatus}
+        onStorageStatusUpdated={setStorageStatus}
+        onViewReceipt={(detail) => setInspectReceipt(detail)}
+        onOpenConflicts={() => setConflictModalOpen(true)}
+      />
 
-      {dbReady && (
-        <>
-          <OfflineQueueModal
-            open={syncModalOpen}
-            onClose={() => setSyncModalOpen(false)}
-            isOnline={isOnline}
-            pendingCount={liveMeta?.syncState.pending_count ?? 0}
-            lastSyncedAt={liveMeta?.syncState.last_synced_at ?? null}
-            lastSyncError={liveMeta?.syncState.last_error ?? null}
-            swStatus={swStatus}
-            storageStatus={storageStatus}
-            onStorageStatusUpdated={setStorageStatus}
-            onViewReceipt={(detail) => setInspectReceipt(detail)}
-            onOpenConflicts={() => setConflictModalOpen(true)}
-          />
+      <ConflictResolutionModal
+        open={conflictModalOpen}
+        onClose={() => setConflictModalOpen(false)}
+      />
 
-          <ConflictResolutionModal
-            open={conflictModalOpen}
-            onClose={() => setConflictModalOpen(false)}
-          />
-
-          <ReceiptModal
-            open={inspectReceipt !== null}
-            onClose={() => setInspectReceipt(null)}
-            detail={inspectReceipt}
-            settings={liveMeta?.settings}
-            isNewCheckout={false}
-          />
-        </>
-      )}
+      <ReceiptModal
+        open={inspectReceipt !== null}
+        onClose={() => setInspectReceipt(null)}
+        detail={inspectReceipt}
+        settings={liveMeta?.settings}
+        isNewCheckout={false}
+      />
     </AppShell>
   );
 }

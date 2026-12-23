@@ -25,8 +25,11 @@ import type { SessionMetaRecord, UserCacheRecord, UserRole } from '@/lib/db/sche
 import {
   canPerformAction,
   evaluateOfflineSession,
+  isSessionLocked,
+  resolveBootLockState,
   type OfflineSessionEvaluation,
   type PosPermission,
+  type SessionLockState,
 } from './auth.logic';
 
 const TAB_UNLOCK_KEY = 'pos_kasir_tab_unlocked';
@@ -80,7 +83,7 @@ function writeTabUnlockedFlag(unlocked: boolean): void {
 export function AuthProvider({ dbReady, children }: { dbReady: boolean; children: ReactNode }) {
   const db = getPosDatabase();
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const [lockState, setLockState] = useState<'pending' | 'locked' | 'unlocked'>('pending');
+  const [lockState, setLockState] = useState<SessionLockState>('pending');
   const [hasOnlineSession, setHasOnlineSession] = useState(false);
   // Pengguna yang baru saja login, sebelum useLiveQuery sempat membaca sesi
   // baru dari Dexie. Tanpa ini, navigasi ke /kasir berlomba dengan pembacaan
@@ -107,17 +110,17 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   const users = authData?.users ?? [];
   const ready = dbReady && authData !== null && authData !== undefined;
 
-  // Saat aplikasi dibuka ulang di tab baru setelah pernah login/kunci, minta PIN buka cepat
+  // Saat aplikasi dibuka/dimuat ulang, sinkronkan lockState awal dari 'pending'
+  // ke 'locked' (bila ada sesi aktif) atau 'unlocked' (bila belum ada sesi).
+  // Karena isSessionLocked bersifat fail-closed, status 'pending' sudah dianggap
+  // terkunci sejak render pertama sehingga halaman utama tidak pernah tampil sekilas.
   useEffect(() => {
     if (!ready || lockState !== 'pending') return;
-    if (!session || session.is_authenticated === false) {
-      setLockState('unlocked');
-      return;
+    const nextLockState = resolveBootLockState(session);
+    if (nextLockState === 'locked') {
+      writeTabUnlockedFlag(false);
     }
-
-    // Setiap aplikasi dibuka/dimuat ulang, sesi yang sudah login wajib dibuka dengan PIN.
-    writeTabUnlockedFlag(false);
-    setLockState('locked');
+    setLockState(nextLockState);
   }, [ready, lockState, session]);
 
   // Verifikasi sesi online cookie ke server lewat TanStack Query saat
@@ -133,7 +136,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   }, [authMeQuery.data, db]);
 
   const isAuthenticated = Boolean((session && session.is_authenticated !== false) || justLoggedInUser);
-  const isLocked = isAuthenticated && lockState === 'locked';
+  const isLocked = isSessionLocked(isAuthenticated, lockState);
 
   const user = useMemo<ActiveAuthUser | null>(() => {
     if (session && session.is_authenticated !== false) {

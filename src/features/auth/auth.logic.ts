@@ -177,3 +177,32 @@ export function evaluateOfflineSession(
     message: null,
   };
 }
+
+export type SessionLockState = 'pending' | 'locked' | 'unlocked';
+
+/**
+ * Menentukan apakah sesi aktif harus berada dalam kondisi terkunci PIN.
+ * Bersifat tertutup secara default (fail-closed): selama lockState masih 'pending'
+ * atau 'locked', sesi yang sudah autentikasi langsung dianggap terkunci pada siklus
+ * render pertama sehingga halaman utama tidak pernah tampil sebelum PIN diverifikasi.
+ */
+export function isSessionLocked(
+  isAuthenticated: boolean,
+  lockState: SessionLockState,
+): boolean {
+  return isAuthenticated && lockState !== 'unlocked';
+}
+
+/**
+ * Menentukan status kunci awal begitu database lokal selesai membaca sesi.
+ * Setiap kali aplikasi dibuka atau dimuat ulang, sesi aktif selalu wajib dibuka dengan PIN.
+ */
+export function resolveBootLockState(
+  session: Pick<SessionMetaRecord, 'is_authenticated'> | null | undefined,
+): 'locked' | 'unlocked' {
+  if (!session || session.is_authenticated === false) {
+    return 'unlocked';
+  }
+  return 'locked';
+}
+
