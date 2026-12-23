@@ -294,6 +294,29 @@ export interface CashierShiftRecord {
   sync_status: SyncStatus;
 }
 
+/**
+ * Jurnal manual akuntansi (fitur beta `full_accounting`, khusus Admin).
+ * Append-only: tidak diedit/dihapus; pembatalan memakai entri pembalik
+ * baru dengan `reversal_of_id` menunjuk jurnal asal dan akun tertukar.
+ * Jurnal otomatis tidak disimpan di sini (diturunkan saat dibaca,
+ * lihat `src/lib/accounting.ts`).
+ */
+export interface JournalEntryRecord {
+  id: string;
+  /** Tanggal jurnal `YYYY-MM-DD` (tanggal kejadian, bukan waktu catat). */
+  entry_date: string;
+  /** Kode akun bagan bawaan, mis. `cash`, `operating_expense`. */
+  debit_account: string;
+  credit_account: string;
+  amount: number;
+  description: string;
+  /** Jurnal asal yang dibatalkan entri ini; null untuk jurnal biasa. */
+  reversal_of_id: string | null;
+  created_by: string;
+  created_at: string;
+  sync_status: SyncStatus;
+}
+
 export interface StockMovementRecord {
   id: string;
   product_id: string;
@@ -402,6 +425,7 @@ export interface OutboxRecord {
     | 'supplier_purchase'
     | 'supplier_payment'
     | 'cashier_shift'
+    | 'journal_entry'
     | 'stock_movement'
     | 'transaction'
     | 'refund'
@@ -528,7 +552,9 @@ export interface AuditLogRecord {
     | 'supplier_purchase_recorded'
     | 'supplier_payment'
     | 'shift_opened'
-    | 'shift_closed';
+    | 'shift_closed'
+    | 'journal_created'
+    | 'journal_reversed';
   actor_id: string;
   entity_type: string;
   entity_id: string;

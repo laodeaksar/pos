@@ -7,6 +7,7 @@ import type {
   CreditCustomerRecord,
   CreditPaymentRecord,
   CustomerCreditRecord,
+  JournalEntryRecord,
   MemberRecord,
   PointLedgerRecord,
   OutboxRecord,
@@ -226,6 +227,23 @@ const cashierShiftBackupSchema = z.object({
   sync_status: syncStatusSchema,
 });
 
+const journalEntryBackupSchema = z
+  .object({
+    id: z.string().min(1),
+    entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    debit_account: z.string().min(1).max(40),
+    credit_account: z.string().min(1).max(40),
+    amount: z.number().int().min(1),
+    description: z.string().min(3).max(500),
+    reversal_of_id: z.string().min(1).nullable(),
+    created_by: z.string().min(1),
+    created_at: isoStringSchema,
+    sync_status: syncStatusSchema,
+  })
+  .refine((row) => row.debit_account !== row.credit_account, {
+    message: 'Akun debit dan kredit jurnal tidak boleh sama.',
+  });
+
 const stockMovementBackupSchema = z.object({
   id: z.string().min(1),
   product_id: z.string().min(1),
@@ -321,6 +339,7 @@ const outboxBackupSchema = z.object({
     'supplier_purchase',
     'supplier_payment',
     'cashier_shift',
+    'journal_entry',
     'stock_movement',
     'transaction',
     'refund',
@@ -375,6 +394,8 @@ const auditLogBackupSchema = z.object({
     'supplier_payment',
     'shift_opened',
     'shift_closed',
+    'journal_created',
+    'journal_reversed',
   ]),
   actor_id: z.string().min(1),
   entity_type: z.string().min(1).max(80),
@@ -408,6 +429,7 @@ export const backupFileSchema = z.object({
       .default([]),
     supplier_payments: z.array(supplierPaymentBackupSchema).optional().default([]),
     cashier_shifts: z.array(cashierShiftBackupSchema).optional().default([]),
+    journal_entries: z.array(journalEntryBackupSchema).optional().default([]),
     stock_movements: z.array(stockMovementBackupSchema),
     transactions: z.array(transactionBackupSchema),
     transaction_items: z.array(transactionItemBackupSchema),
@@ -439,6 +461,7 @@ export interface BackupPayload {
     supplier_purchase_items?: SupplierPurchaseItemRecord[];
     supplier_payments?: SupplierPaymentRecord[];
     cashier_shifts?: CashierShiftRecord[];
+    journal_entries?: JournalEntryRecord[];
     stock_movements: StockMovementRecord[];
     transactions: TransactionRecord[];
     transaction_items: TransactionItemRecord[];
@@ -579,6 +602,7 @@ export function parseAndValidateBackupJson(rawText: string): ParseBackupResult {
     [payload.data.supplier_purchase_items ?? [], 'item pembelian supplier'],
     [payload.data.supplier_payments ?? [], 'pembayaran utang supplier'],
     [payload.data.cashier_shifts ?? [], 'shift kasir'],
+    [payload.data.journal_entries ?? [], 'jurnal akuntansi'],
     [payload.data.outbox, 'antrean sinkronisasi'],
   ];
 
@@ -619,6 +643,20 @@ export function parseAndValidateBackupJson(rawText: string): ParseBackupResult {
         message: 'Ada transaksi yang merujuk shift kasir yang tidak ada di dalam file cadangan.',
       };
     }
+  }
+
+  const journalIds = new Set((payload.data.journal_entries ?? []).map((row) => row.id));
+  const reversedJournalIds = new Set<string>();
+  for (const entry of payload.data.journal_entries ?? []) {
+    if (!entry.reversal_of_id) continue;
+    if (!journalIds.has(entry.reversal_of_id) || reversedJournalIds.has(entry.reversal_of_id)) {
+      return {
+        ok: false,
+        message:
+          'Ada entri pembalik jurnal yang jurnal asalnya tidak ada atau sudah dibatalkan di dalam file cadangan.',
+      };
+    }
+    reversedJournalIds.add(entry.reversal_of_id);
   }
 
   const txIds = new Set(payload.data.transactions.map((t) => t.id));

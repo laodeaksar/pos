@@ -96,6 +96,15 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
   },
 
   {
+    key: 'full_accounting',
+    label: 'Akuntansi Lengkap',
+    description:
+      'Jurnal manual dan otomatis, buku besar, neraca saldo, laba rugi, dan neraca sederhana di halaman Laporan.',
+    status: 'beta',
+    requiresOnline: false,
+  },
+
+  {
     key: 'qris_connected',
     label: 'QRIS Terhubung Penyedia',
     description: 'Pembayaran QRIS dinamis terkonfirmasi otomatis lewat penyedia pembayaran.',
@@ -106,13 +115,6 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     key: 'multi_branch',
     label: 'Banyak Cabang',
     description: 'Stok dan laporan per cabang, termasuk perpindahan stok antar-cabang.',
-    status: 'planned',
-    requiresOnline: false,
-  },
-  {
-    key: 'full_accounting',
-    label: 'Akuntansi Lengkap',
-    description: 'Jurnal, buku besar, dan laporan keuangan lengkap.',
     status: 'planned',
     requiresOnline: false,
   },

@@ -5,6 +5,7 @@ import type {
   BundleRecord,
   CartDraftRecord,
   CashierShiftRecord,
+  JournalEntryRecord,
   CategoryRecord,
   CreditCustomerRecord,
   CreditPaymentRecord,
@@ -54,6 +55,7 @@ export class PosDatabase extends Dexie {
   supplier_purchase_items!: EntityTable<SupplierPurchaseItemRecord, 'id'>;
   supplier_payments!: EntityTable<SupplierPaymentRecord, 'id'>;
   cashier_shifts!: EntityTable<CashierShiftRecord, 'id'>;
+  journal_entries!: EntityTable<JournalEntryRecord, 'id'>;
 
   constructor(name = 'pos_kasir_offline_db') {
     super(name);
@@ -372,6 +374,43 @@ export class PosDatabase extends Dexie {
             await tx.table('transactions').update(transaction.id, { shift_id: null });
           }
         }
+      });
+
+    // Migrasi v12: jurnal manual akuntansi (fitur beta). Non-destruktif:
+    // data lama utuh dan tabel journal_entries mulai kosong; jurnal
+    // otomatis diturunkan saat dibaca, tidak disimpan.
+    this.version(12).stores({
+        categories: 'id, name, is_active, deleted_at, updated_at',
+        products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+        stock_movements:
+          'id, product_id, transaction_id, purchase_id, reason, sync_status, created_at',
+        transactions:
+          'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at, member_id, credit_customer_id, shift_id',
+        transaction_items: 'id, transaction_id, product_id',
+        refunds: 'id, transaction_id, sync_status, created_at',
+        outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at',
+        settings: 'id',
+        users_cache: 'id, role, is_active',
+        session_meta: 'id',
+        sync_state: 'id',
+        sync_conflicts: 'id, entity_type, entity_id, status, detected_at',
+        audit_logs: 'id, action, entity_id, created_at',
+        cart_draft: 'id',
+        bundles: 'id, name, is_active, deleted_at, updated_at',
+        members: 'id, name, phone, is_active, deleted_at, updated_at',
+        point_ledger: 'id, member_id, transaction_id, refund_id, reason, sync_status, created_at',
+        credit_customers: 'id, name, phone, is_active, deleted_at, updated_at',
+        customer_credits:
+          'id, customer_id, transaction_id, source, status, deleted_at, updated_at, created_at',
+        credit_payments: 'id, credit_id, customer_id, kind, refund_id, sync_status, created_at',
+        suppliers: 'id, name, phone, is_active, deleted_at, updated_at',
+        supplier_purchases:
+          'id, supplier_id, purchase_date, status, sync_status, updated_at, created_at',
+        supplier_purchase_items: 'id, purchase_id, product_id',
+        supplier_payments: 'id, purchase_id, supplier_id, kind, sync_status, created_at',
+        cashier_shifts: 'id, cashier_id, status, sync_status, opened_at, updated_at',
+        journal_entries:
+          'id, entry_date, debit_account, credit_account, reversal_of_id, sync_status, created_at',
       });
   }
 }

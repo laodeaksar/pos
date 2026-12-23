@@ -5,6 +5,7 @@ import type {
   CreditCustomerRecord,
   CreditPaymentRecord,
   CustomerCreditRecord,
+  JournalEntryRecord,
   MemberRecord,
   PointLedgerRecord,
   ProductRecord,
@@ -109,6 +110,12 @@ export interface SyncPersistenceStore {
    * (indeks unik parsial di Postgres, pemeriksaan di in-memory).
    */
   upsertCashierShift(storeId: string, shift: CashierShiftRecord): Promise<void>;
+
+  getJournalEntry(storeId: string, id: string): Promise<JournalEntryRecord | null>;
+  /** Entri pembalik yang sudah tercatat untuk jurnal asal ini, bila ada. */
+  getJournalReversal(storeId: string, originalId: string): Promise<JournalEntryRecord | null>;
+  /** Catat jurnal manual append-only; ID yang sama tidak digandakan. */
+  appendJournalEntry(storeId: string, entry: JournalEntryRecord): Promise<void>;
 
   getSettings(storeId: string): Promise<StoreSettingsRecord | null>;
   upsertSettings(storeId: string, settings: StoreSettingsRecord): Promise<void>;
@@ -657,6 +664,39 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     );
   }
 
+  private journalEntrySelect =
+    'id,entry_date,debit_account,credit_account,amount,description,reversal_of_id,created_by,created_at';
+
+  private mapJournalEntryRow(row: JournalEntryRecord): JournalEntryRecord {
+    return { ...row, amount: Number(row.amount), sync_status: 'synced' as const };
+  }
+
+  async getJournalEntry(storeId: string, id: string): Promise<JournalEntryRecord | null> {
+    const rows = await this.getJson<JournalEntryRecord[]>(
+      `journal_entries?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=${this.journalEntrySelect}&limit=1`,
+    );
+    return rows[0] ? this.mapJournalEntryRow(rows[0]) : null;
+  }
+
+  async getJournalReversal(
+    storeId: string,
+    originalId: string,
+  ): Promise<JournalEntryRecord | null> {
+    const rows = await this.getJson<JournalEntryRecord[]>(
+      `journal_entries?store_id=eq.${encodeURIComponent(storeId)}&reversal_of_id=eq.${encodeURIComponent(originalId)}&select=${this.journalEntrySelect}&limit=1`,
+    );
+    return rows[0] ? this.mapJournalEntryRow(rows[0]) : null;
+  }
+
+  async appendJournalEntry(storeId: string, entry: JournalEntryRecord): Promise<void> {
+    const { sync_status: _syncStatus, ...row } = entry;
+    await this.postJson(
+      'journal_entries',
+      { ...row, store_id: storeId },
+      'resolution=ignore-duplicates,return=minimal',
+    );
+  }
+
   async getSettings(storeId: string): Promise<StoreSettingsRecord | null> {
     const rows = await this.getJson<
       Array<{
@@ -996,7 +1036,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     const syncedFilter = cursor ? `&synced_at=gt.${encodeURIComponent(cursor)}` : '';
     const pageLimit = PULL_HISTORY_PAGE_SIZE + 1;
 
-    const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, cashierShifts, rawMovements, settings, rawTransactions, rawRefunds] =
+    const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, cashierShifts, rawJournalEntries, rawMovements, settings, rawTransactions, rawRefunds] =
       await Promise.all([
         this.getJson<CategoryRecord[]>(
           `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
@@ -1035,6 +1075,9 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         ),
         this.getJson<CashierShiftRecord[]>(
           `cashier_shifts?${storeFilter}${updatedFilter}&select=${this.cashierShiftSelect}&order=updated_at.asc`,
+        ),
+        this.getJson<Array<Omit<JournalEntryRecord, 'sync_status'> & { synced_at: string }>>(
+          `journal_entries?${storeFilter}${syncedFilter}&select=${this.journalEntrySelect},synced_at&order=synced_at.asc`,
         ),
         this.getJson<Array<Omit<StockMovementRecord, 'sync_status'>>>(
           `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,purchase_id,actor_id,note,created_at&order=synced_at.asc`,
@@ -1153,6 +1196,9 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         sync_status: 'synced' as const,
       })),
       cashier_shifts: cashierShifts.map((shift) => this.mapCashierShiftRow(shift)),
+      journal_entries: rawJournalEntries.map(({ synced_at: _syncedAt, ...entry }) =>
+        this.mapJournalEntryRow(entry as JournalEntryRecord),
+      ),
       products: products.map((prod) => ({
         ...prod,
         price: Number(prod.price),
@@ -1207,6 +1253,8 @@ export class InMemorySyncStore implements SyncPersistenceStore {
   public readonly supplierPayments = new Map<string, Map<string, SupplierPaymentRecord>>();
   public readonly supplierPaymentReceivedAt = new Map<string, string>();
   public readonly cashierShifts = new Map<string, Map<string, CashierShiftRecord>>();
+  public readonly journalEntries = new Map<string, Map<string, JournalEntryRecord>>();
+  public readonly journalEntryReceivedAt = new Map<string, string>();
   public readonly settings = new Map<string, StoreSettingsRecord>();
   public readonly stockMovements = new Map<string, Map<string, StockMovementRecord>>();
   public readonly stockMovementReceivedAt = new Map<string, string>();
@@ -1566,6 +1614,34 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     });
   }
 
+  async getJournalEntry(storeId: string, id: string): Promise<JournalEntryRecord | null> {
+    const entry = this.getMap(this.journalEntries, storeId).get(id);
+    return entry ? { ...entry } : null;
+  }
+
+  async getJournalReversal(
+    storeId: string,
+    originalId: string,
+  ): Promise<JournalEntryRecord | null> {
+    const found = Array.from(this.getMap(this.journalEntries, storeId).values()).find(
+      (entry) => entry.reversal_of_id === originalId,
+    );
+    return found ? { ...found } : null;
+  }
+
+  async appendJournalEntry(storeId: string, entry: JournalEntryRecord): Promise<void> {
+    const map = this.getMap(this.journalEntries, storeId);
+    if (map.has(entry.id)) return;
+    if (
+      entry.reversal_of_id &&
+      Array.from(map.values()).some((row) => row.reversal_of_id === entry.reversal_of_id)
+    ) {
+      throw new Error('Jurnal ini sudah dibatalkan dengan entri pembalik di server.');
+    }
+    map.set(entry.id, { ...entry, sync_status: 'synced' });
+    this.journalEntryReceivedAt.set(entry.id, this.nextMonotonicIso());
+  }
+
   async getSettings(storeId: string): Promise<StoreSettingsRecord | null> {
     return this.settings.get(storeId) ?? null;
   }
@@ -1827,6 +1903,18 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     const cashierShiftRows = Array.from(
       this.getMap(this.cashierShifts, storeId).values(),
     ).filter((shift) => !cursor || shift.updated_at > cursor);
+    const journalEntryRows = Array.from(
+      this.getMap(this.journalEntries, storeId).values(),
+    )
+      .filter((entry) => {
+        const receivedAt = this.journalEntryReceivedAt.get(entry.id) ?? entry.created_at;
+        return !cursor || receivedAt > cursor;
+      })
+      .sort((a, b) => {
+        const ra = this.journalEntryReceivedAt.get(a.id) ?? a.created_at;
+        const rb = this.journalEntryReceivedAt.get(b.id) ?? b.created_at;
+        return ra.localeCompare(rb);
+      });
     const moves = Array.from(this.getMap(this.stockMovements, storeId).values()).filter((m) => {
       const receivedAt = this.stockMovementReceivedAt.get(m.id) ?? m.created_at;
       return !cursor || receivedAt > cursor;
@@ -1895,6 +1983,10 @@ export class InMemorySyncStore implements SyncPersistenceStore {
       cashier_shifts: cashierShiftRows
         .map((shift) => ({ ...shift, sync_status: 'synced' as const }))
         .sort((a, b) => a.updated_at.localeCompare(b.updated_at)),
+      journal_entries: journalEntryRows.map((entry) => ({
+        ...entry,
+        sync_status: 'synced' as const,
+      })),
       stock_movements: moves.sort((a, b) => {
         const ra = this.stockMovementReceivedAt.get(a.id) ?? a.created_at;
         const rb = this.stockMovementReceivedAt.get(b.id) ?? b.created_at;

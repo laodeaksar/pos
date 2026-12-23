@@ -103,6 +103,8 @@ function formatOutboxEntityLabel(entityType: OutboxRecord['entity_type']): strin
       return 'Pembayaran Utang Supplier';
     case 'cashier_shift':
       return 'Shift Kasir';
+    case 'journal_entry':
+      return 'Jurnal Akuntansi';
   }
 }
 

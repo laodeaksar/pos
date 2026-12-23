@@ -105,6 +105,7 @@ export async function getNextOutboxBatch(
     credit_payment: 13,
     supplier_payment: 14,
     refund: 15,
+    journal_entry: 17,
   };
   const priorityFor = (item: OutboxRecord): number =>
     item.entity_type === 'cashier_shift' && item.operation !== 'create'
@@ -264,6 +265,7 @@ export async function applySyncPushResults(
       database.supplier_purchases,
       database.supplier_payments,
       database.cashier_shifts,
+      database.journal_entries,
       database.sync_conflicts,
       database.sync_state,
     ],
@@ -328,6 +330,8 @@ export async function applySyncPushResults(
             }
           } else if (res.entity_type === 'cashier_shift') {
             await database.cashier_shifts.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'journal_entry') {
+            await database.journal_entries.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'supplier_payment') {
             await database.supplier_payments.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'credit_payment') {
@@ -439,6 +443,7 @@ export async function applySyncPullChanges(
   appliedSupplierPurchases: number;
   appliedSupplierPayments: number;
   appliedCashierShifts: number;
+  appliedJournalEntries: number;
   detectedConflicts: number;
   appliedSettings: boolean;
 }> {
@@ -457,6 +462,7 @@ export async function applySyncPullChanges(
   let appliedSupplierPurchases = 0;
   let appliedSupplierPayments = 0;
   let appliedCashierShifts = 0;
+  let appliedJournalEntries = 0;
   let detectedConflicts = 0;
   let appliedSettings = false;
 
@@ -476,6 +482,7 @@ export async function applySyncPullChanges(
       database.supplier_purchase_items,
       database.supplier_payments,
       database.cashier_shifts,
+      database.journal_entries,
       database.stock_movements,
       database.transactions,
       database.transaction_items,
@@ -1003,6 +1010,19 @@ export async function applySyncPullChanges(
         }
       }
 
+      // 2h. Jurnal manual akuntansi append-only: gabung berdasarkan ID,
+      // yang belum tersinkron tidak ditimpa (isinya tidak pernah berubah;
+      // pembatalan adalah entri pembalik baru).
+      for (const remoteEntry of pull.changes.journal_entries ?? []) {
+        const localEntry = await database.journal_entries.get(remoteEntry.id);
+        if (!localEntry) {
+          await database.journal_entries.add({ ...remoteEntry, sync_status: 'synced' });
+          appliedJournalEntries += 1;
+        } else if (localEntry.sync_status !== 'synced') {
+          await database.journal_entries.update(localEntry.id, { sync_status: 'synced' });
+        }
+      }
+
       // 3. Riwayat movement stok — gabungkan tanpa menimpa, lalu jumlahkan ulang delta per produk
       for (const remoteMove of pull.changes.stock_movements) {
         const existingMove = await database.stock_movements.get(remoteMove.id);
@@ -1129,6 +1149,7 @@ export async function applySyncPullChanges(
     appliedSupplierPurchases,
     appliedSupplierPayments,
     appliedCashierShifts,
+    appliedJournalEntries,
     detectedConflicts,
     appliedSettings,
   };

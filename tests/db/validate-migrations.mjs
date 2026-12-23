@@ -32,7 +32,7 @@ await db.exec(`
   end $$;
 `);
 
-for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql', '0004_pull_history.sql', '0005_feature_flags.sql', '0006_receipt_width_80.sql', '0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql']) {
+for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql', '0004_pull_history.sql', '0005_feature_flags.sql', '0006_receipt_width_80.sql', '0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql', '0013_full_accounting.sql']) {
   // pgcrypto tidak tersedia di PGlite; gen_random_uuid() bawaan Postgres 13+.
   const sql = readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8')
     .replace('create extension if not exists "pgcrypto";', '-- pgcrypto (Supabase)');
@@ -44,12 +44,12 @@ await db.exec(
   readFileSync(new URL('../../supabase/migrations/0002_atomic_sync.sql', import.meta.url), 'utf8'),
 );
 console.log('ok - migrasi 0002 aman dijalankan ulang');
-// 0002 mengganti RPC versi lama; terapkan ulang 0007+0008+0009+0010+0011+0012 agar RPC
+// 0002 mengganti RPC versi lama; terapkan ulang 0007+0008+0009+0010+0011+0012+0013 agar RPC
 // final (price_type + bundle_id + riwayat poin + utang + supplier + shift) yang diuji.
-for (const file of ['0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql']) {
+for (const file of ['0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql', '0013_full_accounting.sql']) {
   await db.exec(readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
 }
-console.log('ok - migrasi 0007+0008+0009+0010+0011+0012 aman dijalankan ulang setelah 0002');
+console.log('ok - migrasi 0007+0008+0009+0010+0011+0012+0013 aman dijalankan ulang setelah 0002');
 
 const storeA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const storeB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -1073,6 +1073,88 @@ assert(
   'shift ditutupkan Admin tercatat closed_by_id Admin',
 );
 await db.exec(`select set_config('test.uid', '', false)`);
+
+// --- Akuntansi lengkap (0013): jurnal manual append-only, RLS Admin. ---
+const journalId = 'abababab-1212-4343-8484-121212121212';
+const journalReversalId = 'cdcdcdcd-3434-4545-8585-343434343434';
+const journalDoubleReversalId = 'efefefef-5656-4767-8787-565656565656';
+await db.exec(`
+  insert into public.journal_entries (
+    id, store_id, entry_date, debit_account, credit_account, amount,
+    description, created_by
+  ) values (
+    '${journalId}', '${storeA}', '2026-12-01', 'operating_expense', 'cash',
+    7000, 'Bayar listrik', '${adminA}'
+  );
+  insert into public.journal_entries (
+    id, store_id, entry_date, debit_account, credit_account, amount,
+    description, reversal_of_id, created_by
+  ) values (
+    '${journalReversalId}', '${storeA}', '2026-12-02', 'cash',
+    'operating_expense', 7000, 'Pembalik jurnal: salah catat',
+    '${journalId}', '${adminA}'
+  );
+`);
+// Pembalik kedua untuk jurnal yang sama ditolak indeks unik parsial.
+let doubleReversalBlocked = false;
+try {
+  await db.exec(`
+    insert into public.journal_entries (
+      id, store_id, entry_date, debit_account, credit_account, amount,
+      description, reversal_of_id, created_by
+    ) values (
+      '${journalDoubleReversalId}', '${storeA}', '2026-12-03', 'cash',
+      'operating_expense', 7000, 'Pembalik kedua', '${journalId}', '${adminA}'
+    );
+  `);
+} catch {
+  doubleReversalBlocked = true;
+}
+assert(doubleReversalBlocked, 'pembalik jurnal kedua ditolak database');
+// Akun sama dan akun di luar bagan ditolak check constraint.
+let sameAccountBlocked = false;
+try {
+  await db.exec(`
+    insert into public.journal_entries (
+      id, store_id, entry_date, debit_account, credit_account, amount,
+      description, created_by
+    ) values (
+      '12121212-abab-4cdc-8efe-121212121212', '${storeA}', '2026-12-01',
+      'cash', 'cash', 1000, 'Akun sama', '${adminA}'
+    );
+  `);
+} catch {
+  sameAccountBlocked = true;
+}
+assert(sameAccountBlocked, 'jurnal akun debit sama dengan kredit ditolak database');
+let badAccountBlocked = false;
+try {
+  await db.exec(`
+    insert into public.journal_entries (
+      id, store_id, entry_date, debit_account, credit_account, amount,
+      description, created_by
+    ) values (
+      '34343434-cdcd-4efe-8121-343434343434', '${storeA}', '2026-12-01',
+      'akun_ngawur', 'cash', 1000, 'Akun ngawur', '${adminA}'
+    );
+  `);
+} catch {
+  badAccountBlocked = true;
+}
+assert(badAccountBlocked, 'jurnal akun di luar bagan ditolak database');
+const journalRls = await db.query(`
+  select relrowsecurity from pg_class where relname = 'journal_entries'
+`);
+assert(journalRls.rows[0].relrowsecurity === true, 'RLS journal_entries aktif');
+const journalPolicies = await db.query(`
+  select policyname from pg_policies
+  where tablename = 'journal_entries' order by policyname
+`);
+assert(
+  journalPolicies.rows.length === 2,
+  'kebijakan RLS jurnal: select Admin dan insert Admin, tanpa update/delete',
+);
+
 
 console.log('\nSemua validasi migrasi lokal lulus.');
 await db.close();

@@ -6,6 +6,7 @@ import type {
   CreditCustomerRecord,
   CreditPaymentRecord,
   CustomerCreditRecord,
+  JournalEntryRecord,
   MemberRecord,
   PointLedgerRecord,
   OutboxRecord,
@@ -37,6 +38,7 @@ export const outboxPushItemSchema = z.object({
     'supplier_purchase',
     'supplier_payment',
     'cashier_shift',
+    'journal_entry',
     'stock_movement',
     'transaction',
     'refund',
@@ -101,6 +103,7 @@ export interface SyncPullChanges {
   supplier_purchase_items?: SupplierPurchaseItemRecord[];
   supplier_payments?: SupplierPaymentRecord[];
   cashier_shifts?: CashierShiftRecord[];
+  journal_entries?: JournalEntryRecord[];
   stock_movements: StockMovementRecord[];
   transactions: TransactionRecord[];
   transaction_items: TransactionItemRecord[];
@@ -469,3 +472,20 @@ export function isOutboxReadyForRetry(item: OutboxRecord, nowMs = Date.now()): b
   const retryMs = new Date(item.next_retry_at).getTime();
   return !Number.isFinite(retryMs) || retryMs <= nowMs;
 }
+
+
+export const journalEntryPayloadSchema = z
+  .object({
+    id: z.string().min(1),
+    entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    debit_account: z.string().min(1).max(40),
+    credit_account: z.string().min(1).max(40),
+    amount: z.number().int().min(1),
+    description: z.string().trim().min(3).max(500),
+    reversal_of_id: z.string().nullable(),
+    created_by: z.string().min(1),
+    created_at: z.string().min(1),
+  })
+  .refine((row) => row.debit_account !== row.credit_account, {
+    message: 'Akun debit dan kredit jurnal tidak boleh sama.',
+  });

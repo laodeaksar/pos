@@ -33,7 +33,7 @@ export type TransactionStatusSearchFilter =
 export const SETTINGS_TAB_SEARCH_VALUES = ['users', 'members', 'supplier', 'backup', 'audit', 'features'] as const;
 export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
 
-export const LAPORAN_TAB_SEARCH_VALUES = ['utang', 'lanjutan'] as const;
+export const LAPORAN_TAB_SEARCH_VALUES = ['utang', 'lanjutan', 'akuntansi'] as const;
 export type LaporanTabSearch = (typeof LAPORAN_TAB_SEARCH_VALUES)[number];
 
 export const LOGIN_TAB_SEARCH_VALUES = ['local'] as const;
