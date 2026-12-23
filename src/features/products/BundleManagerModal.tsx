@@ -21,6 +21,7 @@ import {
   softDeleteBundle,
   updateBundle,
 } from '@/lib/db/bundles.repo';
+import { formatBundleComponents } from '@/lib/bundle-components';
 import { getPosDatabase } from '@/lib/db/database';
 import type { BundleItemRecord, BundleRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
@@ -284,7 +285,7 @@ export function BundleManagerModal({
               placeholder="Pilih produk"
               options={activeProducts.map((p) => ({
                 value: p.id,
-                label: `${p.name} (${p.sku})`,
+                label: `${p.name} (${p.sku}) — Rp${p.price.toLocaleString('id-ID')}`,
               }))}
             />
             <NumberInput
@@ -320,7 +321,7 @@ export function BundleManagerModal({
                     )}
                   >
                     <span {...stylex.props(u.min_w_0, u.truncate)}>
-                      {product?.name ?? item.product_id} × {item.quantity}
+                      {product?.name ?? item.product_id} × {item.quantity}{product ? ` @ Rp${product.price.toLocaleString('id-ID')}` : ''}
                     </span>
                     <span {...stylex.props(u.flex, u.items_center, u.gap_2)}>
                       {product && <MoneyText amount={product.price * item.quantity} />}
@@ -398,12 +399,7 @@ export function BundleManagerModal({
                       )}
                     </div>
                     <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
-                      {bundle.items
-                        .map(
-                          (item) =>
-                            `${productMap.get(item.product_id)?.name ?? '?'} ×${item.quantity}`,
-                        )
-                        .join(', ')}
+                      {formatBundleComponents(bundle.items, productMap)}
                     </p>
                   </div>
                 <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>

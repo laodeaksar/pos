@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { MoneyText } from '@/components/ui';
+import { formatBundleComponents } from '@/lib/bundle-components';
 import type { BundleRecord, ProductRecord } from '@/lib/db/schema';
 import { u } from '@/styles/utilities';
 
@@ -29,9 +30,7 @@ export function BundleCard({ bundle, productMap, onAdd }: BundleCardProps) {
         {bundle.name}
       </span>
       <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-        {bundle.items
-          .map((item) => `${productMap.get(item.product_id)?.name ?? '?'} ×${item.quantity}`)
-          .join(', ')}
+        {formatBundleComponents(bundle.items, productMap)}
       </span>
       <MoneyText amount={bundle.package_price} className={[u.block, u.mt_1, u.font_bold, u.text_primary]} />
     </button>
