@@ -44,6 +44,7 @@ export const LAPORAN_AKUNTANSI_SECTION_VALUES = [
   'neraca-saldo',
   'laba-rugi',
   'neraca',
+  'analisa',
 ] as const;
 export type LaporanAkuntansiSectionSearch = (typeof LAPORAN_AKUNTANSI_SECTION_VALUES)[number];
 

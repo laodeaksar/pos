@@ -17,12 +17,19 @@ import {
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   buildAccountBalances,
+  buildAccountingCashFlow,
+  buildAccountingDiagnostics,
   buildAccountingJournal,
+  buildAccountingPeriodComparison,
+  buildAccountingRatios,
   buildBalanceSheet,
   buildProfitLoss,
   buildTrialBalance,
+  generateAccountingAnalysisCsv,
+  generateBalanceSheetCsv,
   generateJournalCsv,
   generateProfitLossCsv,
+  resolvePreviousAccountingPeriod,
   type AccountingJournalEntry,
 } from '@/lib/accounting';
 import { resolveAdvancedReportPeriod } from '@/lib/advanced-reports';
@@ -47,6 +54,7 @@ import {
   createTrialBalanceColumns,
   flattenJournalLines,
 } from './accounting.columns';
+import { AccountingAnalysisPanel } from './AccountingAnalysisPanel';
 import { ManualJournalModal } from './ManualJournalModal';
 import { getLocalDateKey } from './reports.logic';
 
@@ -57,7 +65,8 @@ export type AccountingSection =
   | 'buku-besar'
   | 'neraca-saldo'
   | 'laba-rugi'
-  | 'neraca';
+  | 'neraca'
+  | 'analisa';
 
 const toolbarStyles = stylex.create({
   bar: {
@@ -221,6 +230,19 @@ export function AccountingTab({
     [journal.entries, period],
   );
   const balanceSheet = useMemo(() => buildBalanceSheet(balances), [balances]);
+  const ratios = useMemo(
+    () => buildAccountingRatios(profitLoss, balanceSheet),
+    [profitLoss, balanceSheet],
+  );
+  const cashFlow = useMemo(
+    () => buildAccountingCashFlow(journal.entries, balances, period),
+    [journal.entries, balances, period],
+  );
+  const periodComparison = useMemo(() => {
+    if (preset === 'all') return null;
+    const previousPeriod = resolvePreviousAccountingPeriod(period, Number(preset));
+    return buildAccountingPeriodComparison(journal.entries, period, previousPeriod, profitLoss);
+  }, [journal.entries, period, preset, profitLoss]);
 
   const periodEntries = useMemo(
     () =>
@@ -228,6 +250,27 @@ export function AccountingTab({
         (entry) => entry.dateKey >= period.startDateKey && entry.dateKey <= period.endDateKey,
       ),
     [journal.entries, period],
+  );
+  const diagnostics = useMemo(
+    () =>
+      buildAccountingDiagnostics({
+        trialBalance,
+        balanceSheet,
+        profitLoss,
+        ratios,
+        cashFlow,
+        warnings: journal.warnings,
+        periodEntryCount: periodEntries.length,
+      }),
+    [
+      trialBalance,
+      balanceSheet,
+      profitLoss,
+      ratios,
+      cashFlow,
+      journal.warnings,
+      periodEntries.length,
+    ],
   );
   const journalRows = useMemo(() => flattenJournalLines(periodEntries), [periodEntries]);
   const ledgerRows = useMemo(
@@ -400,7 +443,7 @@ export function AccountingTab({
             <MoneyText amount={profitLoss.netProfit} />
           </p>
           <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
-            Pendapatan <MoneyText amount={profitLoss.totalIncome} /> · HPP{' '}
+            Penjualan bersih <MoneyText amount={profitLoss.netSales} /> · HPP{' '}
             <MoneyText amount={profitLoss.cogs} />
           </p>
         </div>
@@ -480,6 +523,7 @@ export function AccountingTab({
           { value: 'neraca-saldo', label: 'Neraca Saldo', count: trialBalance.rows.length },
           { value: 'laba-rugi', label: 'Laba Rugi', count: profitLossActiveCount },
           { value: 'neraca', label: 'Neraca Sederhana', count: balanceSheetActiveCount },
+          { value: 'analisa', label: 'Analisa Keuangan', count: diagnostics.length },
         ]}
       />
 
@@ -580,7 +624,7 @@ export function AccountingTab({
         ) : activeSection === 'laba-rugi' ? (
           <Card
             title="Laba Rugi Periode"
-            subtitle="Pendapatan dikurangi potongan, HPP, dan beban pada periode terpilih."
+            subtitle="Penjualan bersih dikurangi HPP menjadi laba kotor, dikurangi beban operasional menjadi laba usaha, lalu ditambah pos lain-lain."
             actions={
               <Button
                 size="sm"
@@ -601,19 +645,36 @@ export function AccountingTab({
             <div data-sx="divide-y divide-base-300">
               <SummaryRow label="Penjualan" amount={profitLoss.sales} />
               <SummaryRow label="Potongan Penjualan" amount={-profitLoss.salesDiscount} />
-              <SummaryRow label="Pendapatan Lain" amount={profitLoss.otherIncome} />
-              <SummaryRow label="Total Pendapatan" amount={profitLoss.totalIncome} strong />
+              <SummaryRow label="Penjualan Bersih" amount={profitLoss.netSales} strong />
               <SummaryRow label="Harga Pokok Penjualan" amount={-profitLoss.cogs} />
               <SummaryRow label="Laba Kotor" amount={profitLoss.grossProfit} strong />
               <SummaryRow label="Beban Operasional" amount={-profitLoss.operatingExpense} />
+              <SummaryRow label="Laba Usaha" amount={profitLoss.operatingProfit} strong />
+              <SummaryRow label="Pendapatan Lain" amount={profitLoss.otherIncome} />
               <SummaryRow label="Beban Lain" amount={-profitLoss.otherExpense} />
               <SummaryRow label="Laba Bersih" amount={profitLoss.netProfit} strong />
             </div>
           </Card>
-        ) : (
+        ) : activeSection === 'neraca' ? (
           <Card
             title="Neraca Sederhana"
             subtitle="Posisi per akhir periode. Laba ditahan adalah laba kumulatif sampai akhir periode, termasuk periode berjalan."
+            actions={
+              <Button
+                size="sm"
+                variant="outline"
+                leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                onClick={() => {
+                  downloadCsv(
+                    `neraca-sederhana-${period.endDateKey}.csv`,
+                    generateBalanceSheetCsv(balanceSheet, period.endDateKey),
+                  );
+                  showToast('CSV neraca sederhana berhasil diunduh.', 'success');
+                }}
+              >
+                Ekspor CSV
+              </Button>
+            }
           >
             <div
               {...stylex.props(
@@ -654,6 +715,27 @@ export function AccountingTab({
               Saldo persediaan hanya benar bila saldo awal dicatat Admin dan HPP lengkap.
             </p>
           </Card>
+        ) : (
+          <AccountingAnalysisPanel
+            period={period}
+            ratios={ratios}
+            cashFlow={cashFlow}
+            comparison={periodComparison}
+            diagnostics={diagnostics}
+            onExportCsv={() => {
+              downloadCsv(
+                `analisa-keuangan-${period.startDateKey}-${period.endDateKey}.csv`,
+                generateAccountingAnalysisCsv({
+                  period,
+                  ratios,
+                  cashFlow,
+                  comparison: periodComparison,
+                  diagnostics,
+                }),
+              );
+              showToast('CSV analisa keuangan berhasil diunduh.', 'success');
+            }}
+          />
         )}
       </div>
 

@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildAccountBalances,
+  buildAccountingCashFlow,
+  buildAccountingDiagnostics,
   buildAccountingJournal,
+  buildAccountingPeriodComparison,
+  buildAccountingRatios,
   buildBalanceSheet,
   buildProfitLoss,
   buildTrialBalance,
+  generateAccountingAnalysisCsv,
+  generateBalanceSheetCsv,
   generateJournalCsv,
   generateProfitLossCsv,
+  resolvePreviousAccountingPeriod,
   validateManualJournalInput,
   type AccountingInput,
 } from '@/lib/accounting';
@@ -477,6 +484,165 @@ describe('akuntansi lengkap (full_accounting)', () => {
     expect(journalCsv).toContain('Manual');
     expect(journalCsv).toContain('Otomatis');
     const profitLossCsv = generateProfitLossCsv(buildProfitLoss(entries, period), period);
+    expect(profitLossCsv).toContain('Penjualan Bersih,32500');
+    expect(profitLossCsv).toContain('Laba Usaha,12500');
     expect(profitLossCsv).toContain('Laba Bersih,12500');
+  });
+
+  it('memisahkan Pendapatan Lain dari Laba Kotor dan Laba Usaha sesuai standar SAK EMKM', () => {
+    const input = completeScenario();
+    input.manualEntries = [
+      ...(input.manualEntries ?? []),
+      manual({
+        id: 'other-inc-1',
+        entry_date: '2026-12-07',
+        debit_account: 'cash',
+        credit_account: 'other_income',
+        amount: 10_000,
+        description: 'Sewa lapak parkir',
+        created_at: localIso(7),
+      }),
+      manual({
+        id: 'opex-1',
+        entry_date: '2026-12-08',
+        debit_account: 'operating_expense',
+        credit_account: 'cash',
+        amount: 2_500,
+        description: 'Biaya plastik kemasan',
+        created_at: localIso(8),
+      }),
+      manual({
+        id: 'other-exp-1',
+        entry_date: '2026-12-09',
+        debit_account: 'other_expense',
+        credit_account: 'cash',
+        amount: 1_500,
+        description: 'Biaya administrasi bank',
+        created_at: localIso(9),
+      }),
+    ];
+    const { entries } = buildAccountingJournal(input);
+    const period = { startDateKey: '2026-12-01', endDateKey: '2026-12-31' };
+    const pl = buildProfitLoss(entries, period);
+    expect(pl).toMatchObject({
+      sales: 37_500,
+      salesDiscount: 5_000,
+      netSales: 32_500,
+      cogs: 20_000,
+      grossProfit: 12_500, // Tidak mencampur Pendapatan Lain 10_000
+      operatingExpense: 2_500,
+      operatingProfit: 10_000,
+      otherIncome: 10_000,
+      otherExpense: 1_500,
+      netProfit: 18_500,
+    });
+    const sheet = buildBalanceSheet(buildAccountBalances(entries, period));
+    expect(sheet.balanced).toBe(true);
+    expect(sheet.retainedEarnings).toBe(18_500);
+  });
+
+  it('menghitung rasio keuangan, menangani pembagi nol, dan merekonsiliasi arus kas', () => {
+    const { entries } = buildAccountingJournal(completeScenario());
+    const period = { startDateKey: '2026-12-03', endDateKey: '2026-12-31' };
+    const balances = buildAccountBalances(entries, period);
+    const pl = buildProfitLoss(entries, period);
+    const sheet = buildBalanceSheet(balances);
+
+    const ratios = buildAccountingRatios(pl, sheet);
+    expect(ratios.grossMarginPct).toBe(38.5);
+    expect(ratios.operatingMarginPct).toBe(38.5);
+    expect(ratios.netMarginPct).toBe(38.5);
+    expect(ratios.discountRatioPct).toBe(13.3);
+    expect(ratios.currentRatio).toBe(7.5);
+    expect(ratios.quickRatio).toBe(1.9);
+    expect(ratios.debtToEquityRatio).toBe(0.15);
+    expect(ratios.workingCapital).toBe(162_500);
+    expect(ratios.liquidCash).toBe(40_500);
+
+    // Kasus pembagi nol (belum ada penjualan/utang/ekuitas)
+    const emptyBalances = buildAccountBalances([], period);
+    const emptyRatios = buildAccountingRatios(
+      buildProfitLoss([], period),
+      buildBalanceSheet(emptyBalances),
+    );
+    expect(emptyRatios.grossMarginPct).toBeNull();
+    expect(emptyRatios.currentRatio).toBeNull();
+    expect(emptyRatios.quickRatio).toBeNull();
+    expect(emptyRatios.debtToEquityRatio).toBeNull();
+
+    // Rekonsiliasi arus kas periode (opening 30_000 -> closing 40_500)
+    const cashFlow = buildAccountingCashFlow(entries, balances, period);
+    expect(cashFlow.openingCashAndBank).toBe(30_000);
+    expect(cashFlow.salesInflow).toBe(33_000);
+    expect(cashFlow.receivableInflow).toBe(5_000);
+    expect(cashFlow.supplierPaymentOutflow).toBe(15_000);
+    expect(cashFlow.refundOutflow).toBe(12_500);
+    expect(cashFlow.netCashFlow).toBe(10_500);
+    expect(cashFlow.closingCashAndBank).toBe(40_500);
+    expect(cashFlow.reconciled).toBe(true);
+  });
+
+  it('membandingkan periode berjalan terhadap periode sebelumnya dan mendiagnosis anomali saldo', () => {
+    const { entries, warnings } = buildAccountingJournal(completeScenario());
+    const currentPeriod = { startDateKey: '2026-12-03', endDateKey: '2026-12-09' };
+    const previousPeriod = resolvePreviousAccountingPeriod(currentPeriod, 7);
+    expect(previousPeriod).toEqual({
+      startDateKey: '2026-11-26',
+      endDateKey: '2026-12-02',
+    });
+
+    const comparison = buildAccountingPeriodComparison(entries, currentPeriod, previousPeriod);
+    const netSalesRow = comparison.metrics.find((m) => m.key === 'netSales')!;
+    expect(netSalesRow.current).toBe(32_500);
+    expect(netSalesRow.previous).toBe(0);
+    expect(netSalesRow.delta).toBe(32_500);
+    expect(netSalesRow.deltaPct).toBeNull();
+
+    const balances = buildAccountBalances(entries, currentPeriod);
+    const trialBalance = buildTrialBalance(balances);
+    const balanceSheet = buildBalanceSheet(balances);
+    const profitLoss = buildProfitLoss(entries, currentPeriod);
+    const ratios = buildAccountingRatios(profitLoss, balanceSheet);
+    const cashFlow = buildAccountingCashFlow(entries, balances, currentPeriod);
+
+    const diagnostics = buildAccountingDiagnostics({
+      trialBalance,
+      balanceSheet,
+      profitLoss,
+      ratios,
+      cashFlow,
+      warnings,
+      periodEntryCount: entries.length,
+    });
+    expect(diagnostics.some((d) => d.id === 'balance-ok' && d.severity === 'ok')).toBe(true);
+    // Bank negatif (-15.000) di skenario karena cicilan transfer tanpa saldo bank awal
+    expect(
+      diagnostics.some(
+        (d) =>
+          d.id === 'negative-asset-balance' &&
+          d.severity === 'warning' &&
+          d.title.includes('Bank/QRIS/Transfer'),
+      ),
+    ).toBe(true);
+
+    // Validasi URL section=analisa dan CSV Neraca + Analisa
+    expect(validateLaporanSearch({ tab: 'akuntansi', section: 'analisa' })).toEqual({
+      tab: 'akuntansi',
+      section: 'analisa',
+    });
+    const balanceSheetCsv = generateBalanceSheetCsv(balanceSheet, currentPeriod.endDateKey);
+    expect(balanceSheetCsv).toContain('Neraca Sederhana,Per 2026-12-09');
+    expect(balanceSheetCsv).toContain('Aset,Total Aset,187500');
+
+    const analysisCsv = generateAccountingAnalysisCsv({
+      period: currentPeriod,
+      ratios,
+      cashFlow,
+      comparison,
+      diagnostics,
+    });
+    expect(analysisCsv).toContain('Analisa Keuangan,2026-12-03 s.d. 2026-12-09');
+    expect(analysisCsv).toContain('Margin Laba Kotor,38.5%');
+    expect(analysisCsv).toContain('Arus Kas Bersih Periode,10500');
   });
 });

@@ -545,12 +545,19 @@ export function buildTrialBalance(balances: AccountBalanceRow[]): TrialBalance {
 export interface ProfitLoss {
   sales: number;
   salesDiscount: number;
+  /** Penjualan bersih = Penjualan - Potongan Penjualan. */
+  netSales: number;
   otherIncome: number;
+  /** Total pendapatan = Penjualan Bersih + Pendapatan Lain. */
   totalIncome: number;
   cogs: number;
+  /** Laba kotor = Penjualan Bersih - HPP (tidak mencampur pendapatan lain). */
   grossProfit: number;
   operatingExpense: number;
+  /** Laba usaha = Laba Kotor - Beban Operasional. */
+  operatingProfit: number;
   otherExpense: number;
+  /** Laba bersih = Laba Usaha + Pendapatan Lain - Beban Lain. */
   netProfit: number;
 }
 
@@ -573,29 +580,40 @@ function periodNet(
   return signedBalance(account, debit, credit);
 }
 
-/** Laba rugi periode: pendapatan - potongan - HPP - beban. */
+/**
+ * Laba rugi periode sesuai struktur akuntansi UMKM (SAK EMKM):
+ * Penjualan Bersih = Penjualan - Potongan Penjualan
+ * Laba Kotor       = Penjualan Bersih - HPP
+ * Laba Usaha       = Laba Kotor - Beban Operasional
+ * Laba Bersih      = Laba Usaha + Pendapatan Lain - Beban Lain
+ */
 export function buildProfitLoss(
   entries: AccountingJournalEntry[],
   period: AccountingPeriod,
 ): ProfitLoss {
   const sales = periodNet(entries, period, 'sales');
   const salesDiscount = periodNet(entries, period, 'sales_discount');
+  const netSales = sales - salesDiscount;
   const otherIncome = periodNet(entries, period, 'other_income');
+  const totalIncome = netSales + otherIncome;
   const cogs = periodNet(entries, period, 'cogs');
+  const grossProfit = netSales - cogs;
   const operatingExpense = periodNet(entries, period, 'operating_expense');
+  const operatingProfit = grossProfit - operatingExpense;
   const otherExpense = periodNet(entries, period, 'other_expense');
-  const totalIncome = sales - salesDiscount + otherIncome;
-  const grossProfit = totalIncome - cogs;
+  const netProfit = operatingProfit + otherIncome - otherExpense;
   return {
     sales,
     salesDiscount,
+    netSales,
     otherIncome,
     totalIncome,
     cogs,
     grossProfit,
     operatingExpense,
+    operatingProfit,
     otherExpense,
-    netProfit: grossProfit - operatingExpense - otherExpense,
+    netProfit,
   };
 }
 
@@ -653,6 +671,386 @@ export function buildBalanceSheet(balances: AccountBalanceRow[]): BalanceSheet {
   };
 }
 
+export interface AccountingRatios {
+  /** Margin laba kotor = Laba Kotor / Penjualan Bersih (%). */
+  grossMarginPct: number | null;
+  /** Margin laba usaha = Laba Usaha / Penjualan Bersih (%). */
+  operatingMarginPct: number | null;
+  /** Margin laba bersih = Laba Bersih / Penjualan Bersih (%). */
+  netMarginPct: number | null;
+  /** Rasio beban operasional = Beban Operasional / Penjualan Bersih (%). */
+  operatingExpenseRatioPct: number | null;
+  /** Rasio potongan penjualan = Potongan / Penjualan (%). */
+  discountRatioPct: number | null;
+  /** Rasio lancar = Total Aset / Utang Supplier (x). Null bila tidak ada utang. */
+  currentRatio: number | null;
+  /** Rasio cepat = (Kas + Bank + Piutang) / Utang Supplier (x). Null bila tidak ada utang. */
+  quickRatio: number | null;
+  /** Rasio utang terhadap ekuitas (DER) = Utang Supplier / Total Ekuitas (x). */
+  debtToEquityRatio: number | null;
+  /** Modal kerja bersih = Total Aset - Utang Supplier (Rupiah). */
+  workingCapital: number;
+  /** Total dana likuid = Kas + Bank/QRIS/Transfer (Rupiah). */
+  liquidCash: number;
+}
+
+function roundRatio(value: number, digits = 2): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+/** Menghitung rasio profitabilitas, likuiditas, solvabilitas, dan modal kerja. */
+export function buildAccountingRatios(
+  profitLoss: ProfitLoss,
+  balanceSheet: BalanceSheet,
+): AccountingRatios {
+  const grossMarginPct =
+    profitLoss.netSales > 0 ? roundRatio((profitLoss.grossProfit / profitLoss.netSales) * 100, 1) : null;
+  const operatingMarginPct =
+    profitLoss.netSales > 0
+      ? roundRatio((profitLoss.operatingProfit / profitLoss.netSales) * 100, 1)
+      : null;
+  const netMarginPct =
+    profitLoss.netSales > 0 ? roundRatio((profitLoss.netProfit / profitLoss.netSales) * 100, 1) : null;
+  const operatingExpenseRatioPct =
+    profitLoss.netSales > 0
+      ? roundRatio((profitLoss.operatingExpense / profitLoss.netSales) * 100, 1)
+      : null;
+  const discountRatioPct =
+    profitLoss.sales > 0 ? roundRatio((profitLoss.salesDiscount / profitLoss.sales) * 100, 1) : null;
+
+  const currentRatio =
+    balanceSheet.payable > 0 ? roundRatio(balanceSheet.totalAssets / balanceSheet.payable, 2) : null;
+  const quickAssets = balanceSheet.cash + balanceSheet.bank + balanceSheet.receivable;
+  const quickRatio =
+    balanceSheet.payable > 0 ? roundRatio(quickAssets / balanceSheet.payable, 2) : null;
+  const debtToEquityRatio =
+    balanceSheet.totalEquity > 0
+      ? roundRatio(balanceSheet.payable / balanceSheet.totalEquity, 2)
+      : null;
+
+  return {
+    grossMarginPct,
+    operatingMarginPct,
+    netMarginPct,
+    operatingExpenseRatioPct,
+    discountRatioPct,
+    currentRatio,
+    quickRatio,
+    debtToEquityRatio,
+    workingCapital: balanceSheet.totalAssets - balanceSheet.payable,
+    liquidCash: balanceSheet.cash + balanceSheet.bank,
+  };
+}
+
+export interface AccountingCashFlow {
+  openingCashAndBank: number;
+  salesInflow: number;
+  receivableInflow: number;
+  manualInflow: number;
+  otherInflow: number;
+  totalInflow: number;
+  supplierPurchaseOutflow: number;
+  supplierPaymentOutflow: number;
+  refundOutflow: number;
+  manualOutflow: number;
+  otherOutflow: number;
+  totalOutflow: number;
+  netCashFlow: number;
+  closingCashAndBank: number;
+  reconciled: boolean;
+}
+
+/**
+ * Ringkasan arus kas masuk & keluar periode dari mutasi akun Kas (1001)
+ * dan Bank/QRIS/Transfer (1002), lengkap dengan rekonsiliasi saldo awal ke akhir.
+ */
+export function buildAccountingCashFlow(
+  entries: AccountingJournalEntry[],
+  balances: AccountBalanceRow[],
+  period: AccountingPeriod,
+): AccountingCashFlow {
+  const cashRow = balances.find((row) => row.account.code === 'cash');
+  const bankRow = balances.find((row) => row.account.code === 'bank');
+  const openingCashAndBank = (cashRow?.openingBalance ?? 0) + (bankRow?.openingBalance ?? 0);
+  const closingCashAndBank = (cashRow?.closingBalance ?? 0) + (bankRow?.closingBalance ?? 0);
+
+  let salesInflow = 0;
+  let receivableInflow = 0;
+  let manualInflow = 0;
+  let otherInflow = 0;
+  let supplierPurchaseOutflow = 0;
+  let supplierPaymentOutflow = 0;
+  let refundOutflow = 0;
+  let manualOutflow = 0;
+  let otherOutflow = 0;
+
+  for (const entry of entries) {
+    if (entry.dateKey < period.startDateKey || entry.dateKey > period.endDateKey) continue;
+    for (const row of entry.lines) {
+      if (row.account !== 'cash' && row.account !== 'bank') continue;
+      if (row.debit > 0) {
+        if (entry.id.startsWith('auto:sale:')) salesInflow += row.debit;
+        else if (entry.id.startsWith('auto:credit-payment:')) receivableInflow += row.debit;
+        else if (entry.source === 'manual') manualInflow += row.debit;
+        else otherInflow += row.debit;
+      }
+      if (row.credit > 0) {
+        if (entry.id.startsWith('auto:supplier-purchase:')) supplierPurchaseOutflow += row.credit;
+        else if (entry.id.startsWith('auto:supplier-payment:')) supplierPaymentOutflow += row.credit;
+        else if (entry.id.startsWith('auto:refund:')) refundOutflow += row.credit;
+        else if (entry.source === 'manual') manualOutflow += row.credit;
+        else otherOutflow += row.credit;
+      }
+    }
+  }
+
+  const totalInflow = salesInflow + receivableInflow + manualInflow + otherInflow;
+  const totalOutflow =
+    supplierPurchaseOutflow + supplierPaymentOutflow + refundOutflow + manualOutflow + otherOutflow;
+  const netCashFlow = totalInflow - totalOutflow;
+
+  return {
+    openingCashAndBank,
+    salesInflow,
+    receivableInflow,
+    manualInflow,
+    otherInflow,
+    totalInflow,
+    supplierPurchaseOutflow,
+    supplierPaymentOutflow,
+    refundOutflow,
+    manualOutflow,
+    otherOutflow,
+    totalOutflow,
+    netCashFlow,
+    closingCashAndBank,
+    reconciled: openingCashAndBank + netCashFlow === closingCashAndBank,
+  };
+}
+
+export interface AccountingPeriodMetricDelta {
+  key: 'netSales' | 'cogs' | 'grossProfit' | 'operatingExpense' | 'operatingProfit' | 'netProfit';
+  label: string;
+  current: number;
+  previous: number;
+  delta: number;
+  /** Perubahan persentase terhadap periode sebelumnya; null bila basis sebelumnya 0. */
+  deltaPct: number | null;
+  /** Arah perubahan yang dianggap membaik secara bisnis. */
+  favorableDirection: 'up' | 'down';
+}
+
+export interface AccountingPeriodComparison {
+  currentPeriod: AccountingPeriod;
+  previousPeriod: AccountingPeriod;
+  currentProfitLoss: ProfitLoss;
+  previousProfitLoss: ProfitLoss;
+  metrics: AccountingPeriodMetricDelta[];
+}
+
+function shiftDateKeyUtc(dateKey: string, deltaDays: number): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(year!, month! - 1, day! + deltaDays));
+  const yyyy = dt.getUTCFullYear();
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/** Menghitung periode sebelumnya dengan panjang hari yang persis sama. */
+export function resolvePreviousAccountingPeriod(
+  period: AccountingPeriod,
+  daySpan: number,
+): AccountingPeriod {
+  const safeSpan = Math.max(1, Math.floor(daySpan));
+  const previousEndDateKey = shiftDateKeyUtc(period.startDateKey, -1);
+  const previousStartDateKey = shiftDateKeyUtc(period.startDateKey, -safeSpan);
+  return {
+    startDateKey: previousStartDateKey,
+    endDateKey: previousEndDateKey,
+  };
+}
+
+/** Membandingkan kinerja laba rugi periode berjalan terhadap periode sebelumnya. */
+export function buildAccountingPeriodComparison(
+  entries: AccountingJournalEntry[],
+  currentPeriod: AccountingPeriod,
+  previousPeriod: AccountingPeriod,
+  precomputedCurrent?: ProfitLoss,
+): AccountingPeriodComparison {
+  const currentProfitLoss = precomputedCurrent ?? buildProfitLoss(entries, currentPeriod);
+  const previousProfitLoss = buildProfitLoss(entries, previousPeriod);
+
+  const makeDelta = (
+    key: AccountingPeriodMetricDelta['key'],
+    label: string,
+    favorableDirection: 'up' | 'down',
+  ): AccountingPeriodMetricDelta => {
+    const current = currentProfitLoss[key];
+    const previous = previousProfitLoss[key];
+    const delta = current - previous;
+    const deltaPct = previous !== 0 ? roundRatio((delta / Math.abs(previous)) * 100, 1) : null;
+    return { key, label, current, previous, delta, deltaPct, favorableDirection };
+  };
+
+  return {
+    currentPeriod,
+    previousPeriod,
+    currentProfitLoss,
+    previousProfitLoss,
+    metrics: [
+      makeDelta('netSales', 'Penjualan Bersih', 'up'),
+      makeDelta('cogs', 'Harga Pokok Penjualan', 'down'),
+      makeDelta('grossProfit', 'Laba Kotor', 'up'),
+      makeDelta('operatingExpense', 'Beban Operasional', 'down'),
+      makeDelta('operatingProfit', 'Laba Usaha', 'up'),
+      makeDelta('netProfit', 'Laba Bersih', 'up'),
+    ],
+  };
+}
+
+export type AccountingDiagnosticSeverity = 'ok' | 'info' | 'warning' | 'error';
+
+export interface AccountingDiagnosticItem {
+  id: string;
+  severity: AccountingDiagnosticSeverity;
+  title: string;
+  detail: string;
+  recommendation: string;
+}
+
+/**
+ * Diagnosis deterministik kesehatan pembukuan & anomali saldo berdasarkan
+ * data jurnal dan neraca aktual (bukan skor semu).
+ */
+export function buildAccountingDiagnostics(input: {
+  trialBalance: TrialBalance;
+  balanceSheet: BalanceSheet;
+  profitLoss: ProfitLoss;
+  ratios: AccountingRatios;
+  cashFlow: AccountingCashFlow;
+  warnings: AccountingWarnings;
+  periodEntryCount: number;
+}): AccountingDiagnosticItem[] {
+  const {
+    trialBalance,
+    balanceSheet,
+    profitLoss,
+    ratios,
+    cashFlow,
+    warnings,
+    periodEntryCount,
+  } = input;
+  const items: AccountingDiagnosticItem[] = [];
+
+  if (!trialBalance.balanced || !balanceSheet.balanced) {
+    items.push({
+      id: 'balance-mismatch',
+      severity: 'error',
+      title: 'Neraca atau neraca saldo tidak seimbang',
+      detail: `Terdapat selisih neraca saldo Rp${trialBalance.difference.toLocaleString('id-ID')} dan selisih neraca Rp${balanceSheet.difference.toLocaleString('id-ID')}.`,
+      recommendation: 'Periksa jurnal manual saldo awal dan pastikan sinkronisasi seluruh perangkat sudah tuntas.',
+    });
+  } else {
+    items.push({
+      id: 'balance-ok',
+      severity: 'ok',
+      title: 'Keseimbangan pembukuan terjaga',
+      detail: 'Total debit sama dengan total kredit pada neraca saldo, dan total aset sama dengan kewajiban + ekuitas.',
+      recommendation: 'Pertahankan pencatatan transaksi dan jurnal manual secara konsisten.',
+    });
+  }
+
+  if (warnings.cogsIncomplete) {
+    items.push({
+      id: 'cogs-incomplete',
+      severity: 'warning',
+      title: 'Sebagian HPP belum terhitung',
+      detail: `${warnings.cogsUnavailableQuantity.toLocaleString('id-ID')} satuan item terjual/direfund belum memiliki harga beli terakhir sehingga HPP tidak dijurnal.`,
+      recommendation: 'Catat pembelian supplier atau lengkapi harga beli produk agar margin laba kotor dan saldo persediaan akurat.',
+    });
+  } else if (periodEntryCount > 0) {
+    items.push({
+      id: 'cogs-complete',
+      severity: 'ok',
+      title: 'HPP periode tercatat lengkap',
+      detail: 'Seluruh item terjual dan direfund sudah memiliki acuan harga beli terakhir.',
+      recommendation: 'Perbarui pembelian supplier secara berkala saat harga kulakan berubah.',
+    });
+  }
+
+  const negativeAccounts: string[] = [];
+  if (balanceSheet.cash < 0) negativeAccounts.push('Kas');
+  if (balanceSheet.bank < 0) negativeAccounts.push('Bank/QRIS/Transfer');
+  if (balanceSheet.inventory < 0) negativeAccounts.push('Persediaan');
+  if (negativeAccounts.length > 0) {
+    items.push({
+      id: 'negative-asset-balance',
+      severity: 'warning',
+      title: `Anomali saldo negatif pada ${negativeAccounts.join(', ')}`,
+      detail: 'Pengeluaran atau HPP melebihi saldo tercatat karena saldo awal belum dicatat atau metode pembayaran tidak sesuai.',
+      recommendation: 'Catat saldo awal Kas, Bank, atau Persediaan melalui Jurnal Manual Admin (Debit Aset, Kredit Modal Pemilik).',
+    });
+  }
+
+  if (warnings.excludedManualCreditCount > 0 || warnings.excludedManualCreditPaymentCount > 0) {
+    items.push({
+      id: 'manual-credit-excluded',
+      severity: 'info',
+      title: 'Utang pelanggan manual belum masuk jurnal',
+      detail: `${warnings.excludedManualCreditCount.toLocaleString('id-ID')} utang manual dan ${warnings.excludedManualCreditPaymentCount.toLocaleString('id-ID')} cicilannya dikecualikan otomatis.`,
+      recommendation: 'Jika ingin piutang manual masuk neraca, buat jurnal manual Admin (Debit Piutang Pelanggan, Kredit Modal/Pendapatan terkait).',
+    });
+  }
+
+  if (warnings.refundWithoutTransactionCount > 0) {
+    items.push({
+      id: 'orphan-refund',
+      severity: 'warning',
+      title: 'Refund tanpa transaksi induk di perangkat ini',
+      detail: `${warnings.refundWithoutTransactionCount.toLocaleString('id-ID')} refund tidak menemukan transaksi asalnya dan dijurnal lewat akun Kas.`,
+      recommendation: 'Jalankan sinkronisasi penuh agar transaksi asal terunduh dan metode pembayaran refund terbaca tepat.',
+    });
+  }
+
+  if (periodEntryCount > 0 && profitLoss.netProfit < 0) {
+    items.push({
+      id: 'net-loss',
+      severity: 'warning',
+      title: 'Periode berjalan mengalami rugi bersih',
+      detail: `Laba bersih periode tercatat minus Rp${Math.abs(profitLoss.netProfit).toLocaleString('id-ID')}.`,
+      recommendation: 'Tinjau rasio beban operasional, besaran potongan penjualan, serta kelengkapan pencatatan penjualan pada periode ini.',
+    });
+  }
+
+  if (
+    ratios.workingCapital < 0 ||
+    (balanceSheet.payable > 0 &&
+      balanceSheet.cash + balanceSheet.bank + balanceSheet.receivable < balanceSheet.payable)
+  ) {
+    items.push({
+      id: 'liquidity-pressure',
+      severity: 'warning',
+      title: 'Tekanan likuiditas terhadap utang supplier',
+      detail: `Utang supplier Rp${balanceSheet.payable.toLocaleString('id-ID')} melampaui dana cepat (Kas + Bank + Piutang) sebesar Rp${(balanceSheet.cash + balanceSheet.bank + balanceSheet.receivable).toLocaleString('id-ID')}.`,
+      recommendation: 'Prioritaskan penagihan piutang pelanggan dan jadwalkan pembayaran cicilan supplier sesuai arus kas masuk.',
+    });
+  }
+
+  if (!cashFlow.reconciled) {
+    items.push({
+      id: 'cashflow-unreconciled',
+      severity: 'error',
+      title: 'Arus kas periode belum terekonsiliasi',
+      detail: 'Saldo Kas & Bank awal ditambah arus kas bersih tidak sama dengan saldo akhir.',
+      recommendation: 'Muat ulang laporan dan periksa apakah ada jurnal manual dengan format tanggal tidak standar.',
+    });
+  }
+
+  return items;
+}
+
 function csvCell(value: string | number): string {
   const text = String(value);
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -695,11 +1093,12 @@ export function generateProfitLossCsv(
   const rows: Array<[string, number]> = [
     ['Penjualan', profitLoss.sales],
     ['Potongan Penjualan', -profitLoss.salesDiscount],
-    ['Pendapatan Lain', profitLoss.otherIncome],
-    ['Total Pendapatan', profitLoss.totalIncome],
+    ['Penjualan Bersih', profitLoss.netSales],
     ['Harga Pokok Penjualan', -profitLoss.cogs],
     ['Laba Kotor', profitLoss.grossProfit],
     ['Beban Operasional', -profitLoss.operatingExpense],
+    ['Laba Usaha', profitLoss.operatingProfit],
+    ['Pendapatan Lain', profitLoss.otherIncome],
     ['Beban Lain', -profitLoss.otherExpense],
     ['Laba Bersih', profitLoss.netProfit],
   ];
@@ -708,4 +1107,141 @@ export function generateProfitLossCsv(
     'Keterangan,Nominal',
     ...rows.map(([label, amount]) => `${csvCell(label)},${amount}`),
   ].join('\n');
+}
+
+export function generateBalanceSheetCsv(
+  balanceSheet: BalanceSheet,
+  asOfDateKey: string,
+): string {
+  const rows: Array<[string, string, number]> = [
+    ['Aset', 'Kas', balanceSheet.cash],
+    ['Aset', 'Bank/QRIS/Transfer', balanceSheet.bank],
+    ['Aset', 'Piutang Pelanggan', balanceSheet.receivable],
+    ['Aset', 'Persediaan', balanceSheet.inventory],
+    ['Aset', 'Total Aset', balanceSheet.totalAssets],
+    ['Kewajiban', 'Utang Supplier', balanceSheet.payable],
+    ['Kewajiban', 'Total Kewajiban', balanceSheet.totalLiabilities],
+    ['Ekuitas', 'Modal Pemilik', balanceSheet.capital],
+    ['Ekuitas', 'Laba Ditahan', balanceSheet.retainedEarnings],
+    ['Ekuitas', 'Total Ekuitas', balanceSheet.totalEquity],
+    ['Total', 'Total Kewajiban + Ekuitas', balanceSheet.totalLiabilitiesAndEquity],
+  ];
+  return [
+    `Neraca Sederhana,Per ${asOfDateKey}`,
+    'Kelompok,Pos,Nominal',
+    ...rows.map(([group, label, amount]) => [group, label, amount].map(csvCell).join(',')),
+  ].join('\n');
+}
+
+export function generateAccountingAnalysisCsv(input: {
+  period: AccountingPeriod;
+  ratios: AccountingRatios;
+  cashFlow: AccountingCashFlow;
+  comparison: AccountingPeriodComparison | null;
+  diagnostics: AccountingDiagnosticItem[];
+}): string {
+  const { period, ratios, cashFlow, comparison, diagnostics } = input;
+  const pct = (value: number | null) => (value === null ? 'Belum tersedia' : `${value}%`);
+  const ratioX = (value: number | null, emptyLabel: string) =>
+    value === null ? emptyLabel : `${value}x`;
+
+  const lines: string[] = [
+    `Analisa Keuangan,${period.startDateKey} s.d. ${period.endDateKey}`,
+    '',
+    'Bagian,Indikator,Nilai,Keterangan',
+    ['Rasio', 'Margin Laba Kotor', pct(ratios.grossMarginPct), 'Laba Kotor / Penjualan Bersih']
+      .map(csvCell)
+      .join(','),
+    ['Rasio', 'Margin Laba Usaha', pct(ratios.operatingMarginPct), 'Laba Usaha / Penjualan Bersih']
+      .map(csvCell)
+      .join(','),
+    ['Rasio', 'Margin Laba Bersih', pct(ratios.netMarginPct), 'Laba Bersih / Penjualan Bersih']
+      .map(csvCell)
+      .join(','),
+    [
+      'Rasio',
+      'Rasio Beban Operasional',
+      pct(ratios.operatingExpenseRatioPct),
+      'Beban Operasional / Penjualan Bersih',
+    ]
+      .map(csvCell)
+      .join(','),
+    ['Rasio', 'Rasio Potongan Penjualan', pct(ratios.discountRatioPct), 'Potongan / Penjualan']
+      .map(csvCell)
+      .join(','),
+    [
+      'Rasio',
+      'Rasio Lancar (Current Ratio)',
+      ratioX(ratios.currentRatio, 'Tanpa utang'),
+      'Total Aset / Utang Supplier',
+    ]
+      .map(csvCell)
+      .join(','),
+    [
+      'Rasio',
+      'Rasio Cepat (Quick Ratio)',
+      ratioX(ratios.quickRatio, 'Tanpa utang'),
+      '(Kas + Bank + Piutang) / Utang Supplier',
+    ]
+      .map(csvCell)
+      .join(','),
+    [
+      'Rasio',
+      'Utang terhadap Ekuitas (DER)',
+      ratioX(ratios.debtToEquityRatio, 'Belum tersedia'),
+      'Utang Supplier / Total Ekuitas',
+    ]
+      .map(csvCell)
+      .join(','),
+    ['Rasio', 'Modal Kerja Bersih', ratios.workingCapital, 'Total Aset - Utang Supplier']
+      .map(csvCell)
+      .join(','),
+    ['Rasio', 'Dana Likuid (Kas + Bank)', ratios.liquidCash, 'Kas + Bank/QRIS/Transfer']
+      .map(csvCell)
+      .join(','),
+    '',
+    'Arus Kas Periode,Nominal',
+    ['Saldo Awal Kas & Bank', cashFlow.openingCashAndBank].map(csvCell).join(','),
+    ['Masuk - Penjualan Tunai/Bank/QRIS', cashFlow.salesInflow].map(csvCell).join(','),
+    ['Masuk - Cicilan Piutang Pelanggan', cashFlow.receivableInflow].map(csvCell).join(','),
+    ['Masuk - Jurnal Manual', cashFlow.manualInflow].map(csvCell).join(','),
+    ['Total Kas Masuk', cashFlow.totalInflow].map(csvCell).join(','),
+    ['Keluar - Pembelian Supplier', -cashFlow.supplierPurchaseOutflow].map(csvCell).join(','),
+    ['Keluar - Cicilan Utang Supplier', -cashFlow.supplierPaymentOutflow].map(csvCell).join(','),
+    ['Keluar - Refund Pelanggan', -cashFlow.refundOutflow].map(csvCell).join(','),
+    ['Keluar - Jurnal Manual', -cashFlow.manualOutflow].map(csvCell).join(','),
+    ['Total Kas Keluar', -cashFlow.totalOutflow].map(csvCell).join(','),
+    ['Arus Kas Bersih Periode', cashFlow.netCashFlow].map(csvCell).join(','),
+    ['Saldo Akhir Kas & Bank', cashFlow.closingCashAndBank].map(csvCell).join(','),
+  ];
+
+  if (comparison) {
+    lines.push(
+      '',
+      `Perbandingan Periode (${comparison.previousPeriod.startDateKey} s.d. ${comparison.previousPeriod.endDateKey})`,
+      'Metrik,Periode Berjalan,Periode Sebelumnya,Selisih,Perubahan (%)',
+    );
+    for (const row of comparison.metrics) {
+      lines.push(
+        [
+          row.label,
+          row.current,
+          row.previous,
+          row.delta,
+          row.deltaPct === null ? '—' : `${row.deltaPct}%`,
+        ]
+          .map(csvCell)
+          .join(','),
+      );
+    }
+  }
+
+  lines.push('', 'Diagnosis Pembukuan,Tingkat,Ringkasan,Rekomendasi');
+  for (const item of diagnostics) {
+    lines.push(
+      [item.title, item.severity, item.detail, item.recommendation].map(csvCell).join(','),
+    );
+  }
+
+  return lines.join('\n');
 }
