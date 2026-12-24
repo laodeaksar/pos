@@ -2,11 +2,22 @@ import * as stylex from '@stylexjs/stylex';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Banknote, Landmark, QrCode } from 'lucide-react';
-import { Alert, Button, Checkbox, FormModal, MoneyText, NumberInput, Select, TextInput } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  FormModal,
+  MoneyText,
+  NumberInput,
+  PhoneInput,
+  Select,
+  TextInput,
+} from '@/components/ui';
 import type { CreditCustomerRecord, PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { buildQuickCashSuggestions } from '@/lib/money';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 import { createPaymentFormSchema, type PaymentFormValues } from './schemas';
@@ -250,7 +261,7 @@ export function PaymentModal({
                         ...creditCustomers.map((customer) => ({
                           value: customer.id,
                           label: customer.phone
-                            ? `${customer.name} · ${customer.phone}`
+                            ? `${customer.name} · ${formatPhoneDisplay(customer.phone)}`
                             : customer.name,
                         })),
                         { value: '__new', label: '+ Pelanggan baru' },
@@ -277,12 +288,11 @@ export function PaymentModal({
                     </form.Field>
                     <form.Field name="newCreditCustomerPhone">
                       {(field) => (
-                        <TextInput
+                        <PhoneInput
                           label="Telepon (Opsional)"
-                          placeholder="Contoh: 0812-3456-7890"
-                          value={field.state.value}
+                          value={field.state.value ?? ''}
                           onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
+                          onValueChange={field.handleChange}
                           error={getFieldError(field.state.meta.errors)}
                         />
                       )}

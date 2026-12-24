@@ -10,6 +10,7 @@ import {
   formatTimeOnlyId,
   formatTransactionStatusLabel,
 } from '@/lib/format';
+import { formatPhoneDisplay } from '@/lib/phone';
 import type { DailyReportSummary } from './reports.logic';
 
 export interface DailyReportPrintSheetProps {
@@ -24,7 +25,7 @@ export interface DailyReportPrintSheetProps {
 export function DailyReportPrintSheet({ summary, settings }: DailyReportPrintSheetProps) {
   const storeName = settings?.store_name ?? 'POS Kasir Offline';
   const storeAddress = settings?.store_address ?? '';
-  const storePhone = settings?.store_phone ?? '';
+  const storePhone = formatPhoneDisplay(settings?.store_phone);
   const printedAt = formatDateTimeId(new Date().toISOString());
 
   return (

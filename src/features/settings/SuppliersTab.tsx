@@ -14,6 +14,7 @@ import {
   IconButton,
   MoneyText,
   NumberInput,
+  PhoneInput,
   Select,
   Tabs,
   TextInput,
@@ -52,6 +53,11 @@ import {
   buildSupplierPurchaseSummary,
   formatSupplierPurchaseStatusLabel,
 } from '@/lib/supplier-purchases';
+import {
+  PHONE_ERROR_MESSAGE,
+  formatPhoneDisplay,
+  isValidIndonesianPhone,
+} from '@/lib/phone';
 import { u } from '@/styles/utilities';
 
 type SupplierSection = 'suppliers' | 'purchases' | 'debt';
@@ -68,8 +74,8 @@ const supplierFormSchema = z.object({
     .string()
     .trim()
     .max(20)
-    .refine((value) => value === '' || /^[0-9+\-\s()]{6,20}$/.test(value), {
-      message: 'Nomor telepon supplier tidak valid.',
+    .refine((value) => isValidIndonesianPhone(value), {
+      message: PHONE_ERROR_MESSAGE,
     }),
   address: z.string().trim().max(250),
   is_active: z.boolean(),
@@ -435,12 +441,11 @@ export function SuppliersTab() {
                 </supplierForm.Field>
                 <supplierForm.Field name="phone">
                   {(field) => (
-                    <TextInput
+                    <PhoneInput
                       label="Telepon (opsional)"
-                      placeholder="Contoh: 0812-3456-7890"
                       value={field.state.value}
                       onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
+                      onValueChange={field.handleChange}
                       error={getFieldError(field.state.meta.errors)}
                     />
                   )}
@@ -539,7 +544,7 @@ export function SuppliersTab() {
                           )}
                         </p>
                         <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                          {supplier.phone ?? 'Tanpa telepon'}
+                          {formatPhoneDisplay(supplier.phone, 'Tanpa telepon')}
                           {supplier.address ? ` · ${supplier.address}` : ''}
                           {debt && debt.outstandingTotal > 0 ? (
                             <>

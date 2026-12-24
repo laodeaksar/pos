@@ -46,6 +46,7 @@ export { MoneyText, type MoneyTextProps } from './MoneyText';
 export { NumberInput, type NumberInputProps } from './NumberInput';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export { PasswordInput, type PasswordInputProps } from './PasswordInput';
+export { PhoneInput, type PhoneInputProps } from './PhoneInput';
 export { SearchInput, type SearchInputProps } from './SearchInput';
 export {
   Select,

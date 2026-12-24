@@ -49,6 +49,7 @@ export interface OfflineQueueModalProps {
   onViewReceipt: (detail: CompletedTransactionDetail) => void;
   onOpenConflicts: () => void;
   applySwUpdate?: (() => void) | null;
+  swUpdating?: boolean;
   hasActiveCart?: boolean;
 }
 
@@ -121,6 +122,7 @@ export function OfflineQueueModal({
   onViewReceipt,
   onOpenConflicts,
   applySwUpdate = null,
+  swUpdating = false,
   hasActiveCart = false,
 }: OfflineQueueModalProps) {
   const { showToast } = useToast();
@@ -244,17 +246,20 @@ export function OfflineQueueModal({
               <Button
                 size="xs"
                 variant="primary"
-                disabled={hasActiveCart}
+                loading={swUpdating}
+                disabled={hasActiveCart || swUpdating}
                 leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                 onClick={applySwUpdate}
               >
-                Perbarui Sekarang
+                {swUpdating ? 'Memperbarui...' : 'Perbarui Sekarang'}
               </Button>
             }
           >
-            {hasActiveCart
-              ? 'Ada transaksi yang sedang berjalan di keranjang. Selesaikan atau kosongkan keranjang terlebih dahulu sebelum memperbarui aplikasi.'
-              : 'Pembaruan siap diterapkan tanpa menghapus data transaksi lokal Anda.'}
+            {swUpdating
+              ? 'Menerapkan pembaruan aplikasi dan memuat ulang halaman…'
+              : hasActiveCart
+                ? 'Ada transaksi yang sedang berjalan di keranjang. Selesaikan atau kosongkan keranjang terlebih dahulu sebelum memperbarui aplikasi.'
+                : 'Pembaruan siap diterapkan tanpa menghapus data transaksi lokal Anda.'}
           </Alert>
         )}
 

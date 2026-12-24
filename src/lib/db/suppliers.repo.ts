@@ -1,6 +1,11 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import {
+  PHONE_ERROR_MESSAGE,
+  isValidIndonesianPhone,
+  normalizeStoredPhone,
+} from '@/lib/phone';
 import { supplierPurchaseStatusFor } from '@/lib/supplier-purchases';
 import { getPosDatabase, type PosDatabase } from './database';
 import type {
@@ -140,10 +145,11 @@ function validateSupplierInput(input: SupplierInput): {
   const name = input.name.trim();
   if (name.length < 2) throw new Error('Nama supplier minimal 2 karakter.');
   if (name.length > 120) throw new Error('Nama supplier maksimal 120 karakter.');
-  const phone = input.phone?.trim() ? input.phone.trim() : null;
-  if (phone && !/^[0-9+\-\s()]{6,20}$/.test(phone)) {
-    throw new Error('Nomor telepon supplier tidak valid.');
+  const rawPhone = input.phone?.trim() ?? '';
+  if (rawPhone && !isValidIndonesianPhone(rawPhone)) {
+    throw new Error(PHONE_ERROR_MESSAGE);
   }
+  const phone = normalizeStoredPhone(rawPhone);
   const address = input.address?.trim() ? input.address.trim() : null;
   if (address && address.length > 250) throw new Error('Alamat supplier maksimal 250 karakter.');
   return { name, phone, address };

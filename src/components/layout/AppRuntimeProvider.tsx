@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -34,6 +35,9 @@ export interface AppRuntimeContextValue {
   storageStatus: StorageStatusInfo | null;
   setStorageStatus: (next: StorageStatusInfo) => void;
   applySwUpdate: (() => void) | null;
+  swUpdating: boolean;
+  swUpdateDismissed: boolean;
+  dismissSwUpdate: () => void;
 }
 
 const AppRuntimeContext = createContext<AppRuntimeContextValue | null>(null);
@@ -46,7 +50,10 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemePreference>(() => getStoredThemePreference());
   const [swStatus, setSwStatus] = useState<ServiceWorkerReadiness>('checking');
   const [storageStatus, setStorageStatus] = useState<StorageStatusInfo | null>(null);
-  const [applySwUpdate, setApplySwUpdate] = useState<(() => void) | null>(null);
+  const [rawApplySwUpdate, setRawApplySwUpdate] = useState<(() => void) | null>(null);
+  const [swUpdating, setSwUpdating] = useState(false);
+  const [swUpdateDismissed, setSwUpdateDismissed] = useState(false);
+  const swUpdatingRef = useRef(false);
 
   useEffect(() => {
     const stored = getStoredThemePreference();
@@ -64,7 +71,10 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
     const disposeSw = registerServiceWorker({
       onStatusChange: (status) => setSwStatus(status),
       onUpdateAvailable: (triggerUpdate) => {
-        setApplySwUpdate(() => triggerUpdate);
+        swUpdatingRef.current = false;
+        setSwUpdating(false);
+        setSwUpdateDismissed(false);
+        setRawApplySwUpdate(() => triggerUpdate);
       },
     });
 
@@ -92,6 +102,21 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
     setThemeState(next);
   }, []);
 
+  const applySwUpdate = useMemo(() => {
+    if (!rawApplySwUpdate) return null;
+    return () => {
+      if (swUpdatingRef.current) return;
+      swUpdatingRef.current = true;
+      setSwUpdating(true);
+      rawApplySwUpdate();
+    };
+  }, [rawApplySwUpdate]);
+
+  const dismissSwUpdate = useCallback(() => {
+    if (swUpdatingRef.current) return;
+    setSwUpdateDismissed(true);
+  }, []);
+
   const value = useMemo<AppRuntimeContextValue>(
     () => ({
       dbReady,
@@ -104,6 +129,9 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
       storageStatus,
       setStorageStatus,
       applySwUpdate,
+      swUpdating,
+      swUpdateDismissed,
+      dismissSwUpdate,
     }),
     [
       applySwUpdate,
@@ -111,9 +139,12 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
       dbError,
       dbReady,
       dbVersionChanged,
+      dismissSwUpdate,
       setTheme,
       storageStatus,
       swStatus,
+      swUpdateDismissed,
+      swUpdating,
       theme,
     ],
   );

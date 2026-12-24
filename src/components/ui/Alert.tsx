@@ -28,6 +28,37 @@ const icons: Record<AlertVariant, ReactNode> = {
   error: <AlertCircle {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
 };
 
+const alertLayoutStyles = stylex.create({
+  contentGroup: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '0.75rem',
+    flex: '1 1 0%',
+    minWidth: 0,
+  },
+  iconWrap: {
+    display: 'flex',
+    alignItems: 'center',
+    flexShrink: 0,
+    marginTop: '0.0625rem',
+  },
+  actions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '0.5rem',
+    flexShrink: 0,
+    justifyContent: {
+      default: 'flex-start',
+      '@media (min-width: 40rem)': 'flex-end',
+    },
+    paddingLeft: {
+      default: '2rem',
+      '@media (min-width: 40rem)': '0',
+    },
+  },
+});
+
 export function Alert({
   variant = 'info',
   title,
@@ -38,14 +69,16 @@ export function Alert({
   return (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
-      {...stylex.props(u.alert, variantClasses[variant], u.items_start, u.text_sm, className as StyleXStyles)}
+      {...stylex.props(u.alert, variantClasses[variant], u.text_sm, className as StyleXStyles)}
     >
-      {icons[variant]}
-      <div {...stylex.props(u.min_w_0, u.flex_1)}>
-        {title && <p {...stylex.props(u.font_semibold, u.leading_snug)}>{title}</p>}
-        <div {...stylex.props(Boolean(title) && u.mt_0_5, u.leading_relaxed)}>{children}</div>
+      <div {...stylex.props(alertLayoutStyles.contentGroup)}>
+        <span {...stylex.props(alertLayoutStyles.iconWrap)}>{icons[variant]}</span>
+        <div {...stylex.props(u.min_w_0, u.flex_1)}>
+          {title && <p {...stylex.props(u.font_semibold, u.leading_snug)}>{title}</p>}
+          <div {...stylex.props(Boolean(title) && u.mt_0_5, u.leading_relaxed)}>{children}</div>
+        </div>
       </div>
-      {action && <div {...stylex.props(u.shrink_0)}>{action}</div>}
+      {action && <div {...stylex.props(alertLayoutStyles.actions)}>{action}</div>}
     </div>
   );
 }

@@ -1,6 +1,11 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import {
+  PHONE_ERROR_MESSAGE,
+  isValidIndonesianPhone,
+  normalizeStoredPhone,
+} from '@/lib/phone';
 import { getPosDatabase, type PosDatabase } from './database';
 import type { MemberRecord, PointLedgerRecord, UserRole } from './schema';
 
@@ -64,10 +69,11 @@ function validateMemberInput(input: MemberInput): { name: string; phone: string 
   const name = input.name.trim();
   if (name.length < 2) throw new Error('Nama member minimal 2 karakter.');
   if (name.length > 120) throw new Error('Nama member maksimal 120 karakter.');
-  const phone = input.phone?.trim() ? input.phone.trim() : null;
-  if (phone && !/^[0-9+\-\s()]{6,20}$/.test(phone)) {
-    throw new Error('Nomor telepon member tidak valid.');
+  const rawPhone = input.phone?.trim() ?? '';
+  if (rawPhone && !isValidIndonesianPhone(rawPhone)) {
+    throw new Error(PHONE_ERROR_MESSAGE);
   }
+  const phone = normalizeStoredPhone(rawPhone);
   const points = input.points ?? 0;
   if (!Number.isSafeInteger(points)) {
     throw new Error('Poin member harus bilangan bulat.');

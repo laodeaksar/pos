@@ -4,6 +4,7 @@ import {
   Alert,
   FormModal,
   NumberInput,
+  PhoneInput,
   Select,
   TextInput,
   useToast,
@@ -13,6 +14,7 @@ import { createManualCredit } from '@/lib/db/credits.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { CreditCustomerRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
+import { formatPhoneDisplay } from '@/lib/phone';
 import {
   manualCreditSchema,
   type ManualCreditFormValues,
@@ -112,7 +114,7 @@ export function ManualCreditModal({
                 ...activeCustomers.map((customer) => ({
                   value: customer.id,
                   label: customer.phone
-                    ? `${customer.name} · ${customer.phone}`
+                    ? `${customer.name} · ${formatPhoneDisplay(customer.phone)}`
                     : customer.name,
                 })),
                 { value: '__new', label: '+ Pelanggan baru' },
@@ -140,12 +142,11 @@ export function ManualCreditModal({
             </form.Field>
             <form.Field name="newPhone">
               {(field) => (
-                <TextInput
+                <PhoneInput
                   label="Telepon (Opsional)"
-                  placeholder="0812xxxxxxxx"
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onValueChange={field.handleChange}
                   error={getFieldError(field.state.meta.errors)}
                 />
               )}

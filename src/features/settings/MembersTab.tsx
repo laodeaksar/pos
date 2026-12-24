@@ -12,6 +12,7 @@ import {
   EmptyState,
   IconButton,
   NumberInput,
+  PhoneInput,
   TextInput,
   ToggleField,
   useConfirm,
@@ -29,6 +30,11 @@ import {
 import type { MemberRecord, PointLedgerReason } from '@/lib/db/schema';
 import { formatDateTimeId } from '@/lib/format';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
+import {
+  PHONE_ERROR_MESSAGE,
+  formatPhoneDisplay,
+  isValidIndonesianPhone,
+} from '@/lib/phone';
 import { u } from '@/styles/utilities';
 
 const memberFormSchema = z.object({
@@ -37,8 +43,8 @@ const memberFormSchema = z.object({
     .string()
     .trim()
     .max(20)
-    .refine((value) => value === '' || /^[0-9+\-\s()]{6,20}$/.test(value), {
-      message: 'Nomor telepon member tidak valid.',
+    .refine((value) => isValidIndonesianPhone(value), {
+      message: PHONE_ERROR_MESSAGE,
     }),
   points: integerFieldSchema({
     requiredMessage: 'Poin member wajib diisi.',
@@ -206,12 +212,11 @@ export function MembersTab() {
             </form.Field>
             <form.Field name="phone">
               {(field) => (
-                <TextInput
+                <PhoneInput
                   label="Telepon (opsional)"
-                  placeholder="Contoh: 0812-3456-7890"
                   value={field.state.value}
                   onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
+                  onValueChange={field.handleChange}
                   error={getFieldError(field.state.meta.errors)}
                 />
               )}
@@ -303,8 +308,8 @@ export function MembersTab() {
                     )}
                   </p>
                   <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                    {member.phone ?? 'Tanpa telepon'} · Saldo {member.points.toLocaleString('id-ID')}{' '}
-                    poin
+                    {formatPhoneDisplay(member.phone, 'Tanpa telepon')} · Saldo{' '}
+                    {member.points.toLocaleString('id-ID')} poin
                   </p>
                 </div>
                 <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>

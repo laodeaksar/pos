@@ -3,6 +3,7 @@ import type { PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import type { NumberFieldValue } from '@/lib/form';
 import type { DiscountType } from '@/lib/money';
+import { PHONE_ERROR_MESSAGE, isValidIndonesianPhone } from '@/lib/phone';
 
 export interface PaymentFormValues {
   paymentMethod: PaymentMethod;
@@ -69,12 +70,12 @@ export function createPaymentFormSchema(grandTotal: number) {
         if (
           isNewCustomer &&
           data.newCreditCustomerPhone !== '' &&
-          !/^[0-9+\-\s()]{6,20}$/.test(data.newCreditCustomerPhone)
+          !isValidIndonesianPhone(data.newCreditCustomerPhone)
         ) {
           ctx.addIssue({
             code: 'custom',
             path: ['newCreditCustomerPhone'],
-            message: 'Nomor telepon pelanggan tidak valid.',
+            message: PHONE_ERROR_MESSAGE,
           });
         }
         const received = data.cashReceived === '' ? 0 : data.cashReceived;

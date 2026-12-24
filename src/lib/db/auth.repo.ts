@@ -1,6 +1,11 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import {
+  PHONE_ERROR_MESSAGE,
+  formatPhoneNumberId,
+  isValidIndonesianPhone,
+} from '@/lib/phone';
+import {
   getFeatureDefinition,
   normalizeFeatureFlags,
   type FeatureKey,
@@ -558,6 +563,12 @@ export async function updateStoreSettings(
     throw new Error('Batas stok menipis bawaan harus 0 atau lebih.');
   }
 
+  const rawStorePhone = input.store_phone.trim();
+  if (rawStorePhone && !isValidIndonesianPhone(rawStorePhone)) {
+    throw new Error(PHONE_ERROR_MESSAGE);
+  }
+  const storePhone = rawStorePhone ? formatPhoneNumberId(rawStorePhone) : '';
+
   const now = nowUtcIso();
   let updated!: StoreSettingsRecord;
 
@@ -572,7 +583,7 @@ export async function updateStoreSettings(
         id: 'default',
         store_name: storeName,
         store_address: input.store_address.trim(),
-        store_phone: input.store_phone.trim(),
+        store_phone: storePhone,
         receipt_footer: input.receipt_footer.trim(),
         tax_enabled: Boolean(input.tax_enabled),
         tax_rate_percent: input.tax_enabled ? Math.round(taxRate * 100) / 100 : 0,

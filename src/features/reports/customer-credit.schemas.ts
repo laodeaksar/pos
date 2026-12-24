@@ -6,6 +6,7 @@ import type {
   PaymentMethod,
 } from '@/lib/db/schema';
 import { integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
+import { PHONE_ERROR_MESSAGE, isValidIndonesianPhone } from '@/lib/phone';
 
 export type CreditStatusFilter = 'all' | CustomerCreditStatus;
 
@@ -87,12 +88,12 @@ export const manualCreditSchema = z
     if (
       data.customerId === '__new' &&
       data.newPhone !== '' &&
-      !/^[0-9+\-\s()]{6,20}$/.test(data.newPhone)
+      !isValidIndonesianPhone(data.newPhone)
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['newPhone'],
-        message: 'Nomor telepon pelanggan tidak valid.',
+        message: PHONE_ERROR_MESSAGE,
       });
     }
   });

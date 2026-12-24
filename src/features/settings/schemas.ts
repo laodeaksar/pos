@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { UserRole } from '@/lib/db/schema';
 import { integerFieldSchema, type NumberFieldValue } from '@/lib/form';
+import { PHONE_ERROR_MESSAGE, isValidIndonesianPhone } from '@/lib/phone';
 
 export interface StoreSettingsFormValues {
   store_name: string;
@@ -21,7 +22,13 @@ export const storeSettingsFormSchema = z
       .min(2, 'Nama toko wajib diisi minimal 2 karakter.')
       .max(100, 'Nama toko maksimal 100 karakter.'),
     store_address: z.string().trim().max(200, 'Alamat toko maksimal 200 karakter.'),
-    store_phone: z.string().trim().max(40, 'Nomor telepon maksimal 40 karakter.'),
+    store_phone: z
+      .string()
+      .trim()
+      .max(20, 'Nomor telepon maksimal 20 karakter.')
+      .refine((value) => isValidIndonesianPhone(value), {
+        message: PHONE_ERROR_MESSAGE,
+      }),
     receipt_footer: z.string().trim().max(160, 'Pesan footer struk maksimal 160 karakter.'),
     tax_enabled: z.boolean(),
     receipt_width_mm: z.union([z.literal(58), z.literal(80)]),

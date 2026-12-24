@@ -3,7 +3,7 @@ import { u } from '@/styles/utilities';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Save, Store } from 'lucide-react';
-import { Alert, Button, NumberInput, Select, TextInput, ToggleField, useToast } from '@/components/ui';
+import { Alert, Button, NumberInput, PhoneInput, Select, TextInput, ToggleField, useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateStoreSettings } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -184,9 +184,8 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
 
         <storeForm.Field name="store_phone">
           {(field) => (
-            <TextInput
+            <PhoneInput
               label="Nomor Telepon / WhatsApp"
-              placeholder="Contoh: 0812-3456-7890"
               helperText={
                 field.state.value.trim() === ''
                   ? 'Belum diatur — opsional untuk kontak pelanggan di struk.'
@@ -194,7 +193,7 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
               }
               value={field.state.value}
               onBlur={field.handleBlur}
-              onChange={(e) => field.handleChange(e.target.value)}
+              onValueChange={field.handleChange}
               error={getFieldError(field.state.meta.errors)}
             />
           )}

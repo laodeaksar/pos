@@ -2,6 +2,11 @@ import { assertRolePermission } from '@/features/auth/auth.logic';
 import { creditStatusFor } from '@/lib/customer-credit';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import {
+  PHONE_ERROR_MESSAGE,
+  isValidIndonesianPhone,
+  normalizeStoredPhone,
+} from '@/lib/phone';
 import { getPosDatabase, type PosDatabase } from './database';
 import type {
   CreditCustomerRecord,
@@ -80,10 +85,11 @@ export function validateCreditCustomerInput(input: CreditCustomerInput): {
   const name = input.name.trim();
   if (name.length < 2) throw new Error('Nama pelanggan utang minimal 2 karakter.');
   if (name.length > 120) throw new Error('Nama pelanggan utang maksimal 120 karakter.');
-  const phone = input.phone?.trim() ? input.phone.trim() : null;
-  if (phone && !/^[0-9+\-\s()]{6,20}$/.test(phone)) {
-    throw new Error('Nomor telepon pelanggan tidak valid.');
+  const rawPhone = input.phone?.trim() ?? '';
+  if (rawPhone && !isValidIndonesianPhone(rawPhone)) {
+    throw new Error(PHONE_ERROR_MESSAGE);
   }
+  const phone = normalizeStoredPhone(rawPhone);
   return { name, phone };
 }
 

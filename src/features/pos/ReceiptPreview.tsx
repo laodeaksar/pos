@@ -7,6 +7,7 @@ import {
   formatReceiptDateTimeId,
   formatRupiah,
 } from '@/lib/format';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { computeReceiptRefundSummary, effectiveReceiptWidthMm } from './receipt.logic';
 
 export interface ReceiptPreviewProps {
@@ -24,7 +25,7 @@ export function ReceiptPreview({
   const refundSummary = computeReceiptRefundSummary(detail);
   const storeName = settings?.store_name ?? 'Toko Sembako Berkah';
   const storeAddress = settings?.store_address ?? '';
-  const storePhone = settings?.store_phone ?? '';
+  const storePhone = formatPhoneDisplay(settings?.store_phone);
   const receiptFooter =
     settings?.receipt_footer ?? 'Terima kasih sudah berbelanja di toko kami.';
   const widthMm = effectiveReceiptWidthMm(settings);

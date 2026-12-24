@@ -99,6 +99,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     storageStatus,
     setStorageStatus,
     applySwUpdate,
+    swUpdating,
+    swUpdateDismissed,
+    dismissSwUpdate,
   } = useAppRuntime();
 
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -199,27 +202,40 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       );
     }
 
-    if (applySwUpdate) {
+    if (applySwUpdate && !swUpdateDismissed) {
       return (
         <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
           <Alert
             variant="info"
             title="Versi baru tersedia"
             action={
-              <Button
-                size="xs"
-                variant="primary"
-                disabled={hasActiveCart}
-                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                onClick={applySwUpdate}
-              >
-                Perbarui Sekarang
-              </Button>
+              <>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  disabled={swUpdating}
+                  onClick={dismissSwUpdate}
+                >
+                  Nanti Saja
+                </Button>
+                <Button
+                  size="xs"
+                  variant="primary"
+                  loading={swUpdating}
+                  disabled={hasActiveCart || swUpdating}
+                  leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                  onClick={applySwUpdate}
+                >
+                  {swUpdating ? 'Memperbarui...' : 'Perbarui Sekarang'}
+                </Button>
+              </>
             }
           >
-            {hasActiveCart
-              ? 'Ada transaksi yang sedang berjalan di keranjang. Selesaikan atau kosongkan keranjang terlebih dahulu sebelum memperbarui aplikasi.'
-              : 'Pembaruan siap diterapkan tanpa menghapus data transaksi lokal Anda.'}
+            {swUpdating
+              ? 'Menerapkan pembaruan aplikasi dan memuat ulang halaman…'
+              : hasActiveCart
+                ? 'Ada transaksi yang sedang berjalan di keranjang. Selesaikan atau kosongkan keranjang terlebih dahulu sebelum memperbarui aplikasi.'
+                : 'Pembaruan siap diterapkan tanpa menghapus data transaksi lokal Anda.'}
           </Alert>
         </div>
       );
@@ -454,6 +470,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         onViewReceipt={(detail) => setInspectReceipt(detail)}
         onOpenConflicts={() => setConflictModalOpen(true)}
         applySwUpdate={applySwUpdate}
+        swUpdating={swUpdating}
         hasActiveCart={hasActiveCart}
       />
 

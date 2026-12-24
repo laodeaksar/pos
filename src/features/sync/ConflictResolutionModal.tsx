@@ -9,6 +9,7 @@ import { getPosDatabase } from '@/lib/db/database';
 import type { SyncConflictRecord, SyncConflictResolution } from '@/lib/db/schema';
 import { resolveSyncConflict } from '@/lib/db/sync.repo';
 import { formatDateTimeId, formatRupiah } from '@/lib/format';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { useSync } from './SyncProvider';
 
 export interface ConflictResolutionModalProps {
@@ -52,7 +53,7 @@ function renderVersionDetails(
   if (conflict.entity_type === 'member') {
     return [
       { label: 'Nama Member', value: String(data.name ?? '-') },
-      { label: 'Telepon', value: String(data.phone ?? '-') },
+      { label: 'Telepon', value: formatPhoneDisplay(data.phone as string | null, '-') },
       { label: 'Poin', value: `${String(data.points ?? 0)} poin` },
       {
         label: 'Status',
@@ -64,7 +65,7 @@ function renderVersionDetails(
   if (conflict.entity_type === 'credit_customer') {
     return [
       { label: 'Nama Pelanggan', value: String(data.name ?? '-') },
-      { label: 'Telepon', value: String(data.phone ?? '-') },
+      { label: 'Telepon', value: formatPhoneDisplay(data.phone as string | null, '-') },
       {
         label: 'Status',
         value: data.deleted_at ? 'Dihapus' : data.is_active ? 'Aktif' : 'Nonaktif',
@@ -96,7 +97,7 @@ function renderVersionDetails(
   if (conflict.entity_type === 'supplier') {
     return [
       { label: 'Nama Supplier', value: String(data.name ?? '-') },
-      { label: 'Telepon', value: String(data.phone ?? '-') },
+      { label: 'Telepon', value: formatPhoneDisplay(data.phone as string | null, '-') },
       { label: 'Alamat', value: String(data.address ?? '-') },
       {
         label: 'Status',
@@ -146,6 +147,7 @@ function renderVersionDetails(
 
   return [
     { label: 'Nama Toko', value: String(data.store_name ?? '-') },
+    { label: 'Telepon', value: formatPhoneDisplay(data.store_phone as string | null, '-') },
     {
       label: 'Pajak',
       value: data.tax_enabled ? `Aktif (${String(data.tax_rate_percent ?? 0)}%)` : 'Nonaktif (0%)',
