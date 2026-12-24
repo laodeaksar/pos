@@ -195,17 +195,10 @@ const styles = stylex.create({
     color: colors.baseContent,
   },
   manualForm: {
-    display: 'flex',
-    alignItems: 'flex-end',
-    gap: '0.5rem',
     paddingTop: '0.625rem',
     borderTopWidth: '1px',
     borderTopStyle: 'solid',
     borderTopColor: colors.base300,
-  },
-  manualInputWrap: {
-    flex: '1 1 auto',
-    minWidth: 0,
   },
   tabular: {
     fontVariantNumeric: 'tabular-nums',
@@ -683,8 +676,9 @@ export function CameraBarcodeModal({
                 size="xs"
                 leftIcon={<SwitchCamera {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
                 onClick={handleSwitchCamera}
+                aria-label="Ganti kamera"
               >
-                Ganti Kamera
+                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>Ganti Kamera</span>
               </Button>
             )}
 
@@ -701,8 +695,11 @@ export function CameraBarcodeModal({
                   )
                 }
                 onClick={() => void handleToggleTorch()}
+                aria-label={torchOn ? 'Matikan flash' : 'Nyalakan flash'}
               >
-                {torchOn ? 'Flash Nyala' : 'Flash'}
+                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
+                  {torchOn ? 'Flash Nyala' : 'Flash'}
+                </span>
               </Button>
             )}
 
@@ -718,8 +715,11 @@ export function CameraBarcodeModal({
                 )
               }
               onClick={handleToggleSound}
+              aria-label={soundEnabled ? 'Bisukan suara pindai' : 'Aktifkan suara pindai'}
             >
-              {soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
+              <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
+                {soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
+              </span>
             </Button>
           </div>
 
@@ -769,26 +769,27 @@ export function CameraBarcodeModal({
 
         {/* Fallback input barcode manual cepat */}
         <form onSubmit={handleManualSubmit} {...stylex.props(styles.manualForm)} noValidate>
-          <div {...stylex.props(styles.manualInputWrap)}>
-            <TextInput
-              label="Atau ketik barcode manual"
-              className={u.font_money}
-              validator={false}
-              autoComplete="off"
-              placeholder="Masukkan nomor barcode / SKU..."
-              value={manualCode}
-              onChange={(e) => setManualCode(e.target.value)}
-            />
-          </div>
-          <Button
-            type="submit"
-            variant="secondary"
-            size="sm"
-            disabled={!manualCode.trim()}
-            leftIcon={<Keyboard {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-          >
-            Pakai
-          </Button>
+          <TextInput
+            label="Atau ketik barcode manual"
+            className={u.font_money}
+            validator={false}
+            autoComplete="off"
+            placeholder="Masukkan nomor barcode / SKU..."
+            value={manualCode}
+            onChange={(e) => setManualCode(e.target.value)}
+            trailingAction={
+              <Button
+                type="submit"
+                variant="ghost"
+                size="xs"
+                disabled={!manualCode.trim()}
+                aria-label="Pakai barcode manual"
+                leftIcon={<Keyboard {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              >
+                Pakai
+              </Button>
+            }
+          />
         </form>
       </div>
     </Modal>
