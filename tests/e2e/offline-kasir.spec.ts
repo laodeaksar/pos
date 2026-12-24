@@ -114,8 +114,10 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByText('Layar Kasir Terkunci')).toBeVisible({ timeout: 30_000 });
+  // PIN tepat 6 digit otomatis membuka layar (dbf1199): jangan klik tombol
+  // Buka Layar, tombolnya hilang begitu verifikasi otomatis berhasil.
   await page.getByLabel(/PIN/).first().fill('246810');
-  await page.getByRole('button', { name: /Buka|Masuk/ }).first().click();
+  await expect(page.getByText('Layar Kasir Terkunci')).toBeHidden({ timeout: 15_000 });
   await expect(page.getByText('Beras E2E 5 kg').first()).toBeVisible({ timeout: 15_000 });
 
   // Transaksi tunai saat offline.

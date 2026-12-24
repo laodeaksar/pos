@@ -6,6 +6,8 @@ export const ALLOWED_REDIRECT_PATHS = [
   '/produk',
   '/riwayat',
   '/laporan',
+  '/utang',
+  '/akuntansi',
   '/pengaturan',
 ] as const;
 
@@ -33,24 +35,32 @@ export type TransactionStatusSearchFilter =
 export const SETTINGS_TAB_SEARCH_VALUES = ['users', 'members', 'supplier', 'backup', 'audit', 'features'] as const;
 export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
 
-export const LAPORAN_TAB_SEARCH_VALUES = ['utang', 'lanjutan', 'akuntansi'] as const;
+// Tab Laporan kini hanya Laporan Lanjutan. Nilai lama 'utang'/'akuntansi'
+// tetap diterima skema semata agar tautan lama dapat di-redirect ke route
+// /utang dan /akuntansi (lihat legacyLaporanRedirect).
+export const LAPORAN_TAB_SEARCH_VALUES = ['lanjutan'] as const;
 export type LaporanTabSearch = (typeof LAPORAN_TAB_SEARCH_VALUES)[number];
+export const LEGACY_LAPORAN_TAB_VALUES = ['utang', 'akuntansi'] as const;
+export type LegacyLaporanTab = (typeof LEGACY_LAPORAN_TAB_VALUES)[number];
 
 export const LAPORAN_LANJUTAN_SECTION_VALUES = ['jam', 'kasir', 'stok'] as const;
 export type LaporanLanjutanSectionSearch = (typeof LAPORAN_LANJUTAN_SECTION_VALUES)[number];
 
-export const LAPORAN_AKUNTANSI_SECTION_VALUES = [
+export const AKUNTANSI_SECTION_VALUES = [
   'buku-besar',
   'neraca-saldo',
   'laba-rugi',
   'neraca',
   'analisa',
 ] as const;
-export type LaporanAkuntansiSectionSearch = (typeof LAPORAN_AKUNTANSI_SECTION_VALUES)[number];
+export type AkuntansiSectionSearch = (typeof AKUNTANSI_SECTION_VALUES)[number];
+/** Alias lama agar impor yang sudah ada tidak pecah. */
+export const LAPORAN_AKUNTANSI_SECTION_VALUES = AKUNTANSI_SECTION_VALUES;
+export type LaporanAkuntansiSectionSearch = AkuntansiSectionSearch;
 
 export const LAPORAN_SECTION_SEARCH_VALUES = [
   ...LAPORAN_LANJUTAN_SECTION_VALUES,
-  ...LAPORAN_AKUNTANSI_SECTION_VALUES,
+  ...AKUNTANSI_SECTION_VALUES,
 ] as const;
 export type LaporanSectionSearch = (typeof LAPORAN_SECTION_SEARCH_VALUES)[number];
 
@@ -78,8 +88,15 @@ export interface RiwayatSearch {
 
 export interface LaporanSearch {
   date?: string;
-  tab?: LaporanTabSearch;
+  tab?: LaporanTabSearch | LegacyLaporanTab;
   section?: LaporanSectionSearch;
+}
+
+export interface UtangSearch {}
+
+export interface AkuntansiSearch {
+  date?: string;
+  section?: AkuntansiSectionSearch;
 }
 
 export interface PengaturanSearch {
@@ -173,7 +190,10 @@ const optionalPaymentSchema = z.enum(PAYMENT_SEARCH_VALUES).optional().catch(und
 const optionalStatusSchema = z.enum(TRANSACTION_STATUS_SEARCH_VALUES).optional().catch(undefined);
 const optionalSettingsTabSchema = z.enum(SETTINGS_TAB_SEARCH_VALUES).optional().catch(undefined);
 const optionalLoginTabSchema = z.enum(LOGIN_TAB_SEARCH_VALUES).optional().catch(undefined);
-const optionalLaporanTabSchema = z.enum(LAPORAN_TAB_SEARCH_VALUES).optional().catch(undefined);
+const optionalLaporanTabSchema = z
+  .enum([...LAPORAN_TAB_SEARCH_VALUES, ...LEGACY_LAPORAN_TAB_VALUES])
+  .optional()
+  .catch(undefined);
 const optionalLaporanSectionSchema = z
   .enum(LAPORAN_SECTION_SEARCH_VALUES)
   .optional()
@@ -224,7 +244,7 @@ export const laporanSearchSchema = z
     } else if (val.tab === 'akuntansi') {
       if (
         section &&
-        !(LAPORAN_AKUNTANSI_SECTION_VALUES as readonly string[]).includes(section)
+        !(AKUNTANSI_SECTION_VALUES as readonly string[]).includes(section)
       ) {
         section = undefined;
       }
@@ -236,6 +256,15 @@ export const laporanSearchSchema = z
       section,
     };
   });
+
+export const utangSearchSchema = z.object({
+  q: droppedQuerySchema,
+});
+
+export const akuntansiSearchSchema = z.object({
+  date: optionalDateSchema,
+  section: z.enum(AKUNTANSI_SECTION_VALUES).optional().catch(undefined),
+});
 
 export const pengaturanSearchSchema = z.object({
   tab: optionalSettingsTabSchema,
@@ -260,6 +289,37 @@ export function validateRiwayatSearch(search: Record<string, unknown>): RiwayatS
 
 export function validateLaporanSearch(search: Record<string, unknown>): LaporanSearch {
   return finalizeSearch(search, laporanSearchSchema.parse(search));
+}
+
+export function validateUtangSearch(search: Record<string, unknown>): UtangSearch {
+  return finalizeSearch(search, utangSearchSchema.parse(search)) as UtangSearch;
+}
+
+export function validateAkuntansiSearch(search: Record<string, unknown>): AkuntansiSearch {
+  return finalizeSearch(search, akuntansiSearchSchema.parse(search));
+}
+
+/**
+ * Tautan lama tab Laporan diarahkan ke route tersendiri, section dan
+ * tanggal akuntansi dipertahankan. Mengembalikan null bila bukan tautan lama.
+ */
+export function legacyLaporanRedirect(
+  search: LaporanSearch,
+): { to: '/utang'; search: UtangSearch } | { to: '/akuntansi'; search: AkuntansiSearch } | null {
+  if (search.tab === 'utang') return { to: '/utang', search: {} };
+  if (search.tab === 'akuntansi') {
+    return {
+      to: '/akuntansi',
+      search: {
+        ...(search.date ? { date: search.date } : {}),
+        ...(search.section &&
+        (AKUNTANSI_SECTION_VALUES as readonly string[]).includes(search.section)
+          ? { section: search.section as AkuntansiSectionSearch }
+          : {}),
+      },
+    };
+  }
+  return null;
 }
 
 export function validatePengaturanSearch(search: Record<string, unknown>): PengaturanSearch {

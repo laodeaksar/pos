@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   Banknote,
@@ -28,13 +28,8 @@ import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { getPosDatabase } from '@/lib/db/database';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type {
-  CreditPaymentRecord,
-  CustomerCreditRecord,
-  JournalEntryRecord,
   PaymentMethod,
   ProductRecord,
-  SupplierPaymentRecord,
-  SupplierPurchaseRecord,
   UserCacheRecord,
 } from '@/lib/db/schema';
 import {
@@ -49,12 +44,10 @@ import {
 } from '@/lib/format';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import {
-  LAPORAN_AKUNTANSI_SECTION_VALUES,
   LAPORAN_LANJUTAN_SECTION_VALUES,
+  legacyLaporanRedirect,
 } from '@/lib/route-search';
-import { AccountingTab, type AccountingSection } from './AccountingTab';
 import { AdvancedReportsTab, type AdvancedReportSection } from './AdvancedReportsTab';
-import { CustomerCreditTab } from './CustomerCreditTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
 import { createReportColumns } from './reports.columns';
 import {
@@ -81,6 +74,14 @@ export function ReportsPage() {
   const todayKey = getLocalDateKey(new Date());
   const routeSearch = useSearch({ from: '/_app/laporan' });
   const navigate = useNavigate({ from: '/laporan' });
+  const legacyRedirect = legacyLaporanRedirect(routeSearch);
+  useEffect(() => {
+    if (legacyRedirect) {
+      void navigate({ to: legacyRedirect.to, search: legacyRedirect.search, replace: true });
+    }
+    // Hanya sekali per tautan lama yang dibuka.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacyRedirect?.to]);
   const selectedDate =
     routeSearch.date && routeSearch.date <= todayKey ? routeSearch.date : todayKey;
   const setSelectedDate = useCallback(
@@ -105,43 +106,21 @@ export function ReportsPage() {
       listLocalHistorySnapshot(db),
       getStoreSettings(db),
     ]);
-    // Data tambahan hanya dibaca bila fiturnya aktif; selama saklar
-    // mati jalur data halaman persis seperti MVP.
+    // Data tambahan hanya dibaca bila Laporan Lanjutan aktif; selama
+    // saklar mati jalur data halaman persis seperti MVP.
     let products: ProductRecord[] = [];
     let cashiers: UserCacheRecord[] = [];
-    let customerCredits: CustomerCreditRecord[] = [];
-    let creditPayments: CreditPaymentRecord[] = [];
-    let supplierPurchases: SupplierPurchaseRecord[] = [];
-    let supplierPayments: SupplierPaymentRecord[] = [];
-    let manualEntries: JournalEntryRecord[] = [];
-    const advancedEnabled = isFeatureEnabled(settings, 'advanced_reports');
-    const accountingEnabled = isFeatureEnabled(settings, 'full_accounting');
-    if (advancedEnabled || accountingEnabled) {
-      products = await db.products.toArray();
-    }
-    if (advancedEnabled) {
-      cashiers = await db.users_cache.toArray();
-    }
-    if (accountingEnabled) {
-      [customerCredits, creditPayments, supplierPurchases, supplierPayments, manualEntries] =
-        await Promise.all([
-          db.customer_credits.toArray(),
-          db.credit_payments.toArray(),
-          db.supplier_purchases.toArray(),
-          db.supplier_payments.toArray(),
-          db.journal_entries.toArray(),
-        ]);
+    if (isFeatureEnabled(settings, 'advanced_reports')) {
+      [products, cashiers] = await Promise.all([
+        db.products.toArray(),
+        db.users_cache.toArray(),
+      ]);
     }
     return {
       ...snapshot,
       settings,
       products,
       cashiers,
-      customerCredits,
-      creditPayments,
-      supplierPurchases,
-      supplierPayments,
-      manualEntries,
     };
   }, []);
 
@@ -200,18 +179,10 @@ export function ReportsPage() {
   // Tab Utang Pelanggan dan Laporan Lanjutan hanya ada saat saklar
   // fiturnya aktif; selama keduanya mati halaman Laporan persis seperti
   // MVP (tanpa tab, tanpa UI fitur).
-  const creditEnabled = isFeatureEnabled(data.settings, 'customer_credit');
   const advancedEnabled = isFeatureEnabled(data.settings, 'advanced_reports');
-  const accountingEnabled = isFeatureEnabled(data.settings, 'full_accounting');
-  type LaporanTab = 'penjualan' | 'utang' | 'lanjutan' | 'akuntansi';
+  type LaporanTab = 'penjualan' | 'lanjutan';
   const activeTab: LaporanTab =
-    creditEnabled && routeSearch.tab === 'utang'
-      ? 'utang'
-      : advancedEnabled && routeSearch.tab === 'lanjutan'
-        ? 'lanjutan'
-        : accountingEnabled && routeSearch.tab === 'akuntansi'
-          ? 'akuntansi'
-          : 'penjualan';
+    advancedEnabled && routeSearch.tab === 'lanjutan' ? 'lanjutan' : 'penjualan';
   const setActiveTab = (next: LaporanTab) => {
     void navigate({
       search: {
@@ -236,25 +207,6 @@ export function ReportsPage() {
         ...(selectedDate === todayKey ? {} : { date: selectedDate }),
         tab: 'lanjutan',
         ...(next === 'produk' ? {} : { section: next }),
-      },
-      replace: true,
-      resetScroll: false,
-    });
-  };
-
-  const activeAccountingSection: AccountingSection =
-    activeTab === 'akuntansi' &&
-    routeSearch.section &&
-    (LAPORAN_AKUNTANSI_SECTION_VALUES as readonly string[]).includes(routeSearch.section)
-      ? (routeSearch.section as AccountingSection)
-      : 'jurnal';
-
-  const setAccountingSection = (next: AccountingSection) => {
-    void navigate({
-      search: {
-        ...(selectedDate === todayKey ? {} : { date: selectedDate }),
-        tab: 'akuntansi',
-        ...(next === 'jurnal' ? {} : { section: next }),
       },
       replace: true,
       resetScroll: false,
@@ -299,23 +251,11 @@ export function ReportsPage() {
   return (
     <div data-sx="space-y-5">
       <PageHeader
-        title={
-          activeTab === 'utang'
-            ? 'Utang Pelanggan'
-            : activeTab === 'lanjutan'
-              ? 'Laporan Lanjutan'
-              : activeTab === 'akuntansi'
-                ? 'Akuntansi'
-                : 'Laporan Harian'
-        }
+        title={activeTab === 'lanjutan' ? 'Laporan Lanjutan' : 'Laporan Harian'}
         description={
-          activeTab === 'utang'
-            ? 'Laporan utang terpisah dari penjualan: total sisa, per pelanggan, dan riwayat cicilan.'
-            : activeTab === 'lanjutan'
-              ? 'Produk terlaris dan margin, penjualan per jam/kasir, dan prediksi stok dari data lokal perangkat ini.'
-              : activeTab === 'akuntansi'
-                ? 'Jurnal, buku besar, neraca saldo, laba rugi, dan neraca sederhana dari data lokal perangkat ini.'
-                : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
+          activeTab === 'lanjutan'
+            ? 'Produk terlaris dan margin, penjualan per jam/kasir, dan prediksi stok dari data lokal perangkat ini.'
+            : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
         }
         actions={
           activeTab !== 'penjualan' ? undefined : (
@@ -339,44 +279,19 @@ export function ReportsPage() {
         }
       />
 
-      {(creditEnabled || advancedEnabled || accountingEnabled) && (
+      {advancedEnabled && (
         <Tabs
           ariaLabel="Jenis laporan"
           value={activeTab}
           onChange={setActiveTab}
           items={[
             { value: 'penjualan', label: 'Penjualan Harian' },
-            ...(creditEnabled ? [{ value: 'utang' as const, label: 'Utang Pelanggan' }] : []),
-            ...(advancedEnabled
-              ? [{ value: 'lanjutan' as const, label: 'Laporan Lanjutan' }]
-              : []),
-            ...(accountingEnabled
-              ? [{ value: 'akuntansi' as const, label: 'Akuntansi' }]
-              : []),
+            { value: 'lanjutan' as const, label: 'Laporan Lanjutan' },
           ]}
         />
       )}
 
-      {activeTab === 'utang' ? (
-        <CustomerCreditTab />
-      ) : activeTab === 'akuntansi' ? (
-        <AccountingTab
-          transactions={data.transactions}
-          items={data.items}
-          refunds={data.refunds}
-          products={data.products}
-          customerCredits={data.customerCredits}
-          creditPayments={data.creditPayments}
-          supplierPurchases={data.supplierPurchases}
-          supplierPayments={data.supplierPayments}
-          manualEntries={data.manualEntries}
-          selectedDate={selectedDate}
-          todayKey={todayKey}
-          onSelectDate={setSelectedDate}
-          activeSection={activeAccountingSection}
-          onSelectSection={setAccountingSection}
-        />
-      ) : activeTab === 'lanjutan' ? (
+      {activeTab === 'lanjutan' ? (
         <AdvancedReportsTab
           transactions={data.transactions}
           items={data.items}
