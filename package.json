@@ -32,7 +32,7 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "dotenv": "^17.2.3",
-    "hono": "^5.0.3",
+    "hono": "^5.0.5",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
@@ -44,7 +44,7 @@
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@stylexjs/unplugin": "0.19.2",
-    "@types/node": "^22.14.0",
+    "@types/node": "^26.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
@@ -60,6 +60,6 @@
   },
   "packageManager": "pnpm@10.34.10",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   }
 }

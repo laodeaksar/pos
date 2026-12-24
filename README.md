@@ -11,7 +11,7 @@ Dokumen produk dan arsitektur: [`PRD.md`](PRD.md) dan
 
 ## Menjalankan lokal
 
-Syarat: Node.js 22+ dan pnpm 10 (lihat `packageManager` di `package.json`).
+Syarat: Node.js 26+ dan pnpm 10 (lihat `packageManager` di `package.json`).
 
 ```bash
 pnpm install --frozen-lockfile
