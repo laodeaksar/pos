@@ -93,7 +93,16 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
                     <span {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content)}>
                       {feature.label}
                     </span>
-                    <Badge variant={unavailable ? 'ghost' : 'info'} size="xs">
+                    <Badge
+                      variant={
+                        unavailable
+                          ? 'ghost'
+                          : feature.status === 'stable'
+                            ? 'success'
+                            : 'info'
+                      }
+                      size="xs"
+                    >
                       {STATUS_LABEL[feature.status]}
                     </Badge>
                     {feature.requiresOnline && (

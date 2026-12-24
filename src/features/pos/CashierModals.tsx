@@ -1,4 +1,4 @@
-import { CameraBarcodeModal } from '@/components/ui';
+import { CameraBarcodeModal, type CameraScanOutcome } from '@/components/ui';
 import type { CreditCustomerRecord, StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 import { AdminPinModal, type AdminPinModalMode } from './AdminPinModal';
@@ -21,7 +21,7 @@ export interface CashierModalsProps {
   cameraBarcodeEnabled: boolean;
   cameraOpen: boolean;
   onCloseCamera: () => void;
-  onCameraDetected: (code: string) => void;
+  onCameraDetected: (code: string, meta?: { continuous: boolean }) => CameraScanOutcome | void;
   receiptDetail: CompletedTransactionDetail | null;
   onCloseReceipt: () => void;
   settings: StoreSettingsRecord | undefined;
@@ -73,6 +73,7 @@ export function CashierModals({
         <CameraBarcodeModal
           open={cameraOpen}
           onClose={onCloseCamera}
+          allowContinuous
           onDetected={onCameraDetected}
         />
       )}

@@ -36,7 +36,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
           if (!fs.existsSync(assetsDir)) return;
           const urls = fs
             .readdirSync(assetsDir)
-            .filter((name) => /\.(?:js|mjs|css|woff2?)$/i.test(name))
+            .filter((name) => /\.(?:js|mjs|css|woff2?|wasm)$/i.test(name))
             .map((name) => `/assets/${name}`);
           fs.writeFileSync(
             path.join(clientDir, 'precache-manifest.json'),

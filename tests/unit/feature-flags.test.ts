@@ -31,17 +31,16 @@ describe('saklar fitur masa depan', () => {
     expect(normalizeFeatureFlags({ tidak_dikenal: true, camera_barcode: 'ya' })).toEqual({});
   });
 
-  it('fitur beta Gelombang A bisa menyala hanya bila flag true', () => {
+  it('fitur Gelombang A (stable & beta) bisa menyala hanya bila flag true', () => {
     const waveA = ['camera_barcode', 'receipt_80mm', 'price_labels', 'wholesale_price', 'bundle_promo'];
     for (const key of waveA) {
       const def = FEATURE_REGISTRY.find((f) => f.key === key);
-      // Selama gelombang dikerjakan bertahap, yang sudah beta wajib bisa menyala.
-      if (def?.status === 'beta') {
+      if (def?.status === 'beta' || def?.status === 'stable') {
         expect(isFeatureEnabled({ feature_flags: { [key]: true } }, key)).toBe(true);
         expect(normalizeFeatureFlags({ [key]: true })).toEqual({ [key]: true });
       }
     }
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'camera_barcode')?.status).toBe('beta');
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'camera_barcode')?.status).toBe('stable');
   });
 
   it('loyalitas Gelombang B berstatus beta dan mati secara bawaan', () => {

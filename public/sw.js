@@ -4,7 +4,7 @@
  * - Tidak pernah meng-cache endpoint login, sinkronisasi, server function, atau data sensitif.
  * - Tidak memaksa reload di tengah transaksi; pembaruan diterapkan hanya saat kasir siap.
  */
-const CACHE_VERSION = 'pos-kasir-v9';
+const CACHE_VERSION = 'pos-kasir-v10';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const STATIC_ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const FONT_CACHE = `${CACHE_VERSION}-fonts`;
@@ -49,7 +49,7 @@ function isStaticAsset(url) {
   return (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
-    /\.(?:js|mjs|css|woff2?|png|svg|ico|webp)$/i.test(url.pathname)
+    /\.(?:js|mjs|css|woff2?|wasm|png|svg|ico|webp)$/i.test(url.pathname)
   );
 }
 

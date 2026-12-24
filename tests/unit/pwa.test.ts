@@ -62,7 +62,7 @@ describe('PWA manifest, icons, service worker policy, and storage guards', () =>
     expect(swCode).toContain("data.type === 'SKIP_WAITING'");
     expect(swCode).toContain("data.type === 'PRECACHE_ASSETS'");
     expect(APP_VERSION).toBe('1.1.0');
-    expect(SW_CACHE_VERSION).toBe('pos-kasir-v9');
+    expect(SW_CACHE_VERSION).toBe('pos-kasir-v10');
     // Pastikan skipWaiting hanya dipanggil saat ada pesan eksplisit, bukan otomatis di install
     const installBlock = swCode.slice(
       swCode.indexOf("addEventListener('install'"),

@@ -22,8 +22,9 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
   {
     key: 'camera_barcode',
     label: 'Barcode Kamera',
-    description: 'Pindai barcode produk memakai kamera HP/tablet, selain scanner fisik.',
-    status: 'beta',
+    description:
+      'Pindai barcode produk memakai kamera HP/tablet/laptop secara offline dengan bingkai bidik, flash, mode beruntun, dan input manual.',
+    status: 'stable',
     requiresOnline: false,
   },
   {

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useConfirm, useToast } from '@/components/ui';
+import { useConfirm, useToast, type CameraScanOutcome } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { expandBundle, listBundles } from '@/lib/db/bundles.repo';
 import { clearCartDraft, loadCartDraft, saveCartDraft } from '@/lib/db/cart.repo';
@@ -399,21 +399,49 @@ export function useCashierController({
     }
   };
 
-  const handleCameraDetected = (code: string) => {
-    setCameraOpen(false);
-    const q = code.trim().toLowerCase();
+  const handleCameraDetected = (
+    code: string,
+    meta?: { continuous: boolean },
+  ): CameraScanOutcome => {
+    const continuous = Boolean(meta?.continuous);
+    const cleanCode = code.trim();
+    const q = cleanCode.toLowerCase();
     const exactMatch = products.find(
       (prod) =>
         prod.sku.toLowerCase() === q ||
         (prod.barcode !== null && prod.barcode.toLowerCase() === q),
     );
+
     if (exactMatch) {
+      const check = addProductToCart(cartItems, exactMatch, stockOverrideReason !== null);
+      if (check.exceededStock) {
+        setCameraOpen(false);
+        handleAddProduct(exactMatch);
+        return {
+          ok: false,
+          label: `Stok ${exactMatch.name} habis — butuh persetujuan Admin.`,
+        };
+      }
       handleAddProduct(exactMatch);
-      showToast(`${exactMatch.name} ditambahkan ke keranjang.`, 'success');
-    } else {
-      setSearch(code.trim());
-      showToast(`Barcode ${code.trim()} tidak ditemukan di katalog.`, 'warning');
+      if (!continuous) {
+        setCameraOpen(false);
+        showToast(`${exactMatch.name} ditambahkan ke keranjang.`, 'success');
+      }
+      return {
+        ok: true,
+        label: `${exactMatch.name} ditambahkan ke keranjang.`,
+      };
     }
+
+    if (!continuous) {
+      setCameraOpen(false);
+      setSearch(cleanCode);
+      showToast(`Barcode ${cleanCode} tidak ditemukan di katalog.`, 'warning');
+    }
+    return {
+      ok: false,
+      label: `Barcode ${cleanCode} tidak ditemukan di katalog.`,
+    };
   };
 
   const handleIncrement = (product: ProductRecord) => {

@@ -1,162 +1,795 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Flashlight,
+  FlashlightOff,
+  Keyboard,
+  RefreshCw,
+  SwitchCamera,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  DEFAULT_SCAN_COOLDOWN_MS,
+  createOfflineBarcodeDetector,
+  loadCameraScannerPrefs,
+  pickPreferredCameraDevice,
+  playScanFeedback,
+  saveCameraScannerPrefs,
+  shouldAcceptBarcodeScan,
+  type BarcodeScannerAdapter,
+  type LastScanRecord,
+} from '@/lib/barcode-scanner';
+import { colors } from '../../styles/tokens.stylex';
+import { u } from '@/styles/utilities';
 import { Alert } from './Alert';
 import { Button } from './Button';
 import { Modal } from './Modal';
-import { u } from '@/styles/utilities';
+import { TextInput } from './TextInput';
+import { Toggle } from './Toggle';
 
-interface DetectedBarcode {
-  rawValue?: string;
+export interface CameraScanOutcome {
+  ok: boolean;
+  label: string;
 }
-interface BarcodeDetectorLike {
-  detect: (source: CanvasImageSource) => Promise<DetectedBarcode[]>;
-}
-type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
-
-const styles = stylex.create({
-  video: {
-    width: '100%',
-    aspectRatio: '4 / 3',
-    objectFit: 'cover',
-    borderRadius: '0.75rem',
-    backgroundColor: '#000',
-  },
-});
 
 export interface CameraBarcodeModalProps {
   open: boolean;
   onClose: () => void;
-  /** Dipanggil sekali dengan isi barcode/SKU hasil pindai. */
-  onDetected: (code: string) => void;
+  /** Judul modal opsional (bawaan: "Pindai Barcode Kamera"). */
+  title?: string;
+  /** Deskripsi sesuai konteks pemakaian (Kasir vs Form Produk). */
+  description?: string;
+  /** Izinkan mode pindai beruntun tanpa menutup kamera (aktif di Kasir). */
+  allowContinuous?: boolean;
+  /**
+   * Dipanggil saat barcode terbaca dari kamera atau diketik manual.
+   * Dapat mengembalikan ringkasan hasil agar tampil di strip umpan balik mode beruntun.
+   */
+  onDetected: (code: string, meta?: { continuous: boolean }) => CameraScanOutcome | void;
+}
+
+type CameraPhase = 'idle' | 'starting' | 'scanning' | 'error';
+
+interface ScanBannerState {
+  code: string;
+  ok: boolean;
+  label: string;
+}
+
+const styles = stylex.create({
+  viewport: {
+    position: 'relative',
+    width: '100%',
+    aspectRatio: '4 / 3',
+    borderRadius: '0.75rem',
+    overflow: 'hidden',
+    backgroundColor: '#090d14',
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: colors.base300,
+  },
+  video: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    display: 'block',
+  },
+  overlay: {
+    position: 'absolute',
+    inset: 0,
+    pointerEvents: 'none',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reticle: {
+    position: 'relative',
+    width: '76%',
+    height: '44%',
+    borderRadius: '0.625rem',
+    boxShadow: '0 0 0 9999px rgba(9, 13, 20, 0.48)',
+    borderWidth: '2px',
+    borderStyle: 'solid',
+    borderColor: 'rgba(255, 255, 255, 0.85)',
+    transitionProperty: 'border-color, transform',
+    transitionDuration: '160ms',
+    transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+  },
+  reticleSuccess: {
+    borderColor: '#22c55e',
+    transform: 'scale(1.02)',
+  },
+  reticleWarn: {
+    borderColor: '#f59e0b',
+  },
+  guideLine: {
+    position: 'absolute',
+    left: '8%',
+    right: '8%',
+    top: '50%',
+    height: '2px',
+    marginTop: '-1px',
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+    borderRadius: '999px',
+  },
+  guideLineSuccess: {
+    backgroundColor: '#22c55e',
+  },
+  scrimBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: '1.75rem',
+    paddingBottom: '0.625rem',
+    paddingLeft: '0.875rem',
+    paddingRight: '0.875rem',
+    backgroundImage:
+      'linear-gradient(to top, rgba(9, 13, 20, 0.84) 0%, rgba(9, 13, 20, 0.42) 60%, rgba(9, 13, 20, 0) 100%)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.5rem',
+    color: '#ffffff',
+    fontSize: '0.75rem',
+    lineHeight: '1.125rem',
+  },
+  loadingMask: {
+    position: 'absolute',
+    inset: 0,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '1rem',
+    textAlign: 'center',
+    color: '#ffffff',
+    backgroundColor: 'rgba(9, 13, 20, 0.72)',
+    fontSize: '0.8125rem',
+  },
+  controlsBar: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.5rem',
+  },
+  controlGroup: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '0.5rem',
+  },
+  continuousLabel: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '0.5rem',
+    fontSize: '0.8125rem',
+    fontWeight: 500,
+    color: colors.baseContent,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  },
+  feedbackStrip: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: '0.625rem',
+    borderRadius: '0.625rem',
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    padding: '0.625rem 0.75rem',
+    fontSize: '0.8125rem',
+  },
+  feedbackOk: {
+    borderColor: `color-mix(in oklab, ${colors.success} 40%, transparent)`,
+    backgroundColor: `color-mix(in oklab, ${colors.success} 10%, transparent)`,
+    color: colors.baseContent,
+  },
+  feedbackWarn: {
+    borderColor: `color-mix(in oklab, ${colors.warning} 45%, transparent)`,
+    backgroundColor: `color-mix(in oklab, ${colors.warning} 12%, transparent)`,
+    color: colors.baseContent,
+  },
+  manualForm: {
+    display: 'flex',
+    alignItems: 'flex-end',
+    gap: '0.5rem',
+    paddingTop: '0.625rem',
+    borderTopWidth: '1px',
+    borderTopStyle: 'solid',
+    borderTopColor: colors.base300,
+  },
+  manualInputWrap: {
+    flex: '1 1 auto',
+    minWidth: 0,
+  },
+  tabular: {
+    fontVariantNumeric: 'tabular-nums',
+  },
+});
+
+function formatCameraError(err: unknown): string {
+  const name = err instanceof Error ? err.name : '';
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return 'Izin kamera ditolak. Izinkan akses kamera di pengaturan browser, atau ketik barcode manual di bawah.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Kamera tidak ditemukan pada perangkat ini. Gunakan scanner fisik atau ketik barcode manual di bawah.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'Kamera sedang digunakan aplikasi lain. Tutup aplikasi tersebut lalu tekan Coba Lagi, atau ketik barcode manual.';
+  }
+  if (name === 'SecurityError') {
+    return 'Kamera membutuhkan koneksi aman (HTTPS/localhost). Ketik barcode manual di bawah untuk melanjutkan.';
+  }
+  return 'Kamera tidak dapat dimulai. Periksa izin kamera lalu tekan Coba Lagi, atau ketik barcode manual di bawah.';
 }
 
 /**
- * Pindai barcode memakai kamera + BarcodeDetector bawaan browser.
- * Bila browser tidak mendukung atau izin kamera ditolak, tampilkan
- * pesan jelas; kasir tetap bisa memakai scanner fisik / pencarian.
- * Stream kamera selalu dimatikan saat modal ditutup.
+ * Pindai barcode memakai kamera secara offline lintas browser (native BarcodeDetector
+ * dengan fallback otomatis ke mesin WASM lokal). Mendukung bingkai bidik, pilih kamera,
+ * lampu flash, bunyi beep + getar, mode pindai beruntun, serta input manual cepat.
  */
-export function CameraBarcodeModal({ open, onClose, onDetected }: CameraBarcodeModalProps) {
+export function CameraBarcodeModal({
+  open,
+  onClose,
+  title = 'Pindai Barcode Kamera',
+  description,
+  allowContinuous = false,
+  onDetected,
+}: CameraBarcodeModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const detectedRef = useRef(false);
+  const trackRef = useRef<MediaStreamTrack | null>(null);
+  const lastScanRef = useRef<LastScanRecord | null>(null);
+  const singleDoneRef = useRef(false);
+  const flashTimerRef = useRef<number | undefined>(undefined);
   const onDetectedRef = useRef(onDetected);
   onDetectedRef.current = onDetected;
 
+  const [phase, setPhase] = useState<CameraPhase>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [activeDeviceId, setActiveDeviceId] = useState<string | undefined>(undefined);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(() => loadCameraScannerPrefs().soundEnabled);
+  const [continuousMode, setContinuousMode] = useState(
+    () => allowContinuous && loadCameraScannerPrefs().continuousMode,
+  );
+  const [scanCount, setScanCount] = useState(0);
+  const [lastBanner, setLastBanner] = useState<ScanBannerState | null>(null);
+  const [reticleFlash, setReticleFlash] = useState<'idle' | 'success' | 'warn'>('idle');
+  const [manualCode, setManualCode] = useState('');
+  const [retryToken, setRetryToken] = useState(0);
+
+  const effectiveContinuous = allowContinuous && continuousMode;
+  const effectiveContinuousRef = useRef(effectiveContinuous);
+  effectiveContinuousRef.current = effectiveContinuous;
+  const soundEnabledRef = useRef(soundEnabled);
+  soundEnabledRef.current = soundEnabled;
+
+  // Reset sesi setiap kali modal dibuka ulang
+  useEffect(() => {
+    if (!open) {
+      setPhase('idle');
+      setTorchSupported(false);
+      setTorchOn(false);
+      return;
+    }
+    const prefs = loadCameraScannerPrefs();
+    setSoundEnabled(prefs.soundEnabled);
+    setContinuousMode(allowContinuous && prefs.continuousMode);
+    setActiveDeviceId(prefs.preferredDeviceId ?? undefined);
+    setScanCount(0);
+    setLastBanner(null);
+    setReticleFlash('idle');
+    setManualCode('');
+    setError(null);
+    lastScanRef.current = null;
+    singleDoneRef.current = false;
+  }, [open, allowContinuous]);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== undefined) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerReticleFlash = useCallback((kind: 'success' | 'warn') => {
+    setReticleFlash(kind);
+    if (flashTimerRef.current !== undefined) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    flashTimerRef.current = window.setTimeout(() => {
+      setReticleFlash('idle');
+    }, 320);
+  }, []);
+
+  const processDetectedCode = useCallback(
+    (rawCode: string, source: 'camera' | 'manual') => {
+      const code = rawCode.trim();
+      if (!code) return;
+
+      const isContinuous = effectiveContinuousRef.current;
+      const now = Date.now();
+
+      if (source === 'camera') {
+        if (!isContinuous && singleDoneRef.current) return;
+        if (
+          isContinuous &&
+          !shouldAcceptBarcodeScan(lastScanRef.current, code, now, DEFAULT_SCAN_COOLDOWN_MS)
+        ) {
+          return;
+        }
+      }
+
+      lastScanRef.current = { code, at: now };
+      if (!isContinuous) {
+        singleDoneRef.current = true;
+      }
+
+      const outcome = onDetectedRef.current(code, { continuous: isContinuous });
+      const isOk = outcome ? outcome.ok : true;
+      const label = outcome?.label ?? `Barcode ${code} terbaca.`;
+
+      playScanFeedback({ soundEnabled: soundEnabledRef.current, success: isOk });
+      triggerReticleFlash(isOk ? 'success' : 'warn');
+
+      if (isContinuous) {
+        if (isOk) {
+          setScanCount((prev) => prev + 1);
+        }
+        setLastBanner({ code, ok: isOk, label });
+      }
+    },
+    [triggerReticleFlash],
+  );
+
+  // Siklus hidup stream kamera & loop deteksi offline
   useEffect(() => {
     if (!open) return;
-    detectedRef.current = false;
-    setError(null);
+
     let stream: MediaStream | null = null;
     let timer: number | undefined;
     let cancelled = false;
+    let inFlight = false;
+    let detector: BarcodeScannerAdapter | null = null;
 
-    const stop = () => {
-      if (timer !== undefined) window.clearInterval(timer);
-      stream?.getTracks().forEach((track) => track.stop());
+    setPhase('starting');
+    setError(null);
+    setTorchSupported(false);
+    setTorchOn(false);
+
+    const stopMedia = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+      if (trackRef.current) {
+        try {
+          trackRef.current.stop();
+        } catch {
+          // Abaikan bila track sudah berhenti
+        }
+        trackRef.current = null;
+      }
+      stream?.getTracks().forEach((track) => {
+        try {
+          track.stop();
+        } catch {
+          // Abaikan
+        }
+      });
       stream = null;
-      if (videoRef.current) videoRef.current.srcObject = null;
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
     };
 
     const start = async () => {
-      const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor })
-        .BarcodeDetector;
-      if (!Detector) {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setPhase('error');
         setError(
-          'Browser ini belum mendukung pindai barcode kamera. Gunakan scanner fisik atau ketik nama/SKU produk.',
+          'Kamera tidak tersedia di perangkat atau browser ini. Ketik barcode manual di bawah untuk melanjutkan.',
         );
         return;
       }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setError('Kamera tidak tersedia di perangkat/browser ini. Gunakan pencarian produk.');
+
+      const detectorPromise = createOfflineBarcodeDetector();
+      const videoConstraints: MediaTrackConstraints = activeDeviceId
+        ? {
+            deviceId: { exact: activeDeviceId },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          }
+        : {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          };
+
+      try {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: videoConstraints,
+            audio: false,
+          });
+        } catch (primaryErr) {
+          // Jika deviceId tersimpan tidak lagi ada, coba ulang dengan kamera belakang default
+          if (activeDeviceId) {
+            stream = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false,
+            });
+          } else {
+            throw primaryErr;
+          }
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setPhase('error');
+          setError(formatCameraError(err));
+        }
         return;
       }
+
+      if (cancelled) {
+        stopMedia();
+        return;
+      }
+
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
-        });
+        detector = await detectorPromise;
       } catch {
+        stopMedia();
         if (!cancelled) {
+          setPhase('error');
           setError(
-            'Izin kamera ditolak atau kamera sedang dipakai aplikasi lain. Izinkan kamera di pengaturan browser, atau gunakan pencarian produk.',
+            'Mesin pindai barcode tidak dapat dimuat. Muat ulang halaman atau ketik barcode manual di bawah.',
           );
         }
         return;
       }
+
       if (cancelled) {
-        stop();
+        stopMedia();
         return;
       }
+
       const video = videoRef.current;
       if (!video) {
-        stop();
+        stopMedia();
         return;
       }
+
       video.srcObject = stream;
       try {
         await video.play();
       } catch {
         // Sebagian browser memulai putar otomatis lewat atribut autoPlay.
       }
-      let detector: BarcodeDetectorLike;
-      try {
-        detector = new Detector({
-          formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'qr_code'],
-        });
-      } catch {
-        detector = new Detector();
+
+      const [videoTrack] = stream.getVideoTracks();
+      trackRef.current = videoTrack ?? null;
+
+      // Deteksi kemampuan lampu flash (torch) secara aman
+      if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
+        try {
+          const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
+            torch?: boolean;
+          };
+          setTorchSupported(Boolean(caps.torch));
+        } catch {
+          setTorchSupported(false);
+        }
       }
+
+      // Ambil daftar kamera untuk tombol Ganti Kamera
+      if (navigator.mediaDevices?.enumerateDevices) {
+        try {
+          const allDevices = await navigator.mediaDevices.enumerateDevices();
+          if (!cancelled) {
+            const videoInputs = allDevices.filter((d) => d.kind === 'videoinput');
+            setCameras(videoInputs);
+            const currentTrackDeviceId = videoTrack?.getSettings?.().deviceId;
+            if (!activeDeviceId && currentTrackDeviceId) {
+              setActiveDeviceId(currentTrackDeviceId);
+            } else if (!activeDeviceId) {
+              const preferred = pickPreferredCameraDevice(videoInputs);
+              if (preferred) setActiveDeviceId(preferred);
+            }
+          }
+        } catch {
+          // Abaikan jika browser membatasi enumerateDevices
+        }
+      }
+
+      if (!cancelled) {
+        setPhase('scanning');
+      }
+
       timer = window.setInterval(() => {
-        if (cancelled || detectedRef.current || video.readyState < 2) return;
+        if (cancelled || inFlight || !detector || video.readyState < 2) return;
+        if (!effectiveContinuousRef.current && singleDoneRef.current) return;
+
+        inFlight = true;
         void detector
           .detect(video)
-          .then((results) => {
-            const code = results.find((r) => r.rawValue?.trim())?.rawValue?.trim();
-            if (code && !detectedRef.current) {
-              detectedRef.current = true;
-              stop();
-              onDetectedRef.current(code);
+          .then((code) => {
+            if (cancelled || !code) return;
+            processDetectedCode(code, 'camera');
+            if (!effectiveContinuousRef.current && singleDoneRef.current) {
+              stopMedia();
             }
           })
           .catch(() => {
             // Frame belum terbaca; coba frame berikutnya.
+          })
+          .finally(() => {
+            inFlight = false;
           });
-      }, 250);
+      }, 180);
     };
 
     void start();
     return () => {
       cancelled = true;
-      stop();
+      stopMedia();
     };
-  }, [open]);
+  }, [open, activeDeviceId, retryToken, processDetectedCode]);
+
+  const handleToggleTorch = async () => {
+    const track = trackRef.current;
+    if (!track || !torchSupported) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
+  };
+
+  const handleSwitchCamera = () => {
+    if (cameras.length < 2) return;
+    const currentIdx = cameras.findIndex((c) => c.deviceId === activeDeviceId);
+    const nextCamera = cameras[(currentIdx + 1) % cameras.length];
+    if (!nextCamera) return;
+    setActiveDeviceId(nextCamera.deviceId);
+    saveCameraScannerPrefs({ preferredDeviceId: nextCamera.deviceId });
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    saveCameraScannerPrefs({ soundEnabled: next });
+  };
+
+  const handleToggleContinuous = (checked: boolean) => {
+    setContinuousMode(checked);
+    saveCameraScannerPrefs({ continuousMode: checked });
+    lastScanRef.current = null;
+    if (!checked) {
+      setLastBanner(null);
+    }
+  };
+
+  const handleManualSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const clean = manualCode.trim();
+    if (!clean) return;
+    processDetectedCode(clean, 'manual');
+    setManualCode('');
+  };
+
+  const resolvedDescription =
+    description ??
+    (allowContinuous
+      ? 'Arahkan kamera ke barcode produk untuk langsung menambahkannya ke keranjang.'
+      : 'Arahkan kamera ke barcode produk untuk mengisi kolom barcode secara otomatis.');
+
+  const closeLabel = effectiveContinuous
+    ? scanCount > 0
+      ? `Selesai (${scanCount})`
+      : 'Selesai'
+    : 'Tutup';
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Pindai Barcode Kamera"
-      description="Arahkan kamera ke barcode produk. Produk yang cocok langsung masuk keranjang."
+      title={title}
+      description={resolvedDescription}
       size="sm"
       footer={
-        <Button variant="ghost" onClick={onClose}>
-          Tutup
+        <Button variant={effectiveContinuous ? 'primary' : 'ghost'} onClick={onClose}>
+          {closeLabel}
         </Button>
       }
     >
       <div data-sx="space-y-3">
         {error ? (
-          <Alert variant="warning">{error}</Alert>
+          <div data-sx="space-y-2.5">
+            <Alert variant="warning">{error}</Alert>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={() => setRetryToken((t) => t + 1)}
+            >
+              Coba Lagi Kamera
+            </Button>
+          </div>
         ) : (
-          <>
+          <div {...stylex.props(styles.viewport)}>
             {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
             <video ref={videoRef} autoPlay muted playsInline {...stylex.props(styles.video)} />
-            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-              Meminta izin kamera… pastikan barcode terlihat jelas dan tidak buram.
-            </p>
-          </>
+
+            {phase === 'scanning' && (
+              <div {...stylex.props(styles.overlay)} aria-hidden="true">
+                <div
+                  {...stylex.props(
+                    styles.reticle,
+                    reticleFlash === 'success' && styles.reticleSuccess,
+                    reticleFlash === 'warn' && styles.reticleWarn,
+                  )}
+                >
+                  <div
+                    {...stylex.props(
+                      styles.guideLine,
+                      reticleFlash === 'success' && styles.guideLineSuccess,
+                    )}
+                  />
+                </div>
+              </div>
+            )}
+
+            {phase === 'starting' && (
+              <div {...stylex.props(styles.loadingMask)}>
+                Menyiapkan kamera dan mesin pindai lokal…
+              </div>
+            )}
+
+            {phase === 'scanning' && (
+              <div {...stylex.props(styles.scrimBottom)}>
+                <span>Arahkan barcode ke dalam bingkai</span>
+                {effectiveContinuous && (
+                  <span {...stylex.props(styles.tabular, u.font_semibold, u.whitespace_nowrap)}>
+                    Terpindai: {scanCount}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
         )}
+
+        {/* Toolbar kontrol kamera & mode pindai */}
+        <div {...stylex.props(styles.controlsBar)}>
+          <div {...stylex.props(styles.controlGroup)}>
+            {cameras.length > 1 && !error && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                leftIcon={<SwitchCamera {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                onClick={handleSwitchCamera}
+              >
+                Ganti Kamera
+              </Button>
+            )}
+
+            {torchSupported && !error && (
+              <Button
+                type="button"
+                variant={torchOn ? 'primary' : 'outline'}
+                size="xs"
+                leftIcon={
+                  torchOn ? (
+                    <FlashlightOff {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+                  ) : (
+                    <Flashlight {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+                  )
+                }
+                onClick={() => void handleToggleTorch()}
+              >
+                {torchOn ? 'Flash Nyala' : 'Flash'}
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              leftIcon={
+                soundEnabled ? (
+                  <Volume2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+                ) : (
+                  <VolumeX {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+                )
+              }
+              onClick={handleToggleSound}
+            >
+              {soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
+            </Button>
+          </div>
+
+          {allowContinuous && (
+            <label {...stylex.props(styles.continuousLabel)}>
+              <Toggle
+                checked={continuousMode}
+                onChange={(e) => handleToggleContinuous(e.target.checked)}
+                aria-label="Mode pindai beruntun"
+              />
+              <span>Pindai Beruntun</span>
+            </label>
+          )}
+        </div>
+
+        {/* Ringkasan hasil pindai terakhir pada mode beruntun */}
+        {effectiveContinuous && lastBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            {...stylex.props(
+              styles.feedbackStrip,
+              lastBanner.ok ? styles.feedbackOk : styles.feedbackWarn,
+            )}
+          >
+            <div {...stylex.props(u.flex, u.items_start, u.gap_2, u.min_w_0)}>
+              {lastBanner.ok ? (
+                <CheckCircle2
+                  {...stylex.props(u.w_4, u.h_4, u.text_success, u.shrink_0, u.mt_0_5)}
+                  aria-hidden="true"
+                />
+              ) : (
+                <AlertTriangle
+                  {...stylex.props(u.w_4, u.h_4, u.text_warning, u.shrink_0, u.mt_0_5)}
+                  aria-hidden="true"
+                />
+              )}
+              <div {...stylex.props(u.min_w_0)}>
+                <p {...stylex.props(u.font_medium, u.text_base_content)}>{lastBanner.label}</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
+                  Kode: {lastBanner.code}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Fallback input barcode manual cepat */}
+        <form onSubmit={handleManualSubmit} {...stylex.props(styles.manualForm)} noValidate>
+          <div {...stylex.props(styles.manualInputWrap)}>
+            <TextInput
+              label="Atau ketik barcode manual"
+              className={u.font_money}
+              validator={false}
+              autoComplete="off"
+              placeholder="Masukkan nomor barcode / SKU..."
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+            />
+          </div>
+          <Button
+            type="submit"
+            variant="secondary"
+            size="sm"
+            disabled={!manualCode.trim()}
+            leftIcon={<Keyboard {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+          >
+            Pakai
+          </Button>
+        </form>
       </div>
     </Modal>
   );

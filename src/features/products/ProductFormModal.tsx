@@ -357,9 +357,11 @@ export function ProductFormModal({
         <CameraBarcodeModal
           open={cameraOpen}
           onClose={() => setCameraOpen(false)}
+          description="Arahkan kamera ke barcode produk untuk mengisi kolom barcode secara otomatis."
           onDetected={(code) => {
             form.setFieldValue('barcode', code);
             setCameraOpen(false);
+            return { ok: true, label: `Barcode ${code} diisikan` };
           }}
         />
       )}
