@@ -2,13 +2,13 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useCallback } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { Lock, ShieldAlert } from 'lucide-react';
-import { Badge, Button, LoadingState, PageHeader, Tabs } from '@/components/ui';
+import { Alert, Badge, Button, LoadingState, PageHeader, Tabs } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { listAuditLogs, listCachedUsers } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { formatDateTimeId } from '@/lib/format';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { AuditLogTab } from './AuditLogTab';
@@ -40,7 +40,7 @@ export function SettingsPage() {
     [navigate],
   );
 
-  const liveData = useLiveQuery(async () => {
+  const { data: liveData, error: liveDataError } = usePosLiveQueryState(async () => {
     const [settings, users, auditLogs] = await Promise.all([
       getStoreSettings(db),
       listCachedUsers(db),
@@ -92,6 +92,22 @@ export function SettingsPage() {
           </Link>
         </div>
       </div>
+    );
+  }
+
+  if (liveDataError && !liveData) {
+    return (
+      <Alert
+        variant="error"
+        title="Gagal Membaca Pengaturan Lokal"
+        action={
+          <Button size="xs" variant="primary" onClick={() => window.location.reload()}>
+            Muat Ulang
+          </Button>
+        }
+      >
+        {liveDataError.message}
+      </Alert>
     );
   }
 

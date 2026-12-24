@@ -420,7 +420,7 @@ export function PaymentModal({
                 return (
                   <div>
                     <label
-                      {...stylex.props(u.flex, u.items_start, u.gap_3, u.rounded_box, u.border, u.p_3_5, u.cursor_pointer, (!!proofError) && u.border_error, (!!proofError) && u.bg_error_5, !(!!proofError) && u.border_base_300, !(!!proofError) && u.bg_base_200_50)}
+                      {...stylex.props(u.flex, u.items_start, u.gap_3, u.rounded_box, u.border, u.p_3_5, u.cursor_pointer, Boolean(proofError) && u.border_error, Boolean(proofError) && u.bg_error_5, !proofError && u.border_base_300, !proofError && u.bg_base_200_50)}
                     >
                       <Checkbox
                         className={[u.mt_0_5, u.shrink_0]}

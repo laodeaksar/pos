@@ -27,7 +27,11 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
   beforeEach(async () => {
     dbName = `pos_test_products_${generateId()}`;
     db = createPosDatabase(dbName);
-    await ensureInitialLocalData(db, { seedDemoData: true, demoAdminPin: '246810', demoCashierPin: '135790' });
+    await ensureInitialLocalData(db, {
+      seedDemoData: true,
+      demoAdminPin: TEST_ADMIN_PIN,
+      demoCashierPin: TEST_CASHIER_PIN,
+    });
   });
 
   afterEach(async () => {

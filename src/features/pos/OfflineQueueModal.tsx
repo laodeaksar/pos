@@ -1,7 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -18,6 +17,7 @@ import { Alert, Badge, Button, EmptyState, Modal, MoneyText, useToast } from '@/
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useSync } from '@/features/sync/SyncProvider';
 import { getPosDatabase } from '@/lib/db/database';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { OutboxRecord } from '@/lib/db/schema';
 import { getOutboxOverview } from '@/lib/db/sync.repo';
 import {
@@ -131,7 +131,7 @@ export function OfflineQueueModal({
   const [cachingBusy, setCachingBusy] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  const modalData = useLiveQuery(async () => {
+  const { data: modalData } = usePosLiveQueryState(async () => {
     if (!open) return null;
     const [recentTransactions, outboxOverview] = await Promise.all([
       listRecentTransactions(12, db),

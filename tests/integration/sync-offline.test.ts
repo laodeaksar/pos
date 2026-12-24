@@ -454,7 +454,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
     const upgradedDb = createPosDatabase(dbName);
     await upgradedDb.open();
 
-    expect(upgradedDb.verno).toBe(12);
+    expect(upgradedDb.verno).toBe(13);
     expect((await upgradedDb.transactions.get('legacy-tx-1'))?.receipt_number).toBe(
       'TRX-LEGACY-0001',
     );

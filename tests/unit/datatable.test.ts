@@ -84,6 +84,7 @@ describe('DataTable TanStack Table', () => {
   });
 
   it('tipe baris produk tetap terikat pada helper kolom', () => {
+    expect(columns).toHaveLength(3);
     const productHelper = columnHelperFor<ProductRecord>();
     const cols = productHelper.columns([productHelper.accessor('sku', { header: 'SKU' })]);
     expect(cols).toHaveLength(1);

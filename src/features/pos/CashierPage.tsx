@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   CreditCard,
   ReceiptText,
@@ -35,6 +34,7 @@ import { listCreditCustomers } from '@/lib/db/credits.repo';
 import { listMembers } from '@/lib/db/members.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts } from '@/lib/db/products.repo';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { CartBundleItem, CartDraftItem, MemberRecord, ProductRecord } from '@/lib/db/schema';
 import {
   completeOfflineTransaction,
@@ -91,7 +91,7 @@ export function CashierPage() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const checkoutBlockedBySession = !offlineSession.canCreateTransactions;
 
-  const liveData = useLiveQuery(async () => {
+  const { data: liveData, error: liveDataError } = usePosLiveQueryState(async () => {
     const [products, categories, settings, latestTransactions, bundles, members, creditCustomers] =
       await Promise.all([
         listProducts({ includeInactive: false }, db),
@@ -222,10 +222,10 @@ export function CashierPage() {
     db,
   ]);
 
-  const products = liveData?.products ?? [];
-  const bundles = liveData?.bundles ?? [];
+  const products = useMemo(() => liveData?.products ?? [], [liveData?.products]);
+  const bundles = useMemo(() => liveData?.bundles ?? [], [liveData?.bundles]);
   const members: MemberRecord[] = liveData?.members ?? [];
-  const categories = liveData?.categories ?? [];
+  const categories = useMemo(() => liveData?.categories ?? [], [liveData?.categories]);
   const settings = liveData?.settings;
 
   const searchSuggestions = useMemo(
@@ -637,6 +637,22 @@ export function CashierPage() {
       setReceiptDetail(detail);
     }
   };
+
+  if (liveDataError && !liveData) {
+    return (
+      <Alert
+        variant="error"
+        title="Gagal Membaca Data Kasir Lokal"
+        action={
+          <Button size="xs" variant="primary" onClick={() => window.location.reload()}>
+            Muat Ulang
+          </Button>
+        }
+      >
+        {liveDataError.message}
+      </Alert>
+    );
+  }
 
   if (!liveData) {
     return <LoadingState label="Menyiapkan layar kasir dari IndexedDB..." />;

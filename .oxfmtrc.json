@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "ignorePatterns": [
+    "dist/**",
+    "node_modules/**",
+    "src/routeTree.gen.ts",
+    "public/**",
+    ".aistudio/**",
+    "playwright-report/**",
+    "test-results/**",
+    "coverage/**",
+    "bun.lock",
+    "pnpm-lock.yaml"
+  ]
+}

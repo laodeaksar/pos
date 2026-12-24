@@ -2,12 +2,12 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Printer,
   ReceiptText,
 } from 'lucide-react';
 import {
+  Alert,
   Badge,
   Button,
   Calendar,
@@ -25,6 +25,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { getLocalDateKey, shiftLocalDateKey } from '@/features/reports/reports.logic';
 import { getPosDatabase } from '@/lib/db/database';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type {
   PaymentMethod,
   RefundRecord,
@@ -152,7 +153,7 @@ export function TransactionsPage() {
   const [refundTargetId, setRefundTargetId] = useState<string | null>(null);
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
-  const data = useLiveQuery(async () => {
+  const { data, error: dataError } = usePosLiveQueryState(async () => {
     const [snapshot, settings] = await Promise.all([
       listLocalHistorySnapshot(db),
       getStoreSettings(db),
@@ -285,6 +286,22 @@ export function TransactionsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dateScope, canRefund],
   );
+
+  if (dataError && !data) {
+    return (
+      <Alert
+        variant="error"
+        title="Gagal Membaca Riwayat Transaksi Lokal"
+        action={
+          <Button size="xs" variant="primary" onClick={() => window.location.reload()}>
+            Muat Ulang
+          </Button>
+        }
+      >
+        {dataError.message}
+      </Alert>
+    );
+  }
 
   if (!data) {
     return <LoadingState label="Memuat riwayat transaksi dari penyimpanan lokal..." />;

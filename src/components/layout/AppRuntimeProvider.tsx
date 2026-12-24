@@ -7,7 +7,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ensureInitialLocalData } from '@/lib/db/database';
+import {
+  ensureInitialLocalData,
+  subscribePosDatabaseLifecycle,
+} from '@/lib/db/database';
 import {
   registerServiceWorker,
   requestAndInspectStorage,
@@ -23,6 +26,8 @@ import {
 export interface AppRuntimeContextValue {
   dbReady: boolean;
   dbError: string | null;
+  dbVersionChanged: boolean;
+  dbBlocked: boolean;
   theme: ThemePreference;
   setTheme: (next: ThemePreference) => void;
   swStatus: ServiceWorkerReadiness;
@@ -36,6 +41,8 @@ const AppRuntimeContext = createContext<AppRuntimeContextValue | null>(null);
 export function AppRuntimeProvider({ children }: { children: ReactNode }) {
   const [dbReady, setDbReady] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
+  const [dbVersionChanged, setDbVersionChanged] = useState(false);
+  const [dbBlocked, setDbBlocked] = useState(false);
   const [theme, setThemeState] = useState<ThemePreference>(() => getStoredThemePreference());
   const [swStatus, setSwStatus] = useState<ServiceWorkerReadiness>('checking');
   const [storageStatus, setStorageStatus] = useState<StorageStatusInfo | null>(null);
@@ -45,6 +52,14 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
     const stored = getStoredThemePreference();
     setThemeState(stored);
     applyThemePreference(stored, { suppressTransitions: false });
+
+    const disposeDbLifecycle = subscribePosDatabaseLifecycle((event) => {
+      if (event === 'versionchange') {
+        setDbVersionChanged(true);
+      } else if (event === 'blocked') {
+        setDbBlocked(true);
+      }
+    });
 
     const disposeSw = registerServiceWorker({
       onStatusChange: (status) => setSwStatus(status),
@@ -56,7 +71,10 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
     void requestAndInspectStorage().then(setStorageStatus);
 
     ensureInitialLocalData()
-      .then(() => setDbReady(true))
+      .then(() => {
+        setDbBlocked(false);
+        setDbReady(true);
+      })
       .catch(() => {
         setDbError(
           'Penyimpanan lokal IndexedDB tidak dapat dibuka pada browser ini. Pastikan mode privasi tidak memblokir penyimpanan lokal.',
@@ -64,6 +82,7 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
       });
 
     return () => {
+      disposeDbLifecycle();
       disposeSw();
     };
   }, []);
@@ -77,6 +96,8 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
     () => ({
       dbReady,
       dbError,
+      dbVersionChanged,
+      dbBlocked,
       theme,
       setTheme,
       swStatus,
@@ -84,7 +105,17 @@ export function AppRuntimeProvider({ children }: { children: ReactNode }) {
       setStorageStatus,
       applySwUpdate,
     }),
-    [applySwUpdate, dbError, dbReady, setTheme, storageStatus, swStatus, theme],
+    [
+      applySwUpdate,
+      dbBlocked,
+      dbError,
+      dbReady,
+      dbVersionChanged,
+      setTheme,
+      storageStatus,
+      swStatus,
+      theme,
+    ],
   );
 
   return <AppRuntimeContext.Provider value={value}>{children}</AppRuntimeContext.Provider>;

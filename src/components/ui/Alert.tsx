@@ -43,7 +43,7 @@ export function Alert({
       {icons[variant]}
       <div {...stylex.props(u.min_w_0, u.flex_1)}>
         {title && <p {...stylex.props(u.font_semibold, u.leading_snug)}>{title}</p>}
-        <div {...stylex.props((!!title) && u.mt_0_5, (!!title) && u.leading_relaxed, !(!!title) && u.leading_relaxed)}>{children}</div>
+        <div {...stylex.props(Boolean(title) && u.mt_0_5, u.leading_relaxed)}>{children}</div>
       </div>
       {action && <div {...stylex.props(u.shrink_0)}>{action}</div>}
     </div>

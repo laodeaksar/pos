@@ -63,7 +63,7 @@ describe('Gelombang B: utang pelanggan (customer_credit)', () => {
   }
 
   it('selama saklar mati: logika utang ditolak, MVP tidak berubah', async () => {
-    expect(db.verno).toBe(12);
+    expect(db.verno).toBe(13);
     await expect(
       createCreditCustomer({ name: 'Ibu Sari', actor_role: 'cashier' }, db),
     ).rejects.toThrow(/Utang Pelanggan belum aktif/);
@@ -142,7 +142,9 @@ describe('Gelombang B: utang pelanggan (customer_credit)', () => {
     expect(outboxTypes).toContain('credit_customer');
     expect(outboxTypes).toContain('transaction');
     const txOutbox = (await db.outbox.toArray()).find((row) => row.entity_type === 'transaction');
-    expect((txOutbox?.payload.credit as { principal_amount: number }).principal_amount).toBe(22000);
+    expect(
+      (txOutbox?.payload.credit as { principal_amount: number } | undefined)?.principal_amount,
+    ).toBe(22000);
 
     // Uang mencapai total dalam mode utang ditolak; tanpa pelanggan ditolak.
     await expect(

@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Banknote,
   BarChart3,
@@ -12,6 +11,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import {
+  Alert,
   Badge,
   Button,
   Calendar,
@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { getPosDatabase } from '@/lib/db/database';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
@@ -99,7 +100,7 @@ export function ReportsPage() {
   );
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
-  const data = useLiveQuery(async () => {
+  const { data, error: dataError } = usePosLiveQueryState(async () => {
     const [snapshot, settings] = await Promise.all([
       listLocalHistorySnapshot(db),
       getStoreSettings(db),
@@ -174,6 +175,22 @@ export function ReportsPage() {
       }),
     [handleOpenReceipt],
   );
+
+  if (dataError && !data) {
+    return (
+      <Alert
+        variant="error"
+        title="Gagal Membaca Data Laporan Lokal"
+        action={
+          <Button size="xs" variant="primary" onClick={() => window.location.reload()}>
+            Muat Ulang
+          </Button>
+        }
+      >
+        {dataError.message}
+      </Alert>
+    );
+  }
 
   if (!data || !summary) {
     return <LoadingState label="Menghitung laporan harian dari database lokal..." />;

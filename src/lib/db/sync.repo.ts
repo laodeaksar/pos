@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import {
   computeNextRetryAt,
@@ -41,36 +42,34 @@ export interface OutboxOverview {
 export async function countUnsyncedOutboxItems(
   database: PosDatabase = getPosDatabase(),
 ): Promise<number> {
-  const all = await database.outbox.toArray();
-  return all.filter((item) => item.status !== 'done').length;
+  return database.outbox.where('status').anyOf(['pending', 'sending', 'failed']).count();
 }
 
 export async function getOutboxOverview(
   limit = 25,
   database: PosDatabase = getPosDatabase(),
 ): Promise<OutboxOverview> {
-  const [allOutbox, openConflicts] = await Promise.all([
-    database.outbox.orderBy('created_at').reverse().toArray(),
-    database.sync_conflicts.where('status').equals('open').toArray(),
-  ]);
-
-  let pendingCount = 0;
-  let failedCount = 0;
-  let doneCount = 0;
-
-  for (const item of allOutbox) {
-    if (item.status === 'done') doneCount += 1;
-    else if (item.status === 'failed') failedCount += 1;
-    else pendingCount += 1;
-  }
+  const [pendingOnlyCount, sendingCount, failedCount, doneCount, recentItems, openConflicts] =
+    await Promise.all([
+      database.outbox.where('status').equals('pending').count(),
+      database.outbox.where('status').equals('sending').count(),
+      database.outbox.where('status').equals('failed').count(),
+      database.outbox.where('status').equals('done').count(),
+      database.outbox.orderBy('created_at').reverse().limit(limit).toArray(),
+      database.sync_conflicts
+        .where('[status+detected_at]')
+        .between(['open', Dexie.minKey], ['open', Dexie.maxKey])
+        .reverse()
+        .toArray(),
+    ]);
 
   return {
-    pendingCount,
+    pendingCount: pendingOnlyCount + sendingCount,
     failedCount,
     doneCount,
     openConflictCount: openConflicts.length,
-    recentItems: allOutbox.slice(0, limit),
-    openConflicts: openConflicts.sort((a, b) => b.detected_at.localeCompare(a.detected_at)),
+    recentItems,
+    openConflicts,
   };
 }
 
@@ -82,8 +81,8 @@ export async function getNextOutboxBatch(
   nowMs = Date.now(),
   database: PosDatabase = getPosDatabase(),
 ): Promise<OutboxRecord[]> {
-  const ordered = await database.outbox.orderBy('created_at').toArray();
-  const ready = ordered.filter((item) => isOutboxReadyForRetry(item, nowMs));
+  const candidates = await database.outbox.where('status').anyOf(['pending', 'failed']).toArray();
+  const ready = candidates.filter((item) => isOutboxReadyForRetry(item, nowMs));
   // Urutan ketergantungan: pengaturan/kategori -> produk -> stok awal -> transaksi -> refund.
   // Buka shift mendahului transaksi yang merujuknya; tutup shift
   // menyusul setelah transaksi/refund shift itu agar snapshot ringkasan
@@ -123,9 +122,9 @@ export async function markOutboxItemsSending(
 ): Promise<void> {
   if (outboxIds.length === 0) return;
   await database.transaction('rw', [database.outbox], async () => {
-    for (const id of outboxIds) {
-      await database.outbox.update(id, { status: 'sending' });
-    }
+    await database.outbox.bulkUpdate(
+      outboxIds.map((key) => ({ key, changes: { status: 'sending' as const } })),
+    );
   });
 }
 
@@ -139,16 +138,23 @@ export async function markOutboxBatchNetworkFailure(
   database: PosDatabase = getPosDatabase(),
 ): Promise<void> {
   await database.transaction('rw', [database.outbox, database.sync_state], async () => {
-    for (const id of outboxIds) {
-      const existing = await database.outbox.get(id);
+    const existingRows = await database.outbox.bulkGet(outboxIds);
+    const updates: Array<{ key: string; changes: Partial<OutboxRecord> }> = [];
+    for (const existing of existingRows) {
       if (!existing || existing.status === 'done') continue;
       const nextAttempts = existing.attempt_count + 1;
-      await database.outbox.update(id, {
-        status: 'failed',
-        attempt_count: nextAttempts,
-        last_error: errorMessage,
-        next_retry_at: computeNextRetryAt(nextAttempts, nowMs),
+      updates.push({
+        key: existing.id,
+        changes: {
+          status: 'failed',
+          attempt_count: nextAttempts,
+          last_error: errorMessage,
+          next_retry_at: computeNextRetryAt(nextAttempts, nowMs),
+        },
       });
+    }
+    if (updates.length > 0) {
+      await database.outbox.bulkUpdate(updates);
     }
 
     const unsyncedCount = await countUnsyncedOutboxItems(database);
@@ -167,13 +173,15 @@ export async function retryAllFailedOutbox(
 ): Promise<number> {
   let resetCount = 0;
   await database.transaction('rw', [database.outbox, database.sync_state], async () => {
-    const failed = await database.outbox.where('status').equals('failed').toArray();
-    for (const item of failed) {
-      await database.outbox.update(item.id, {
-        status: 'pending',
-        next_retry_at: null,
-      });
-      resetCount += 1;
+    const failedIds = await database.outbox.where('status').equals('failed').primaryKeys();
+    resetCount = failedIds.length;
+    if (failedIds.length > 0) {
+      await database.outbox.bulkUpdate(
+        failedIds.map((key) => ({
+          key,
+          changes: { status: 'pending' as const, next_retry_at: null },
+        })),
+      );
     }
 
     const unsyncedCount = await countUnsyncedOutboxItems(database);
@@ -198,14 +206,10 @@ async function upsertOpenConflict(
   },
   detectedAt: string,
 ): Promise<void> {
-  const existingOpen = await database.sync_conflicts
-    .where('entity_id')
-    .equals(conflictInput.entity_id)
-    .toArray();
-
-  const match = existingOpen.find(
-    (c) => c.status === 'open' && c.entity_type === conflictInput.entity_type,
-  );
+  const match = await database.sync_conflicts
+    .where('[entity_type+entity_id+status]')
+    .equals([conflictInput.entity_type, conflictInput.entity_id, 'open'])
+    .first();
 
   if (match) {
     await database.sync_conflicts.update(match.id, {
@@ -293,19 +297,21 @@ export async function applySyncPushResults(
               .where('transaction_id')
               .equals(res.entity_id)
               .toArray();
-            for (const move of relatedMoves) {
-              if (move.sync_status !== 'synced') {
-                await database.stock_movements.update(move.id, { sync_status: 'synced' });
-              }
+            const unsyncedMoveUpdates = relatedMoves
+              .filter((move) => move.sync_status !== 'synced')
+              .map((move) => ({ key: move.id, changes: { sync_status: 'synced' as const } }));
+            if (unsyncedMoveUpdates.length > 0) {
+              await database.stock_movements.bulkUpdate(unsyncedMoveUpdates);
             }
             const relatedPoints = await database.point_ledger
               .where('transaction_id')
               .equals(res.entity_id)
               .toArray();
-            for (const entry of relatedPoints) {
-              if (entry.sync_status !== 'synced') {
-                await database.point_ledger.update(entry.id, { sync_status: 'synced' });
-              }
+            const unsyncedPointUpdates = relatedPoints
+              .filter((entry) => entry.sync_status !== 'synced')
+              .map((entry) => ({ key: entry.id, changes: { sync_status: 'synced' as const } }));
+            if (unsyncedPointUpdates.length > 0) {
+              await database.point_ledger.bulkUpdate(unsyncedPointUpdates);
             }
           } else if (res.entity_type === 'supplier_purchase') {
             await database.supplier_purchases.update(res.entity_id, {
@@ -314,10 +320,13 @@ export async function applySyncPushResults(
             const payloadMoves = Array.isArray(outboxRow.payload.stock_movements)
               ? (outboxRow.payload.stock_movements as Array<{ id?: string }>)
               : [];
-            for (const move of payloadMoves) {
-              if (typeof move.id === 'string') {
-                await database.stock_movements.update(move.id, { sync_status: 'synced' });
-              }
+            const moveIds = payloadMoves
+              .map((move) => move.id)
+              .filter((id): id is string => typeof id === 'string');
+            if (moveIds.length > 0) {
+              await database.stock_movements.bulkUpdate(
+                moveIds.map((key) => ({ key, changes: { sync_status: 'synced' as const } })),
+              );
             }
             const initialPayment = outboxRow.payload.initial_payment as
               | { id?: string }
@@ -343,28 +352,33 @@ export async function applySyncPushResults(
             const payloadMoves = Array.isArray(outboxRow.payload.stock_movements)
               ? (outboxRow.payload.stock_movements as Array<{ id?: string }>)
               : [];
-            for (const move of payloadMoves) {
-              if (typeof move.id === 'string') {
-                await database.stock_movements.update(move.id, { sync_status: 'synced' });
-              }
+            const refundMoveIds = payloadMoves
+              .map((move) => move.id)
+              .filter((id): id is string => typeof id === 'string');
+            if (refundMoveIds.length > 0) {
+              await database.stock_movements.bulkUpdate(
+                refundMoveIds.map((key) => ({ key, changes: { sync_status: 'synced' as const } })),
+              );
             }
             const refundPoints = await database.point_ledger
               .where('refund_id')
               .equals(res.entity_id)
               .toArray();
-            for (const entry of refundPoints) {
-              if (entry.sync_status !== 'synced') {
-                await database.point_ledger.update(entry.id, { sync_status: 'synced' });
-              }
+            const refundPointUpdates = refundPoints
+              .filter((entry) => entry.sync_status !== 'synced')
+              .map((entry) => ({ key: entry.id, changes: { sync_status: 'synced' as const } }));
+            if (refundPointUpdates.length > 0) {
+              await database.point_ledger.bulkUpdate(refundPointUpdates);
             }
             const refundCreditAdjustments = await database.credit_payments
               .where('refund_id')
               .equals(res.entity_id)
               .toArray();
-            for (const entry of refundCreditAdjustments) {
-              if (entry.sync_status !== 'synced') {
-                await database.credit_payments.update(entry.id, { sync_status: 'synced' });
-              }
+            const refundCreditUpdates = refundCreditAdjustments
+              .filter((entry) => entry.sync_status !== 'synced')
+              .map((entry) => ({ key: entry.id, changes: { sync_status: 'synced' as const } }));
+            if (refundCreditUpdates.length > 0) {
+              await database.credit_payments.bulkUpdate(refundCreditUpdates);
             }
           } else if (res.entity_type === 'point_ledger') {
             await database.point_ledger.update(res.entity_id, { sync_status: 'synced' });
@@ -493,7 +507,10 @@ export async function applySyncPullChanges(
       database.sync_state,
     ],
     async () => {
-      const unsyncedOutbox = (await database.outbox.toArray()).filter((o) => o.status !== 'done');
+      const unsyncedOutbox = await database.outbox
+        .where('status')
+        .anyOf(['pending', 'sending', 'failed'])
+        .toArray();
       const unsyncedProductIds = new Set(
         unsyncedOutbox.filter((o) => o.entity_type === 'product').map((o) => o.entity_id),
       );

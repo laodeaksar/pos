@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   FolderCog,
   History,
@@ -15,7 +14,6 @@ import {
 } from 'lucide-react';
 import {
   Alert,
-  Badge,
   Button,
   DataTable,
   EmptyState,
@@ -34,6 +32,7 @@ import { listBundles } from '@/lib/db/bundles.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatNumberId } from '@/lib/format';
@@ -57,7 +56,7 @@ export function ProductsPage() {
   const canManageCategories = can('categories:manage');
   const db = getPosDatabase();
 
-  const data = useLiveQuery(async () => {
+  const { data, error: dataError } = usePosLiveQueryState(async () => {
     const [products, categories, settings, bundles] = await Promise.all([
       listProducts({ includeInactive: true }, db),
       listActiveCategories(db),
@@ -113,8 +112,8 @@ export function ProductsPage() {
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [bundlesOpen, setBundlesOpen] = useState(false);
 
-  const products = data?.products ?? [];
-  const categories = data?.categories ?? [];
+  const products = useMemo(() => data?.products ?? [], [data?.products]);
+  const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
   const defaultLowStockThreshold = data?.settings?.default_low_stock_threshold ?? 5;
 
   const searchSuggestions = useMemo(
@@ -220,6 +219,22 @@ export function ProductsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [categoryNameById, canManageProducts, canAdjustStock],
   );
+
+  if (dataError && !data) {
+    return (
+      <Alert
+        variant="error"
+        title="Gagal Membaca Data Produk Lokal"
+        action={
+          <Button size="xs" variant="primary" onClick={() => window.location.reload()}>
+            Muat Ulang
+          </Button>
+        }
+      >
+        {dataError.message}
+      </Alert>
+    );
+  }
 
   if (!data) {
     return <LoadingState label="Memuat daftar produk & stok dari penyimpanan lokal..." />;

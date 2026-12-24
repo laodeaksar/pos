@@ -1,21 +1,24 @@
-import { cloudflare } from '@cloudflare/vite-plugin';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
 import stylex from '@stylexjs/unplugin';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 
 const isGvisorKernel = os.release().toLowerCase().includes('gvisor');
 
-export default defineConfig(({ command }) => {
+export default defineConfig(async ({ command }): Promise<UserConfig> => {
   const enableCloudflarePlugin =
     command === 'build' || (!isGvisorKernel && process.env.DISABLE_CLOUDFLARE_DEV !== 'true');
 
+  const cloudflarePlugins = enableCloudflarePlugin
+    ? [(await import('@cloudflare/vite-plugin')).cloudflare({ viteEnvironment: { name: 'ssr' } })]
+    : [];
+
   return {
     plugins: [
-      ...(enableCloudflarePlugin ? [cloudflare({ viteEnvironment: { name: 'ssr' } })] : []),
+      ...cloudflarePlugins,
       tanstackStart(),
       stylex.vite({
         useCSSLayers: true,
@@ -57,6 +60,35 @@ export default defineConfig(({ command }) => {
         },
       },
     ],
+    oxc: {
+      target: 'es2022',
+      jsx: {
+        runtime: 'automatic',
+        importSource: 'react',
+      },
+      decorator: {
+        legacy: true,
+      },
+      assumptions: {
+        setPublicClassFields: true,
+      },
+    },
+    build: {
+      target: 'es2022',
+      minify: 'oxc',
+      sourcemap: false,
+      rolldownOptions: {
+        output: {
+          minify: {
+            compress: {
+              dropConsole: true,
+              dropDebugger: true,
+            },
+            mangle: true,
+          },
+        },
+      },
+    },
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react', 'dexie', 'zod'],
     },

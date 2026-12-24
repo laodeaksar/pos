@@ -10,11 +10,11 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/router-context';
 import { syncStatusQueryOptions } from './sync.queries';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getPosDatabase } from '@/lib/db/database';
 import { getOutboxOverview, retryAllFailedOutbox } from '@/lib/db/sync.repo';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { useOnlineStatus } from '@/lib/pwa';
 import {
   countTotalPulledRecords,
@@ -59,7 +59,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
   const queryClient = useQueryClient();
   const serverStatusQuery = useQuery(syncStatusQueryOptions(isOnline));
 
-  const localOverview = useLiveQuery(async () => {
+  const { data: localOverview } = usePosLiveQueryState(async () => {
     if (!dbReady) return null;
     return getOutboxOverview(1, db);
   }, [dbReady]);

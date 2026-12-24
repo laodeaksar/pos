@@ -62,8 +62,20 @@ export async function findProductByCode(
   code: string,
   database: PosDatabase = getPosDatabase(),
 ): Promise<ProductRecord | undefined> {
-  const normalized = code.trim().toLowerCase();
-  if (!normalized) return undefined;
+  const trimmed = code.trim();
+  if (!trimmed) return undefined;
+
+  const isSellable = (p: ProductRecord | undefined): p is ProductRecord =>
+    Boolean(p && p.deleted_at === null && p.is_active);
+
+  const byExactBarcode = await database.products.where('barcode').equals(trimmed).toArray();
+  const activeBarcodeMatch = byExactBarcode.find(isSellable);
+  if (activeBarcodeMatch) return activeBarcodeMatch;
+
+  const bySku = await database.products.where('sku').equalsIgnoreCase(trimmed).first();
+  if (isSellable(bySku)) return bySku;
+
+  const normalized = trimmed.toLowerCase();
   const all = await listProducts({ includeInactive: false }, database);
   return all.find(
     (p) =>

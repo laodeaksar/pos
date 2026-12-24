@@ -183,9 +183,8 @@ export async function completeOfflineTransaction(
         let shiftId: string | null = null;
         if (isFeatureEnabled(settings, 'cashier_shift')) {
           const openShifts = await database.cashier_shifts
-            .where('cashier_id')
-            .equals(cashierId)
-            .filter((shift) => shift.status === 'open')
+            .where('[cashier_id+status]')
+            .equals([cashierId, 'open'])
             .toArray();
           openShifts.sort((a, b) => b.opened_at.localeCompare(a.opened_at));
           shiftId = openShifts[0]?.id ?? null;

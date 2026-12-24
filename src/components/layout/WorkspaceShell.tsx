@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   BarChart3,
   Lock,
@@ -25,6 +24,7 @@ import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { ConflictResolutionModal } from '@/features/sync/ConflictResolutionModal';
 import { useSync } from '@/features/sync/SyncProvider';
 import { getPosDatabase } from '@/lib/db/database';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import {
   getStoreSettings,
   getSyncStateSummary,
@@ -76,6 +76,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const {
     dbReady,
     dbError,
+    dbVersionChanged,
+    dbBlocked,
     theme,
     setTheme,
     swStatus,
@@ -120,7 +122,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   const canLoadWorkspace = dbReady && authReady && isAuthenticated && !isLocked;
 
-  const liveMeta = useLiveQuery(async () => {
+  const { data: liveMeta } = usePosLiveQueryState(async () => {
     if (!canLoadWorkspace) return null;
     const db = getPosDatabase();
     const [syncState, settings, activeCart] = await Promise.all([
@@ -148,6 +150,30 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   };
 
   const topBanner = (() => {
+    if (dbVersionChanged) {
+      return (
+        <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
+          <Alert
+            variant="warning"
+            title="Database Diperbarui di Tab Lain"
+            action={
+              <Button
+                size="xs"
+                variant="primary"
+                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                onClick={() => window.location.reload()}
+              >
+                Muat Ulang Sekarang
+              </Button>
+            }
+          >
+            Versi database lokal baru aktif di tab lain. Koneksi pada tab ini ditutup otomatis agar
+            data tetap aman; muat ulang halaman ini untuk melanjutkan.
+          </Alert>
+        </div>
+      );
+    }
+
     if (applySwUpdate) {
       return (
         <div {...stylex.props(u.mx_auto, u.w_full, u.max_w_1440px, u.px_3, u.pt_3, u.sm_px_6, u.combo_px_3_sm_px_6)}>
@@ -257,6 +283,31 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   }
 
   if (!dbReady || !authReady) {
+    if (dbBlocked) {
+      return (
+        <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.p_4, u.text_base_content)}>
+          <div {...stylex.props(u.w_full, u.max_w_md)}>
+            <Alert
+              variant="warning"
+              title="Database Menunggu Tab Lain"
+              action={
+                <Button
+                  size="xs"
+                  variant="primary"
+                  leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                  onClick={() => window.location.reload()}
+                >
+                  Muat Ulang
+                </Button>
+              }
+            >
+              Pembaruan database lokal sedang menunggu tab aplikasi lain ditutup atau dimuat ulang.
+              Tutup tab lama yang masih terbuka agar aplikasi dapat melanjutkan.
+            </Alert>
+          </div>
+        </div>
+      );
+    }
     return (
       <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
         <LoadingState label="Membuka database lokal perangkat..." />

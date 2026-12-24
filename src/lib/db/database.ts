@@ -412,7 +412,89 @@ export class PosDatabase extends Dexie {
         journal_entries:
           'id, entry_date, debit_account, credit_account, reversal_of_id, sync_status, created_at',
       });
+
+    // Migrasi v13 (Dexie v4): indeks komposit non-destruktif untuk kueri cepat
+    // outbox, konflik sinkronisasi, transaksi, shift kasir, dan riwayat stok.
+    // Seluruh 26 tabel dan data lama tetap utuh tanpa mutasi isi record.
+    this.version(13).stores({
+      categories: 'id, name, is_active, deleted_at, updated_at',
+      products: 'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at',
+      stock_movements:
+        'id, product_id, transaction_id, purchase_id, reason, sync_status, created_at, [product_id+created_at]',
+      transactions:
+        'id, &receipt_number, cashier_id, status, payment_method, sync_status, created_at, member_id, credit_customer_id, shift_id, [sync_status+created_at], [cashier_id+created_at]',
+      transaction_items: 'id, transaction_id, product_id',
+      refunds: 'id, transaction_id, sync_status, created_at',
+      outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at, [status+created_at]',
+      settings: 'id',
+      users_cache: 'id, role, is_active',
+      session_meta: 'id',
+      sync_state: 'id',
+      sync_conflicts:
+        'id, entity_type, entity_id, status, detected_at, [status+detected_at], [entity_type+entity_id+status]',
+      audit_logs: 'id, action, entity_id, created_at',
+      cart_draft: 'id',
+      bundles: 'id, name, is_active, deleted_at, updated_at',
+      members: 'id, name, phone, is_active, deleted_at, updated_at',
+      point_ledger: 'id, member_id, transaction_id, refund_id, reason, sync_status, created_at',
+      credit_customers: 'id, name, phone, is_active, deleted_at, updated_at',
+      customer_credits:
+        'id, customer_id, transaction_id, source, status, deleted_at, updated_at, created_at',
+      credit_payments: 'id, credit_id, customer_id, kind, refund_id, sync_status, created_at',
+      suppliers: 'id, name, phone, is_active, deleted_at, updated_at',
+      supplier_purchases:
+        'id, supplier_id, purchase_date, status, sync_status, updated_at, created_at',
+      supplier_purchase_items: 'id, purchase_id, product_id',
+      supplier_payments: 'id, purchase_id, supplier_id, kind, sync_status, created_at',
+      cashier_shifts:
+        'id, cashier_id, status, sync_status, opened_at, updated_at, [cashier_id+status]',
+      journal_entries:
+        'id, entry_date, debit_account, credit_account, reversal_of_id, sync_status, created_at',
+    });
   }
+}
+
+export const POS_DB_SCHEMA_VERSION = 13;
+
+export type PosDbLifecycleEvent = 'versionchange' | 'blocked';
+
+type PosDbLifecycleListener = (event: PosDbLifecycleEvent) => void;
+
+const lifecycleListeners = new Set<PosDbLifecycleListener>();
+
+export function subscribePosDatabaseLifecycle(listener: PosDbLifecycleListener): () => void {
+  lifecycleListeners.add(listener);
+  return () => {
+    lifecycleListeners.delete(listener);
+  };
+}
+
+export function notifyPosDatabaseLifecycle(event: PosDbLifecycleEvent): void {
+  for (const listener of lifecycleListeners) {
+    listener(event);
+  }
+}
+
+/**
+ * Menghubungkan penanganan multi-tab Dexie v4 (`versionchange` dan `blocked`)
+ * pada instance database. Ketika tab lain meningkatkan versi database, koneksi
+ * tab lama langsung ditutup agar upgrade tidak terblokir lalu UI diberitahu
+ * untuk menampilkan banner muat ulang.
+ */
+export function attachPosDatabaseLifecycle(
+  db: PosDatabase,
+  onEvent: PosDbLifecycleListener = notifyPosDatabaseLifecycle,
+): void {
+  db.on('versionchange', () => {
+    db.close();
+    onEvent('versionchange');
+    return false;
+  });
+
+  db.on('blocked', () => {
+    onEvent('blocked');
+    return false;
+  });
 }
 
 export function createPosDatabase(name?: string): PosDatabase {
@@ -424,6 +506,7 @@ let browserDbInstance: PosDatabase | null = null;
 export function getPosDatabase(): PosDatabase {
   if (!browserDbInstance) {
     browserDbInstance = new PosDatabase();
+    attachPosDatabaseLifecycle(browserDbInstance);
   }
   return browserDbInstance;
 }

@@ -151,9 +151,8 @@ export async function openCashierShift(
     [database.cashier_shifts, database.outbox, database.audit_logs, database.sync_state],
     async () => {
       const existingOpen = await database.cashier_shifts
-        .where('cashier_id')
-        .equals(actor.actorId)
-        .filter((shift) => shift.status === 'open')
+        .where('[cashier_id+status]')
+        .equals([actor.actorId, 'open'])
         .first();
       if (existingOpen) {
         throw new Error(

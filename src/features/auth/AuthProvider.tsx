@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { authMeQueryOptions } from './auth.queries';
 import {
   completeAuthenticatedLogin,
@@ -21,6 +20,7 @@ import {
   type PinUnlockResult,
 } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
+import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { SessionMetaRecord, UserCacheRecord, UserRole } from '@/lib/db/schema';
 import {
   canPerformAction,
@@ -97,7 +97,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
     return () => window.clearInterval(id);
   }, []);
 
-  const authData = useLiveQuery(async () => {
+  const { data: authData } = usePosLiveQueryState(async () => {
     if (!dbReady) return null;
     const [session, users] = await Promise.all([
       getActiveSessionMeta(db),
@@ -107,7 +107,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
   }, [dbReady]);
 
   const session = authData?.session ?? null;
-  const users = authData?.users ?? [];
+  const users = useMemo(() => authData?.users ?? [], [authData?.users]);
   const ready = dbReady && authData !== null && authData !== undefined;
 
   // Saat aplikasi dibuka/dimuat ulang, sinkronkan lockState awal dari 'pending'
