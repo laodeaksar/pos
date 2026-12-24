@@ -1,0 +1,223 @@
+import * as stylex from '@stylexjs/stylex';
+import { useState } from 'react';
+import {
+  Calendar,
+  Card,
+  Checkbox,
+  NumberInput,
+  PasswordInput,
+  SearchInput,
+  Select,
+  TextInput,
+  Toggle,
+  ToggleField,
+  getLocalTodayDateKey,
+  useToast,
+} from '@/components/ui';
+import { u } from '@/styles/utilities';
+
+const styles = stylex.create({
+  sectionAnchor: { scrollMarginTop: '5.5rem' },
+  formGrid: {
+    display: 'grid',
+    gridTemplateColumns: {
+      default: 'minmax(0, 1fr)',
+      '@media (min-width: 48rem)': 'repeat(2, minmax(0, 1fr))',
+    },
+    gap: '1rem',
+  },
+});
+
+export interface FormsSectionProps {
+  visibleIds: Set<string>;
+}
+
+export function FormsSection({ visibleIds }: FormsSectionProps) {
+  const { showToast } = useToast();
+
+  // Stateful sandbox values
+  const [productName, setProductName] = useState('Kopi Susu Gula Aren 250 ml');
+  const [invalidCode, setInvalidCode] = useState('A');
+  const [priceValue, setPriceValue] = useState<number | ''>(15000);
+  const [discountPercent, setDiscountPercent] = useState<number | ''>(10);
+  const [passwordValue, setPasswordValue] = useState('rahasia123');
+  const [pinValue, setPinValue] = useState('123456');
+
+  const [searchValue, setSearchValue] = useState('');
+  const [categoryValue, setCategoryValue] = useState('minuman');
+  const [dateValue, setDateValue] = useState(() => getLocalTodayDateKey());
+  const [checkedPrimary, setCheckedPrimary] = useState(true);
+  const [checkedSecondary, setCheckedSecondary] = useState(false);
+  const [toggleInline, setToggleInline] = useState(true);
+  const [wholesaleFlag, setWholesaleFlag] = useState(true);
+  const [taxFlag, setTaxFlag] = useState(false);
+
+  return (
+    <>
+      {visibleIds.has('input-teks') && (
+        <div id="input-teks" {...stylex.props(styles.sectionAnchor)}>
+          <Card
+            title="Input Teks, Angka & Sandi"
+            subtitle="Semua kontrol input aktif secara penuh—coba ketik angka, lihat tombol tampilkan sandi, dan uji mode PIN."
+          >
+            <div {...stylex.props(styles.formGrid)}>
+              <TextInput
+                label="Nama Produk"
+                requiredMark
+                value={productName}
+                onChange={(e) => setProductName(e.target.value)}
+                helperText="Gunakan nama yang singkat dan mudah dikenali kasir."
+              />
+
+              <TextInput
+                label="Contoh Validasi Galat"
+                requiredMark
+                value={invalidCode}
+                onChange={(e) => setInvalidCode(e.target.value)}
+                error={invalidCode.trim().length < 3 ? 'SKU minimal 3 karakter.' : undefined}
+              />
+
+              <NumberInput
+                label="Harga Jual"
+                prefixText="Rp"
+                value={priceValue}
+                onValueChange={setPriceValue}
+                helperText="Otomatis diformat ribuan Indonesia saat diketik."
+              />
+
+              <NumberInput
+                label="Diskon Persentase"
+                suffixText="%"
+                value={discountPercent}
+                onValueChange={setDiscountPercent}
+                helperText="Mendukung prefiks maupun sufiks satuan."
+              />
+
+              <PasswordInput
+                label="Kata Sandi"
+                value={passwordValue}
+                onChange={(e) => setPasswordValue(e.target.value)}
+                helperText="Dilengkapi tombol tampilkan/sembunyikan berbasis IconButton."
+              />
+
+              <PasswordInput
+                label="PIN Buka Cepat (4–8 digit)"
+                pin
+                monospace
+                inputMode="numeric"
+                value={pinValue}
+                onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                helperText="Menggunakan masker CSS agar browser tidak menawarkan simpan sandi."
+              />
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {visibleIds.has('input-seleksi') && (
+        <div id="input-seleksi" {...stylex.props(styles.sectionAnchor)}>
+          <Card
+            title="Pencarian, Select, Kalender & Saklar"
+            subtitle="Kontrol filter katalog, pilihan dropdown kustom, pemilih tanggal lokal, checkbox, dan saklar pengaturan."
+          >
+            <div data-sx="space-y-4">
+              <div {...stylex.props(styles.formGrid)}>
+                <div data-sx="space-y-1.5">
+                  <span {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}>
+                    SearchInput (Saran + Enter)
+                  </span>
+                  <SearchInput
+                    value={searchValue}
+                    onChange={setSearchValue}
+                    onSubmitEnter={(q) => {
+                      if (q.trim()) showToast(`Enter pencarian: "${q.trim()}"`, 'info');
+                    }}
+                    placeholder="Ketik Kopi, Beras, atau KOP-250 lalu Enter..."
+                    suggestions={[
+                      'Kopi Susu Gula Aren Botol 250 ml',
+                      'Beras Pulen Premium 5 kg',
+                      'Minyak Goreng Pouch 2 Liter',
+                      'KOP-250',
+                    ]}
+                  />
+                </div>
+
+                <Select
+                  label="Kategori Produk"
+                  value={categoryValue}
+                  onChange={(e) => setCategoryValue(e.target.value)}
+                  options={[
+                    { value: 'minuman', label: 'Minuman' },
+                    { value: 'sembako', label: 'Sembako' },
+                    { value: 'roti', label: 'Roti & Kudapan' },
+                    { value: 'kebersihan', label: 'Kebersihan Rumah' },
+                  ]}
+                  helperText="Dropdown kustom dengan kunci scroll dokumen otomatis."
+                />
+
+                <div data-sx="space-y-1.5">
+                  <span {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}>
+                    Calendar (Pemilih Tanggal)
+                  </span>
+                  <Calendar
+                    value={dateValue}
+                    onChange={setDateValue}
+                    showDayNavigation
+                  />
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
+                    Terpilih: {dateValue}
+                  </p>
+                </div>
+
+                <div data-sx="space-y-3">
+                  <span {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}>
+                    Checkbox & Toggle Inline
+                  </span>
+                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_4, u.pt_1)}>
+                    <label {...stylex.props(u.inline_flex, u.items_center, u.gap_2, u.text_sm, u.cursor_pointer)}>
+                      <Checkbox
+                        checked={checkedPrimary}
+                        onChange={(e) => setCheckedPrimary(e.target.checked)}
+                      />
+                      <span>Aktif di katalog</span>
+                    </label>
+                    <label {...stylex.props(u.inline_flex, u.items_center, u.gap_2, u.text_sm, u.cursor_pointer)}>
+                      <Checkbox
+                        variant="default"
+                        checked={checkedSecondary}
+                        onChange={(e) => setCheckedSecondary(e.target.checked)}
+                      />
+                      <span>Cetak otomatis</span>
+                    </label>
+                    <label {...stylex.props(u.inline_flex, u.items_center, u.gap_2, u.text_sm, u.cursor_pointer)}>
+                      <Toggle
+                        checked={toggleInline}
+                        onChange={(e) => setToggleInline(e.target.checked)}
+                      />
+                      <span>Saklar cepat</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <div {...stylex.props(styles.formGrid)}>
+                <ToggleField
+                  label="Harga Grosir"
+                  description="Izinkan kasir beralih antara harga eceran dan grosir di keranjang."
+                  checked={wholesaleFlag}
+                  onCheckedChange={setWholesaleFlag}
+                />
+                <ToggleField
+                  label="Pajak Transaksi (PPN)"
+                  description="Tambahkan perhitungan pajak otomatis pada ringkasan keranjang."
+                  checked={taxFlag}
+                  onCheckedChange={setTaxFlag}
+                />
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+    </>
+  );
+}

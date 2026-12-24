@@ -86,7 +86,19 @@ const alignClass = {
   center: [u.text_center],
 };
 
-const PAGE_SIZE_OPTIONS = [10, 25, 50];
+const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
+
+export function buildPageSizeOptions(initialPageSize?: number): number[] {
+  const sizes = new Set<number>(PAGE_SIZE_OPTIONS);
+  if (
+    typeof initialPageSize === 'number' &&
+    Number.isFinite(initialPageSize) &&
+    initialPageSize > 0
+  ) {
+    sizes.add(Math.floor(initialPageSize));
+  }
+  return Array.from(sizes).sort((a, b) => a - b);
+}
 
 const paginationStyles = stylex.create({
   footer: {
@@ -103,7 +115,40 @@ const paginationStyles = stylex.create({
       default: 'flex-start',
       '@media (min-width: 40rem)': 'space-between',
     },
-    gap: '0.75rem',
+    gap: {
+      default: '0.375rem',
+      '@media (min-width: 40rem)': '0.75rem',
+    },
+    paddingTop: {
+      default: '0.5rem',
+      '@media (min-width: 40rem)': '0.75rem',
+    },
+    paddingBottom: {
+      default: '0.5rem',
+      '@media (min-width: 40rem)': '0.75rem',
+    },
+    paddingLeft: {
+      default: '0.75rem',
+      '@media (min-width: 40rem)': '1rem',
+    },
+    paddingRight: {
+      default: '0.75rem',
+      '@media (min-width: 40rem)': '1rem',
+    },
+  },
+  summaryGroup: {
+    display: 'flex',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
+    justifyContent: {
+      default: 'space-between',
+      '@media (min-width: 40rem)': 'flex-start',
+    },
+    gap: {
+      default: '0.5rem',
+      '@media (min-width: 40rem)': '0.75rem',
+    },
+    minWidth: 0,
   },
   navGroup: {
     display: 'flex',
@@ -113,6 +158,19 @@ const paginationStyles = stylex.create({
       '@media (min-width: 40rem)': 'flex-end',
     },
     gap: '0.5rem',
+    minWidth: 0,
+  },
+  mobileOnlyInline: {
+    display: {
+      default: 'inline',
+      '@media (min-width: 40rem)': 'none',
+    },
+  },
+  desktopOnlyInline: {
+    display: {
+      default: 'none',
+      '@media (min-width: 40rem)': 'inline',
+    },
   },
 });
 
@@ -168,6 +226,7 @@ export function DataTable<TData extends RowData>({
 
   const pageRows = table.getRowModel().rows;
   const showPagination = pageSize !== undefined;
+  const pageSizeOptions = buildPageSizeOptions(pageSize);
   const firstShown = rows.length === 0 ? 0 : pageIndex * pagination.pageSize + 1;
   const lastShown = pageIndex * pagination.pageSize + pageRows.length;
 
@@ -272,27 +331,31 @@ export function DataTable<TData extends RowData>({
 
       {showPagination && (
         <div
+          data-pagination-footer="true"
           {...stylex.props(
             paginationStyles.footer,
             u.border_t,
             u.border_base_300,
             u.bg_base_200_40,
-            u.px_4,
-            u.py_3,
             u.text_xs,
             u.text_base_content_75,
           )}
         >
-          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_3)}>
-            <span {...stylex.props(u.tabular_nums)}>
-              Menampilkan{' '}
+          <div {...stylex.props(paginationStyles.summaryGroup)}>
+            <span {...stylex.props(u.tabular_nums, u.whitespace_nowrap)}>
+              <span {...stylex.props(paginationStyles.desktopOnlyInline)}>Menampilkan </span>
               <strong {...stylex.props(u.text_base_content)}>{firstShown}</strong>–
-              <strong {...stylex.props(u.text_base_content)}>{lastShown}</strong> dari{' '}
+              <strong {...stylex.props(u.text_base_content)}>{lastShown}</strong>
+              <span {...stylex.props(paginationStyles.desktopOnlyInline)}> dari </span>
+              <span {...stylex.props(paginationStyles.mobileOnlyInline)}> / </span>
               <strong {...stylex.props(u.text_base_content)}>{rows.length}</strong> data
             </span>
 
-            <label {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5)}>
-              <span>Baris:</span>
+            <label
+              title="Baris per halaman"
+              {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.shrink_0)}
+            >
+              <span {...stylex.props(paginationStyles.desktopOnlyInline)}>Baris:</span>
               <Select
                 size="xs"
                 fullWidth={false}
@@ -303,7 +366,7 @@ export function DataTable<TData extends RowData>({
                   table.setPageSize(Number(event.target.value));
                   table.setPageIndex(0);
                 }}
-                options={PAGE_SIZE_OPTIONS.map((size) => ({
+                options={pageSizeOptions.map((size) => ({
                   value: String(size),
                   label: String(size),
                 }))}
@@ -313,13 +376,14 @@ export function DataTable<TData extends RowData>({
 
           <div {...stylex.props(paginationStyles.navGroup)}>
             <span {...stylex.props(u.tabular_nums, u.whitespace_nowrap)}>
-              Halaman{' '}
+              <span {...stylex.props(paginationStyles.desktopOnlyInline)}>Halaman </span>
+              <span {...stylex.props(paginationStyles.mobileOnlyInline)}>Hal. </span>
               <strong {...stylex.props(u.text_base_content)}>
                 {pageCount === 0 ? 0 : pageIndex + 1}
               </strong>{' '}
               / {pageCount}
             </span>
-            <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+            <div {...stylex.props(u.flex, u.items_center, u.gap_1_5)}>
               <Button
                 variant="outline"
                 size="xs"

@@ -189,7 +189,7 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
       'src/components/layout/PWAInstallButton.tsx',
       'src/features/pos/OfflineQueueModal.tsx',
       'src/features/pos/ReceiptModal.tsx',
-      'src/features/pos/CashierPage.tsx',
+      'src/features/pos/CashierMobileCart.tsx',
       'src/features/sync/ConflictResolutionModal.tsx',
       'src/features/products/StockHistoryModal.tsx',
       'src/features/products/CategoryManagerModal.tsx',

@@ -75,8 +75,8 @@ export function ProductCard({
       data-sx="group"
     >
       <div data-sx="space-y-1.5">
-        <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
-          <span {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.truncate)}>
+        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.h_6)}>
+          <span {...stylex.props(u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_60, u.font_money, u.truncate)}>
             {product.sku}
             {categoryName ? ` · ${categoryName}` : ''}
           </span>

@@ -123,9 +123,12 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
     setLockState(nextLockState);
   }, [ready, lockState, session]);
 
-  // Verifikasi sesi online cookie ke server lewat TanStack Query saat
-  // aplikasi dibuka/dimuat ulang (jembatan data online, bukan data lokal).
-  const authMeQuery = useQuery(authMeQueryOptions(ready));
+  // Verifikasi sesi online cookie ke server lewat TanStack Query hanya saat
+  // ada sesi Supabase aktif di perangkat (hindari 401/abort tak perlu di rute publik atau mode lokal).
+  const shouldProbeOnlineSession = Boolean(
+    ready && session && session.is_authenticated !== false && session.auth_mode === 'supabase',
+  );
+  const authMeQuery = useQuery(authMeQueryOptions(shouldProbeOnlineSession));
   const onlineProbeAppliedRef = useRef<string | null>(null);
   useEffect(() => {
     const user = authMeQuery.data;

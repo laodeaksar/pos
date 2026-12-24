@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Cloud, KeyRound, ShieldCheck, Store, WifiOff } from 'lucide-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Cloud, KeyRound, Palette, ShieldCheck, Store, WifiOff } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -457,11 +457,31 @@ export function LoginPage() {
           </form>
         )}
 
-        <div {...stylex.props(u.pt_3, u.border_t, u.border_base_300, u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
-          <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
-          <span>
-            Kata sandi tidak pernah disimpan di browser. PIN hanya disimpan dalam bentuk hash aman.
-          </span>
+        <div {...stylex.props(u.pt_3, u.border_t, u.border_base_300)} data-sx="space-y-2.5">
+          <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
+            <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+            <span>
+              Kata sandi tidak pernah disimpan di browser. PIN hanya disimpan dalam bentuk hash aman.
+            </span>
+          </div>
+
+          <div {...stylex.props(u.flex, u.justify_center, u.pt_1)}>
+            <Link
+              to="/design-system"
+              {...stylex.props(
+                u.inline_flex,
+                u.items_center,
+                u.gap_1_5,
+                u.text_xs,
+                u.font_medium,
+                u.text_primary,
+                u.hover_underline,
+              )}
+            >
+              <Palette {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+              <span>Lihat Design System (tanpa login)</span>
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   HeadContent,
   Outlet,
@@ -67,7 +67,21 @@ function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html lang="id" suppressHydrationWarning>
       <head>
+        {import.meta.env.DEV ? (
+          <style
+            dangerouslySetInnerHTML={{
+              __html:
+                '@layer base, priority1, priority2, priority3, priority4, priority5, priority6, priority7, priority8, priority9;',
+            }}
+          />
+        ) : null}
         <HeadContent />
+        {import.meta.env.DEV ? (
+          <>
+            <link rel="stylesheet" href="/virtual:stylex.css" />
+            <script type="module" src="/@id/virtual:stylex:runtime" />
+          </>
+        ) : null}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body>
@@ -91,6 +105,7 @@ function RuntimeAuthOutlet() {
 function RootRouteComponent() {
   const [mounted, setMounted] = useState(false);
   useKeyboardFocusScroll();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const isNotFound = useRouterState({
     select: (s) => s.matches.length <= 1 || s.matches.some((m) => m.status === 'notFound'),
   });
@@ -98,6 +113,41 @@ function RootRouteComponent() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const lastDevPathnameRef = useRef(pathname);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    if (lastDevPathnameRef.current === pathname) return;
+    lastDevPathnameRef.current = pathname;
+    let cancelled = false;
+    const syncDevStylex = async () => {
+      try {
+        const res = await fetch(`/virtual:stylex.css?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok || cancelled) return;
+        const css = await res.text();
+        if (cancelled || !css) return;
+        let el = document.getElementById('__stylex_virtual__');
+        if (!el) {
+          el = document.createElement('style');
+          el.id = '__stylex_virtual__';
+          document.head.appendChild(el);
+        }
+        if (el.textContent !== css) {
+          el.textContent = css;
+        }
+      } catch {
+        // ignore dev stylesheet refresh errors
+      }
+    };
+    const timer = window.setTimeout(() => {
+      void syncDevStylex();
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [pathname]);
 
   if (isNotFound) {
     return <Outlet />;
