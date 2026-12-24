@@ -9,19 +9,19 @@ import {
   FormModal,
   IconButton,
   MoneyText,
-  PasswordInput,
   TextInput,
   useConfirm,
 } from '@/components/ui';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { AdminPinPromptModal } from '@/features/pos/AdminPinPromptModal';
 import { computeRefundCreditAdjustment } from '@/lib/customer-credit';
 import { getPosDatabase } from '@/lib/db/database';
-import { verifyAdminPin } from '@/lib/db/pin.repo';
 import {
   computeRefundPreview,
   createOfflineRefund,
   type CreatedRefundResult,
+  type RefundPreviewResult,
 } from '@/lib/db/refunds.repo';
 import type {
   RefundRecord,
@@ -53,6 +53,10 @@ export function RefundModal({
   const confirm = useConfirm();
   const { user } = useAuth();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingRefund, setPendingRefund] = useState<{
+    preview: RefundPreviewResult;
+    reason: string;
+  } | null>(null);
 
   const initialQtyByItemId = useMemo(() => {
     const initial: Record<string, number> = {};
@@ -76,7 +80,6 @@ export function RefundModal({
     () => ({
       qtyByItemId: initialQtyByItemId,
       reason: '',
-      pin: '',
     }),
     [initialQtyByItemId],
   );
@@ -103,59 +106,37 @@ export function RefundModal({
         return;
       }
 
-      try {
-        const pinCheck = await verifyAdminPin(value.pin);
-        if (!pinCheck.valid) {
-          setSubmitError(pinCheck.message ?? 'PIN Admin tidak sesuai.');
-          return;
-        }
+      const confirmed = await confirm({
+        title: currentPreview.willBeFullRefund
+          ? 'Proses Refund Penuh?'
+          : 'Proses Refund Sebagian?',
+        message: (
+          <div {...stylex.props(u.text_sm, u.text_base_content_80)} data-sx="space-y-1.5">
+            <p>
+              Transaksi <strong {...stylex.props(u.font_money)}>{transaction.receipt_number}</strong> akan
+              dicatat refund sebesar{' '}
+              <strong {...stylex.props(u.font_money, u.text_error)}>
+                {formatRupiah(currentPreview.refundTotal)}
+              </strong>{' '}
+              ({currentPreview.requestedTotalQty} item).
+            </p>
+            <p>
+              Stok barang yang dikembalikan otomatis bertambah kembali dan riwayat transaksi asli
+              tetap tersimpan utuh.
+            </p>
+          </div>
+        ),
+        confirmLabel: 'Lanjut ke PIN Admin',
+        cancelLabel: 'Batal',
+        confirmVariant: 'error',
+      });
 
-        const confirmed = await confirm({
-          title: currentPreview.willBeFullRefund
-            ? 'Proses Refund Penuh?'
-            : 'Proses Refund Sebagian?',
-          message: (
-            <div {...stylex.props(u.text_sm, u.text_base_content_80)} data-sx="space-y-1.5">
-              <p>
-                Transaksi <strong {...stylex.props(u.font_money)}>{transaction.receipt_number}</strong> akan
-                dicatat refund sebesar{' '}
-                <strong {...stylex.props(u.font_money, u.text_error)}>
-                  {formatRupiah(currentPreview.refundTotal)}
-                </strong>{' '}
-                ({currentPreview.requestedTotalQty} item).
-              </p>
-              <p>
-                Stok barang yang dikembalikan otomatis bertambah kembali dan riwayat transaksi asli
-                tetap tersimpan utuh.
-              </p>
-            </div>
-          ),
-          confirmLabel: 'Refund',
-          cancelLabel: 'Batal',
-          confirmVariant: 'error',
-        });
+      if (!confirmed) return;
 
-        if (!confirmed) return;
-
-        const result = await createOfflineRefund({
-          transactionId: transaction.id,
-          items: currentPreview.items
-            .filter((i) => i.requestedQty > 0)
-            .map((i) => ({
-              transactionItemId: i.transactionItemId,
-              quantity: i.requestedQty,
-            })),
-          reason: value.reason.trim(),
-          adminPinVerified: true,
-          adminId: user?.id,
-          actorRole: user?.role,
-        });
-
-        onRefunded(result);
-        onClose();
-      } catch (err) {
-        setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan refund lokal.');
-      }
+      setPendingRefund({
+        preview: currentPreview,
+        reason: value.reason.trim(),
+      });
     },
   });
 
@@ -175,9 +156,13 @@ export function RefundModal({
     const txId = transaction?.id ?? null;
     const prev = lastSessionRef.current;
     lastSessionRef.current = { open, txId };
-    if (!open || !txId) return;
+    if (!open || !txId) {
+      setPendingRefund(null);
+      return;
+    }
     if (!prev.open || prev.txId !== txId) {
       setSubmitError(null);
+      setPendingRefund(null);
       form.reset(latestDefaultsRef.current);
     }
   }, [open, transaction?.id, form]);
@@ -258,19 +243,40 @@ export function RefundModal({
     form.setFieldValue('qtyByItemId', empty);
   };
 
+  const handleAdminPinVerified = async () => {
+    if (!pendingRefund || !transaction) return;
+    const result = await createOfflineRefund({
+      transactionId: transaction.id,
+      items: pendingRefund.preview.items
+        .filter((i) => i.requestedQty > 0)
+        .map((i) => ({
+          transactionItemId: i.transactionItemId,
+          quantity: i.requestedQty,
+        })),
+      reason: pendingRefund.reason,
+      adminPinVerified: true,
+      adminId: user?.id,
+      actorRole: user?.role,
+    });
+    setPendingRefund(null);
+    onRefunded(result);
+    onClose();
+  };
+
   return (
-    <FormModal
-      open={open}
-      onClose={onClose}
-      onSubmit={() => form.handleSubmit()}
-      title="Refund / Pembatalan Transaksi"
-      description={`Struk ${transaction.receipt_number} · Hanya Admin dengan PIN dan alasan wajib.`}
-      size="md"
-      submitLabel="Refund"
-      submitVariant="error"
-      submitting={submitting}
-      submitDisabled={submitting}
-    >
+    <>
+      <FormModal
+        open={open && !pendingRefund}
+        onClose={onClose}
+        onSubmit={() => form.handleSubmit()}
+        title="Refund / Pembatalan Transaksi"
+        description={`Struk ${transaction.receipt_number} · PIN Admin diminta setelah tombol Refund ditekan.`}
+        size="md"
+        submitLabel="Refund"
+        submitVariant="error"
+        submitting={submitting}
+        submitDisabled={submitting}
+      >
       <div data-sx="space-y-4">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
@@ -540,41 +546,34 @@ export function RefundModal({
           )}
         </form.Field>
 
-        {/* Verifikasi PIN Admin */}
-        <div data-sx="space-y-1.5">
-          <div {...stylex.props(u.flex, u.items_center, u.gap_1_5, u.text_xs, u.font_medium, u.text_base_content_75)}>
-            <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
-            <span>Persetujuan Admin diperlukan untuk mencatat refund</span>
-          </div>
-          <form.Field name="pin">
-            {(field) => (
-              <PasswordInput
-                label="PIN Admin"
-                pin
-                required
-                requiredMark
-                monospace
-                inputMode="numeric"
-                autoComplete="off"
-                minLength={4}
-                maxLength={8}
-                pattern="[0-9]{4,8}"
-                validatorHint="PIN Admin harus 4 sampai 8 digit angka."
-                placeholder="Masukkan 4–8 digit PIN Admin"
-                helperText="Masukkan PIN Admin yang dibuat saat penyiapan perangkat."
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => {
-                  field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8));
-                  setSubmitError(null);
-                }}
-                error={getFieldError(field.state.meta.errors)}
-                disabled={submitting}
-              />
-            )}
-          </form.Field>
+        <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
+          <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+          <span>Setelah konfirmasi refund, Admin cukup mengetik 6 digit PIN untuk langsung memproses.</span>
         </div>
       </div>
     </FormModal>
+
+    <AdminPinPromptModal
+      open={Boolean(pendingRefund)}
+      title="Verifikasi PIN Admin — Refund"
+      description="Masukkan 6 digit PIN Admin. Refund langsung dicatat begitu PIN benar."
+      summary={
+        pendingRefund ? (
+          <div data-sx="space-y-1">
+            <p {...stylex.props(u.font_semibold, u.text_base_content)}>
+              Struk <span {...stylex.props(u.font_money)}>{transaction.receipt_number}</span> ·{' '}
+              <span {...stylex.props(u.font_money, u.text_error)}>
+                {formatRupiah(pendingRefund.preview.refundTotal)}
+              </span>{' '}
+              ({pendingRefund.preview.requestedTotalQty} item)
+            </p>
+            <p>Alasan: {pendingRefund.reason}</p>
+          </div>
+        ) : null
+      }
+      onClose={() => setPendingRefund(null)}
+      onVerified={handleAdminPinVerified}
+    />
+    </>
   );
 }

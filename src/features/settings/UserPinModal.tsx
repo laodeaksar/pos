@@ -6,6 +6,7 @@ import { u } from '@/styles/utilities';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateUserPin } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
+import { PIN_LENGTH } from '@/lib/db/pin.repo';
 import type { UserCacheRecord } from '@/lib/db/schema';
 import { getFieldError } from '@/lib/form';
 import { changePinFormSchema, type ChangePinFormValues } from './schemas';
@@ -133,22 +134,22 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
         <pinForm.Field name="newPin">
           {(field) => (
             <PasswordInput
-              label="PIN Baru (4–8 digit angka)"
+              label="PIN Baru (6 digit angka)"
               pin
               required
               requiredMark
               monospace
               inputMode="numeric"
               autoComplete="off"
-              minLength={4}
-              maxLength={8}
-              pattern="[0-9]{4,8}"
-              validatorHint="PIN harus 4 sampai 8 digit angka."
-              helperText="4–8 digit angka. PIN lama langsung tidak berlaku setelah disimpan."
-              placeholder="Masukkan PIN baru"
+              minLength={PIN_LENGTH}
+              maxLength={PIN_LENGTH}
+              pattern="[0-9]{6}"
+              validatorHint="PIN harus tepat 6 digit angka."
+              helperText="Tepat 6 digit angka. PIN lama langsung tidak berlaku setelah disimpan."
+              placeholder="Masukkan 6 digit PIN baru"
               value={field.state.value}
               onBlur={field.handleBlur}
-              onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))}
               error={getFieldError(field.state.meta.errors)}
             />
           )}
@@ -164,14 +165,14 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
               monospace
               inputMode="numeric"
               autoComplete="off"
-              minLength={4}
-              maxLength={8}
-              pattern="[0-9]{4,8}"
-              validatorHint="Ulangi 4 sampai 8 digit PIN baru yang sama."
-              placeholder="Ketik ulang PIN baru"
+              minLength={PIN_LENGTH}
+              maxLength={PIN_LENGTH}
+              pattern="[0-9]{6}"
+              validatorHint="Ulangi 6 digit PIN baru yang sama."
+              placeholder="Ketik ulang 6 digit PIN baru"
               value={field.state.value}
               onBlur={field.handleBlur}
-              onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8))}
+              onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))}
               error={getFieldError(field.state.meta.errors)}
             />
           )}

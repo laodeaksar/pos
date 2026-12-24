@@ -88,11 +88,11 @@ export function createUserFormSchema(isEdit: boolean) {
       pin: z.string().trim(),
     })
     .superRefine((data, ctx) => {
-      if (!isEdit && !/^\d{4,8}$/.test(data.pin)) {
+      if (!isEdit && !/^\d{6}$/.test(data.pin)) {
         ctx.addIssue({
           code: 'custom',
           path: ['pin'],
-          message: 'PIN awal pengguna harus 4 sampai 8 digit angka.',
+          message: 'PIN awal pengguna harus tepat 6 digit angka.',
         });
       }
     });
@@ -108,11 +108,11 @@ export const changePinFormSchema = z
     newPin: z
       .string()
       .trim()
-      .regex(/^\d{4,8}$/, 'PIN baru harus berupa 4 sampai 8 digit angka.'),
+      .regex(/^\d{6}$/, 'PIN baru harus berupa tepat 6 digit angka.'),
     confirmPin: z
       .string()
       .trim()
-      .regex(/^\d{4,8}$/, 'Ulangi 4 sampai 8 digit PIN baru yang sama.'),
+      .regex(/^\d{6}$/, 'Ulangi tepat 6 digit PIN baru yang sama.'),
   })
   .superRefine((data, ctx) => {
     if (data.newPin !== data.confirmPin) {

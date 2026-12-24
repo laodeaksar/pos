@@ -101,12 +101,13 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
               />
 
               <PasswordInput
-                label="PIN Buka Cepat (4–8 digit)"
+                label="PIN Buka Cepat (6 digit)"
                 pin
                 monospace
                 inputMode="numeric"
+                maxLength={6}
                 value={pinValue}
-                onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                onChange={(e) => setPinValue(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 helperText="Menggunakan masker CSS agar browser tidak menawarkan simpan sandi."
               />
             </div>

@@ -125,7 +125,6 @@ export interface AdminPinFormValues {
   discountType: DiscountType;
   discountValue: NumberFieldValue;
   reason: string;
-  pin: string;
 }
 
 export function createAdminPinFormSchema(
@@ -138,10 +137,6 @@ export function createAdminPinFormSchema(
       discountType: z.enum(['none', 'nominal', 'percent']),
       discountValue: z.union([z.number(), z.literal('')]),
       reason: z.string().trim().max(200, 'Alasan maksimal 200 karakter.'),
-      pin: z
-        .string()
-        .trim()
-        .regex(/^\d{4,8}$/, 'PIN Admin harus berupa 4 sampai 8 digit angka.'),
     })
     .superRefine((data, ctx) => {
       if (kind === 'stock_override' && data.reason.length < 3) {

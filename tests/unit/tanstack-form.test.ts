@@ -26,7 +26,7 @@ describe('TanStack Form helper & revalidateLogic + onDynamic', () => {
   it('mengekstrak pesan error Zod / Standard Schema maupun string dari field.state.meta.errors', () => {
     expect(getFieldError(undefined)).toBeUndefined();
     expect(getFieldError([])).toBeUndefined();
-    expect(getFieldError(['   ', 'PIN harus 4-8 digit'])).toBe('PIN harus 4-8 digit');
+    expect(getFieldError(['   ', 'PIN harus tepat 6 digit'])).toBe('PIN harus tepat 6 digit');
     expect(getFieldError([{ message: 'Nama produk minimal 2 karakter.' }])).toBe(
       'Nama produk minimal 2 karakter.',
     );
@@ -108,10 +108,14 @@ describe('Skema Zod seluruh form aplikasi', () => {
     ).toBe(false);
 
     expect(localPinLoginSchema.safeParse({ selectedUserId: '', pin: '123' }).success).toBe(false);
+    expect(localPinLoginSchema.safeParse({ selectedUserId: 'u-1', pin: '1234' }).success).toBe(
+      false,
+    );
     expect(localPinLoginSchema.safeParse({ selectedUserId: 'u-1', pin: '123456' }).success).toBe(
       true,
     );
-    expect(pinUnlockSchema.safeParse({ pin: '1234' }).success).toBe(true);
+    expect(pinUnlockSchema.safeParse({ pin: '1234' }).success).toBe(false);
+    expect(pinUnlockSchema.safeParse({ pin: '123456' }).success).toBe(true);
     expect(pinUnlockSchema.safeParse({ pin: 'abcd' }).success).toBe(false);
   });
 
@@ -184,7 +188,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discountType: 'percent',
         discountValue: 120,
         reason: 'Promo',
-        pin: '123456',
       }).success,
     ).toBe(false);
     expect(
@@ -192,7 +195,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discountType: 'percent',
         discountValue: 10,
         reason: 'Pelanggan tetap',
-        pin: '123456',
       }).success,
     ).toBe(true);
 
@@ -200,14 +202,12 @@ describe('Skema Zod seluruh form aplikasi', () => {
       refundFormSchema.safeParse({
         qtyByItemId: { 'item-1': 0 },
         reason: 'Salah beli',
-        pin: '123456',
       }).success,
     ).toBe(false);
     expect(
       refundFormSchema.safeParse({
         qtyByItemId: { 'item-1': 2 },
         reason: 'Salah beli',
-        pin: '123456',
       }).success,
     ).toBe(true);
 

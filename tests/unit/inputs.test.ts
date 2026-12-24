@@ -66,22 +66,29 @@ describe('StyleX validator & grow pada komponen input reusable', () => {
     expect(formatThousands(-25000)).toBe('-25.000');
   });
 
-  it('mengekspor PasswordInput di barrel UI dan memakainya pada AdminPinModal serta RefundModal', () => {
+  it('mengekspor PasswordInput di barrel UI dan memakainya pada AdminPinPromptModal (dipakai AdminPinModal & RefundModal)', () => {
     const barrel = readUiFile('index.ts');
     expect(barrel).toContain('PasswordInput');
+
+    const promptSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/pos/AdminPinPromptModal.tsx'),
+      'utf-8',
+    );
+    expect(promptSrc).toContain('<PasswordInput');
+    expect(promptSrc).not.toContain('type="password"');
 
     const adminPinSrc = fs.readFileSync(
       path.join(ROOT_DIR, 'src/features/pos/AdminPinModal.tsx'),
       'utf-8',
     );
-    expect(adminPinSrc).toContain('<PasswordInput');
+    expect(adminPinSrc).toContain('<AdminPinPromptModal');
     expect(adminPinSrc).not.toContain('type="password"');
 
     const refundSrc = fs.readFileSync(
       path.join(ROOT_DIR, 'src/features/transactions/RefundModal.tsx'),
       'utf-8',
     );
-    expect(refundSrc).toContain('<PasswordInput');
+    expect(refundSrc).toContain('<AdminPinPromptModal');
     expect(refundSrc).not.toContain('type="password"');
   });
 });

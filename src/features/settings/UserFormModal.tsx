@@ -12,6 +12,7 @@ import {
 import { useAuth } from '@/features/auth/AuthProvider';
 import { createLocalUser, updateLocalUser } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
+import { PIN_LENGTH } from '@/lib/db/pin.repo';
 import type { UserCacheRecord, UserRole } from '@/lib/db/schema';
 import { getFieldError } from '@/lib/form';
 import { createUserFormSchema, type UserFormValues } from './schemas';
@@ -203,21 +204,21 @@ export function UserFormModal({ open, editingUser, onClose }: UserFormModalProps
           <userForm.Field name="pin">
             {(field) => (
               <PasswordInput
-                label="PIN Awal (4–8 digit)"
+                label="PIN Awal (6 digit)"
                 pin
                 required
                 requiredMark
                 monospace
                 inputMode="numeric"
                 autoComplete="off"
-                minLength={4}
-                maxLength={8}
-                pattern="[0-9]{4,8}"
-                validatorHint="PIN harus 4 sampai 8 digit angka."
+                minLength={PIN_LENGTH}
+                maxLength={PIN_LENGTH}
+                pattern="[0-9]{6}"
+                validatorHint="PIN harus tepat 6 digit angka."
                 placeholder="Contoh: 222222"
                 value={field.state.value}
                 onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                onChange={(e) => field.handleChange(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH))}
                 error={getFieldError(field.state.meta.errors)}
               />
             )}

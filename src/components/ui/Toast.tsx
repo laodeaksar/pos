@@ -27,6 +27,40 @@ const alertTypeClass = {
   info: [u.alert_info],
 };
 
+const toastLayoutStyles = stylex.create({
+  container: {
+    width: 'min(calc(100vw - 2rem), 24rem)',
+    maxWidth: 'calc(100vw - 2rem)',
+    alignItems: 'stretch',
+  },
+  item: {
+    width: '100%',
+    display: 'grid',
+    gridTemplateColumns: 'auto minmax(0, 1fr) auto',
+    gridAutoFlow: 'row',
+    justifyContent: 'stretch',
+    placeItems: 'start',
+    alignItems: 'start',
+    justifyItems: 'stretch',
+    gap: '0.75rem',
+  },
+  statusIcon: {
+    marginTop: '0.125rem',
+  },
+  message: {
+    minWidth: 0,
+    overflowWrap: 'anywhere',
+    textAlign: 'start',
+  },
+  closeButton: {
+    justifySelf: 'end',
+    alignSelf: 'start',
+    marginTop: '-0.375rem',
+    marginRight: '-0.375rem',
+    marginBottom: '-0.375rem',
+  },
+});
+
 export function ToastList({
   items,
   onDismiss,
@@ -39,24 +73,56 @@ export function ToastList({
   return (
     <div
       aria-live="polite"
-      {...stylex.props(u.toast, u.toast_top, u.toast_end, u.z_60, u.max_w_sm, u.w_calc_100vw_2rem, u.sm_w_auto, u.pointer_events_none, u.combo_toast_w_calc_100vw_2rem_sm_w_auto)}
+      data-toast-list="true"
+      {...stylex.props(
+        u.toast,
+        u.toast_top,
+        u.toast_end,
+        u.z_60,
+        u.pointer_events_none,
+        toastLayoutStyles.container,
+      )}
     >
       {items.map((item) => (
         <div
           key={item.id}
-          {...stylex.props(u.alert, alertTypeClass[item.type], u.shadow_md, u.pointer_events_auto, u.text_sm, u.py_3, u.px_4)}
-        >
-          {item.type === 'success' && <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
-          {(item.type === 'error' || item.type === 'warning') && (
-            <AlertCircle {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+          data-toast-item="true"
+          {...stylex.props(
+            u.alert,
+            alertTypeClass[item.type],
+            u.shadow_md,
+            u.pointer_events_auto,
+            u.text_sm,
+            u.py_3,
+            u.px_4,
+            toastLayoutStyles.item,
           )}
-          {item.type === 'info' && <Info {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
-          <span {...stylex.props(u.flex_1, u.leading_snug)}>{item.message}</span>
+        >
+          {item.type === 'success' && (
+            <CheckCircle2
+              {...stylex.props(u.w_4, u.h_4, u.shrink_0, toastLayoutStyles.statusIcon)}
+              aria-hidden="true"
+            />
+          )}
+          {(item.type === 'error' || item.type === 'warning') && (
+            <AlertCircle
+              {...stylex.props(u.w_4, u.h_4, u.shrink_0, toastLayoutStyles.statusIcon)}
+              aria-hidden="true"
+            />
+          )}
+          {item.type === 'info' && (
+            <Info
+              {...stylex.props(u.w_4, u.h_4, u.shrink_0, toastLayoutStyles.statusIcon)}
+              aria-hidden="true"
+            />
+          )}
+          <span {...stylex.props(u.leading_snug, toastLayoutStyles.message)}>{item.message}</span>
           <IconButton
             shape="circle"
             variant="ghost"
             size="xs"
             label="Tutup notifikasi"
+            className={toastLayoutStyles.closeButton}
             onClick={() => onDismiss(item.id)}
             icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />

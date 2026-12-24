@@ -1,5 +1,8 @@
 import { getPosDatabase, hashPinWithSalt, type PosDatabase } from './database';
 
+export const PIN_LENGTH = 6;
+export const PIN_REGEX = /^\d{6}$/;
+
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 2 * 60 * 1000; // 2 menit
 
@@ -15,8 +18,8 @@ export async function verifyAdminPin(
   database: PosDatabase = getPosDatabase(),
 ): Promise<PinVerificationResult> {
   const cleanPin = pin.trim();
-  if (!/^\d{4,8}$/.test(cleanPin)) {
-    return { valid: false, message: 'PIN Admin harus berupa 4 sampai 8 digit angka.' };
+  if (!PIN_REGEX.test(cleanPin)) {
+    return { valid: false, message: 'PIN Admin harus berupa tepat 6 digit angka.' };
   }
 
   const session = await database.session_meta.get('current');

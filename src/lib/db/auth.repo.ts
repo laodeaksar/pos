@@ -82,8 +82,8 @@ export interface UpdateStoreSettingsInput {
 
 export function validatePinFormat(pin: string): string {
   const clean = pin.trim();
-  if (!/^\d{4,8}$/.test(clean)) {
-    throw new Error('PIN harus berupa 4 sampai 8 digit angka.');
+  if (!/^\d{6}$/.test(clean)) {
+    throw new Error('PIN harus berupa tepat 6 digit angka.');
   }
   return clean;
 }
@@ -128,7 +128,7 @@ export async function completeAuthenticatedLogin(
 
   const existingUserBeforeTx = await database.users_cache.get(input.userId);
   if (!input.initialPin && (!existingUserBeforeTx?.pin_hash || existingUserBeforeTx.pin_must_change)) {
-    throw new Error('Buat PIN baru 4-8 digit untuk melindungi sesi offline perangkat ini.');
+    throw new Error('Buat PIN baru 6 digit untuk melindungi sesi offline perangkat ini.');
   }
   const preparedPinSalt = input.initialPin ? generateId() : null;
   const preparedPinHash = input.initialPin
@@ -229,8 +229,8 @@ export async function verifyUserPinAndUnlock(
   database: PosDatabase = getPosDatabase(),
 ): Promise<PinUnlockResult> {
   const cleanPin = pin.trim();
-  if (!/^\d{4,8}$/.test(cleanPin)) {
-    return { valid: false, message: 'PIN harus berupa 4 sampai 8 digit angka.' };
+  if (!/^\d{6}$/.test(cleanPin)) {
+    return { valid: false, message: 'PIN harus berupa tepat 6 digit angka.' };
   }
 
   const user = await database.users_cache.get(userId);

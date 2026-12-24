@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Cloud, KeyRound, Palette, ShieldCheck, Store, WifiOff } from 'lucide-react';
@@ -12,6 +12,7 @@ import {
   TextInput,
   useToast,
 } from '@/components/ui';
+import { PIN_LENGTH } from '@/lib/db/pin.repo';
 import { getFieldError } from '@/lib/form';
 import { useOnlineStatus } from '@/lib/pwa';
 import { getAuthConfigStatusFn } from '@/server/auth.functions';
@@ -76,6 +77,9 @@ export function LoginPage() {
 
   const [onlineError, setOnlineError] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [localVerifying, setLocalVerifying] = useState(false);
+  const localPinInputRef = useRef<HTMLInputElement | null>(null);
+  const localAutoVerifyingRef = useRef(false);
 
   const activeUsers = useMemo(() => users.filter((u) => u.is_active), [users]);
 
@@ -143,6 +147,36 @@ export function LoginPage() {
     },
   });
 
+  const runLocalPinLogin = useCallback(
+    async (userId: string, candidatePin: string, onClearPin: () => void) => {
+      if (!userId || localAutoVerifyingRef.current) return;
+      localAutoVerifyingRef.current = true;
+      setLocalVerifying(true);
+      setLocalError(null);
+      try {
+        const result = await loginLocalWithPin(userId, candidatePin);
+        if (!result.valid || !result.user) {
+          setLocalError(result.message ?? 'PIN tidak sesuai.');
+          onClearPin();
+          requestAnimationFrame(() => {
+            localPinInputRef.current?.focus();
+          });
+          return;
+        }
+
+        showToast(
+          `Masuk sebagai ${result.user.name} (${formatUserRoleLabel(result.user.role)}).`,
+          'success',
+        );
+        await navigateAfterLogin();
+      } finally {
+        localAutoVerifyingRef.current = false;
+        setLocalVerifying(false);
+      }
+    },
+    [loginLocalWithPin, navigateAfterLogin, showToast],
+  );
+
   const localForm = useForm({
     defaultValues: {
       selectedUserId: activeUsers[0]?.id ?? '',
@@ -152,26 +186,25 @@ export function LoginPage() {
     validators: {
       onDynamic: localPinLoginSchema,
     },
-    onSubmit: async ({ value }) => {
-      setLocalError(null);
-
-      const result = await loginLocalWithPin(value.selectedUserId, value.pin);
-      if (!result.valid || !result.user) {
-        setLocalError(result.message ?? 'PIN tidak sesuai.');
-        return;
-      }
-
-      showToast(
-        `Masuk sebagai ${result.user.name} (${formatUserRoleLabel(result.user.role)}).`,
-        'success',
-      );
-      await navigateAfterLogin();
+    onSubmit: async ({ value, formApi }) => {
+      await runLocalPinLogin(value.selectedUserId, value.pin, () => {
+        formApi.setFieldValue('pin', '');
+      });
     },
   });
 
   const selectedUserId = useSelector(localForm.store, (s) => s.values.selectedUserId);
   const onlineSubmitting = useSelector(onlineForm.store, (s) => s.isSubmitting);
   const localSubmitting = useSelector(localForm.store, (s) => s.isSubmitting);
+  const localBusy = localSubmitting || localVerifying;
+
+  useEffect(() => {
+    if (activeTab === 'local' && !localBusy && localError) {
+      requestAnimationFrame(() => {
+        localPinInputRef.current?.focus();
+      });
+    }
+  }, [activeTab, localBusy, localError]);
 
   useEffect(() => {
     if (!selectedUserId && activeUsers.length > 0) {
@@ -321,21 +354,21 @@ export function LoginPage() {
             <onlineForm.Field name="initialQuickPin">
               {(field) => (
                 <PasswordInput
-                  label="PIN Buka Cepat (4–8 digit)"
+                  label="PIN Buka Cepat (6 digit)"
                   pin
                   monospace
                   inputMode="numeric"
-                  minLength={4}
-                  maxLength={8}
-                  pattern="[0-9]{4,8}"
+                  minLength={PIN_LENGTH}
+                  maxLength={PIN_LENGTH}
+                  pattern="[0-9]{6}"
                   autoComplete="off"
-                  placeholder="Buat PIN lokal perangkat ini"
-                  validatorHint="PIN harus 4 sampai 8 digit angka."
+                  placeholder="Buat 6 digit PIN lokal perangkat ini"
+                  validatorHint="PIN harus tepat 6 digit angka."
                   helperText="Dipakai untuk membuka layar dengan cepat saat aplikasi dibuka ulang."
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => {
-                    field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8));
+                    field.handleChange(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH));
                     setOnlineError(null);
                   }}
                   error={getFieldError(field.state.meta.errors)}
@@ -385,7 +418,11 @@ export function LoginPage() {
                             type="button"
                             onClick={() => {
                               field.handleChange(account.id);
+                              localForm.setFieldValue('pin', '');
                               setLocalError(null);
+                              requestAnimationFrame(() => {
+                                localPinInputRef.current?.focus();
+                              });
                             }}
                             {...stylex.props(u.w_full, u.text_left, u.rounded_xl, u.border, u.px_3_5, u.py_3, u.transition_colors, u.cursor_pointer, u.flex, u.items_center, u.justify_between, u.gap_3, u.focus_visible_outline_2, u.focus_visible_outline_offset_2, u.focus_visible_outline_primary, selected ? styles.accountSelected : styles.accountIdle)}
                           >
@@ -419,27 +456,34 @@ export function LoginPage() {
             <localForm.Field name="pin">
               {(field) => (
                 <PasswordInput
-                  label="PIN Pengguna"
+                  ref={localPinInputRef}
+                  label="PIN Pengguna (6 digit)"
                   pin
                   required
                   requiredMark
                   monospace
                   inputMode="numeric"
                   autoComplete="off"
-                  minLength={4}
-                  maxLength={8}
-                  pattern="[0-9]{4,8}"
-                  validatorHint="PIN harus berupa 4 sampai 8 digit angka."
-                  placeholder="Masukkan 4–8 digit PIN"
-                  helperText="Masukkan PIN lokal yang telah diatur untuk akun ini."
+                  minLength={PIN_LENGTH}
+                  maxLength={PIN_LENGTH}
+                  pattern="[0-9]{6}"
+                  validatorHint="PIN harus berupa tepat 6 digit angka."
+                  placeholder="Masukkan 6 digit PIN"
+                  helperText="Otomatis masuk saat 6 digit PIN benar dimasukkan."
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => {
-                    field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8));
+                    const digits = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
+                    field.handleChange(digits);
                     setLocalError(null);
+                    if (digits.length === PIN_LENGTH && selectedUserId) {
+                      void runLocalPinLogin(selectedUserId, digits, () => {
+                        field.handleChange('');
+                      });
+                    }
                   }}
                   error={getFieldError(field.state.meta.errors)}
-                  disabled={localSubmitting}
+                  disabled={localBusy}
                 />
               )}
             </localForm.Field>
@@ -449,7 +493,7 @@ export function LoginPage() {
               variant="primary"
               size="lg"
               fullWidth
-              loading={localSubmitting}
+              loading={localBusy}
               leftIcon={<KeyRound {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             >
               Masuk ke Layar Kasir

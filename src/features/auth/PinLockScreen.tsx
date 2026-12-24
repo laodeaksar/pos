@@ -1,9 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Lock, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { Alert, Badge, Button, PasswordInput } from '@/components/ui';
+import { PIN_LENGTH } from '@/lib/db/pin.repo';
 import { getFieldError } from '@/lib/form';
 import { useScrollLock } from '@/lib/scroll-lock';
 import { formatUserRoleLabel } from './auth.logic';
@@ -17,9 +18,38 @@ export interface PinLockScreenProps {
 export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
   const { user, offlineSession, unlockWithPin, logout } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
   const overlayRef = useRef<HTMLDivElement | null>(null);
+  const pinInputRef = useRef<HTMLInputElement | null>(null);
+  const autoVerifyingRef = useRef(false);
 
   useScrollLock(Boolean(user), overlayRef);
+
+  const runUnlock = async (
+    candidatePin: string,
+    onClearPin: () => void,
+    onResetPin: () => void,
+  ) => {
+    if (autoVerifyingRef.current) return;
+    autoVerifyingRef.current = true;
+    setVerifying(true);
+    setError(null);
+    try {
+      const result = await unlockWithPin(candidatePin);
+      if (!result.valid) {
+        setError(result.message ?? 'PIN tidak sesuai.');
+        onClearPin();
+        requestAnimationFrame(() => {
+          pinInputRef.current?.focus();
+        });
+        return;
+      }
+      onResetPin();
+    } finally {
+      autoVerifyingRef.current = false;
+      setVerifying(false);
+    }
+  };
 
   const form = useForm({
     defaultValues: {
@@ -29,18 +59,25 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
     validators: {
       onDynamic: pinUnlockSchema,
     },
-    onSubmit: async ({ value }) => {
-      setError(null);
-      const result = await unlockWithPin(value.pin);
-      if (!result.valid) {
-        setError(result.message ?? 'PIN tidak sesuai.');
-        return;
-      }
-      form.reset({ pin: '' });
+    onSubmit: async ({ value, formApi }) => {
+      await runUnlock(
+        value.pin,
+        () => formApi.setFieldValue('pin', ''),
+        () => formApi.reset({ pin: '' }),
+      );
     },
   });
 
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
+  const isBusy = submitting || verifying;
+
+  useEffect(() => {
+    if (!isBusy && error) {
+      requestAnimationFrame(() => {
+        pinInputRef.current?.focus();
+      });
+    }
+  }, [isBusy, error]);
 
   if (!user) return null;
 
@@ -67,7 +104,7 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
               Layar Kasir Terkunci
             </h1>
             <p {...stylex.props(u.text_sm, u.text_base_content_70, u.mt_0_5)}>
-              Masukkan PIN untuk membuka kembali aplikasi dengan cepat.
+              Masukkan 6 digit PIN untuk langsung membuka kembali aplikasi.
             </p>
           </div>
         </div>
@@ -112,32 +149,42 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
           <form.Field name="pin">
             {(field) => (
               <PasswordInput
-                label="PIN Pengguna"
+                ref={pinInputRef}
+                label="PIN Pengguna (6 digit)"
                 pin
                 required
                 requiredMark
                 monospace
                 inputMode="numeric"
                 autoComplete="off"
-                minLength={4}
-                maxLength={8}
-                pattern="[0-9]{4,8}"
-                validatorHint="PIN harus berupa 4 sampai 8 digit angka."
-                placeholder="Masukkan 4–8 digit PIN"
+                minLength={PIN_LENGTH}
+                maxLength={PIN_LENGTH}
+                pattern="[0-9]{6}"
+                validatorHint="PIN harus berupa tepat 6 digit angka."
+                placeholder="Masukkan 6 digit PIN"
+                helperText="Otomatis terbuka saat 6 digit PIN benar dimasukkan."
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => {
-                  field.handleChange(e.target.value.replace(/\D/g, '').slice(0, 8));
+                  const digits = e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH);
+                  field.handleChange(digits);
                   setError(null);
+                  if (digits.length === PIN_LENGTH) {
+                    void runUnlock(
+                      digits,
+                      () => field.handleChange(''),
+                      () => form.reset({ pin: '' }),
+                    );
+                  }
                 }}
                 error={getFieldError(field.state.meta.errors)}
-                disabled={submitting}
+                disabled={isBusy}
                 autoFocus
               />
             )}
           </form.Field>
 
-          <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={isBusy}>
             Buka Layar
           </Button>
         </form>

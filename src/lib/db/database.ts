@@ -722,10 +722,10 @@ export async function ensureInitialLocalData(
     }
 
     if (
-      !/^\d{4,8}$/.test(options.demoAdminPin ?? '') ||
-      !/^\d{4,8}$/.test(options.demoCashierPin ?? '')
+      !/^\d{6}$/.test(options.demoAdminPin ?? '') ||
+      !/^\d{6}$/.test(options.demoCashierPin ?? '')
     ) {
-      throw new Error('Mode demo wajib diberi PIN Admin dan Kasir secara eksplisit (4-8 digit).');
+      throw new Error('Mode demo wajib diberi PIN Admin dan Kasir secara eksplisit (6 digit).');
     }
 
     const existingUsersCount = await database.users_cache.count();
