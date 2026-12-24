@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import {
   BarChart3,
+  BookOpenCheck,
+  HandCoins,
   Lock,
   LogOut,
   Package,
@@ -31,6 +33,7 @@ import {
   type CompletedTransactionDetail,
 } from '@/lib/db/transactions.repo';
 import { useOnlineStatus } from '@/lib/pwa';
+import { isFeatureEnabled } from '@/lib/feature-flags';
 import { sanitizeInternalRedirect } from '@/lib/route-search';
 
 const styles = stylex.create({
@@ -65,6 +68,18 @@ const BASE_NAV_ITEMS: AppNavItem[] = [
     icon: <BarChart3 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
   },
 ];
+
+const CREDIT_NAV_ITEM: AppNavItem = {
+  to: '/utang',
+  label: 'Utang Pelanggan',
+  icon: <HandCoins {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+};
+
+const ACCOUNTING_NAV_ITEM: AppNavItem = {
+  to: '/akuntansi',
+  label: 'Akuntansi',
+  icon: <BookOpenCheck {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+};
 
 const ADMIN_SETTINGS_NAV_ITEM: AppNavItem = {
   to: '/pengaturan',
@@ -137,9 +152,19 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     };
   }, [canLoadWorkspace]);
 
+  // Menu Utang/Akuntansi hanya tampil saat saklar fiturnya aktif.
+  // Di mobile menu berupa daftar melayang yang dapat digulir, jadi
+  // tambahan menu tidak melebihi layar.
+  const creditEnabled = isFeatureEnabled(liveMeta?.settings, 'customer_credit');
+  const accountingEnabled = isFeatureEnabled(liveMeta?.settings, 'full_accounting');
   const navItems = useMemo(
-    () => (isAdmin ? [...BASE_NAV_ITEMS, ADMIN_SETTINGS_NAV_ITEM] : BASE_NAV_ITEMS),
-    [isAdmin],
+    () => [
+      ...BASE_NAV_ITEMS,
+      ...(creditEnabled ? [CREDIT_NAV_ITEM] : []),
+      ...(accountingEnabled ? [ACCOUNTING_NAV_ITEM] : []),
+      ...(isAdmin ? [ADMIN_SETTINGS_NAV_ITEM] : []),
+    ],
+    [accountingEnabled, creditEnabled, isAdmin],
   );
 
   const hasActiveCart = liveMeta?.hasActiveCart ?? false;

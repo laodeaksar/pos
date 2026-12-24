@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  legacyLaporanRedirect,
   normalizeDateParam,
   sanitizeInternalRedirect,
+  validateAkuntansiSearch,
+  validateUtangSearch,
   validateKasirSearch,
   validateLaporanSearch,
   validateLoginSearch,
@@ -197,5 +200,44 @@ describe('Validasi URL Search Params (validateSearch)', () => {
       expect(content).toContain('replace: true');
       expect(content).toContain('resetScroll: false');
     }
+  });
+
+  it('route /utang dan /akuntansi: search tervalidasi, q dibuang, section salah dibersihkan', () => {
+    expect(validateUtangSearch({})).toEqual({});
+    expect(validateUtangSearch({ q: 'budi' })).toEqual({});
+    expect(validateAkuntansiSearch({})).toEqual({});
+    expect(validateAkuntansiSearch({ section: 'neraca', date: '2026-12-20' })).toEqual({
+      section: 'neraca',
+      date: '2026-12-20',
+    });
+    expect(validateAkuntansiSearch({ section: 'jurnal' })).toEqual({});
+    expect(validateAkuntansiSearch({ section: 'jam' })).toEqual({});
+    expect(validateAkuntansiSearch({ date: 'bukan-tanggal' })).toEqual({});
+  });
+
+  it('tautan lama tab Laporan di-redirect ke route tersendiri', () => {
+    expect(legacyLaporanRedirect(validateLaporanSearch({ tab: 'utang' }))).toEqual({
+      to: '/utang',
+      search: {},
+    });
+    expect(
+      legacyLaporanRedirect(
+        validateLaporanSearch({ tab: 'akuntansi', section: 'neraca', date: '2026-12-20' }),
+      ),
+    ).toEqual({ to: '/akuntansi', search: { section: 'neraca', date: '2026-12-20' } });
+    expect(legacyLaporanRedirect(validateLaporanSearch({ tab: 'akuntansi' }))).toEqual({
+      to: '/akuntansi',
+      search: {},
+    });
+    expect(legacyLaporanRedirect(validateLaporanSearch({ tab: 'lanjutan' }))).toBeNull();
+    expect(legacyLaporanRedirect(validateLaporanSearch({}))).toBeNull();
+  });
+
+  it('redirect login mengizinkan /utang dan /akuntansi, tetap menolak path lain', () => {
+    expect(sanitizeInternalRedirect('/utang')).toBe('/utang');
+    expect(sanitizeInternalRedirect('/akuntansi?section=neraca')).toBe(
+      '/akuntansi?section=neraca',
+    );
+    expect(sanitizeInternalRedirect('/utang-pelanggan')).toBeUndefined();
   });
 });

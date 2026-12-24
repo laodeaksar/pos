@@ -11,12 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as DesignSystemRouteImport } from './routes/design-system'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppAkuntansiRouteImport } from './routes/_app/akuntansi'
 import { Route as AppKasirRouteImport } from './routes/_app/kasir'
 import { Route as AppLaporanRouteImport } from './routes/_app/laporan'
 import { Route as AppPengaturanRouteImport } from './routes/_app/pengaturan'
 import { Route as AppProdukRouteImport } from './routes/_app/produk'
 import { Route as AppRiwayatRouteImport } from './routes/_app/riwayat'
+import { Route as AppUtangRouteImport } from './routes/_app/utang'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -28,10 +31,20 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesignSystemRoute = DesignSystemRouteImport.update({
+  id: '/design-system',
+  path: '/design-system',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAkuntansiRoute = AppAkuntansiRouteImport.update({
+  id: '/akuntansi',
+  path: '/akuntansi',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppKasirRoute = AppKasirRouteImport.update({
   id: '/kasir',
@@ -58,6 +71,11 @@ const AppRiwayatRoute = AppRiwayatRouteImport.update({
   path: '/riwayat',
   getParentRoute: () => AppRoute,
 } as any)
+const AppUtangRoute = AppUtangRouteImport.update({
+  id: '/utang',
+  path: '/utang',
+  getParentRoute: () => AppRoute,
+} as any)
 const ApiSplatRoute = ApiSplatRouteImport.update({
   id: '/api/$',
   path: '/api/$',
@@ -66,73 +84,92 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/design-system': typeof DesignSystemRoute
   '/login': typeof LoginRoute
+  '/akuntansi': typeof AppAkuntansiRoute
   '/kasir': typeof AppKasirRoute
   '/laporan': typeof AppLaporanRoute
   '/pengaturan': typeof AppPengaturanRoute
   '/produk': typeof AppProdukRoute
   '/riwayat': typeof AppRiwayatRoute
+  '/utang': typeof AppUtangRoute
   '/api/$': typeof ApiSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/design-system': typeof DesignSystemRoute
   '/login': typeof LoginRoute
+  '/akuntansi': typeof AppAkuntansiRoute
   '/kasir': typeof AppKasirRoute
   '/laporan': typeof AppLaporanRoute
   '/pengaturan': typeof AppPengaturanRoute
   '/produk': typeof AppProdukRoute
   '/riwayat': typeof AppRiwayatRoute
+  '/utang': typeof AppUtangRoute
   '/api/$': typeof ApiSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_app': typeof AppRouteWithChildren
+  '/design-system': typeof DesignSystemRoute
   '/login': typeof LoginRoute
+  '/_app/akuntansi': typeof AppAkuntansiRoute
   '/_app/kasir': typeof AppKasirRoute
   '/_app/laporan': typeof AppLaporanRoute
   '/_app/pengaturan': typeof AppPengaturanRoute
   '/_app/produk': typeof AppProdukRoute
   '/_app/riwayat': typeof AppRiwayatRoute
+  '/_app/utang': typeof AppUtangRoute
   '/api/$': typeof ApiSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/design-system'
     | '/login'
+    | '/akuntansi'
     | '/kasir'
     | '/laporan'
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
+    | '/utang'
     | '/api/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/design-system'
     | '/login'
+    | '/akuntansi'
     | '/kasir'
     | '/laporan'
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
+    | '/utang'
     | '/api/$'
   id:
     | '__root__'
     | '/'
     | '/_app'
+    | '/design-system'
     | '/login'
+    | '/_app/akuntansi'
     | '/_app/kasir'
     | '/_app/laporan'
     | '/_app/pengaturan'
     | '/_app/produk'
     | '/_app/riwayat'
+    | '/_app/utang'
     | '/api/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRoute: typeof AppRouteWithChildren
+  DesignSystemRoute: typeof DesignSystemRoute
   LoginRoute: typeof LoginRoute
   ApiSplatRoute: typeof ApiSplatRoute
 }
@@ -153,12 +190,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/design-system': {
+      id: '/design-system'
+      path: '/design-system'
+      fullPath: '/design-system'
+      preLoaderRoute: typeof DesignSystemRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/akuntansi': {
+      id: '/_app/akuntansi'
+      path: '/akuntansi'
+      fullPath: '/akuntansi'
+      preLoaderRoute: typeof AppAkuntansiRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/kasir': {
       id: '/_app/kasir'
@@ -195,6 +246,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRiwayatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/utang': {
+      id: '/_app/utang'
+      path: '/utang'
+      fullPath: '/utang'
+      preLoaderRoute: typeof AppUtangRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/api/$': {
       id: '/api/$'
       path: '/api/$'
@@ -206,19 +264,23 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAkuntansiRoute: typeof AppAkuntansiRoute
   AppKasirRoute: typeof AppKasirRoute
   AppLaporanRoute: typeof AppLaporanRoute
   AppPengaturanRoute: typeof AppPengaturanRoute
   AppProdukRoute: typeof AppProdukRoute
   AppRiwayatRoute: typeof AppRiwayatRoute
+  AppUtangRoute: typeof AppUtangRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAkuntansiRoute: AppAkuntansiRoute,
   AppKasirRoute: AppKasirRoute,
   AppLaporanRoute: AppLaporanRoute,
   AppPengaturanRoute: AppPengaturanRoute,
   AppProdukRoute: AppProdukRoute,
   AppRiwayatRoute: AppRiwayatRoute,
+  AppUtangRoute: AppUtangRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -226,6 +288,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRoute: AppRouteWithChildren,
+  DesignSystemRoute: DesignSystemRoute,
   LoginRoute: LoginRoute,
   ApiSplatRoute: ApiSplatRoute,
 }
