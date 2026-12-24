@@ -105,7 +105,7 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
     .poll(
       () =>
         page.evaluate(async () => {
-          const cache = await caches.open('pos-kasir-v9-assets');
+          const cache = await caches.open('pos-kasir-v10-assets');
           return (await cache.keys()).length;
         }),
       { timeout: 30_000 },
