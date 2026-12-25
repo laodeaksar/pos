@@ -205,8 +205,13 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
       const endMatch = afterFooter.match(/\n\s*\}\n\s*>/);
       const footerSnippet = endMatch ? afterFooter.slice(0, endMatch.index) : afterFooter.slice(0, 700);
       const buttonCount = footerSnippet.match(/<Button\b/g)?.length ?? 0;
-      expect(buttonCount, `${rel} footer maksimal 2 tombol`).toBeGreaterThanOrEqual(1);
-      expect(buttonCount, `${rel} footer maksimal 2 tombol`).toBeLessThanOrEqual(2);
+      // Pengecualian: keranjang mobile boleh 3 tombol ringkas
+      // (Kosongkan + Tahan + Bayar) atas keputusan owner 2026-12-25.
+      const maxButtons = rel === 'src/features/pos/CashierMobileCart.tsx' ? 3 : 2;
+      expect(buttonCount, `${rel} footer maksimal ${maxButtons} tombol`).toBeGreaterThanOrEqual(1);
+      expect(buttonCount, `${rel} footer maksimal ${maxButtons} tombol`).toBeLessThanOrEqual(
+        maxButtons,
+      );
     }
 
     const txDetailSrc = fs.readFileSync(
