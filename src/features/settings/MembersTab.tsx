@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { History, Pencil, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import {
   Alert,
@@ -11,6 +11,7 @@ import {
   Card,
   EmptyState,
   FormModal,
+  Modal,
   IconButton,
   MoneyText,
   NumberInput,
@@ -107,7 +108,7 @@ const EMPTY_MEMBER_FORM: MemberFormValues = {
  * hanya dirender saat fitur loyalitas aktif).
  * Aturan poin: 1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100.
  */
-export function MembersTab() {
+export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const confirm = useConfirm();
@@ -242,6 +243,17 @@ export function MembersTab() {
     resetForm();
     setFormOpen(true);
   };
+
+  // Tombol Tambah Member ada di PageHeader halaman /member.
+  const lastAddSignalRef = useRef(addMemberSignal);
+  useEffect(() => {
+    if (addMemberSignal !== lastAddSignalRef.current) {
+      lastAddSignalRef.current = addMemberSignal;
+      startCreate();
+    }
+    // startCreate stabil secara perilaku; cukup picu saat sinyal berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addMemberSignal]);
 
   const handleDelete = async (member: MemberRecord) => {
     const confirmed = await confirm({
@@ -420,15 +432,6 @@ export function MembersTab() {
             <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
               Daftar Member ({filteredMembers.length})
             </h2>
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              onClick={startCreate}
-            >
-              Tambah Member
-            </Button>
             <Tabs<MemberStatusFilter>
               ariaLabel="Filter status member"
               value={statusFilter}
@@ -518,9 +521,7 @@ export function MembersTab() {
                     size="sm"
                     variant="ghost"
                     label={`Riwayat poin ${member.name}`}
-                    onClick={() =>
-                      setHistoryMemberId(historyMemberId === member.id ? null : member.id)
-                    }
+                    onClick={() => setHistoryMemberId(member.id)}
                     icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                   />
                   <IconButton
@@ -544,58 +545,57 @@ export function MembersTab() {
         </div>
       </Card>
 
-      {historyMember && (
-        <Card>
-          <div data-sx="space-y-2">
-            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-              Riwayat Poin {historyMember.name}
-            </h2>
-            {!history || history.length === 0 ? (
-              <p {...stylex.props(u.text_sm, u.text_base_content_65)}>
-                Belum ada riwayat poin untuk member ini.
-              </p>
-            ) : (
-              history.map((entry) => (
-                <div
-                  key={entry.id}
-                  {...stylex.props(
-                    u.flex,
-                    u.items_center,
-                    u.justify_between,
-                    u.gap_2,
-                    u.text_sm,
-                    u.text_base_content,
-                  )}
-                >
-                  <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.font_medium, u.truncate)}>
-                      {POINT_REASON_LABELS[entry.reason]}
-                    </p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
-                      {formatDateTimeId(entry.created_at)}
-                      {entry.note ? ` · ${entry.note}` : ''}
-                    </p>
-                  </div>
-                  <span {...stylex.props(u.text_right, u.shrink_0)}>
-                    <span
-                      {...stylex.props(
-                        u.font_bold,
-                        entry.delta > 0 ? u.text_success : u.text_error,
-                      )}
-                    >
-                      {entry.delta > 0 ? '+' : ''}
-                      {entry.delta.toLocaleString('id-ID')} poin
-                    </span>
-                    <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
-                      Saldo {entry.balance_after.toLocaleString('id-ID')}
-                    </span>
-                  </span>
+      <Modal
+        open={historyMember !== undefined}
+        onClose={() => setHistoryMemberId(null)}
+        title={historyMember ? `Riwayat Poin ${historyMember.name}` : 'Riwayat Poin'}
+        size="md"
+      >
+        <div data-sx="space-y-2">
+          {!history || history.length === 0 ? (
+            <p {...stylex.props(u.text_sm, u.text_base_content_65)}>
+              Belum ada riwayat poin untuk member ini.
+            </p>
+          ) : (
+            history.map((entry) => (
+              <div
+                key={entry.id}
+                {...stylex.props(
+                  u.flex,
+                  u.items_center,
+                  u.justify_between,
+                  u.gap_2,
+                  u.text_sm,
+                  u.text_base_content,
+                )}
+              >
+                <div {...stylex.props(u.min_w_0)}>
+                  <p {...stylex.props(u.font_medium, u.truncate)}>
+                    {POINT_REASON_LABELS[entry.reason]}
+                  </p>
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+                    {formatDateTimeId(entry.created_at)}
+                    {entry.note ? ` · ${entry.note}` : ''}
+                  </p>
                 </div>
-              ))
-            )}
-          </div>
-        </Card>
-      )}
+                <span {...stylex.props(u.text_right, u.shrink_0)}>
+                  <span
+                    {...stylex.props(
+                      u.font_bold,
+                      entry.delta > 0 ? u.text_success : u.text_error,
+                    )}
+                  >
+                    {entry.delta > 0 ? '+' : ''}
+                    {entry.delta.toLocaleString('id-ID')} poin
+                  </span>
+                  <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
+                    Saldo {entry.balance_after.toLocaleString('id-ID')}
+                  </span>
+                </span>
+              </div>
+            ))
+          )}        </div>
+      </Modal>
     </div>
   );
 }
