@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { RefObject } from 'react';
-import { ReceiptText, ScanBarcode, XCircle } from 'lucide-react';
-import { Button, EmptyState, SearchInput, Tabs } from '@/components/ui';
+import { Clock, ReceiptText, ScanBarcode, XCircle } from 'lucide-react';
+import { Badge, Button, EmptyState, SearchInput, Tabs } from '@/components/ui';
 import type { BundleRecord, ProductRecord } from '@/lib/db/schema';
 import { u } from '@/styles/utilities';
 import { BundleCard } from './BundleCard';
@@ -23,6 +23,8 @@ export interface CashierCatalogSectionProps {
   onOpenCamera: () => void;
   hasLatestTransaction: boolean;
   onReopenLatestReceipt: () => void;
+  heldCartsCount: number;
+  onOpenHeldCarts: () => void;
   selectedCategory: string;
   onSelectCategory: (categoryId: string) => void;
   categoryTabItems: CategoryTabOption[];
@@ -48,6 +50,8 @@ export function CashierCatalogSection({
   onOpenCamera,
   hasLatestTransaction,
   onReopenLatestReceipt,
+  heldCartsCount,
+  onOpenHeldCarts,
   selectedCategory,
   onSelectCategory,
   categoryTabItems,
@@ -92,6 +96,20 @@ export function CashierCatalogSection({
             onClick={onOpenCamera}
           >
             Pindai Kamera
+          </Button>
+        )}
+
+        {heldCartsCount > 0 && (
+          <Button
+            variant="outline"
+            size="md"
+            leftIcon={<Clock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            onClick={onOpenHeldCarts}
+          >
+            Tertunda
+            <Badge variant="primary" size="xs">
+              {heldCartsCount}
+            </Badge>
           </Button>
         )}
 

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
-import { CreditCard, ShoppingBag } from 'lucide-react';
+import { CreditCard, PauseCircle, ShoppingBag } from 'lucide-react';
 import { Button, Modal, MoneyText } from '@/components/ui';
 import { u } from '@/styles/utilities';
 
@@ -22,6 +22,7 @@ export interface CashierMobileCartProps {
   finalGrandTotal: number;
   checkoutBlockedBySession: boolean;
   onResetCart: () => void;
+  onOpenHeldCarts: () => void;
   onOpenPayment: () => void;
   children: ReactNode;
 }
@@ -35,6 +36,7 @@ export function CashierMobileCart({
   finalGrandTotal,
   checkoutBlockedBySession,
   onResetCart,
+  onOpenHeldCarts,
   onOpenPayment,
   children,
 }: CashierMobileCartProps) {
@@ -117,6 +119,17 @@ export function CashierMobileCart({
               onClick={onResetCart}
             >
               Kosongkan
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!hasCartEntries}
+              leftIcon={<PauseCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={() => {
+                onClose();
+                onOpenHeldCarts();
+              }}
+            >
+              Tahan
             </Button>
             <Button
               variant="primary"

@@ -43,8 +43,8 @@ describe('saklar fitur masa depan', () => {
     expect(FEATURE_REGISTRY.find((f) => f.key === 'camera_barcode')?.status).toBe('stable');
   });
 
-  it('loyalitas Gelombang B berstatus beta dan mati secara bawaan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'loyalty')?.status).toBe('beta');
+  it('loyalitas Gelombang B berstatus stable dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'loyalty')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'loyalty')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { loyalty: true } }, 'loyalty')).toBe(true);
     expect(normalizeFeatureFlags({ loyalty: true })).toEqual({ loyalty: true });

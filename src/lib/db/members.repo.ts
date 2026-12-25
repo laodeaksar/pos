@@ -4,6 +4,7 @@ import { generateId, nowUtcIso } from '@/lib/ids';
 import {
   PHONE_ERROR_MESSAGE,
   isValidIndonesianPhone,
+  normalizePhoneDigits,
   normalizeStoredPhone,
 } from '@/lib/phone';
 import { getPosDatabase, type PosDatabase } from './database';
@@ -13,10 +14,13 @@ export interface MemberInput {
   name: string;
   phone?: string | null;
   points?: number;
+  point_adjustment_reason?: string | null;
   is_active?: boolean;
   actor_role?: UserRole;
   actor_id?: string;
 }
+
+const MIN_ADJUSTMENT_REASON_LENGTH = 3;
 
 async function resolveActor(
   input: { actor_role?: UserRole; actor_id?: string },
@@ -78,7 +82,31 @@ function validateMemberInput(input: MemberInput): { name: string; phone: string 
   if (!Number.isSafeInteger(points)) {
     throw new Error('Poin member harus bilangan bulat.');
   }
+  if (points < 0) {
+    throw new Error('Saldo poin member tidak boleh negatif.');
+  }
   return { name, phone, points };
+}
+
+async function assertUniqueMemberPhone(
+  database: PosDatabase,
+  phone: string | null,
+  excludeId?: string,
+): Promise<void> {
+  if (!phone) return;
+  const targetDigits = normalizePhoneDigits(phone);
+  if (!targetDigits) return;
+  const existing = await database.members.toArray();
+  const conflict = existing.find(
+    (member) =>
+      member.deleted_at === null &&
+      member.id !== excludeId &&
+      member.phone !== null &&
+      normalizePhoneDigits(member.phone) === targetDigits,
+  );
+  if (conflict) {
+    throw new Error(`Nomor telepon sudah digunakan oleh member "${conflict.name}".`);
+  }
 }
 
 async function enqueueMemberOutbox(
@@ -134,7 +162,6 @@ export async function createMember(
 ): Promise<MemberRecord> {
   const { actorId } = await assertLoyaltyManageable(input, database);
   const { name, phone, points } = validateMemberInput(input);
-  if (points < 0) throw new Error('Poin awal member tidak boleh negatif.');
   const now = nowUtcIso();
   const record: MemberRecord = {
     id: generateId(),
@@ -149,8 +176,15 @@ export async function createMember(
   };
   await database.transaction(
     'rw',
-    [database.members, database.point_ledger, database.outbox, database.sync_state],
+    [
+      database.members,
+      database.point_ledger,
+      database.outbox,
+      database.sync_state,
+      database.audit_logs,
+    ],
     async () => {
+      await assertUniqueMemberPhone(database, phone);
       await database.members.add(record);
       // Saldo server hanya berubah lewat riwayat poin: record member
       // dibuat dengan poin 0 dan poin awal masuk sebagai entri ledger,
@@ -176,6 +210,21 @@ export async function createMember(
           now,
         );
       }
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'member_created',
+        actor_id: actorId,
+        entity_type: 'member',
+        entity_id: record.id,
+        reason: `Menambahkan member "${name}"`,
+        metadata: {
+          member_name: name,
+          phone,
+          initial_points: points,
+          is_active: record.is_active,
+        },
+        created_at: now,
+      });
       await refreshPendingCount(database);
     },
   );
@@ -193,10 +242,24 @@ export async function updateMember(
   let updated!: MemberRecord;
   await database.transaction(
     'rw',
-    [database.members, database.point_ledger, database.outbox, database.sync_state],
+    [
+      database.members,
+      database.point_ledger,
+      database.outbox,
+      database.sync_state,
+      database.audit_logs,
+    ],
     async () => {
       const current = await database.members.get(id);
       if (!current || current.deleted_at !== null) throw new Error('Member tidak ditemukan.');
+      await assertUniqueMemberPhone(database, phone, id);
+      const delta = points - current.points;
+      const adjustmentReason = input.point_adjustment_reason?.trim() ?? '';
+      if (delta !== 0 && adjustmentReason.length < MIN_ADJUSTMENT_REASON_LENGTH) {
+        throw new Error(
+          `Alasan penyesuaian poin minimal ${MIN_ADJUSTMENT_REASON_LENGTH} karakter.`,
+        );
+      }
       updated = {
         ...current,
         name,
@@ -208,7 +271,6 @@ export async function updateMember(
       };
       await database.members.put(updated);
       await enqueueMemberOutbox(database, updated, 'update', now);
-      const delta = points - current.points;
       if (delta !== 0) {
         await enqueueManualAdjustment(
           database,
@@ -221,13 +283,44 @@ export async function updateMember(
             transaction_id: null,
             refund_id: null,
             actor_id: actorId,
-            note: 'Penyesuaian poin oleh Admin',
+            note: adjustmentReason,
             created_at: now,
             sync_status: 'pending',
           },
           now,
         );
+        await database.audit_logs.add({
+          id: generateId(),
+          action: 'member_points_adjusted',
+          actor_id: actorId,
+          entity_type: 'member',
+          entity_id: id,
+          reason: adjustmentReason,
+          metadata: {
+            member_name: name,
+            old_points: current.points,
+            new_points: points,
+            delta,
+          },
+          created_at: now,
+        });
       }
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'member_updated',
+        actor_id: actorId,
+        entity_type: 'member',
+        entity_id: id,
+        reason: `Memperbarui data member "${name}"`,
+        metadata: {
+          member_name: name,
+          phone,
+          is_active: updated.is_active,
+          old_points: current.points,
+          new_points: points,
+        },
+        created_at: now,
+      });
       await refreshPendingCount(database);
     },
   );
@@ -238,12 +331,16 @@ export async function softDeleteMember(
   id: string,
   database: PosDatabase = getPosDatabase(),
   actorRole?: UserRole,
+  actorIdInput?: string,
 ): Promise<void> {
-  await assertLoyaltyManageable({ actor_role: actorRole }, database);
+  const { actorId } = await assertLoyaltyManageable(
+    { actor_role: actorRole, actor_id: actorIdInput },
+    database,
+  );
   const now = nowUtcIso();
   await database.transaction(
     'rw',
-    [database.members, database.outbox, database.sync_state],
+    [database.members, database.outbox, database.sync_state, database.audit_logs],
     async () => {
       const current = await database.members.get(id);
       if (!current || current.deleted_at !== null) throw new Error('Member tidak ditemukan.');
@@ -256,6 +353,20 @@ export async function softDeleteMember(
       };
       await database.members.put(next);
       await enqueueMemberOutbox(database, next, 'delete', now);
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'member_deleted',
+        actor_id: actorId,
+        entity_type: 'member',
+        entity_id: id,
+        reason: `Menghapus member "${current.name}"`,
+        metadata: {
+          member_name: current.name,
+          phone: current.phone,
+          points_at_delete: current.points,
+        },
+        created_at: now,
+      });
       await refreshPendingCount(database);
     },
   );

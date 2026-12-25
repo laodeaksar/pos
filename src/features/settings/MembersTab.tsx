@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { History, Pencil, Trash2 } from 'lucide-react';
@@ -11,8 +11,11 @@ import {
   Card,
   EmptyState,
   IconButton,
+  MoneyText,
   NumberInput,
   PhoneInput,
+  SearchInput,
+  Tabs,
   TextInput,
   ToggleField,
   useConfirm,
@@ -30,33 +33,55 @@ import {
 import type { MemberRecord, PointLedgerReason } from '@/lib/db/schema';
 import { formatDateTimeId } from '@/lib/format';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
+import { POINT_VALUE_RUPIAH } from '@/lib/loyalty';
 import {
   PHONE_ERROR_MESSAGE,
   formatPhoneDisplay,
   isValidIndonesianPhone,
+  normalizePhoneDigits,
 } from '@/lib/phone';
 import { u } from '@/styles/utilities';
 
-const memberFormSchema = z.object({
-  name: z.string().trim().min(2, 'Nama member minimal 2 karakter.').max(120),
-  phone: z
-    .string()
-    .trim()
-    .max(20)
-    .refine((value) => isValidIndonesianPhone(value), {
-      message: PHONE_ERROR_MESSAGE,
-    }),
-  points: integerFieldSchema({
-    requiredMessage: 'Poin member wajib diisi.',
-    integerMessage: 'Poin member harus bilangan bulat.',
-  }),
-  is_active: z.boolean(),
-});
+type MemberStatusFilter = 'all' | 'active' | 'inactive';
+
+function createMemberFormSchema(editingOriginalPoints: number | null) {
+  return z
+    .object({
+      name: z.string().trim().min(2, 'Nama member minimal 2 karakter.').max(120),
+      phone: z
+        .string()
+        .trim()
+        .max(20)
+        .refine((value) => isValidIndonesianPhone(value), {
+          message: PHONE_ERROR_MESSAGE,
+        }),
+      points: integerFieldSchema({
+        requiredMessage: 'Poin member wajib diisi.',
+        integerMessage: 'Poin member harus bilangan bulat.',
+        min: 0,
+        minMessage: 'Saldo poin member tidak boleh negatif.',
+      }),
+      point_adjustment_reason: z.string().trim().max(200),
+      is_active: z.boolean(),
+    })
+    .superRefine((values, ctx) => {
+      if (editingOriginalPoints === null) return;
+      const nextPoints = toIntegerOrDefault(values.points, 0);
+      if (nextPoints !== editingOriginalPoints && values.point_adjustment_reason.length < 3) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['point_adjustment_reason'],
+          message: 'Alasan penyesuaian poin minimal 3 karakter.',
+        });
+      }
+    });
+}
 
 interface MemberFormValues {
   name: string;
   phone: string;
   points: NumberFieldValue;
+  point_adjustment_reason: string;
   is_active: boolean;
 }
 
@@ -66,6 +91,14 @@ const POINT_REASON_LABELS: Record<PointLedgerReason, string> = {
   refund_earn_reversal: 'Refund: poin belanja dikurangi',
   refund_redeem_return: 'Refund: poin tukar dikembalikan',
   manual_adjustment: 'Penyesuaian Admin',
+};
+
+const EMPTY_MEMBER_FORM: MemberFormValues = {
+  name: '',
+  phone: '',
+  points: 0,
+  point_adjustment_reason: '',
+  is_active: true,
 };
 
 /**
@@ -78,15 +111,13 @@ export function MembersTab() {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const db = getPosDatabase();
-  const EMPTY_MEMBER_FORM: MemberFormValues = {
-    name: '',
-    phone: '',
-    points: 0,
-    is_active: true,
-  };
+
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingOriginalPoints, setEditingOriginalPoints] = useState<number | null>(null);
   const [formDefaults, setFormDefaults] = useState<MemberFormValues>(EMPTY_MEMBER_FORM);
   const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<MemberStatusFilter>('all');
   const [error, setError] = useState<string | null>(null);
 
   const members = useLiveQuery(() => listMembers({ includeInactive: true }, db), []);
@@ -96,6 +127,47 @@ export function MembersTab() {
   );
   const historyMember = members?.find((member) => member.id === historyMemberId);
 
+  const memberFormSchema = useMemo(
+    () => createMemberFormSchema(editingOriginalPoints),
+    [editingOriginalPoints],
+  );
+
+  const summary = useMemo(() => {
+    const list = members ?? [];
+    let activeCount = 0;
+    let inactiveCount = 0;
+    let totalPoints = 0;
+    for (const member of list) {
+      if (member.is_active) activeCount += 1;
+      else inactiveCount += 1;
+      totalPoints += Math.max(0, member.points);
+    }
+    return {
+      totalCount: list.length,
+      activeCount,
+      inactiveCount,
+      totalPoints,
+      estimatedValue: totalPoints * POINT_VALUE_RUPIAH,
+    };
+  }, [members]);
+
+  const filteredMembers = useMemo(() => {
+    const list = members ?? [];
+    const trimmedQuery = searchQuery.trim().toLowerCase();
+    const queryDigits = normalizePhoneDigits(searchQuery);
+    return list.filter((member) => {
+      if (statusFilter === 'active' && !member.is_active) return false;
+      if (statusFilter === 'inactive' && member.is_active) return false;
+      if (!trimmedQuery) return true;
+      if (member.name.toLowerCase().includes(trimmedQuery)) return true;
+      if (member.phone) {
+        if (member.phone.toLowerCase().includes(trimmedQuery)) return true;
+        if (queryDigits && normalizePhoneDigits(member.phone).includes(queryDigits)) return true;
+      }
+      return false;
+    });
+  }, [members, searchQuery, statusFilter]);
+
   const form = useForm({
     defaultValues: formDefaults,
     validationLogic: revalidateLogic(),
@@ -103,10 +175,12 @@ export function MembersTab() {
     onSubmit: async ({ value }) => {
       setError(null);
       try {
+        const pointsValue = toIntegerOrDefault(value.points, 0);
         const input = {
           name: value.name.trim(),
           phone: value.phone.trim() || null,
-          points: toIntegerOrDefault(value.points, 0),
+          points: pointsValue,
+          point_adjustment_reason: value.point_adjustment_reason.trim() || null,
           is_active: value.is_active,
           actor_role: user?.role,
           actor_id: user?.id,
@@ -119,6 +193,7 @@ export function MembersTab() {
           showToast(`Member "${input.name}" ditambahkan.`, 'success');
         }
         setEditingId(null);
+        setEditingOriginalPoints(null);
         setFormDefaults(EMPTY_MEMBER_FORM);
         form.reset(EMPTY_MEMBER_FORM);
       } catch (err) {
@@ -126,16 +201,33 @@ export function MembersTab() {
       }
     },
   });
+
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
+  const currentPointsValue = useSelector(form.store, (s) => s.values.points);
+  const pointsChanged =
+    editingId !== null &&
+    editingOriginalPoints !== null &&
+    currentPointsValue !== '' &&
+    toIntegerOrDefault(currentPointsValue, editingOriginalPoints) !== editingOriginalPoints;
+
+  const resetForm = () => {
+    setEditingId(null);
+    setEditingOriginalPoints(null);
+    setFormDefaults(EMPTY_MEMBER_FORM);
+    setError(null);
+    form.reset(EMPTY_MEMBER_FORM);
+  };
 
   const startEdit = (member: MemberRecord) => {
     const nextDefaults: MemberFormValues = {
       name: member.name,
       phone: member.phone ?? '',
       points: member.points,
+      point_adjustment_reason: '',
       is_active: member.is_active,
     };
     setEditingId(member.id);
+    setEditingOriginalPoints(member.points);
     setFormDefaults(nextDefaults);
     setError(null);
     form.reset(nextDefaults);
@@ -151,18 +243,19 @@ export function MembersTab() {
     });
     if (!confirmed) return;
     try {
-      await softDeleteMember(member.id, db, user?.role);
+      await softDeleteMember(member.id, db, user?.role, user?.id);
       if (historyMemberId === member.id) setHistoryMemberId(null);
-      if (editingId === member.id) {
-        setEditingId(null);
-        setFormDefaults(EMPTY_MEMBER_FORM);
-        form.reset(EMPTY_MEMBER_FORM);
-      }
+      if (editingId === member.id) resetForm();
       showToast(`Member "${member.name}" dihapus.`, 'success');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghapus member.');
     }
   };
+
+  const memberSuggestions = useMemo(
+    () => (members ?? []).slice(0, 50).map((member) => member.name),
+    [members],
+  );
 
   return (
     <div data-sx="space-y-4">
@@ -171,6 +264,45 @@ export function MembersTab() {
         ditukar kasir menjadi potongan transaksi: 1 poin = Rp100, maksimal sebesar total belanja
         dan saldo poin member.
       </Alert>
+
+      <div
+        {...stylex.props(
+          u.grid,
+          u.grid_cols_1,
+          u.sm_grid_cols_3,
+          u.gap_3,
+          u.combo_grid_cols_1_sm_grid_cols_3,
+        )}
+      >
+        <Card bodyClassName={[u.p_4]}>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Member Terdaftar</p>
+          <p {...stylex.props(u.text_xl, u.font_bold, u.tabular_nums, u.text_base_content)}>
+            {summary.activeCount.toLocaleString('id-ID')} aktif
+          </p>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+            {summary.inactiveCount.toLocaleString('id-ID')} nonaktif · total{' '}
+            {summary.totalCount.toLocaleString('id-ID')}
+          </p>
+        </Card>
+        <Card bodyClassName={[u.p_4]}>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Total Poin Beredar</p>
+          <p {...stylex.props(u.text_xl, u.font_bold, u.tabular_nums, u.text_base_content)}>
+            {summary.totalPoints.toLocaleString('id-ID')} poin
+          </p>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+            Akumulasi seluruh member terdaftar
+          </p>
+        </Card>
+        <Card bodyClassName={[u.p_4]}>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Estimasi Nilai Tukar</p>
+          <p {...stylex.props(u.text_xl, u.font_bold, u.text_primary)}>
+            <MoneyText amount={summary.estimatedValue} />
+          </p>
+          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+            Tarif 1 poin = Rp{POINT_VALUE_RUPIAH.toLocaleString('id-ID')}
+          </p>
+        </Card>
+      </div>
 
       {error && <Alert variant="error">{error}</Alert>}
 
@@ -226,10 +358,9 @@ export function MembersTab() {
                 <NumberInput
                   label={editingId ? 'Saldo Poin' : 'Poin Awal'}
                   suffixText="poin"
-                  allowNegative={Boolean(editingId)}
                   helperText={
                     editingId
-                      ? 'Perubahan saldo dicatat sebagai penyesuaian Admin.'
+                      ? 'Tidak boleh negatif. Perubahan saldo wajib disertai alasan.'
                       : 'Isi 0 bila member mulai tanpa poin.'
                   }
                   value={field.state.value}
@@ -240,6 +371,23 @@ export function MembersTab() {
               )}
             </form.Field>
           </div>
+          {pointsChanged && (
+            <form.Field name="point_adjustment_reason">
+              {(field) => (
+                <TextInput
+                  label="Alasan Penyesuaian Poin"
+                  required
+                  requiredMark
+                  placeholder="Contoh: Koreksi selisih poin transaksi"
+                  helperText={`Perubahan saldo dari ${editingOriginalPoints?.toLocaleString('id-ID')} ke ${toIntegerOrDefault(currentPointsValue, editingOriginalPoints ?? 0).toLocaleString('id-ID')} poin tercatat di riwayat dan log audit.`}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  error={getFieldError(field.state.meta.errors)}
+                />
+              )}
+            </form.Field>
+          )}
           <form.Field name="is_active">
             {(field) => (
               <ToggleField
@@ -253,15 +401,7 @@ export function MembersTab() {
           </form.Field>
           <div {...stylex.props(u.flex, u.justify_end, u.gap_2)}>
             {editingId && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setEditingId(null);
-                  setFormDefaults(EMPTY_MEMBER_FORM);
-                  form.reset(EMPTY_MEMBER_FORM);
-                }}
-              >
+              <Button type="button" variant="ghost" onClick={resetForm}>
                 Batal Ubah
               </Button>
             )}
@@ -274,16 +414,64 @@ export function MembersTab() {
 
       <Card>
         <div data-sx="space-y-3">
-          <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            Daftar Member ({members?.length ?? 0})
-          </h2>
-          {!members || members.length === 0 ? (
+          <div
+            {...stylex.props(
+              u.flex,
+              u.gap_2,
+              u.sm_justify_between,
+              u.combo_flex_col_sm_flex_row_items_stretch_sm_items_center,
+            )}
+          >
+            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
+              Daftar Member ({filteredMembers.length})
+            </h2>
+            <Tabs<MemberStatusFilter>
+              ariaLabel="Filter status member"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              items={[
+                { value: 'all', label: 'Semua', count: summary.totalCount },
+                { value: 'active', label: 'Aktif', count: summary.activeCount },
+                { value: 'inactive', label: 'Nonaktif', count: summary.inactiveCount },
+              ]}
+            />
+          </div>
+
+          {summary.totalCount > 0 && (
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Cari nama atau nomor telepon member..."
+              ariaLabel="Pencarian member"
+              suggestions={memberSuggestions}
+            />
+          )}
+
+          {summary.totalCount === 0 ? (
             <EmptyState
               title="Belum ada member"
               description="Tambahkan member pertama melalui formulir di atas."
             />
+          ) : filteredMembers.length === 0 ? (
+            <EmptyState
+              title="Member tidak ditemukan"
+              description="Ubah kata kunci pencarian atau filter status untuk melihat member lain."
+              action={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setStatusFilter('all');
+                  }}
+                >
+                  Reset Filter
+                </Button>
+              }
+            />
           ) : (
-            members.map((member) => (
+            filteredMembers.map((member) => (
               <div
                 key={member.id}
                 {...stylex.props(
@@ -299,7 +487,16 @@ export function MembersTab() {
                 )}
               >
                 <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.flex, u.items_center, u.gap_2, u.font_semibold, u.text_sm, u.text_base_content)}>
+                  <p
+                    {...stylex.props(
+                      u.flex,
+                      u.items_center,
+                      u.gap_2,
+                      u.font_semibold,
+                      u.text_sm,
+                      u.text_base_content,
+                    )}
+                  >
                     <span {...stylex.props(u.truncate)}>{member.name}</span>
                     {!member.is_active && (
                       <Badge variant="warning" size="xs">

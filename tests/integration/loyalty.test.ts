@@ -126,16 +126,121 @@ describe('Gelombang B: member & poin loyalitas', () => {
 
     const updated = await updateMember(
       member.id,
-      { name: 'Ibu Sari Wati', phone: null, points: 80, actor_role: 'admin' },
+      {
+        name: 'Ibu Sari Wati',
+        phone: null,
+        points: 80,
+        point_adjustment_reason: 'Bonus pembukaan cabang baru',
+        actor_role: 'admin',
+      },
       db,
     );
     expect(updated.version).toBe(2);
     ledger = await listPointLedgerForMember(member.id, db);
     expect(ledger.reduce((sum, entry) => sum + entry.delta, 0)).toBe(80);
+    expect(ledger[0]?.note).toBe('Bonus pembukaan cabang baru');
 
     await softDeleteMember(member.id, db, 'admin');
     expect(await listMembers({ includeInactive: true }, db)).toHaveLength(0);
     expect((await db.members.get(member.id))?.deleted_at).not.toBeNull();
+  });
+
+  it('menolak saldo negatif, mewajibkan alasan ubah poin, mencegah duplikat telepon, dan mencatat audit log', async () => {
+    await enableLoyalty();
+
+    await expect(
+      createMember({ name: 'Minus Awal', points: -5, actor_role: 'admin' }, db),
+    ).rejects.toThrow(/negatif/);
+
+    const first = await createMember(
+      {
+        name: 'Bu Rina',
+        phone: '0812-3456-7890',
+        points: 20,
+        actor_role: 'admin',
+        actor_id: 'admin-1',
+      },
+      db,
+    );
+
+    // Nomor sama dengan format berbeda ditolak
+    await expect(
+      createMember({ name: 'Bu Rina Duplikat', phone: '081234567890', actor_role: 'admin' }, db),
+    ).rejects.toThrow(/Bu Rina/);
+    await expect(
+      createMember({ name: 'Bu Rina Plus62', phone: '+62 812 3456 7890', actor_role: 'admin' }, db),
+    ).rejects.toThrow(/Bu Rina/);
+
+    // Saldo negatif saat edit ditolak
+    await expect(
+      updateMember(
+        first.id,
+        {
+          name: first.name,
+          phone: first.phone,
+          points: -1,
+          point_adjustment_reason: 'Koreksi minus',
+          actor_role: 'admin',
+        },
+        db,
+      ),
+    ).rejects.toThrow(/negatif/);
+
+    // Mengubah saldo poin tanpa alasan wajib ditolak
+    await expect(
+      updateMember(
+        first.id,
+        { name: first.name, phone: first.phone, points: 35, actor_role: 'admin' },
+        db,
+      ),
+    ).rejects.toThrow(/Alasan penyesuaian poin/);
+    await expect(
+      updateMember(
+        first.id,
+        {
+          name: first.name,
+          phone: first.phone,
+          points: 35,
+          point_adjustment_reason: 'ok',
+          actor_role: 'admin',
+        },
+        db,
+      ),
+    ).rejects.toThrow(/Alasan penyesuaian poin/);
+
+    // Mengubah saldo poin dengan alasan sah berhasil dan tercatat di audit log
+    await updateMember(
+      first.id,
+      {
+        name: 'Bu Rina Wijaya',
+        phone: first.phone,
+        points: 35,
+        point_adjustment_reason: 'Koreksi salah catat struk lama',
+        actor_role: 'admin',
+        actor_id: 'admin-1',
+      },
+      db,
+    );
+
+    // Menghapus lunak membebaskan nomor telepon untuk member baru
+    await softDeleteMember(first.id, db, 'admin', 'admin-1');
+    const reused = await createMember(
+      { name: 'Pak Dodi', phone: '+62 812 3456 7890', points: 0, actor_role: 'admin' },
+      db,
+    );
+    expect(reused.phone).toBe('0812-3456-7890');
+
+    const auditActions = (await db.audit_logs.toArray()).map((log) => log.action);
+    expect(auditActions).toContain('member_created');
+    expect(auditActions).toContain('member_updated');
+    expect(auditActions).toContain('member_points_adjusted');
+    expect(auditActions).toContain('member_deleted');
+
+    const adjustLog = (await db.audit_logs.toArray()).find(
+      (log) => log.action === 'member_points_adjusted',
+    );
+    expect(adjustLog?.reason).toBe('Koreksi salah catat struk lama');
+    expect(adjustLog?.metadata).toMatchObject({ old_points: 20, new_points: 35, delta: 15 });
   });
 
   it('earn dan redeem: 1 poin per Rp10.000 total bersih, 1 poin = Rp100', async () => {

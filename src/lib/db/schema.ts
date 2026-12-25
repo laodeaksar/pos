@@ -554,7 +554,11 @@ export interface AuditLogRecord {
     | 'shift_opened'
     | 'shift_closed'
     | 'journal_created'
-    | 'journal_reversed';
+    | 'journal_reversed'
+    | 'member_created'
+    | 'member_updated'
+    | 'member_deleted'
+    | 'member_points_adjusted';
   actor_id: string;
   entity_type: string;
   entity_id: string;

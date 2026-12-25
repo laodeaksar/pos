@@ -48,6 +48,14 @@ function formatAuditActionLabel(action: AuditLogRecord['action']): string {
       return 'Shift Dibuka';
     case 'shift_closed':
       return 'Shift Ditutup';
+    case 'member_created':
+      return 'Member Ditambahkan';
+    case 'member_updated':
+      return 'Data Member Diubah';
+    case 'member_deleted':
+      return 'Member Dihapus';
+    case 'member_points_adjusted':
+      return 'Penyesuaian Poin Member';
     default:
       return action;
   }

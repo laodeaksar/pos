@@ -133,6 +133,8 @@ export function CashierPage() {
           onOpenCamera={() => cashier.setCameraOpen(true)}
           hasLatestTransaction={cashier.liveData.latestTransaction !== null}
           onReopenLatestReceipt={() => void cashier.handleReopenLatestReceipt()}
+          heldCartsCount={cashier.heldCarts.length}
+          onOpenHeldCarts={() => cashier.setHeldCartsModalOpen(true)}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           categoryTabItems={cashier.categoryTabItems}
@@ -154,6 +156,7 @@ export function CashierPage() {
           finalGrandTotal={cashier.finalGrandTotal}
           checkoutBlockedBySession={cashier.checkoutBlockedBySession}
           onResetCart={() => void cashier.handleResetCart()}
+          onOpenHeldCarts={() => cashier.setHeldCartsModalOpen(true)}
           onOpenPayment={cashier.handleOpenPayment}
         >
           {cartPanel}
@@ -169,6 +172,7 @@ export function CashierPage() {
         finalGrandTotal={cashier.finalGrandTotal}
         checkoutBlockedBySession={cashier.checkoutBlockedBySession}
         onResetCart={() => void cashier.handleResetCart()}
+        onOpenHeldCarts={() => cashier.setHeldCartsModalOpen(true)}
         onOpenPayment={cashier.handleOpenPayment}
       >
         {cartPanel}
@@ -195,6 +199,13 @@ export function CashierPage() {
         onCloseReceipt={cashier.handleCloseReceipt}
         settings={cashier.settings}
         isNewCheckoutReceipt={cashier.isNewCheckoutReceipt}
+        heldCartsModalOpen={cashier.heldCartsModalOpen}
+        onCloseHeldCarts={() => cashier.setHeldCartsModalOpen(false)}
+        heldCarts={cashier.heldCarts}
+        hasActiveCart={cashier.hasCartEntries}
+        onHoldCurrentCart={cashier.handleHoldCurrentCart}
+        onResumeHeldCart={(id) => void cashier.handleResumeHeldCart(id)}
+        onDeleteHeldCart={(id) => void cashier.handleDeleteHeldCart(id)}
       />
     </div>
   );

@@ -60,7 +60,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Member & Poin',
     description:
       'Daftar member dan poin loyalitas: 1 poin per Rp10.000 total bersih, 1 poin dapat ditukar potongan Rp100.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -100,7 +100,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     key: 'full_accounting',
     label: 'Akuntansi Lengkap',
     description:
-      'Jurnal manual dan otomatis, buku besar, neraca saldo, laba rugi, dan neraca sederhana di halaman Laporan.',
+      'Jurnal manual dan otomatis, buku besar, neraca saldo, laba rugi, dan neraca sederhana di halaman Akuntansi.',
     status: 'beta',
     requiresOnline: false,
   },

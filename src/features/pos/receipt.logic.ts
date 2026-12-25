@@ -1,4 +1,10 @@
 import { isFeatureEnabled } from '@/lib/feature-flags';
+import {
+  formatPaymentMethodLabel,
+  formatReceiptDateTimeId,
+  formatRupiah,
+} from '@/lib/format';
+import { formatPhoneDisplay, toWhatsAppNumberId } from '@/lib/phone';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 
@@ -98,4 +104,140 @@ export function computeReceiptRefundSummary(
     refundedUnitsTotal,
     itemRefundsById,
   };
+}
+
+/**
+ * Menyusun teks struk lengkap yang ramah dibagikan lewat WhatsApp atau disalin ke clipboard.
+ * Mencakup rincian item, diskon/poin/pajak, status refund, nilai awal, potongan refund, dan total bersih.
+ */
+export function buildReceiptShareText(
+  detail: CompletedTransactionDetail,
+  settings?: StoreSettingsRecord,
+  cashierName = 'Kasir Utama',
+): string {
+  const { transaction, items } = detail;
+  const refundSummary = computeReceiptRefundSummary(detail);
+  const storeName = settings?.store_name ?? 'Toko Sembako Berkah';
+  const storeAddress = settings?.store_address ?? '';
+  const storePhone = formatPhoneDisplay(settings?.store_phone);
+  const receiptFooter =
+    settings?.receipt_footer ?? 'Terima kasih sudah berbelanja di toko kami.';
+  const pointsDiscountAmount = transaction.points_discount_amount ?? 0;
+  const nonPointsDiscount = Math.max(0, transaction.discount_total - pointsDiscountAmount);
+  const refundPointsEarnedReversed = (detail.refunds ?? []).reduce(
+    (sum, refund) => sum + (refund.points_earned_reversed ?? 0),
+    0,
+  );
+  const refundPointsRedeemedReturned = (detail.refunds ?? []).reduce(
+    (sum, refund) => sum + (refund.points_redeemed_returned ?? 0),
+    0,
+  );
+  const lastPointEntry = detail.pointEntries?.at(-1);
+
+  const lines: string[] = [];
+  lines.push(`*${storeName.toUpperCase()}*`);
+  if (storeAddress) lines.push(storeAddress);
+  if (storePhone) lines.push(`Telp: ${storePhone}`);
+  lines.push('------------------------');
+  lines.push(`No. Struk: ${transaction.receipt_number}`);
+  lines.push(`Waktu: ${formatReceiptDateTimeId(transaction.created_at)}`);
+  lines.push(`Kasir: ${cashierName}`);
+  lines.push(`Bayar: ${formatPaymentMethodLabel(transaction.payment_method)}`);
+  if (transaction.member_name_snapshot) {
+    lines.push(`Member: ${transaction.member_name_snapshot}`);
+  }
+  if (transaction.credit_customer_name_snapshot) {
+    lines.push(`Pelanggan Utang: ${transaction.credit_customer_name_snapshot}`);
+  }
+  if (transaction.payment_reference) {
+    lines.push(`Ref: ${transaction.payment_reference}`);
+  }
+  if (refundSummary.refundStatusLabel) {
+    lines.push(`Status: *${refundSummary.refundStatusLabel}*`);
+  }
+
+  lines.push('------------------------');
+  for (const item of items) {
+    const wholesaleTag = item.price_type === 'wholesale' ? ' (Grosir)' : '';
+    lines.push(item.product_name_snapshot);
+    lines.push(
+      `${item.quantity} x ${formatRupiah(item.unit_price_snapshot)}${wholesaleTag} = ${formatRupiah(item.line_total)}`,
+    );
+    if (item.discount_amount > 0) {
+      lines.push(
+        `  ${item.bundle_id ? 'Diskon paket' : 'Diskon item'}: -${formatRupiah(item.discount_amount)}`,
+      );
+    }
+    const itemRefund = refundSummary.itemRefundsById[item.id];
+    if (itemRefund && itemRefund.refundedQty > 0) {
+      lines.push(
+        `  Refund ${itemRefund.refundedQty} item: -${formatRupiah(itemRefund.refundedAmount)}`,
+      );
+    }
+  }
+
+  lines.push('------------------------');
+  lines.push(`Subtotal: ${formatRupiah(transaction.subtotal)}`);
+  if (nonPointsDiscount > 0) {
+    lines.push(`Total Diskon: -${formatRupiah(nonPointsDiscount)}`);
+  }
+  if (pointsDiscountAmount > 0) {
+    lines.push(
+      `Potongan Poin (${(transaction.points_redeemed ?? 0).toLocaleString('id-ID')} poin): -${formatRupiah(pointsDiscountAmount)}`,
+    );
+  }
+  if (transaction.tax_total > 0) {
+    lines.push(`Pajak: ${formatRupiah(transaction.tax_total)}`);
+  }
+  lines.push(
+    refundSummary.hasRefund
+      ? `Total Awal: ${formatRupiah(transaction.grand_total)}`
+      : `*TOTAL: ${formatRupiah(transaction.grand_total)}*`,
+  );
+  lines.push(`Diterima: ${formatRupiah(transaction.amount_received)}`);
+  if ((transaction.credit_amount ?? 0) > 0) {
+    lines.push(`Sisa Utang: ${formatRupiah(transaction.credit_amount ?? 0)}`);
+  } else {
+    lines.push(`Kembalian: ${formatRupiah(transaction.change_amount)}`);
+  }
+  if (transaction.member_id) {
+    const balanceNote = lastPointEntry
+      ? ` (Saldo ${lastPointEntry.balance_after.toLocaleString('id-ID')})`
+      : '';
+    lines.push(
+      `Poin Didapat: +${(transaction.points_earned ?? 0).toLocaleString('id-ID')} poin${balanceNote}`,
+    );
+  }
+
+  if (refundSummary.hasRefund) {
+    if (refundPointsEarnedReversed > 0) {
+      lines.push(
+        `Poin Refund Dikurangi: -${refundPointsEarnedReversed.toLocaleString('id-ID')} poin`,
+      );
+    }
+    if (refundPointsRedeemedReturned > 0) {
+      lines.push(
+        `Poin Tukar Dikembalikan: +${refundPointsRedeemedReturned.toLocaleString('id-ID')} poin`,
+      );
+    }
+    const unitNote =
+      refundSummary.refundedUnitsTotal > 0
+        ? ` (${refundSummary.refundedUnitsTotal} item)`
+        : '';
+    lines.push(`Refund${unitNote}: -${formatRupiah(refundSummary.refundTotal)}`);
+    lines.push(`*TOTAL BERSIH: ${formatRupiah(refundSummary.netTotal)}*`);
+  }
+
+  lines.push('------------------------');
+  lines.push(receiptFooter);
+  return lines.join('\n');
+}
+
+/**
+ * Membangun tautan `wa.me` aman untuk membagikan teks struk ke WhatsApp.
+ */
+export function buildWhatsAppShareUrl(text: string, rawPhone?: string | null): string {
+  const waNumber = toWhatsAppNumberId(rawPhone);
+  const encoded = encodeURIComponent(text);
+  return waNumber ? `https://wa.me/${waNumber}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
 }

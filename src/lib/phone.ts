@@ -104,6 +104,17 @@ export function formatPhoneDisplay(raw: string | null | undefined, fallback = ''
 }
 
 /**
+ * Mengonversi nomor telepon Indonesia ke format numerik internasional untuk tautan `wa.me`
+ * (contoh: `0812-3456-7890` → `6281234567890`). Mengembalikan `null` jika tidak valid/kosong.
+ */
+export function toWhatsAppNumberId(raw: string | null | undefined): string | null {
+  if (!raw || !isValidIndonesianPhone(raw)) return null;
+  const digits = extractPhoneDigits(raw);
+  if (!digits || !digits.startsWith('0')) return null;
+  return `62${digits.slice(1)}`;
+}
+
+/**
  * Menghitung jumlah digit lokal Indonesia sebelum posisi kursor pada teks mentah,
  * memperhitungkan konversi `+62` / `62` menjadi `0`.
  */

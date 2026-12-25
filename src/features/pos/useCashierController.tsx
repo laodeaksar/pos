@@ -40,6 +40,14 @@ import {
   removeCartItem,
   updateCartItemQuantity,
 } from './cart.logic';
+import {
+  addHeldCart,
+  createHeldCartEntry,
+  loadHeldCarts,
+  persistHeldCarts,
+  removeHeldCart,
+  type HeldCartEntry,
+} from './held-carts';
 import type { PaymentConfirmPayload } from './PaymentModal';
 
 export interface UseCashierControllerOptions {
@@ -102,6 +110,13 @@ export function useCashierController({
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [isNewCheckoutReceipt, setIsNewCheckoutReceipt] = useState(false);
+  const [heldCarts, setHeldCarts] = useState<HeldCartEntry[]>([]);
+  const [heldCartsModalOpen, setHeldCartsModalOpen] = useState(false);
+
+  // Hydrate held carts safely on client mount (avoids SSR mismatch)
+  useEffect(() => {
+    setHeldCarts(loadHeldCarts());
+  }, []);
 
   const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -509,6 +524,131 @@ export function useCashierController({
     showToast('Keranjang belanja dikosongkan.', 'info');
   };
 
+  const resetCartStateOnly = async () => {
+    setCartItems([]);
+    setCartBundles([]);
+    setTxDiscountType('none');
+    setTxDiscountValue(0);
+    setDiscountReason('');
+    setDiscountAuthorized(false);
+    setSelectedMemberId('');
+    setPointsRedeemedInput(0);
+    setStockOverrideReason(null);
+    setMobileCartOpen(false);
+    await clearCartDraft(db);
+  };
+
+  const handleHoldCurrentCart = (label: string) => {
+    if (!hasCartEntries) return;
+    try {
+      const entry = createHeldCartEntry({
+        label,
+        items: cartItems,
+        bundles: cartBundles,
+        member_id: selectedMemberId || null,
+        points_redeemed: effectivePointsRedeemed,
+        transaction_discount_type: txDiscountType,
+        transaction_discount_value: txDiscountValue,
+        discount_reason: discountReason,
+        discount_authorized: discountAuthorized,
+        item_count: totalItemUnits,
+        estimated_total: finalGrandTotal,
+      });
+      const result = addHeldCart(heldCarts, entry);
+      if (!result.ok) {
+        showToast(result.message, 'warning');
+        return;
+      }
+      setHeldCarts(result.next);
+      persistHeldCarts(result.next);
+      void resetCartStateOnly();
+      setHeldCartsModalOpen(false);
+      showToast(
+        entry.label
+          ? `Keranjang "${entry.label}" disimpan sementara.`
+          : 'Keranjang disimpan sementara.',
+        'success',
+      );
+      searchInputRef.current?.focus();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal menyimpan keranjang tertunda.',
+        'error',
+      );
+    }
+  };
+
+  const handleResumeHeldCart = async (id: string) => {
+    const entry = heldCarts.find((item) => item.id === id);
+    if (!entry) return;
+
+    if (hasCartEntries) {
+      const ok = await confirm({
+        title: 'Ganti keranjang aktif?',
+        description:
+          'Keranjang saat ini sudah berisi barang. Lanjutkan mengganti dengan keranjang tertunda?',
+        confirmLabel: 'Ganti Keranjang',
+        cancelLabel: 'Batal',
+        confirmVariant: 'warning',
+      });
+      if (!ok) return;
+    }
+
+    const availableItems = entry.items.filter((item) => productMap.has(item.product_id));
+    const skippedCount = entry.items.length - availableItems.length;
+    const availableBundles = bundleEnabled
+      ? entry.bundles.filter((b) => bundles.some((rec) => rec.id === b.bundle_id))
+      : [];
+
+    setCartItems(availableItems);
+    setCartBundles(availableBundles);
+    setTxDiscountType(entry.transaction_discount_type);
+    setTxDiscountValue(entry.transaction_discount_value);
+    setDiscountReason(entry.discount_reason);
+    setDiscountAuthorized(entry.discount_authorized);
+    setSelectedMemberId(entry.member_id ?? '');
+    setPointsRedeemedInput(entry.points_redeemed ?? 0);
+    // Wajib evaluasi ulang override stok bila stok berubah saat keranjang ditahan.
+    setStockOverrideReason(null);
+
+    const nextHeld = removeHeldCart(heldCarts, id);
+    setHeldCarts(nextHeld);
+    persistHeldCarts(nextHeld);
+    setHeldCartsModalOpen(false);
+
+    if (skippedCount > 0) {
+      showToast(
+        `Keranjang dilanjutkan (${skippedCount} produk tidak lagi tersedia dan dilewati).`,
+        'warning',
+      );
+    } else {
+      showToast(
+        entry.label ? `Keranjang "${entry.label}" dilanjutkan.` : 'Keranjang dilanjutkan.',
+        'success',
+      );
+    }
+    searchInputRef.current?.focus();
+  };
+
+  const handleDeleteHeldCart = async (id: string) => {
+    const entry = heldCarts.find((item) => item.id === id);
+    if (!entry) return;
+    const ok = await confirm({
+      title: 'Hapus keranjang tertunda?',
+      description: entry.label
+        ? `Antrean "${entry.label}" akan dihapus dari perangkat ini.`
+        : 'Antrean keranjang tertunda ini akan dihapus dari perangkat ini.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      confirmVariant: 'error',
+    });
+    if (!ok) return;
+    const nextHeld = removeHeldCart(heldCarts, id);
+    setHeldCarts(nextHeld);
+    persistHeldCarts(nextHeld);
+    showToast('Keranjang tertunda dihapus.', 'info');
+  };
+
   const handleOpenTransactionDiscount = () => {
     setAdminPinMode({
       kind: 'transaction_discount',
@@ -709,6 +849,9 @@ export function useCashierController({
     receiptDetail,
     cameraOpen,
     setCameraOpen,
+    heldCarts,
+    heldCartsModalOpen,
+    setHeldCartsModalOpen,
     isNewCheckoutReceipt,
     checkoutSubmitting,
     checkoutError,
@@ -723,6 +866,9 @@ export function useCashierController({
     handleTogglePriceType,
     handleSelectMember,
     handleResetCart,
+    handleHoldCurrentCart,
+    handleResumeHeldCart,
+    handleDeleteHeldCart,
     handleOpenTransactionDiscount,
     handleOpenItemDiscount,
     handleOpenPayment,

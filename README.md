@@ -52,7 +52,7 @@ pnpm run build       # build produksi
    untuk pengguna tersebut dengan `role = 'admin'`, `is_active = true`, dan
    `store_id` toko tadi.
 3. Buka aplikasi, login online sebagai Admin, lalu buat PIN perangkat
-   (4–8 digit) saat diminta. Tidak ada PIN bawaan.
+   (6 digit) saat diminta. Tidak ada PIN bawaan.
 4. Sinkronisasi pertama setelah penyiapan toko harus dilakukan saat login
    sebagai Admin agar data awal (pengaturan, kategori, produk, stok awal)
    diterima server.

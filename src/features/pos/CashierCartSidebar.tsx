@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
-import { CreditCard, Trash2 } from 'lucide-react';
+import { CreditCard, PauseCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { u } from '@/styles/utilities';
 
@@ -10,6 +10,7 @@ export interface CashierCartSidebarProps {
   finalGrandTotal: number;
   checkoutBlockedBySession: boolean;
   onResetCart: () => void;
+  onOpenHeldCarts: () => void;
   onOpenPayment: () => void;
   children: ReactNode;
 }
@@ -20,6 +21,7 @@ export function CashierCartSidebar({
   finalGrandTotal,
   checkoutBlockedBySession,
   onResetCart,
+  onOpenHeldCarts,
   onOpenPayment,
   children,
 }: CashierCartSidebarProps) {
@@ -63,15 +65,25 @@ export function CashierCartSidebar({
           </p>
         </div>
         {hasCartEntries && (
-          <Button
-            size="xs"
-            variant="ghost"
-            className={[u.text_error, u.hover_bg_error_10]}
-            leftIcon={<Trash2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-            onClick={onResetCart}
-          >
-            Batal
-          </Button>
+          <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+            <Button
+              size="xs"
+              variant="ghost"
+              leftIcon={<PauseCircle {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+              onClick={onOpenHeldCarts}
+            >
+              Tahan
+            </Button>
+            <Button
+              size="xs"
+              variant="ghost"
+              className={[u.text_error, u.hover_bg_error_10]}
+              leftIcon={<Trash2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+              onClick={onResetCart}
+            >
+              Batal
+            </Button>
+          </div>
         )}
       </div>
 
