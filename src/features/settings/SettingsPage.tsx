@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Lock, ShieldAlert } from 'lucide-react';
 import { Alert, Badge, Button, LoadingState, PageHeader, Tabs } from '@/components/ui';
@@ -12,14 +12,13 @@ import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { formatDateTimeId } from '@/lib/format';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { AuditLogTab } from './AuditLogTab';
-import { MembersTab } from './MembersTab';
 import { SuppliersTab } from './SuppliersTab';
 import { BackupRestoreSection } from './BackupRestoreSection';
 import { FeaturesTab } from './FeaturesTab';
 import { StoreProfileTab } from './StoreProfileTab';
 import { UsersPinTab } from './UsersPinTab';
 
-type SettingsTab = 'store' | 'users' | 'members' | 'supplier' | 'backup' | 'audit' | 'features';
+type SettingsTab = 'store' | 'users' | 'supplier' | 'backup' | 'audit' | 'features';
 
 export function SettingsPage() {
   const { user, isAdmin, offlineSession, session, lockScreen } = useAuth();
@@ -28,7 +27,15 @@ export function SettingsPage() {
   const routeSearch = useSearch({ from: '/_app/pengaturan' });
   const navigate = useNavigate({ from: '/pengaturan' });
 
-  const activeTab: SettingsTab = routeSearch.tab ?? 'store';
+  const activeTab: SettingsTab =
+    routeSearch.tab && routeSearch.tab !== 'members' ? routeSearch.tab : 'store';
+
+  // Tautan lama ?tab=members diarahkan ke route /member.
+  useEffect(() => {
+    if (routeSearch.tab === 'members') {
+      void navigate({ to: '/member', replace: true });
+    }
+  }, [navigate, routeSearch.tab]);
   const setActiveTab = useCallback(
     (next: SettingsTab) => {
       void navigate({
@@ -115,14 +122,11 @@ export function SettingsPage() {
     return <LoadingState label="Memuat pengaturan toko dan daftar pengguna..." />;
   }
 
-  // Tab Member & Poin dan Supplier & Pembelian hanya ada saat fiturnya aktif.
-  const loyaltyEnabled = isFeatureEnabled(liveData.settings, 'loyalty');
+  // Tab Supplier & Pembelian hanya ada saat fiturnya aktif.
+  // Member & Poin kini route tersendiri /member.
   const supplierEnabled = isFeatureEnabled(liveData.settings, 'supplier_purchases');
   const effectiveTab: SettingsTab =
-    (activeTab === 'members' && !loyaltyEnabled) ||
-    (activeTab === 'supplier' && !supplierEnabled)
-      ? 'store'
-      : activeTab;
+    activeTab === 'supplier' && !supplierEnabled ? 'store' : activeTab;
 
   return (
     <div data-sx="space-y-5">
@@ -222,7 +226,6 @@ export function SettingsPage() {
         items={[
           { value: 'store', label: 'Profil Toko & Pajak' },
           { value: 'users', label: 'Pengguna & PIN', count: liveData.users.length },
-          ...(loyaltyEnabled ? [{ value: 'members' as const, label: 'Member & Poin' }] : []),
           ...(supplierEnabled
             ? [{ value: 'supplier' as const, label: 'Supplier & Pembelian' }]
             : []),
@@ -234,7 +237,6 @@ export function SettingsPage() {
 
       {effectiveTab === 'store' && <StoreProfileTab settings={liveData.settings} />}
       {effectiveTab === 'users' && <UsersPinTab users={liveData.users} />}
-      {loyaltyEnabled && effectiveTab === 'members' && <MembersTab />}
       {supplierEnabled && effectiveTab === 'supplier' && <SuppliersTab />}
       {effectiveTab === 'backup' && <BackupRestoreSection />}
       {effectiveTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}

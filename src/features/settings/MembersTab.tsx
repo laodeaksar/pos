@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { History, Pencil, Plus, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import {
   Alert,
@@ -10,6 +10,7 @@ import {
   Button,
   Card,
   EmptyState,
+  FormModal,
   IconButton,
   MoneyText,
   NumberInput,
@@ -102,7 +103,7 @@ const EMPTY_MEMBER_FORM: MemberFormValues = {
 };
 
 /**
- * Pengelolaan member khusus Admin (tab Pengaturan > Member & Poin,
+ * Pengelolaan member khusus Admin (route /member,
  * hanya dirender saat fitur loyalitas aktif).
  * Aturan poin: 1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100.
  */
@@ -112,6 +113,7 @@ export function MembersTab() {
   const confirm = useConfirm();
   const db = getPosDatabase();
 
+  const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingOriginalPoints, setEditingOriginalPoints] = useState<number | null>(null);
   const [formDefaults, setFormDefaults] = useState<MemberFormValues>(EMPTY_MEMBER_FORM);
@@ -196,6 +198,7 @@ export function MembersTab() {
         setEditingOriginalPoints(null);
         setFormDefaults(EMPTY_MEMBER_FORM);
         form.reset(EMPTY_MEMBER_FORM);
+        setFormOpen(false);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal menyimpan member.');
       }
@@ -211,6 +214,7 @@ export function MembersTab() {
     toIntegerOrDefault(currentPointsValue, editingOriginalPoints) !== editingOriginalPoints;
 
   const resetForm = () => {
+    setFormOpen(false);
     setEditingId(null);
     setEditingOriginalPoints(null);
     setFormDefaults(EMPTY_MEMBER_FORM);
@@ -231,6 +235,12 @@ export function MembersTab() {
     setFormDefaults(nextDefaults);
     setError(null);
     form.reset(nextDefaults);
+    setFormOpen(true);
+  };
+
+  const startCreate = () => {
+    resetForm();
+    setFormOpen(true);
   };
 
   const handleDelete = async (member: MemberRecord) => {
@@ -306,112 +316,97 @@ export function MembersTab() {
 
       {error && <Alert variant="error">{error}</Alert>}
 
-      <Card>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            void form.handleSubmit();
-          }}
-          noValidate
-          data-sx="space-y-3"
-        >
-          <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            {editingId ? 'Ubah Member' : 'Tambah Member'}
-          </h2>
-          <div
-            {...stylex.props(
-              u.grid,
-              u.grid_cols_1,
-              u.sm_grid_cols_3,
-              u.gap_3,
-              u.combo_grid_cols_1_sm_grid_cols_3,
-            )}
-          >
-            <form.Field name="name">
-              {(field) => (
-                <TextInput
-                  label="Nama Member"
-                  required
-                  requiredMark
-                  placeholder="Contoh: Ibu Sari"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </form.Field>
-            <form.Field name="phone">
-              {(field) => (
-                <PhoneInput
-                  label="Telepon (opsional)"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </form.Field>
-            <form.Field name="points">
-              {(field) => (
-                <NumberInput
-                  label={editingId ? 'Saldo Poin' : 'Poin Awal'}
-                  suffixText="poin"
-                  helperText={
-                    editingId
-                      ? 'Tidak boleh negatif. Perubahan saldo wajib disertai alasan.'
-                      : 'Isi 0 bila member mulai tanpa poin.'
-                  }
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </form.Field>
-          </div>
-          {pointsChanged && (
-            <form.Field name="point_adjustment_reason">
-              {(field) => (
-                <TextInput
-                  label="Alasan Penyesuaian Poin"
-                  required
-                  requiredMark
-                  placeholder="Contoh: Koreksi selisih poin transaksi"
-                  helperText={`Perubahan saldo dari ${editingOriginalPoints?.toLocaleString('id-ID')} ke ${toIntegerOrDefault(currentPointsValue, editingOriginalPoints ?? 0).toLocaleString('id-ID')} poin tercatat di riwayat dan log audit.`}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(e) => field.handleChange(e.target.value)}
-                  error={getFieldError(field.state.meta.errors)}
-                />
-              )}
-            </form.Field>
+      <FormModal
+        open={formOpen}
+        onClose={resetForm}
+        onSubmit={() => form.handleSubmit()}
+        title={editingId ? 'Ubah Member' : 'Tambah Member'}
+        submitLabel={editingId ? 'Simpan Member' : 'Tambah Member'}
+        submitting={submitting}
+        size="lg"
+      >
+        <div data-sx="space-y-3">
+        <div
+          {...stylex.props(
+            u.grid,
+            u.grid_cols_1,
+            u.sm_grid_cols_3,
+            u.gap_3,
+            u.combo_grid_cols_1_sm_grid_cols_3,
           )}
-          <form.Field name="is_active">
+        >
+          <form.Field name="name">
             {(field) => (
-              <ToggleField
-                label="Member Aktif"
-                description="Member nonaktif tidak dapat dipilih kasir."
-                checked={field.state.value}
-                onCheckedChange={field.handleChange}
+              <TextInput
+                label="Nama Member"
+                required
+                requiredMark
+                placeholder="Contoh: Ibu Sari"
+                value={field.state.value}
                 onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
               />
             )}
           </form.Field>
-          <div {...stylex.props(u.flex, u.justify_end, u.gap_2)}>
-            {editingId && (
-              <Button type="button" variant="ghost" onClick={resetForm}>
-                Batal Ubah
-              </Button>
+          <form.Field name="phone">
+            {(field) => (
+              <PhoneInput
+                label="Telepon (opsional)"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+              />
             )}
-            <Button type="submit" variant="primary" loading={submitting}>
-              {editingId ? 'Simpan Member' : 'Tambah Member'}
-            </Button>
-          </div>
-        </form>
-      </Card>
-
+          </form.Field>
+          <form.Field name="points">
+            {(field) => (
+              <NumberInput
+                label={editingId ? 'Saldo Poin' : 'Poin Awal'}
+                suffixText="poin"
+                helperText={
+                  editingId
+                    ? 'Tidak boleh negatif. Perubahan saldo wajib disertai alasan.'
+                    : 'Isi 0 bila member mulai tanpa poin.'
+                }
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </form.Field>
+        </div>
+        {pointsChanged && (
+          <form.Field name="point_adjustment_reason">
+            {(field) => (
+              <TextInput
+                label="Alasan Penyesuaian Poin"
+                required
+                requiredMark
+                placeholder="Contoh: Koreksi selisih poin transaksi"
+                helperText={`Perubahan saldo dari ${editingOriginalPoints?.toLocaleString('id-ID')} ke ${toIntegerOrDefault(currentPointsValue, editingOriginalPoints ?? 0).toLocaleString('id-ID')} poin tercatat di riwayat dan log audit.`}
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </form.Field>
+        )}
+        <form.Field name="is_active">
+          {(field) => (
+            <ToggleField
+              label="Member Aktif"
+              description="Member nonaktif tidak dapat dipilih kasir."
+              checked={field.state.value}
+              onCheckedChange={field.handleChange}
+              onBlur={field.handleBlur}
+            />
+          )}
+        </form.Field>        </div>
+      </FormModal>
       <Card>
         <div data-sx="space-y-3">
           <div
@@ -425,6 +420,15 @@ export function MembersTab() {
             <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
               Daftar Member ({filteredMembers.length})
             </h2>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={startCreate}
+            >
+              Tambah Member
+            </Button>
             <Tabs<MemberStatusFilter>
               ariaLabel="Filter status member"
               value={statusFilter}
@@ -450,7 +454,7 @@ export function MembersTab() {
           {summary.totalCount === 0 ? (
             <EmptyState
               title="Belum ada member"
-              description="Tambahkan member pertama melalui formulir di atas."
+              description="Tekan tombol Tambah Member untuk menambahkan member pertama."
             />
           ) : filteredMembers.length === 0 ? (
             <EmptyState
