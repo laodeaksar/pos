@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Settings,
   ShoppingCart,
+  Users,
 } from 'lucide-react';
 import { AppShell, type AppNavItem } from '@/components/layout/AppShell';
 import { useAppRuntime } from '@/components/layout/AppRuntimeProvider';
@@ -79,6 +80,12 @@ const ACCOUNTING_NAV_ITEM: AppNavItem = {
   to: '/akuntansi',
   label: 'Akuntansi',
   icon: <BookOpenCheck {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+};
+
+const MEMBER_NAV_ITEM: AppNavItem = {
+  to: '/member',
+  label: 'Member & Poin',
+  icon: <Users {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 const ADMIN_SETTINGS_NAV_ITEM: AppNavItem = {
@@ -160,14 +167,16 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   // tambahan menu tidak melebihi layar.
   const creditEnabled = isFeatureEnabled(liveMeta?.settings, 'customer_credit');
   const accountingEnabled = isFeatureEnabled(liveMeta?.settings, 'full_accounting');
+  const loyaltyEnabled = isFeatureEnabled(liveMeta?.settings, 'loyalty');
   const navItems = useMemo(
     () => [
       ...BASE_NAV_ITEMS,
       ...(creditEnabled ? [CREDIT_NAV_ITEM] : []),
       ...(accountingEnabled ? [ACCOUNTING_NAV_ITEM] : []),
+      ...(isAdmin && loyaltyEnabled ? [MEMBER_NAV_ITEM] : []),
       ...(isAdmin ? [ADMIN_SETTINGS_NAV_ITEM] : []),
     ],
-    [accountingEnabled, creditEnabled, isAdmin],
+    [accountingEnabled, creditEnabled, isAdmin, loyaltyEnabled],
   );
 
   const hasActiveCart = liveMeta?.hasActiveCart ?? false;

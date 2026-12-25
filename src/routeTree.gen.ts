@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppAkuntansiRouteImport } from './routes/_app/akuntansi'
 import { Route as AppKasirRouteImport } from './routes/_app/kasir'
 import { Route as AppLaporanRouteImport } from './routes/_app/laporan'
+import { Route as AppMemberRouteImport } from './routes/_app/member'
 import { Route as AppPengaturanRouteImport } from './routes/_app/pengaturan'
 import { Route as AppProdukRouteImport } from './routes/_app/produk'
 import { Route as AppRiwayatRouteImport } from './routes/_app/riwayat'
@@ -56,6 +57,11 @@ const AppLaporanRoute = AppLaporanRouteImport.update({
   path: '/laporan',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMemberRoute = AppMemberRouteImport.update({
+  id: '/member',
+  path: '/member',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPengaturanRoute = AppPengaturanRouteImport.update({
   id: '/pengaturan',
   path: '/pengaturan',
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/akuntansi': typeof AppAkuntansiRoute
   '/kasir': typeof AppKasirRoute
   '/laporan': typeof AppLaporanRoute
+  '/member': typeof AppMemberRoute
   '/pengaturan': typeof AppPengaturanRoute
   '/produk': typeof AppProdukRoute
   '/riwayat': typeof AppRiwayatRoute
@@ -102,6 +109,7 @@ export interface FileRoutesByTo {
   '/akuntansi': typeof AppAkuntansiRoute
   '/kasir': typeof AppKasirRoute
   '/laporan': typeof AppLaporanRoute
+  '/member': typeof AppMemberRoute
   '/pengaturan': typeof AppPengaturanRoute
   '/produk': typeof AppProdukRoute
   '/riwayat': typeof AppRiwayatRoute
@@ -117,6 +125,7 @@ export interface FileRoutesById {
   '/_app/akuntansi': typeof AppAkuntansiRoute
   '/_app/kasir': typeof AppKasirRoute
   '/_app/laporan': typeof AppLaporanRoute
+  '/_app/member': typeof AppMemberRoute
   '/_app/pengaturan': typeof AppPengaturanRoute
   '/_app/produk': typeof AppProdukRoute
   '/_app/riwayat': typeof AppRiwayatRoute
@@ -132,6 +141,7 @@ export interface FileRouteTypes {
     | '/akuntansi'
     | '/kasir'
     | '/laporan'
+    | '/member'
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
@@ -145,6 +155,7 @@ export interface FileRouteTypes {
     | '/akuntansi'
     | '/kasir'
     | '/laporan'
+    | '/member'
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
@@ -159,6 +170,7 @@ export interface FileRouteTypes {
     | '/_app/akuntansi'
     | '/_app/kasir'
     | '/_app/laporan'
+    | '/_app/member'
     | '/_app/pengaturan'
     | '/_app/produk'
     | '/_app/riwayat'
@@ -225,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppLaporanRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/member': {
+      id: '/_app/member'
+      path: '/member'
+      fullPath: '/member'
+      preLoaderRoute: typeof AppMemberRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/pengaturan': {
       id: '/_app/pengaturan'
       path: '/pengaturan'
@@ -267,6 +286,7 @@ interface AppRouteChildren {
   AppAkuntansiRoute: typeof AppAkuntansiRoute
   AppKasirRoute: typeof AppKasirRoute
   AppLaporanRoute: typeof AppLaporanRoute
+  AppMemberRoute: typeof AppMemberRoute
   AppPengaturanRoute: typeof AppPengaturanRoute
   AppProdukRoute: typeof AppProdukRoute
   AppRiwayatRoute: typeof AppRiwayatRoute
@@ -277,6 +297,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAkuntansiRoute: AppAkuntansiRoute,
   AppKasirRoute: AppKasirRoute,
   AppLaporanRoute: AppLaporanRoute,
+  AppMemberRoute: AppMemberRoute,
   AppPengaturanRoute: AppPengaturanRoute,
   AppProdukRoute: AppProdukRoute,
   AppRiwayatRoute: AppRiwayatRoute,

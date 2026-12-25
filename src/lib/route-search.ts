@@ -8,6 +8,7 @@ export const ALLOWED_REDIRECT_PATHS = [
   '/laporan',
   '/utang',
   '/akuntansi',
+  '/member',
   '/pengaturan',
 ] as const;
 
@@ -93,6 +94,8 @@ export interface LaporanSearch {
 }
 
 export interface UtangSearch {}
+
+export interface MemberSearch {}
 
 export interface AkuntansiSearch {
   date?: string;
@@ -261,6 +264,10 @@ export const utangSearchSchema = z.object({
   q: droppedQuerySchema,
 });
 
+export const memberSearchSchema = z.object({
+  q: droppedQuerySchema,
+});
+
 export const akuntansiSearchSchema = z.object({
   date: optionalDateSchema,
   section: z.enum(AKUNTANSI_SECTION_VALUES).optional().catch(undefined),
@@ -293,6 +300,10 @@ export function validateLaporanSearch(search: Record<string, unknown>): LaporanS
 
 export function validateUtangSearch(search: Record<string, unknown>): UtangSearch {
   return finalizeSearch(search, utangSearchSchema.parse(search)) as UtangSearch;
+}
+
+export function validateMemberSearch(search: Record<string, unknown>): MemberSearch {
+  return finalizeSearch(search, memberSearchSchema.parse(search)) as MemberSearch;
 }
 
 export function validateAkuntansiSearch(search: Record<string, unknown>): AkuntansiSearch {
@@ -328,4 +339,12 @@ export function validatePengaturanSearch(search: Record<string, unknown>): Penga
 
 export function validateLoginSearch(search: Record<string, unknown>): LoginSearch {
   return finalizeSearch(search, loginSearchSchema.parse(search));
+}
+
+/** Tautan lama tab Member & Poin di Pengaturan diarahkan ke /member. */
+export function legacyPengaturanRedirect(
+  search: PengaturanSearch,
+): { to: '/member'; search: MemberSearch } | null {
+  if (search.tab === 'members') return { to: '/member', search: {} };
+  return null;
 }
