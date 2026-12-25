@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { CreditCard, PauseCircle, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui';
 import { u } from '@/styles/utilities';
+import { CASHIER_SHORTCUT_LEGEND } from './keyboard-shortcuts';
 
 export interface CashierCartSidebarProps {
   totalItemUnits: number;
@@ -69,6 +70,7 @@ export function CashierCartSidebar({
             <Button
               size="xs"
               variant="ghost"
+              title="Keranjang tertunda (F4)"
               leftIcon={<PauseCircle {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
               onClick={onOpenHeldCarts}
             >
@@ -97,6 +99,7 @@ export function CashierCartSidebar({
           size="lg"
           fullWidth
           disabled={!hasCartEntries || checkoutBlockedBySession}
+          title="Buka pembayaran (F8)"
           leftIcon={<CreditCard {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
           onClick={onOpenPayment}
         >
@@ -104,6 +107,9 @@ export function CashierCartSidebar({
             ? 'Sesi Offline Berakhir'
             : `Bayar ${hasCartEntries ? `· ${finalGrandTotal.toLocaleString('id-ID')}` : ''}`}
         </Button>
+        <p {...stylex.props(u.mt_2, u.text_11px, u.text_center, u.text_base_content_60)}>
+          Pintasan: {CASHIER_SHORTCUT_LEGEND.map((item) => `${item.key} ${item.label}`).join(' · ')}
+        </p>
       </div>
     </aside>
   );

@@ -30,10 +30,10 @@ export interface ProductRecord {
   name: string;
   category_id: string | null;
   price: number;
-  /** Harga grosir opsional (fitur beta wholesale_price); null = tidak ada. */
+  /** Harga grosir opsional (fitur wholesale_price, status stabil); null = tidak ada. */
   wholesale_price?: number | null;
   /**
-   * Harga beli terakhir per satuan (fitur beta supplier_purchases);
+   * Harga beli terakhir per satuan (fitur supplier_purchases, status stabil);
    * null = belum pernah dibeli dari supplier. Hanya berubah lewat
    * pembelian supplier tercatat (atau pemulihan cadangan awal), bukan
    * edit produk biasa, agar kelak dapat dipakai menghitung margin.
@@ -181,7 +181,7 @@ export interface SupplierRecord {
 export type SupplierPurchaseStatus = 'unpaid' | 'partially_paid' | 'settled';
 
 /**
- * Pembelian supplier (fitur beta `supplier_purchases`, khusus Admin).
+ * Pembelian supplier (fitur `supplier_purchases`, status stabil, khusus Admin).
  * Pembelian yang sudah tercatat tidak dapat diubah/dihapus: stok masuk
  * lewat `stock_movements` alasan `purchase`, harga beli per item ada di
  * `supplier_purchase_items`, dan sisa belum lunas adalah utang supplier
@@ -244,7 +244,7 @@ export interface SupplierPaymentRecord {
 export type CashierShiftStatus = 'open' | 'closed';
 
 /**
- * Shift kasir (fitur beta `cashier_shift`, mati secara bawaan).
+ * Shift kasir (fitur `cashier_shift`, status stabil, mati secara bawaan).
  *
  * Satu shift terbuka per kasir. Kasir hanya membuka/menutup shift
  * miliknya; Admin melihat semua shift dan dapat menutup shift kasir
@@ -295,7 +295,7 @@ export interface CashierShiftRecord {
 }
 
 /**
- * Jurnal manual akuntansi (fitur beta `full_accounting`, khusus Admin).
+ * Jurnal manual akuntansi (fitur `full_accounting`, status stabil, khusus Admin).
  * Append-only: tidak diedit/dihapus; pembatalan memakai entri pembalik
  * baru dengan `reversal_of_id` menunjuk jurnal asal dan akun tertukar.
  * Jurnal otomatis tidak disimpan di sini (diturunkan saat dibaca,
@@ -346,20 +346,20 @@ export interface TransactionRecord {
   amount_received: number;
   change_amount: number;
   payment_reference: string | null;
-  /** Member loyalitas (fitur beta); null/absen pada transaksi non-member. */
+  /** Member loyalitas (fitur stabil); null/absen pada transaksi non-member. */
   member_id?: string | null;
   member_name_snapshot?: string | null;
   points_redeemed?: number;
   /** Potongan Rupiah dari penukaran poin; sudah termasuk discount_total. */
   points_discount_amount?: number;
   points_earned?: number;
-  /** Utang pelanggan (fitur beta); null/absen pada transaksi lunas biasa. */
+  /** Utang pelanggan (fitur stabil); null/absen pada transaksi lunas biasa. */
   credit_customer_id?: string | null;
   credit_customer_name_snapshot?: string | null;
   /** Sisa yang menjadi utang; amount_received + credit_amount = grand_total. */
   credit_amount?: number;
   /**
-   * Shift kasir (fitur beta): terisi hanya bila saklar aktif dan kasir
+   * Shift kasir (fitur stabil): terisi hanya bila saklar aktif dan kasir
    * punya shift terbuka saat transaksi dibuat; selain itu null dan
    * transaksi berjalan seperti MVP (tanpa shift tetap boleh).
    */
@@ -398,10 +398,10 @@ export interface RefundRecord {
   admin_id: string;
   reason: string;
   refund_total: number;
-  /** Penyesuaian poin tercatat pada refund ini (fitur beta loyalitas). */
+  /** Penyesuaian poin tercatat pada refund ini (fitur loyalitas, status stabil). */
   points_earned_reversed?: number;
   points_redeemed_returned?: number;
-  /** Penyesuaian utang tercatat pada refund ini (fitur beta utang). */
+  /** Penyesuaian utang tercatat pada refund ini (fitur utang, status stabil). */
   credit_adjustment_amount?: number;
   /** Kelebihan refund di atas sisa utang; dikembalikan tunai ke pelanggan. */
   credit_excess_amount?: number;

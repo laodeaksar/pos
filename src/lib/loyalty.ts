@@ -1,5 +1,5 @@
 /**
- * Aturan poin loyalitas (fitur beta `loyalty`, mati secara bawaan).
+ * Aturan poin loyalitas (fitur `loyalty`, status stabil, mati secara bawaan).
  *
  * - Poin bertambah otomatis saat transaksi selesai: 1 poin per
  *   Rp10.000 total bersih (`grand_total`, yaitu total akhir yang dibayar

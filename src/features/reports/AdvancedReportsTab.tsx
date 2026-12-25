@@ -61,7 +61,7 @@ export interface AdvancedReportsTabProps {
 }
 
 /**
- * Tab Laporan Lanjutan (fitur beta `advanced_reports`). Hanya dirender
+ * Tab Laporan Lanjutan (fitur `advanced_reports`, status stabil). Hanya dirender
  * saat saklar aktif; murni membaca data lokal yang diteruskan halaman
  * Laporan, tanpa menulis apa pun.
  */
@@ -123,7 +123,7 @@ export function AdvancedReportsTab({
 
   return (
     <div data-sx="space-y-4">
-      <Alert variant="info" title="Laporan lanjutan (beta)">
+      <Alert variant="info" title="Laporan lanjutan">
         Dihitung dari data lokal perangkat ini untuk periode terpilih. Qty, omzet, dan total
         sudah bersih setelah refund atas transaksi periode tersebut. Margin memakai harga beli
         terakhir dari pembelian supplier; bila belum tercatat tampil “tidak tersedia”.

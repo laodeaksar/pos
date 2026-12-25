@@ -145,7 +145,7 @@ function SummaryRow({
 }
 
 /**
- * Tab Akuntansi (fitur beta `full_accounting`). Hanya dirender saat
+ * Tab Akuntansi (fitur `full_accounting`, status stabil). Hanya dirender saat
  * saklar aktif. Jurnal otomatis diturunkan dari data lokal; jurnal
  * manual Admin tersimpan append-only dan dibatalkan lewat entri
  * pembalik.
@@ -356,7 +356,7 @@ export function AccountingTab({
 
   return (
     <div data-sx="space-y-4">
-      <Alert variant="info" title="Akuntansi lengkap (beta)">
+      <Alert variant="info" title="Akuntansi lengkap">
         Jurnal otomatis diturunkan dari penjualan, refund, utang pelanggan dari transaksi, dan
         pembelian supplier di perangkat ini. HPP memakai harga beli terakhir, bukan FIFO.
         Persediaan dan modal awal tidak otomatis: catat lewat jurnal manual Admin. Pajak belum

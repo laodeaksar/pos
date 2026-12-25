@@ -270,8 +270,8 @@ function completeScenario(): AccountingInput {
 }
 
 describe('akuntansi lengkap (full_accounting)', () => {
-  it('flag beta mati bawaan dan tab akuntansi valid di URL laporan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'full_accounting')?.status).toBe('beta');
+  it('flag stabil mati bawaan dan tab akuntansi valid di URL laporan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'full_accounting')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'full_accounting')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { full_accounting: true } }, 'full_accounting')).toBe(true);
     expect(validateLaporanSearch({ tab: 'akuntansi' })).toEqual({ tab: 'akuntansi' });

@@ -103,6 +103,7 @@ export function CashierCatalogSection({
           <Button
             variant="outline"
             size="md"
+            title="Keranjang tertunda (F4)"
             leftIcon={<Clock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={onOpenHeldCarts}
           >
@@ -117,6 +118,7 @@ export function CashierCatalogSection({
           <Button
             variant="outline"
             size="md"
+            title="Buka struk terakhir (F9)"
             leftIcon={<ReceiptText {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={onReopenLatestReceipt}
           >

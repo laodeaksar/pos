@@ -68,7 +68,7 @@ export interface CompleteOfflineTransactionInput {
   /** Poin yang ditukar menjadi potongan (1 poin = Rp100). */
   pointsRedeemed?: number;
   /**
-   * Mode utang resmi (fitur beta customer_credit): pelanggan dipilih atau
+   * Mode utang resmi (fitur customer_credit, status stabil): pelanggan dipilih atau
    * dibuat baru di pembayaran Kasir. Hanya dalam mode ini uang diterima
    * boleh kurang dari total; sisanya tercatat sebagai utang terpisah.
    */

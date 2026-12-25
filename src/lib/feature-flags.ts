@@ -31,28 +31,28 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     key: 'receipt_80mm',
     label: 'Struk 80 mm',
     description: 'Pilihan lebar struk 80 mm untuk printer yang lebih besar dari 58 mm.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
     key: 'price_labels',
     label: 'Label Harga Produk',
     description: 'Cetak label nama, harga, dan barcode produk dari halaman Produk.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
     key: 'wholesale_price',
     label: 'Harga Grosir',
     description: 'Harga kedua per produk untuk pembelian dalam jumlah tertentu.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
     key: 'bundle_promo',
     label: 'Promo Bundle',
     description: 'Paket hemat beberapa produk dengan satu harga paket.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -68,7 +68,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Utang Pelanggan',
     description:
       'Catat utang pelanggan dan pembayaran cicilannya; transaksi dapat dibayar sebagian dan sisanya menjadi utang.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -76,7 +76,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Pembelian Supplier',
     description:
       'Barang masuk dari supplier (stok bertambah, harga beli tercatat) dan catatan utang supplier beserta pembayarannya. Khusus Admin.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -84,7 +84,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Shift Kasir',
     description:
       'Buka/tutup shift per kasir dengan modal awal, ringkasan penjualan, dan selisih kas terhitung.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -92,7 +92,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Laporan Lanjutan',
     description:
       'Produk terlaris dan margin, penjualan per jam/kasir, dan prediksi stok menipis dari data lokal di halaman Laporan.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
 
@@ -101,7 +101,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Akuntansi Lengkap',
     description:
       'Jurnal manual dan otomatis, buku besar, neraca saldo, laba rugi, dan neraca sederhana di halaman Akuntansi.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
 

@@ -6,7 +6,7 @@ import type {
 } from '@/lib/db/schema';
 
 /**
- * Aturan shift kasir (fitur beta `cashier_shift`, mati secara bawaan):
+ * Aturan shift kasir (fitur `cashier_shift`, status stabil, mati secara bawaan):
  *
  * - Satu shift terbuka per kasir. Kasir hanya membuka/menutup shift
  *   miliknya sendiri; Admin melihat semua shift dan dapat menutup shift

@@ -7,7 +7,7 @@ import type {
 } from '@/lib/db/schema';
 
 /**
- * Laporan lanjutan (fitur beta `advanced_reports`, mati secara bawaan):
+ * Laporan lanjutan (fitur `advanced_reports`, status stabil, mati secara bawaan):
  * murni membaca data lokal yang sudah ada (transaksi, item, refund,
  * produk, pengguna tersimpan), tanpa tabel/migrasi/sinkronisasi baru.
  * Selama saklar mati tab Laporan Lanjutan tidak dirender dan laporan

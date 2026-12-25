@@ -5,7 +5,7 @@ import type {
 } from '@/lib/db/schema';
 
 /**
- * Aturan utang pelanggan (fitur beta `customer_credit`, mati secara bawaan).
+ * Aturan utang pelanggan (fitur `customer_credit`, status stabil, mati secara bawaan).
  *
  * - Transaksi hanya boleh dibayar sebagian (uang diterima < total) dalam
  *   mode utang resmi: pelanggan dipilih/dibuat di pembayaran Kasir dan

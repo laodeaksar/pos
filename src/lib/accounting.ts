@@ -12,7 +12,7 @@ import type {
 } from '@/lib/db/schema';
 
 /**
- * Akuntansi lengkap (fitur beta `full_accounting`, mati secara bawaan).
+ * Akuntansi lengkap (fitur `full_accounting`, status stabil, mati secara bawaan).
  *
  * Jurnal manual Admin disimpan append-only di `journal_entries` dan
  * tersinkron; pembatalannya memakai entri pembalik (reversal), bukan

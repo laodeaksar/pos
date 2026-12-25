@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { computeReceiptRefundSummary } from '@/features/pos/receipt.logic';
+import {
+  computeReceiptRefundSummary,
+  effectiveReceiptWidthMm,
+} from '@/features/pos/receipt.logic';
 import type { RefundRecord, TransactionItemRecord, TransactionRecord } from '@/lib/db/schema';
 
 const baseTx: TransactionRecord = {
@@ -190,5 +193,16 @@ describe('Ringkasan Nilai Refund pada Struk 58 mm', () => {
     expect(modalSource).toContain('computeReceiptRefundSummary(detail)');
     expect(modalSource).toContain('Direfund penuh');
     expect(modalSource).toContain('Direfund sebagian');
+  });
+
+  it('memakai lebar struk 80 mm hanya saat saklar receipt_80mm aktif', () => {
+    expect(effectiveReceiptWidthMm(undefined)).toBe(58);
+    expect(effectiveReceiptWidthMm({ receipt_width_mm: 80, feature_flags: {} })).toBe(58);
+    expect(
+      effectiveReceiptWidthMm({ receipt_width_mm: 58, feature_flags: { receipt_80mm: true } }),
+    ).toBe(58);
+    expect(
+      effectiveReceiptWidthMm({ receipt_width_mm: 80, feature_flags: { receipt_80mm: true } }),
+    ).toBe(80);
   });
 });

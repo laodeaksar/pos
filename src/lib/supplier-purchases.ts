@@ -5,7 +5,7 @@ import type {
 } from '@/lib/db/schema';
 
 /**
- * Aturan pembelian supplier (fitur beta `supplier_purchases`, mati
+ * Aturan pembelian supplier (fitur `supplier_purchases`, status stabil, mati
  * secara bawaan, khusus Admin):
  *
  * - Pembelian tercatat menambah stok lewat `stock_movements` alasan

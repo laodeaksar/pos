@@ -143,6 +143,14 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
   });
 
   it('menggunakan DataTable desktop, kartu mobile, filter/pencarian, dan 4 modal aksi terpisah', () => {
+    const pageSrc = readProjectFile('src/features/reports/CustomerCreditPage.tsx');
+    expect(pageSrc).toContain('<PageHeader');
+    expect(pageSrc).toContain('actions={');
+    expect(pageSrc).toContain('isAdmin ?');
+    expect(pageSrc).toContain('Catat Utang Manual');
+    expect(pageSrc).toContain('manualModalOpen={manualModalOpen}');
+    expect(pageSrc).toContain('onManualModalOpenChange={setManualModalOpen}');
+
     const tabSrc = readProjectFile('src/features/reports/CustomerCreditTab.tsx');
     expect(tabSrc).toContain('<DataTable');
     expect(tabSrc).toContain('<SearchInput');

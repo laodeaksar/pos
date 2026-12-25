@@ -77,20 +77,33 @@ const layoutStyles = stylex.create({
   },
 });
 
+export interface CustomerCreditTabProps {
+  manualModalOpen?: boolean;
+  onManualModalOpenChange?: (open: boolean) => void;
+}
+
 /**
  * Laporan + daftar Utang Pelanggan (tab Laporan > Utang Pelanggan, hanya
  * dirender saat saklar fitur aktif). Terpisah dari laporan penjualan:
  * total sisa, per pelanggan, lunas/belum, dan riwayat pembayaran cicilan.
  * Kasir boleh mencatat cicilan; utang manual/koreksi/hapus khusus Admin.
  */
-export function CustomerCreditTab() {
+export function CustomerCreditTab({
+  manualModalOpen: controlledManualModalOpen,
+  onManualModalOpenChange,
+}: CustomerCreditTabProps = {}) {
   const { isAdmin } = useAuth();
   const db = getPosDatabase();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<CreditStatusFilter>('all');
 
-  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [internalManualModalOpen, setInternalManualModalOpen] = useState(false);
+  const manualModalOpen = controlledManualModalOpen ?? internalManualModalOpen;
+  const setManualModalOpen = (open: boolean) => {
+    setInternalManualModalOpen(open);
+    onManualModalOpenChange?.(open);
+  };
   const [detailCreditId, setDetailCreditId] = useState<string | null>(null);
   const [correctCreditId, setCorrectCreditId] = useState<string | null>(null);
   const [deleteCreditId, setDeleteCreditId] = useState<string | null>(null);
@@ -286,16 +299,6 @@ export function CustomerCreditTab() {
               Pilih baris atau tekan tombol riwayat untuk melihat cicilan dan mencatat pembayaran.
             </p>
           </div>
-          {isAdmin && (
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              onClick={() => setManualModalOpen(true)}
-            >
-              Catat Utang Manual
-            </Button>
-          )}
         </div>
 
         {/* Pencarian & Filter Status */}

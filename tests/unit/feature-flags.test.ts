@@ -31,16 +31,15 @@ describe('saklar fitur masa depan', () => {
     expect(normalizeFeatureFlags({ tidak_dikenal: true, camera_barcode: 'ya' })).toEqual({});
   });
 
-  it('fitur Gelombang A (stable & beta) bisa menyala hanya bila flag true', () => {
+  it('seluruh fitur Gelombang A berstatus stable dan bisa menyala hanya bila flag true', () => {
     const waveA = ['camera_barcode', 'receipt_80mm', 'price_labels', 'wholesale_price', 'bundle_promo'];
     for (const key of waveA) {
       const def = FEATURE_REGISTRY.find((f) => f.key === key);
-      if (def?.status === 'beta' || def?.status === 'stable') {
-        expect(isFeatureEnabled({ feature_flags: { [key]: true } }, key)).toBe(true);
-        expect(normalizeFeatureFlags({ [key]: true })).toEqual({ [key]: true });
-      }
+      expect(def?.status).toBe('stable');
+      expect(isFeatureEnabled({ feature_flags: {} }, key)).toBe(false);
+      expect(isFeatureEnabled({ feature_flags: { [key]: true } }, key)).toBe(true);
+      expect(normalizeFeatureFlags({ [key]: true })).toEqual({ [key]: true });
     }
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'camera_barcode')?.status).toBe('stable');
   });
 
   it('loyalitas Gelombang B berstatus stable dan mati secara bawaan', () => {
@@ -50,15 +49,15 @@ describe('saklar fitur masa depan', () => {
     expect(normalizeFeatureFlags({ loyalty: true })).toEqual({ loyalty: true });
   });
 
-  it('utang pelanggan Gelombang B berstatus beta dan mati secara bawaan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'customer_credit')?.status).toBe('beta');
+  it('utang pelanggan Gelombang B berstatus stable dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'customer_credit')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'customer_credit')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { customer_credit: true } }, 'customer_credit')).toBe(true);
     expect(normalizeFeatureFlags({ customer_credit: true })).toEqual({ customer_credit: true });
   });
 
-  it('pembelian supplier Gelombang B berstatus beta dan mati secara bawaan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'supplier_purchases')?.status).toBe('beta');
+  it('pembelian supplier Gelombang B berstatus stable dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'supplier_purchases')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'supplier_purchases')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { supplier_purchases: true } }, 'supplier_purchases')).toBe(true);
     expect(normalizeFeatureFlags({ supplier_purchases: true })).toEqual({
@@ -67,22 +66,22 @@ describe('saklar fitur masa depan', () => {
     expect(validatePengaturanSearch({ tab: 'supplier' })).toEqual({ tab: 'supplier' });
   });
 
-  it('shift kasir Gelombang B berstatus beta dan mati secara bawaan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'cashier_shift')?.status).toBe('beta');
+  it('shift kasir Gelombang B berstatus stable dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'cashier_shift')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'cashier_shift')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { cashier_shift: true } }, 'cashier_shift')).toBe(true);
     expect(normalizeFeatureFlags({ cashier_shift: true })).toEqual({ cashier_shift: true });
   });
 
-  it('laporan lanjutan Gelombang B berstatus beta dan mati secara bawaan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'advanced_reports')?.status).toBe('beta');
+  it('laporan lanjutan Gelombang B berstatus stable dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'advanced_reports')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'advanced_reports')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { advanced_reports: true } }, 'advanced_reports')).toBe(true);
     expect(normalizeFeatureFlags({ advanced_reports: true })).toEqual({ advanced_reports: true });
   });
 
-  it('akuntansi lengkap Gelombang C berstatus beta dan mati secara bawaan', () => {
-    expect(FEATURE_REGISTRY.find((f) => f.key === 'full_accounting')?.status).toBe('beta');
+  it('akuntansi lengkap Gelombang C berstatus stable dan mati secara bawaan', () => {
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'full_accounting')?.status).toBe('stable');
     expect(isFeatureEnabled({ feature_flags: {} }, 'full_accounting')).toBe(false);
     expect(isFeatureEnabled({ feature_flags: { full_accounting: true } }, 'full_accounting')).toBe(true);
     expect(normalizeFeatureFlags({ full_accounting: true })).toEqual({ full_accounting: true });

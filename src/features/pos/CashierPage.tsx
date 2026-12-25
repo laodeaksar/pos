@@ -1,7 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Alert, Button, LoadingState } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { u } from '@/styles/utilities';
 import { CashierCartPanel } from './CashierCartPanel';
 import { CashierCartSidebar } from './CashierCartSidebar';
@@ -9,9 +10,11 @@ import { CashierCatalogSection } from './CashierCatalogSection';
 import { CashierMobileCart } from './CashierMobileCart';
 import { CashierModals } from './CashierModals';
 import { CashierShiftPanel } from './CashierShiftPanel';
+import { resolveCashierShortcut } from './keyboard-shortcuts';
 import { useCashierController } from './useCashierController';
 
 export function CashierPage() {
+  const { isLocked } = useAuth();
   const routeSearch = useSearch({ from: '/_app/kasir' });
   const navigate = useNavigate({ from: '/kasir' });
 
@@ -44,6 +47,45 @@ export function CashierPage() {
     setSearch,
     selectedCategory,
   });
+
+  const shortcutHandlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
+  shortcutHandlerRef.current = (event: KeyboardEvent) => {
+    const anyDialogOpen =
+      cashier.paymentModalOpen ||
+      cashier.adminPinMode !== null ||
+      cashier.cameraOpen ||
+      cashier.receiptDetail !== null ||
+      cashier.heldCartsModalOpen ||
+      (typeof document !== 'undefined' && document.querySelector('dialog[open]') !== null);
+
+    const action = resolveCashierShortcut(event, {
+      modalOpen: anyDialogOpen,
+      isLocked,
+      hasCartEntries: cashier.hasCartEntries,
+      heldCartsCount: cashier.heldCarts.length,
+      hasLatestTransaction: cashier.liveData?.latestTransaction !== null && cashier.liveData !== undefined,
+      checkoutBlockedBySession: cashier.checkoutBlockedBySession,
+    });
+    if (!action) return;
+
+    event.preventDefault();
+    if (action === 'focus_search') {
+      cashier.searchInputRef.current?.focus();
+      cashier.searchInputRef.current?.select();
+    } else if (action === 'open_held_carts') {
+      cashier.setHeldCartsModalOpen(true);
+    } else if (action === 'open_payment') {
+      cashier.handleOpenPayment();
+    } else if (action === 'reopen_latest_receipt') {
+      void cashier.handleReopenLatestReceipt();
+    }
+  };
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => shortcutHandlerRef.current(event);
+    window.addEventListener('keydown', listener);
+    return () => window.removeEventListener('keydown', listener);
+  }, []);
 
   if (cashier.liveDataError && !cashier.liveData) {
     return (
