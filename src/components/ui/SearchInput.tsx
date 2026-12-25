@@ -70,7 +70,7 @@ const styles = stylex.create({
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     cursor: 'pointer',
-    backgroundColor: 'transparent',
+    backgroundColor: { default: 'transparent', ':hover': colors.base200 },
     borderWidth: 0,
     color: 'inherit',
   },
@@ -394,7 +394,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
                   e.preventDefault();
                   selectSuggestion(text);
                 }}
-                onMouseEnter={() => setHighlighted(index)}
                 {...stylex.props(
                   styles.suggestionItem,
                   index === highlighted && styles.suggestionHighlighted,

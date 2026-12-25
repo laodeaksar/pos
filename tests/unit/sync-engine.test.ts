@@ -329,10 +329,10 @@ describe('Hono Sync Endpoints (/api/sync/*)', () => {
     const res = await appWithStore.request('/api/sync/status');
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toContain('no-store');
-    const body = (await res.json()) as { ok: boolean; configured: boolean; mode: string };
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
     expect(body.configured).toBe(true);
-    expect(body.mode).toBe('supabase');
+    expect(body).toEqual({ ok: true, configured: true });
   });
 
   it('menolak POST /api/sync/push dan GET /api/sync/pull tanpa Bearer token (401)', async () => {

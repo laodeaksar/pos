@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import type * as React from 'react';
 import {
   useCallback,
   useEffect,
@@ -16,6 +17,7 @@ import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import {
   readViewportBounds,
+  supportsCssAnchorPositioning,
   useFloatingAnchor,
   type AnchorRect,
   type ViewportBounds,
@@ -166,6 +168,8 @@ export function Select({
   const generatedId = useId();
   const selectId = id ?? generatedId;
   const listboxId = `${selectId}-listbox`;
+  const anchorName = `--sel-${generatedId.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const cssAnchor = supportsCssAnchorPositioning();
   const labelId = label ? `${selectId}-label` : undefined;
   const hintMessage = error ?? validatorHint ?? 'Pilih salah satu opsi yang valid.';
 
@@ -483,6 +487,8 @@ export function Select({
         aria-required={required ? true : undefined}
         aria-invalid={error ? true : undefined}
         data-sx={validator ? 'validator' : undefined}
+        data-anchor-trigger={cssAnchor ? true : undefined}
+        style={cssAnchor ? ({ '--anchor-name': anchorName } as React.CSSProperties) : undefined}
         onClick={() => {
           if (open) {
             closeMenu();
@@ -535,16 +541,25 @@ export function Select({
             aria-label={!label ? ariaLabel ?? 'Daftar pilihan' : undefined}
             tabIndex={-1}
             data-placement={menuPos.placement}
+            data-anchor-menu={cssAnchor ? 'match-width' : undefined}
             {...menuStylex}
-            style={{
-              ...menuStylex.style,
-              left: `${menuPos.left}px`,
-              width: `${menuPos.width}px`,
-              maxHeight: `${menuPos.maxHeight}px`,
-              ...(menuPos.placement === 'top'
-                ? { top: 'auto', bottom: `${menuPos.bottom}px` }
-                : { top: `${menuPos.top}px`, bottom: 'auto' }),
-            }}
+            style={
+              cssAnchor
+                ? ({
+                    ...menuStylex.style,
+                    maxHeight: `${menuPos.maxHeight}px`,
+                    '--anchor-name': anchorName,
+                  } as React.CSSProperties)
+                : {
+                    ...menuStylex.style,
+                    left: `${menuPos.left}px`,
+                    width: `${menuPos.width}px`,
+                    maxHeight: `${menuPos.maxHeight}px`,
+                    ...(menuPos.placement === 'top'
+                      ? { top: 'auto', bottom: `${menuPos.bottom}px` }
+                      : { top: `${menuPos.top}px`, bottom: 'auto' }),
+                  }
+            }
           >
             {allOptions.map((opt, idx) => {
               const isSelected = opt.value === currentValue;
@@ -557,9 +572,6 @@ export function Select({
                   aria-selected={isSelected}
                   aria-disabled={opt.disabled ? true : undefined}
                   data-option-index={idx}
-                  onMouseEnter={() => {
-                    if (!opt.disabled) setHighlightedIndex(idx);
-                  }}
                   onMouseDown={(e) => {
                     // Cegah blur pemicu sebelum klik opsi diproses
                     e.preventDefault();
