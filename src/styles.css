@@ -663,3 +663,33 @@ dialog::backdrop {
     background-color: #f3f4f6 !important;
   }
 }
+
+/* CSS Anchor Positioning: menu Select/Calendar menempel deklaratif ke pemicu.
+   JS hanya memasang --anchor-name unik; fallback posisi JS tetap untuk
+   browser tanpa dukungan. */
+@supports (position-anchor: --a) and (position-area: bottom) {
+  [data-anchor-trigger] {
+    anchor-name: var(--anchor-name);
+  }
+  [data-anchor-menu] {
+    position-anchor: var(--anchor-name);
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block;
+    margin-top: 0.25rem;
+  }
+  [data-anchor-menu="match-width"] {
+    width: anchor-size(width);
+  }
+}
+
+/* Modal: ruang keyboard deklaratif bila browser mendukung env keyboard-inset.
+   JS visualViewport menjadi fallback saja. */
+@supports (padding-bottom: env(keyboard-inset-height, 0px)) {
+  dialog[open] {
+    padding-bottom: env(keyboard-inset-height, 0px);
+  }
+}
+dialog [data-modal-body] {
+  scroll-padding-block: 5rem;
+  overscroll-behavior: contain;
+}

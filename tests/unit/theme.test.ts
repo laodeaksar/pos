@@ -116,7 +116,8 @@ describe('Perpindahan tema serentak tanpa blink (theme switching)', () => {
     expect(attrs.get(THEME_SWITCHING_ATTR)).toBe('true');
     expect(attrs.get('data-theme')).toBe('pos-dark');
     expect(storage.get(THEME_STORAGE_KEY)).toBe('dark');
-    expect(metaAttrs.get('content')).toBe('#0f131a');
+    // theme-color kini deklaratif lewat meta media prefers-color-scheme.
+    expect(metaAttrs.get('content')).toBeUndefined();
 
     // Frame 1: masih terkunci selama paint frame pertama
     const f1 = rafQueue.shift();

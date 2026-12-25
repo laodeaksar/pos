@@ -193,3 +193,13 @@ export function useFloatingAnchor(params: {
     };
   }, [open]);
 }
+
+/** CSS Anchor Positioning tersedia (Chrome 125+): posisi menu deklaratif. */
+export function supportsCssAnchorPositioning(): boolean {
+  return (
+    typeof CSS !== 'undefined' &&
+    typeof CSS.supports === 'function' &&
+    CSS.supports('position-anchor: --a') &&
+    CSS.supports('position-area: bottom')
+  );
+}

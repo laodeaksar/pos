@@ -3,8 +3,6 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 export const THEME_STORAGE_KEY = 'pos_kasir_theme';
 export const THEME_SWITCHING_ATTR = 'data-theme-switching';
 
-const THEME_COLOR_LIGHT = '#f9fafb';
-const THEME_COLOR_DARK = '#0f131a';
 
 let pendingCleanupCancel: (() => void) | null = null;
 
@@ -25,23 +23,6 @@ export function getThemeAttributeValue(preference: ThemePreference): 'pos' | 'po
   if (preference === 'light') return 'pos';
   if (preference === 'dark') return 'pos-dark';
   return null;
-}
-
-function resolveEffectiveColorScheme(preference: ThemePreference): 'light' | 'dark' {
-  if (preference === 'light') return 'light';
-  if (preference === 'dark') return 'dark';
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  return 'light';
-}
-
-function syncThemeColorMeta(preference: ThemePreference): void {
-  if (typeof document === 'undefined') return;
-  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (!meta) return;
-  const effective = resolveEffectiveColorScheme(preference);
-  meta.setAttribute('content', effective === 'dark' ? THEME_COLOR_DARK : THEME_COLOR_LIGHT);
 }
 
 function scheduleTransitionUnlock(root: HTMLElement): void {
@@ -107,7 +88,6 @@ export function applyThemePreference(
     root.removeAttribute('data-theme');
   }
 
-  syncThemeColorMeta(preference);
 
   if (suppressTransitions && attrChanged) {
     // Paksa evaluasi gaya atomik pada frame yang sama, lalu buka kembali transisi sesudah repaint selesai
@@ -129,19 +109,12 @@ export const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var pref = localStorage.getItem('${THEME_STORAGE_KEY}');
-    var isDark = false;
     if (pref === 'light') {
       document.documentElement.setAttribute('data-theme', 'pos');
     } else if (pref === 'dark') {
       document.documentElement.setAttribute('data-theme', 'pos-dark');
-      isDark = true;
     } else {
       document.documentElement.removeAttribute('data-theme');
-      isDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    }
-    var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute('content', isDark ? '${THEME_COLOR_DARK}' : '${THEME_COLOR_LIGHT}');
     }
   } catch (e) {}
 })();

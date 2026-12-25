@@ -9,16 +9,26 @@ describe('Hono API (/api/*)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toContain('no-store');
 
-    const body = (await res.json()) as {
-      ok: boolean;
-      runtime: string;
-      service: string;
-      version: string;
-    };
-    expect(body.ok).toBe(true);
-    expect(body.runtime).toBe('hono');
-    expect(body.service).toBe('pos-kasir-offline');
-    expect(body.version).toBeTruthy();
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toEqual({ ok: true });
+  });
+
+  it('memasang header keamanan pada respons API', async () => {
+    const res = await app.request('https://pos.example/api/health');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('x-frame-options')).toBe('DENY');
+    expect(res.headers.get('referrer-policy')).toBe('same-origin');
+    expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+    expect(res.headers.get('strict-transport-security')).toContain('max-age=31536000');
+  });
+
+  it('menolak body permintaan yang terlalu besar dengan 413', async () => {
+    const res = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': '2000000' },
+      body: '{}',
+    });
+    expect(res.status).toBe(413);
   });
 
   it('mengembalikan status konfigurasi Supabase pada GET /api/auth/status', async () => {

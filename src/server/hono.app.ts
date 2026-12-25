@@ -1,5 +1,4 @@
 import { Hono, type MiddlewareHandler } from 'hono';
-import { APP_VERSION } from '@/lib/version';
 import { syncPullQuerySchema, syncPushRequestSchema } from '@/features/sync/sync.types';
 import {
   authenticateWithSupabasePassword,
@@ -103,20 +102,34 @@ export const requireSameOriginMiddleware: MiddlewareHandler<ApiEnv> = async (c, 
 export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>().basePath('/api');
 
-  // Pastikan seluruh respons API tidak pernah di-cache oleh browser, proxy, maupun Service Worker
+  // Header keamanan + anti-cache untuk seluruh respons API.
   app.use('*', async (c, next) => {
     await next();
     c.header('Cache-Control', 'no-store, max-age=0');
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('X-Frame-Options', 'DENY');
+    c.header('Referrer-Policy', 'same-origin');
+    c.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+    c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    if (new URL(c.req.url).protocol === 'https:') {
+      c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+  });
+
+  // Batas ukuran body sebelum parse JSON (batch sinkronisasi maks 50 item).
+  const MAX_BODY_BYTES = 1_000_000;
+  app.use('*', async (c, next) => {
+    if (c.req.method === 'POST' || c.req.method === 'PUT' || c.req.method === 'PATCH') {
+      const length = Number(c.req.header('content-length') ?? '0');
+      if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
+        return c.json({ ok: false, message: 'Data permintaan terlalu besar.' }, 413);
+      }
+    }
+    await next();
   });
 
   app.get('/health', (c) => {
-    return c.json({
-      ok: true,
-      service: 'pos-kasir-offline',
-      runtime: 'hono',
-      version: APP_VERSION,
-      timestamp: new Date().toISOString(),
-    });
+    return c.json({ ok: true });
   });
 
   app.get('/auth/status', (c) => {
@@ -194,14 +207,7 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
 
   app.get('/sync/status', (c) => {
     const configured = Boolean(options?.syncStore) || isSupabaseAuthConfigured();
-    return c.json({
-      ok: true,
-      configured,
-      mode: configured ? 'supabase' : 'local_only',
-      message: configured
-        ? 'Sinkronisasi online Supabase siap digunakan.'
-        : 'Server sinkronisasi online belum dikonfigurasi. Data tetap tersimpan aman di perangkat.',
-    });
+    return c.json({ ok: true, configured });
   });
 
   app.post('/sync/push', requireSameOriginMiddleware, requireAuthMiddleware, async (c) => {

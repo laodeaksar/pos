@@ -238,6 +238,7 @@ export const selectStyles = stylex.create({
     color: colors.baseContent,
     cursor: "pointer",
     userSelect: "none",
+    backgroundColor: { default: "transparent", ":hover": colors.base200 },
     transitionProperty: "background-color, color",
     transitionDuration: "120ms",
   },

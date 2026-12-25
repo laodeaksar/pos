@@ -207,6 +207,15 @@ export function Modal({
   // Penyesuaian tinggi modal saat keyboard seluler muncul tanpa loncat saat pindah input
   useEffect(() => {
     if (!open || isCentered || typeof window === 'undefined') return;
+    // CSS env(keyboard-inset-height) menangani ruang keyboard deklaratif;
+    // JS visualViewport hanya fallback browser tanpa dukungan.
+    if (
+      typeof CSS !== 'undefined' &&
+      typeof CSS.supports === 'function' &&
+      CSS.supports('padding-bottom: env(keyboard-inset-height, 0px)')
+    ) {
+      return;
+    }
     const vv = window.visualViewport;
     if (!vv) return;
 
@@ -422,6 +431,7 @@ export function Modal({
     <>
       <div
         ref={bodyRef}
+        data-modal-body
         onFocusCapture={handleBodyFocusCapture}
         onBlurCapture={handleBodyBlurCapture}
         onWheel={stopBodyScrollAnimation}

@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import type * as React from 'react';
 import {
   useCallback,
   useEffect,
@@ -12,6 +13,7 @@ import { createPortal } from 'react-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   readViewportBounds,
+  supportsCssAnchorPositioning,
   useFloatingAnchor,
   type AnchorRect,
   type ViewportBounds,
@@ -240,6 +242,8 @@ export function Calendar({
   className,
 }: CalendarProps) {
   const popoverId = useId();
+  const anchorName = `--cal-${popoverId.replace(/[^a-zA-Z0-9]/g, '')}`;
+  const cssAnchor = supportsCssAnchorPositioning();
   const resolvedTodayKey = todayKeyProp ?? getLocalTodayDateKey();
   const parsedValue = useMemo(
     () => parseLocalDateKey(value) ?? parseLocalDateKey(resolvedTodayKey) ?? { year: 2026, month: 0, day: 1 },
@@ -396,7 +400,12 @@ export function Calendar({
   const popoverStylex = stylex.props(u.calendar_popover);
 
   return (
-    <div ref={barRef} {...stylex.props(u.calendar_bar, className as StyleXStyles)}>
+    <div
+      ref={barRef}
+      data-anchor-trigger={cssAnchor ? true : undefined}
+      style={cssAnchor ? ({ '--anchor-name': anchorName } as React.CSSProperties) : undefined}
+      {...stylex.props(u.calendar_bar, className as StyleXStyles)}
+    >
       {showDayNavigation && (
         <IconButton
           size="sm"
@@ -468,14 +477,22 @@ export function Calendar({
             aria-modal="false"
             aria-label={ariaLabel}
             data-placement={popoverPos.placement}
+            data-anchor-menu={cssAnchor ? true : undefined}
             {...popoverStylex}
-            style={{
-              ...popoverStylex.style,
-              left: `${popoverPos.left}px`,
-              ...(popoverPos.placement === 'top'
-                ? { top: 'auto', bottom: `${popoverPos.bottom}px` }
-                : { top: `${popoverPos.top}px`, bottom: 'auto' }),
-            }}
+            style={
+              cssAnchor
+                ? ({
+                    ...popoverStylex.style,
+                    '--anchor-name': anchorName,
+                  } as React.CSSProperties)
+                : {
+                    ...popoverStylex.style,
+                    left: `${popoverPos.left}px`,
+                    ...(popoverPos.placement === 'top'
+                      ? { top: 'auto', bottom: `${popoverPos.bottom}px` }
+                      : { top: `${popoverPos.top}px`, bottom: 'auto' }),
+                  }
+            }
           >
             <div {...stylex.props(u.calendar_header)}>
               <IconButton
