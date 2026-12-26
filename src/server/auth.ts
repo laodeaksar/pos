@@ -176,6 +176,55 @@ export function recordLoginSuccess(key: string): void {
   loginFailures.delete(key);
 }
 
+// Rate limit bersama lewat tabel Supabase (migrasi 0014) agar batas berlaku
+// antar-instance Worker. Bila Supabase/service role tidak tersedia atau RPC
+// gagal, jatuh kembali ke penghitung memori per-instance di atas.
+async function callRateLimitRpc(
+  fn: string,
+  key: string,
+): Promise<unknown> {
+  const config = getSupabaseServerConfig();
+  if (!config?.serviceRoleKey) return undefined;
+  const resp = await fetch(`${config.url}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: {
+      apikey: config.serviceRoleKey,
+      Authorization: `Bearer ${config.serviceRoleKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_key: key }),
+  });
+  if (!resp.ok) return undefined;
+  return resp.json().catch(() => undefined);
+}
+
+export async function isLoginRateLimitedShared(key: string): Promise<boolean> {
+  if (isLoginRateLimited(key)) return true;
+  try {
+    return (await callRateLimitRpc('login_rate_limit_check', key)) === true;
+  } catch {
+    return false;
+  }
+}
+
+export async function recordLoginFailureShared(key: string): Promise<void> {
+  recordLoginFailure(key);
+  try {
+    await callRateLimitRpc('login_rate_limit_record_failure', key);
+  } catch {
+    // fallback memori sudah tercatat
+  }
+}
+
+export async function recordLoginSuccessShared(key: string): Promise<void> {
+  recordLoginSuccess(key);
+  try {
+    await callRateLimitRpc('login_rate_limit_record_success', key);
+  } catch {
+    // abaikan
+  }
+}
+
 export function getAuthConfigStatus(): AuthConfigStatusResponse {
   return {
     supabaseConfigured: isSupabaseAuthConfigured(),

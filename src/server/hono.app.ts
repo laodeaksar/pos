@@ -3,11 +3,11 @@ import { syncPullQuerySchema, syncPushRequestSchema } from '@/features/sync/sync
 import {
   authenticateWithSupabasePassword,
   getAuthConfigStatus,
-  isLoginRateLimited,
+  isLoginRateLimitedShared,
   loginCredentialsSchema,
   loginRateLimitKey,
-  recordLoginFailure,
-  recordLoginSuccess,
+  recordLoginFailureShared,
+  recordLoginSuccessShared,
   resolveRequestSession,
   serializeClearSessionCookie,
   serializeSessionCookie,
@@ -165,7 +165,7 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     }
 
     const rateKey = loginRateLimitKey(c.req.raw, parsed.data.email);
-    if (isLoginRateLimited(rateKey)) {
+    if (await isLoginRateLimitedShared(rateKey)) {
       return c.json(
         {
           ok: false,
@@ -177,11 +177,11 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
 
     const result = await authenticateWithSupabasePassword(parsed.data);
     if (!result.ok) {
-      recordLoginFailure(rateKey);
+      await recordLoginFailureShared(rateKey);
       return c.json({ ok: false, message: result.message }, 401);
     }
 
-    recordLoginSuccess(rateKey);
+    await recordLoginSuccessShared(rateKey);
     c.header(
       'Set-Cookie',
       serializeSessionCookie(result.session.refreshToken, c.req.raw),
