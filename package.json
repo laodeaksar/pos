@@ -40,7 +40,7 @@
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@stylexjs/unplugin": "0.19.2",
