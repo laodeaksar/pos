@@ -5,6 +5,10 @@ import { toWhatsAppNumberId } from '@/lib/phone';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 import { buildReceiptShareText, buildWhatsAppShareUrl } from '@/features/pos/receipt.logic';
+import {
+  buildReceiptImageFilename,
+  buildReceiptImageModel,
+} from '@/features/pos/receipt-image';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -136,7 +140,121 @@ describe('Salin dan kirim teks struk ke WhatsApp', () => {
     );
   });
 
-  it('menjaga ReceiptModal memblokir WhatsApp saat offline dan tidak memakai window.open', () => {
+  it('membuat nama file PNG yang aman dari nomor struk', () => {
+    expect(buildReceiptImageFilename('POS-20261224-0001')).toBe('struk-POS-20261224-0001.png');
+    expect(buildReceiptImageFilename(' POS/2026 001 ')).toBe('struk-POS-2026-001.png');
+    expect(buildReceiptImageFilename('   ')).toBe('struk-transaksi.png');
+  });
+
+  it('menyusun model gambar struk 58 mm dan 80 mm sesuai saklar receipt_80mm', () => {
+    const model58 = buildReceiptImageModel(makeDetail(), sampleSettings, 'Siti');
+    expect(model58.widthMm).toBe(58);
+    expect(model58.widthPx).toBe(320);
+
+    const model80Disabled = buildReceiptImageModel(makeDetail(), {
+      ...sampleSettings,
+      receipt_width_mm: 80,
+      feature_flags: { receipt_80mm: false },
+    });
+    expect(model80Disabled.widthMm).toBe(58);
+
+    const model80 = buildReceiptImageModel(makeDetail(), {
+      ...sampleSettings,
+      receipt_width_mm: 80,
+      feature_flags: { receipt_80mm: true },
+    });
+    expect(model80.widthMm).toBe(80);
+    expect(model80.widthPx).toBe(420);
+  });
+
+  it('menyertakan grosir, member, poin, utang, dan ringkasan refund pada model gambar struk', () => {
+    const base = makeDetail();
+    const detail = makeDetail({
+      transaction: {
+        ...base.transaction,
+        status: 'partially_refunded',
+        member_id: 'mem-1',
+        member_name_snapshot: 'Budi',
+        points_earned: 2,
+        points_redeemed: 10,
+        points_discount_amount: 1000,
+        discount_total: 3000,
+        tax_total: 1000,
+        credit_customer_name_snapshot: 'Warung Bu Ani',
+        credit_amount: 8000,
+        payment_reference: 'QR-9988',
+        sync_status: 'synced',
+      },
+      items: [
+        {
+          ...base.items[0]!,
+          price_type: 'wholesale',
+          bundle_id: 'bnd-1',
+        },
+      ],
+      refunds: [
+        {
+          id: 'ref-1',
+          transaction_id: 'tx-1',
+          admin_id: 'admin-1',
+          reason: 'Barang cacat',
+          refund_total: 14000,
+          points_earned_reversed: 1,
+          points_redeemed_returned: 5,
+          created_at: '2026-12-24T11:00:00.000Z',
+          sync_status: 'pending',
+          items: [
+            {
+              transaction_item_id: 'item-1',
+              product_id: 'prod-1',
+              product_name_snapshot: 'Beras Ramos 1 kg',
+              sku_snapshot: 'BRS-01',
+              quantity: 1,
+              refund_amount: 14000,
+            },
+          ],
+        },
+      ],
+      pointEntries: [
+        {
+          id: 'pt-1',
+          member_id: 'mem-1',
+          delta: 2,
+          balance_after: 15,
+          reason: 'earn',
+          transaction_id: 'tx-1',
+          refund_id: null,
+          actor_id: 'user-1',
+          note: null,
+          created_at: '2026-12-24T10:00:00.000Z',
+          sync_status: 'pending',
+        },
+      ],
+    });
+
+    const model = buildReceiptImageModel(detail, sampleSettings, 'Rina');
+    const serialized = JSON.stringify(model.blocks);
+    expect(serialized).toContain('TOKO BERKAH');
+    expect(serialized).toContain('Rina');
+    expect(serialized).toContain('Budi');
+    expect(serialized).toContain('Warung Bu Ani');
+    expect(serialized).toContain('QR-9988');
+    expect(serialized).toContain('REFUND SEBAGIAN');
+    expect(serialized).toContain('(Grosir)');
+    expect(serialized).toContain('Diskon paket');
+    expect(serialized).toContain('Potongan Poin (10 poin)');
+    expect(serialized).toContain('Pajak');
+    expect(serialized).toContain('Sisa Utang');
+    expect(serialized).toContain('Saldo 15');
+    expect(serialized).toContain('Poin Refund Dikurangi');
+    expect(serialized).toContain('Poin Tukar Dikembalikan');
+    expect(serialized).toContain('Total Awal');
+    expect(serialized).toContain('Refund (1 item)');
+    expect(serialized).toContain('TOTAL BERSIH');
+    expect(serialized).toContain('Status: Tersinkron');
+  });
+
+  it('memastikan ReceiptModal memakai gambar struk WhatsApp, aktif saat offline, dan tanpa window.open', () => {
     const src = fs.readFileSync(
       path.join(ROOT_DIR, 'src/features/pos/ReceiptModal.tsx'),
       'utf-8',
@@ -144,7 +262,24 @@ describe('Salin dan kirim teks struk ke WhatsApp', () => {
     expect(src).toContain('useOnlineStatus()');
     expect(src).toContain('Salin Struk');
     expect(src).toContain('WhatsApp');
-    expect(src).toContain('buildWhatsAppShareUrl');
+    expect(src).toContain('shareOrDownloadReceiptImage');
+    expect(src).toContain('stylex.keyframes');
+    expect(src).toContain('prefers-reduced-motion: no-preference');
+    expect(src).toContain('role="status"');
+    expect(src).toContain('Memproses...');
+    expect(src).toContain('Tersimpan');
+    expect(src).toContain('clearTimeout');
+    expect(src).not.toContain('buildWhatsAppShareUrl');
     expect(src).not.toContain('window.open');
+    expect(src).not.toContain('window.alert');
+
+    const imageSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/pos/receipt-image.ts'),
+      'utf-8',
+    );
+    expect(imageSrc).toContain('navigator.share');
+    expect(imageSrc).toContain('ClipboardItem');
+    expect(imageSrc).not.toContain('window.open');
+    expect(imageSrc).not.toContain('window.alert');
   });
 });

@@ -150,17 +150,59 @@ const styles = stylex.create({
     backgroundColor: 'rgba(9, 13, 20, 0.72)',
     fontSize: '0.8125rem',
   },
+  overlayControls: {
+    position: 'absolute',
+    top: '0.625rem',
+    left: '0.625rem',
+    zIndex: 2,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '0.375rem',
+  },
+  overlayIconBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '2.25rem',
+    height: '2.25rem',
+    padding: 0,
+    borderRadius: '9999px',
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: 'rgba(255, 255, 255, 0.24)',
+    backgroundColor: {
+      default: 'rgba(9, 13, 20, 0.58)',
+      ':hover': 'rgba(9, 13, 20, 0.78)',
+    },
+    color: '#ffffff',
+    backdropFilter: 'blur(6px)',
+    cursor: 'pointer',
+    transitionProperty: 'background-color, border-color, color, opacity',
+    transitionDuration: '140ms',
+    transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    outlineOffset: '2px',
+    ':focus-visible': {
+      outlineWidth: '2px',
+      outlineStyle: 'solid',
+      outlineColor: '#ffffff',
+    },
+  },
+  overlayIconBtnActive: {
+    backgroundColor: {
+      default: colors.primary,
+      ':hover': colors.primary,
+    },
+    borderColor: colors.primary,
+    color: colors.primaryContent,
+  },
+  overlayIconBtnMuted: {
+    opacity: 0.72,
+  },
   controlsBar: {
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-  },
-  controlGroup: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: '0.5rem',
   },
   continuousLabel: {
@@ -663,67 +705,65 @@ export function CameraBarcodeModal({
                 )}
               </div>
             )}
+
+            {/* 3 ikon kontrol ringkas di pojok kiri atas di dalam kartu kamera */}
+            <div {...stylex.props(styles.overlayControls)}>
+              {cameras.length > 1 && (
+                <button
+                  type="button"
+                  title="Ganti Kamera"
+                  aria-label="Ganti kamera"
+                  onClick={handleSwitchCamera}
+                  {...stylex.props(styles.overlayIconBtn)}
+                >
+                  <SwitchCamera {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                </button>
+              )}
+
+              {torchSupported && (
+                <button
+                  type="button"
+                  title={torchOn ? 'Matikan Flash' : 'Flash'}
+                  aria-label={torchOn ? 'Matikan flash' : 'Nyalakan flash'}
+                  aria-pressed={torchOn}
+                  onClick={() => void handleToggleTorch()}
+                  {...stylex.props(
+                    styles.overlayIconBtn,
+                    torchOn && styles.overlayIconBtnActive,
+                  )}
+                >
+                  {torchOn ? (
+                    <FlashlightOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  ) : (
+                    <Flashlight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                title={soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
+                aria-label={soundEnabled ? 'Bisukan suara pindai' : 'Aktifkan suara pindai'}
+                aria-pressed={soundEnabled}
+                onClick={handleToggleSound}
+                {...stylex.props(
+                  styles.overlayIconBtn,
+                  !soundEnabled && styles.overlayIconBtnMuted,
+                )}
+              >
+                {soundEnabled ? (
+                  <Volume2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                ) : (
+                  <VolumeX {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Toolbar kontrol kamera & mode pindai */}
-        <div {...stylex.props(styles.controlsBar)}>
-          <div {...stylex.props(styles.controlGroup)}>
-            {cameras.length > 1 && !error && (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                leftIcon={<SwitchCamera {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                onClick={handleSwitchCamera}
-                aria-label="Ganti kamera"
-              >
-                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>Ganti Kamera</span>
-              </Button>
-            )}
-
-            {torchSupported && !error && (
-              <Button
-                type="button"
-                variant={torchOn ? 'primary' : 'outline'}
-                size="xs"
-                leftIcon={
-                  torchOn ? (
-                    <FlashlightOff {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                  ) : (
-                    <Flashlight {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                  )
-                }
-                onClick={() => void handleToggleTorch()}
-                aria-label={torchOn ? 'Matikan flash' : 'Nyalakan flash'}
-              >
-                <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
-                  {torchOn ? 'Flash Nyala' : 'Flash'}
-                </span>
-              </Button>
-            )}
-
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              leftIcon={
-                soundEnabled ? (
-                  <Volume2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                ) : (
-                  <VolumeX {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-                )
-              }
-              onClick={handleToggleSound}
-              aria-label={soundEnabled ? 'Bisukan suara pindai' : 'Aktifkan suara pindai'}
-            >
-              <span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}>
-                {soundEnabled ? 'Suara Aktif' : 'Suara Bisu'}
-              </span>
-            </Button>
-          </div>
-
-          {allowContinuous && (
+        {/* Saklar Pindai Beruntun tetap tampil bila mode beruntun diizinkan (termasuk saat kamera error) */}
+        {allowContinuous && (
+          <div {...stylex.props(styles.controlsBar)}>
             <label {...stylex.props(styles.continuousLabel)}>
               <Toggle
                 checked={continuousMode}
@@ -732,8 +772,8 @@ export function CameraBarcodeModal({
               />
               <span>Pindai Beruntun</span>
             </label>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Ringkasan hasil pindai terakhir pada mode beruntun */}
         {effectiveContinuous && lastBanner && (

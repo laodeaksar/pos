@@ -76,6 +76,15 @@ describe('Barcode Kamera Stabil & Offline-First', () => {
     expect(modalSrc).toContain('Atau ketik barcode manual');
     expect(modalSrc).toContain('Ganti Kamera');
     expect(modalSrc).toContain('Flash');
+    expect(modalSrc).toContain('styles.overlayControls');
+    expect(modalSrc).toContain('aria-pressed={torchOn}');
+    expect(modalSrc).toContain('aria-pressed={soundEnabled}');
+    expect(modalSrc.indexOf('styles.overlayControls')).toBeGreaterThan(
+      modalSrc.indexOf('styles.viewport'),
+    );
+    expect(modalSrc.indexOf('styles.overlayControls')).toBeLessThan(
+      modalSrc.indexOf('{allowContinuous && ('),
+    );
 
     const viteConfigSrc = fs.readFileSync(path.join(ROOT_DIR, 'vite.config.ts'), 'utf-8');
     expect(viteConfigSrc).toContain('wasm');

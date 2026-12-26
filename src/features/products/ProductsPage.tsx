@@ -3,6 +3,7 @@ import { u } from '@/styles/utilities';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
+  ClipboardList,
   FolderCog,
   History,
   Package,
@@ -41,9 +42,11 @@ import { isFeatureEnabled } from '@/lib/feature-flags';
 import { BundleManagerModal } from './BundleManagerModal';
 import { PriceLabelsModal } from './PriceLabelsModal';
 import { ProductFormModal } from './ProductFormModal';
+import { RestockListModal } from './RestockListModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockHistoryModal } from './StockHistoryModal';
 import { createProductColumns } from './products.columns';
+import { buildRestockList } from './restock.logic';
 
 type StockFilter = 'all' | 'low' | 'out';
 
@@ -111,6 +114,7 @@ export function ProductsPage() {
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [bundlesOpen, setBundlesOpen] = useState(false);
+  const [restockOpen, setRestockOpen] = useState(false);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
   const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
@@ -176,6 +180,26 @@ export function ProductsPage() {
       );
     });
   }, [products, search, selectedCategory, stockFilter]);
+
+  const restockItems = useMemo(
+    () => buildRestockList(filteredProducts, categoryNameById),
+    [filteredProducts, categoryNameById],
+  );
+
+  const restockFilterSummary = useMemo(() => {
+    const parts: string[] = [];
+    if (selectedCategory !== 'all') {
+      parts.push(`Kategori: ${categoryNameById.get(selectedCategory) ?? 'Dipilih'}`);
+    } else {
+      parts.push('Semua kategori');
+    }
+    if (stockFilter === 'low') parts.push('Status: Menipis');
+    else if (stockFilter === 'out') parts.push('Status: Habis');
+    else parts.push('Status: Semua stok');
+    const q = search.trim();
+    if (q) parts.push(`Pencarian: "${q}"`);
+    return parts.join(' · ');
+  }, [selectedCategory, categoryNameById, stockFilter, search]);
 
   const handleDeleteProduct = async (product: ProductRecord) => {
     const confirmed = await confirm({
@@ -250,47 +274,56 @@ export function ProductsPage() {
             : 'Lihat daftar produk, harga jual, ketersediaan stok, dan riwayat pergerakan barang.'
         }
         actions={
-          canManageProducts ? (
-            <>
-              {canManageCategories && (
+          <>
+            <Button
+              variant="outline"
+              leftIcon={<ClipboardList {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={() => setRestockOpen(true)}
+            >
+              Daftar Restok ({formatNumberId(restockItems.length)})
+            </Button>
+            {canManageProducts && (
+              <>
+                {canManageCategories && (
+                  <Button
+                    variant="outline"
+                    leftIcon={<FolderCog {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => setCategoryModalOpen(true)}
+                  >
+                    Kategori ({formatNumberId(metrics.categoryCount)})
+                  </Button>
+                )}
+                {isFeatureEnabled(data?.settings, 'bundle_promo') && (
+                  <Button
+                    variant="outline"
+                    leftIcon={<PackageOpen {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => setBundlesOpen(true)}
+                  >
+                    Paket Promo
+                  </Button>
+                )}
+                {isFeatureEnabled(data?.settings, 'price_labels') && (
+                  <Button
+                    variant="outline"
+                    leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => setLabelsOpen(true)}
+                  >
+                    Cetak Label
+                  </Button>
+                )}
                 <Button
-                  variant="outline"
-                  leftIcon={<FolderCog {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  onClick={() => setCategoryModalOpen(true)}
+                  variant="primary"
+                  leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  onClick={() => {
+                    setEditingProduct(null);
+                    setProductModalOpen(true);
+                  }}
                 >
-                  Kategori ({formatNumberId(metrics.categoryCount)})
+                  Tambah Produk
                 </Button>
-              )}
-              {isFeatureEnabled(data?.settings, 'bundle_promo') && (
-                <Button
-                  variant="outline"
-                  leftIcon={<PackageOpen {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  onClick={() => setBundlesOpen(true)}
-                >
-                  Paket Promo
-                </Button>
-              )}
-              {isFeatureEnabled(data?.settings, 'price_labels') && (
-                <Button
-                  variant="outline"
-                  leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  onClick={() => setLabelsOpen(true)}
-                >
-                  Cetak Label
-                </Button>
-              )}
-              <Button
-                variant="primary"
-                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                onClick={() => {
-                  setEditingProduct(null);
-                  setProductModalOpen(true);
-                }}
-              >
-                Tambah Produk
-              </Button>
-            </>
-          ) : undefined
+              </>
+            )}
+          </>
         }
       />
 
@@ -527,6 +560,19 @@ export function ProductsPage() {
         open={historyProduct !== null}
         onClose={() => setHistoryProduct(null)}
         product={historyProduct}
+      />
+
+      <RestockListModal
+        open={restockOpen}
+        onClose={() => setRestockOpen(false)}
+        items={restockItems}
+        storeName={data.settings?.store_name}
+        filterSummary={restockFilterSummary}
+        canAdjustStock={canAdjustStock}
+        onAdjustStock={(product) => {
+          setRestockOpen(false);
+          setAdjustingProduct(product);
+        }}
       />
     </div>
   );
