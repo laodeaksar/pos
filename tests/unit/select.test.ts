@@ -95,7 +95,7 @@ describe('Custom Select dropdown & footer ringkas OfflineQueueModal', () => {
     expect(hasAnchorGeometryChanged(base, { ...base, viewportHeight: 500 })).toBe(true);
   });
 
-  it('mengganti native <select> menjadi custom combobox/listbox dengan ikon centang, portal dialog top-layer, dan penjangkaran real-time', () => {
+  it('menggunakan native popoverTarget + popover="auto" dengan CSS Anchor Positioning, fallback portal/posisi, dan navigasi keyboard combobox', () => {
     const src = readProjectFile('src/components/ui/Select.tsx');
     expect(src).not.toContain('<select');
     expect(src).toContain('role="combobox"');
@@ -104,11 +104,23 @@ describe('Custom Select dropdown & footer ringkas OfflineQueueModal', () => {
     expect(src).toContain('aria-selected={isSelected}');
     expect(src).toContain('<Check');
     expect(src).toContain('<ChevronDown');
+    expect(src).toContain('popoverTarget=');
+    expect(src).toContain('popoverTargetAction=');
+    expect(src).toContain("popover={popoverMode ? 'auto' : undefined}");
+    expect(src).toContain('onToggle={popoverMode ? handlePopoverToggle : undefined}');
+    expect(src).toContain('supportsPopoverApi()');
+    expect(src).toContain('open: open && !cssAnchor');
     expect(src).toContain("trigger.closest('dialog')");
     expect(src).toContain('createPortal(');
     expect(src).toContain('useFloatingAnchor(');
 
     const calSrc = readProjectFile('src/components/ui/Calendar.tsx');
+    expect(calSrc).toContain('popoverTarget=');
+    expect(calSrc).toContain('popoverTargetAction=');
+    expect(calSrc).toContain("popover={popoverMode ? 'auto' : undefined}");
+    expect(calSrc).toContain('onToggle={popoverMode ? handlePopoverToggle : undefined}');
+    expect(calSrc).toContain('supportsPopoverApi()');
+    expect(calSrc).toContain('open: open && !cssAnchor');
     expect(calSrc).toContain('useFloatingAnchor(');
   });
 

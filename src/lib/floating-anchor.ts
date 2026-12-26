@@ -194,7 +194,16 @@ export function useFloatingAnchor(params: {
   }, [open]);
 }
 
-/** CSS Anchor Positioning tersedia (Chrome 125+): posisi menu deklaratif. */
+/** HTML Popover API tersedia (popoverTarget + popover="auto"): top-layer & light-dismiss native. */
+export function supportsPopoverApi(): boolean {
+  return (
+    typeof HTMLElement !== 'undefined' &&
+    typeof HTMLElement.prototype.showPopover === 'function' &&
+    typeof HTMLElement.prototype.hidePopover === 'function'
+  );
+}
+
+/** CSS Anchor Positioning tersedia (Chrome 125+): posisi menu deklaratif tanpa loop rAF. */
 export function supportsCssAnchorPositioning(): boolean {
   return (
     typeof CSS !== 'undefined' &&

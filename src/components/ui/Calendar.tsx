@@ -8,12 +8,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type ToggleEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   readViewportBounds,
   supportsCssAnchorPositioning,
+  supportsPopoverApi,
   useFloatingAnchor,
   type AnchorRect,
   type ViewportBounds,
@@ -243,12 +245,19 @@ export function Calendar({
 }: CalendarProps) {
   const popoverId = useId();
   const anchorName = `--cal-${popoverId.replace(/[^a-zA-Z0-9]/g, '')}`;
-  const cssAnchor = supportsCssAnchorPositioning();
   const resolvedTodayKey = todayKeyProp ?? getLocalTodayDateKey();
   const parsedValue = useMemo(
     () => parseLocalDateKey(value) ?? parseLocalDateKey(resolvedTodayKey) ?? { year: 2026, month: 0, day: 1 },
     [value, resolvedTodayKey],
   );
+
+  const [popoverMode, setPopoverMode] = useState(false);
+  const [cssAnchor, setCssAnchor] = useState(false);
+
+  useEffect(() => {
+    setPopoverMode(supportsPopoverApi());
+    setCssAnchor(supportsCssAnchorPositioning());
+  }, []);
 
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(parsedValue.year);
@@ -268,35 +277,38 @@ export function Calendar({
     setViewMonth(parsedValue.month);
   }, [parsedValue.year, parsedValue.month]);
 
-  const applyPopoverPosition = useCallback((anchorRect: AnchorRect, viewport: ViewportBounds) => {
-    const next = computeCalendarPopoverPosition({
-      triggerRect: anchorRect,
-      viewportHeight: viewport.height,
-      viewportWidth: viewport.width,
-      viewportOffsetTop: viewport.offsetTop,
-      viewportOffsetLeft: viewport.offsetLeft,
-      layoutViewportHeight: viewport.layoutHeight,
-    });
+  const applyPopoverPosition = useCallback(
+    (anchorRect: AnchorRect, viewport: ViewportBounds) => {
+      const next = computeCalendarPopoverPosition({
+        triggerRect: anchorRect,
+        viewportHeight: viewport.height,
+        viewportWidth: viewport.width,
+        viewportOffsetTop: viewport.offsetTop,
+        viewportOffsetLeft: viewport.offsetLeft,
+        layoutViewportHeight: viewport.layoutHeight,
+      });
 
-    const popoverEl = popoverRef.current;
-    if (popoverEl) {
-      popoverEl.dataset.placement = next.placement;
-      popoverEl.style.left = `${next.left}px`;
-      if (next.placement === 'top') {
-        popoverEl.style.top = 'auto';
-        popoverEl.style.bottom = `${next.bottom}px`;
-      } else {
-        popoverEl.style.bottom = 'auto';
-        popoverEl.style.top = `${next.top}px`;
+      const popoverEl = popoverRef.current;
+      if (popoverEl && !cssAnchor) {
+        popoverEl.dataset.placement = next.placement;
+        popoverEl.style.left = `${next.left}px`;
+        if (next.placement === 'top') {
+          popoverEl.style.top = 'auto';
+          popoverEl.style.bottom = `${next.bottom}px`;
+        } else {
+          popoverEl.style.bottom = 'auto';
+          popoverEl.style.top = `${next.top}px`;
+        }
       }
-    }
 
-    setPopoverPos((prev) => (isSamePopoverPosition(prev, next) ? prev : next));
-  }, []);
+      setPopoverPos((prev) => (isSamePopoverPosition(prev, next) ? prev : next));
+    },
+    [cssAnchor],
+  );
 
   const updatePopoverPosition = useCallback(() => {
     const anchor = barRef.current ?? triggerRef.current;
-    if (!anchor || typeof window === 'undefined') return;
+    if (!anchor || typeof window === 'undefined' || cssAnchor) return;
     const rect = anchor.getBoundingClientRect();
     applyPopoverPosition(
       {
@@ -307,36 +319,91 @@ export function Calendar({
       },
       readViewportBounds(),
     );
-  }, [applyPopoverPosition]);
+  }, [applyPopoverPosition, cssAnchor]);
 
-  const closePopover = useCallback((restoreFocus = false) => {
-    setOpen(false);
-    if (restoreFocus) {
-      triggerRef.current?.focus({ preventScroll: true });
-    }
-  }, []);
+  const closePopover = useCallback(
+    (restoreFocus = false) => {
+      if (popoverMode) {
+        const popoverEl = popoverRef.current;
+        if (popoverEl && popoverEl.matches(':popover-open')) {
+          try {
+            popoverEl.hidePopover();
+          } catch {
+            setOpen(false);
+          }
+        } else {
+          setOpen(false);
+        }
+      } else {
+        setOpen(false);
+      }
+      if (restoreFocus) {
+        triggerRef.current?.focus({ preventScroll: true });
+      }
+    },
+    [popoverMode],
+  );
 
   const openPopover = useCallback(() => {
     if (disabled) return;
+    setViewYear(parsedValue.year);
+    setViewMonth(parsedValue.month);
+
+    if (popoverMode) {
+      const popoverEl = popoverRef.current;
+      if (popoverEl && !popoverEl.matches(':popover-open')) {
+        try {
+          popoverEl.showPopover();
+        } catch {
+          setOpen(true);
+        }
+      }
+      return;
+    }
+
     const trigger = triggerRef.current;
     if (trigger && typeof document !== 'undefined') {
       const dialogAncestor = trigger.closest('dialog');
       setPortalTarget(dialogAncestor instanceof HTMLElement ? dialogAncestor : document.body);
     }
-    setViewYear(parsedValue.year);
-    setViewMonth(parsedValue.month);
-    updatePopoverPosition();
+    if (!cssAnchor) {
+      updatePopoverPosition();
+    }
     setOpen(true);
-  }, [disabled, parsedValue.month, parsedValue.year, updatePopoverPosition]);
+  }, [cssAnchor, disabled, parsedValue.month, parsedValue.year, popoverMode, updatePopoverPosition]);
 
+  const handlePopoverToggle = useCallback(
+    (e: ToggleEvent<HTMLElement>) => {
+      const nextOpen = e.newState === 'open';
+      if (nextOpen) {
+        setViewYear(parsedValue.year);
+        setViewMonth(parsedValue.month);
+        if (!cssAnchor) {
+          updatePopoverPosition();
+        }
+      }
+      setOpen(nextOpen);
+    },
+    [cssAnchor, parsedValue.month, parsedValue.year, updatePopoverPosition],
+  );
+
+  // Tutup popover bila Calendar dinonaktifkan saat terbuka
+  useEffect(() => {
+    if (disabled && open) {
+      closePopover(false);
+    }
+  }, [disabled, open, closePopover]);
+
+  // Fallback penjangkaran JS hanya berjalan bila browser belum mendukung CSS Anchor Positioning
   useFloatingAnchor({
-    open,
+    open: open && !cssAnchor,
     getAnchorEl: () => barRef.current ?? triggerRef.current,
     onUpdate: applyPopoverPosition,
   });
 
+  // Fallback dismiss klik luar & Escape hanya untuk browser tanpa Popover API native
   useEffect(() => {
-    if (!open) return;
+    if (!open || popoverMode) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node | null;
@@ -363,7 +430,7 @@ export function Calendar({
       document.removeEventListener('touchstart', handlePointerDown, true);
       document.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [open, closePopover]);
+  }, [open, popoverMode, closePopover]);
 
   const isDateDisabled = useCallback(
     (dateKey: string): boolean => {
@@ -399,6 +466,108 @@ export function Calendar({
 
   const popoverStylex = stylex.props(u.calendar_popover);
 
+  const popoverInlineStyle: React.CSSProperties | undefined = cssAnchor
+    ? ({
+        ...popoverStylex.style,
+        '--anchor-name': anchorName,
+      } as React.CSSProperties)
+    : popoverPos
+      ? {
+          ...popoverStylex.style,
+          left: `${popoverPos.left}px`,
+          ...(popoverPos.placement === 'top'
+            ? { top: 'auto', bottom: `${popoverPos.bottom}px` }
+            : { top: `${popoverPos.top}px`, bottom: 'auto' }),
+        }
+      : popoverStylex.style;
+
+  const popoverElement = (
+    <section
+      ref={popoverRef}
+      id={popoverId}
+      role="dialog"
+      popover={popoverMode ? 'auto' : undefined}
+      onToggle={popoverMode ? handlePopoverToggle : undefined}
+      aria-modal="false"
+      aria-label={ariaLabel}
+      data-popover-menu={popoverMode ? '' : undefined}
+      data-placement={!cssAnchor && popoverPos ? popoverPos.placement : undefined}
+      data-anchor-menu={cssAnchor ? true : undefined}
+      {...popoverStylex}
+      style={popoverInlineStyle}
+    >
+      <div {...stylex.props(u.calendar_header)}>
+        <IconButton
+          size="xs"
+          variant="ghost"
+          label="Bulan sebelumnya"
+          onClick={() => handleShiftMonth(-1)}
+          icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+        />
+        <span {...stylex.props(u.calendar_month_label)}>
+          {MONTH_LABELS[viewMonth]} {viewYear}
+        </span>
+        <IconButton
+          size="xs"
+          variant="ghost"
+          label="Bulan berikutnya"
+          onClick={() => handleShiftMonth(1)}
+          icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+        />
+      </div>
+
+      <div {...stylex.props(u.calendar_weekdays)} aria-hidden="true">
+        {WEEKDAY_LABELS.map((dayLabel) => (
+          <span key={dayLabel} {...stylex.props(u.calendar_weekday)}>
+            {dayLabel}
+          </span>
+        ))}
+      </div>
+
+      <div {...stylex.props(u.calendar_grid)} role="grid" aria-label={`${MONTH_LABELS[viewMonth]} ${viewYear}`}>
+        {cells.map((cell) => {
+          const isSelected = cell.dateKey === value;
+          const cellDisabled = isDateDisabled(cell.dateKey);
+          return (
+            <button
+              key={cell.dateKey}
+              type="button"
+              disabled={cellDisabled}
+              aria-label={formatShortDateId(cell.dateKey)}
+              aria-pressed={isSelected}
+              aria-current={cell.isToday ? 'date' : undefined}
+              onClick={() => handleSelectDate(cell.dateKey)}
+              {...stylex.props(
+                u.calendar_day,
+                !cell.inCurrentMonth && u.calendar_day_outside,
+                cell.isToday && !isSelected && u.calendar_day_today,
+                isSelected && u.calendar_day_selected,
+                cellDisabled && u.calendar_day_disabled,
+              )}
+            >
+              {cell.day}
+            </button>
+          );
+        })}
+      </div>
+
+      <div {...stylex.props(u.calendar_footer)}>
+        <span {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money)}>
+          {formatShortDateId(value)}
+        </span>
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={isTodayOutOfRange || value === resolvedTodayKey}
+          onClick={() => handleSelectDate(resolvedTodayKey)}
+          className={[u.text_primary]}
+        >
+          Hari Ini
+        </Button>
+      </div>
+    </section>
+  );
+
   return (
     <div
       ref={barRef}
@@ -426,17 +595,23 @@ export function Calendar({
         ref={triggerRef}
         type="button"
         disabled={disabled}
+        popoverTarget={popoverMode ? popoverId : undefined}
+        popoverTargetAction={popoverMode ? 'toggle' : undefined}
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? popoverId : undefined}
-        onClick={() => {
-          if (open) {
-            closePopover(false);
-          } else {
-            openPopover();
-          }
-        }}
+        aria-controls={open || popoverMode ? popoverId : undefined}
+        onClick={
+          popoverMode
+            ? undefined
+            : () => {
+                if (open) {
+                  closePopover(false);
+                } else {
+                  openPopover();
+                }
+              }
+        }
         {...stylex.props(
           u.calendar_trigger,
           open && u.calendar_trigger_open,
@@ -466,106 +641,9 @@ export function Calendar({
         />
       )}
 
-      {open &&
-        popoverPos &&
-        portalTarget &&
-        createPortal(
-          <section
-            ref={popoverRef}
-            id={popoverId}
-            role="dialog"
-            aria-modal="false"
-            aria-label={ariaLabel}
-            data-placement={popoverPos.placement}
-            data-anchor-menu={cssAnchor ? true : undefined}
-            {...popoverStylex}
-            style={
-              cssAnchor
-                ? ({
-                    ...popoverStylex.style,
-                    '--anchor-name': anchorName,
-                  } as React.CSSProperties)
-                : {
-                    ...popoverStylex.style,
-                    left: `${popoverPos.left}px`,
-                    ...(popoverPos.placement === 'top'
-                      ? { top: 'auto', bottom: `${popoverPos.bottom}px` }
-                      : { top: `${popoverPos.top}px`, bottom: 'auto' }),
-                  }
-            }
-          >
-            <div {...stylex.props(u.calendar_header)}>
-              <IconButton
-                size="xs"
-                variant="ghost"
-                label="Bulan sebelumnya"
-                onClick={() => handleShiftMonth(-1)}
-                icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              />
-              <span {...stylex.props(u.calendar_month_label)}>
-                {MONTH_LABELS[viewMonth]} {viewYear}
-              </span>
-              <IconButton
-                size="xs"
-                variant="ghost"
-                label="Bulan berikutnya"
-                onClick={() => handleShiftMonth(1)}
-                icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              />
-            </div>
-
-            <div {...stylex.props(u.calendar_weekdays)} aria-hidden="true">
-              {WEEKDAY_LABELS.map((dayLabel) => (
-                <span key={dayLabel} {...stylex.props(u.calendar_weekday)}>
-                  {dayLabel}
-                </span>
-              ))}
-            </div>
-
-            <div {...stylex.props(u.calendar_grid)} role="grid" aria-label={`${MONTH_LABELS[viewMonth]} ${viewYear}`}>
-              {cells.map((cell) => {
-                const isSelected = cell.dateKey === value;
-                const cellDisabled = isDateDisabled(cell.dateKey);
-                return (
-                  <button
-                    key={cell.dateKey}
-                    type="button"
-                    disabled={cellDisabled}
-                    aria-label={formatShortDateId(cell.dateKey)}
-                    aria-pressed={isSelected}
-                    aria-current={cell.isToday ? 'date' : undefined}
-                    onClick={() => handleSelectDate(cell.dateKey)}
-                    {...stylex.props(
-                      u.calendar_day,
-                      !cell.inCurrentMonth && u.calendar_day_outside,
-                      cell.isToday && !isSelected && u.calendar_day_today,
-                      isSelected && u.calendar_day_selected,
-                      cellDisabled && u.calendar_day_disabled,
-                    )}
-                  >
-                    {cell.day}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div {...stylex.props(u.calendar_footer)}>
-              <span {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money)}>
-                {formatShortDateId(value)}
-              </span>
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={isTodayOutOfRange || value === resolvedTodayKey}
-                onClick={() => handleSelectDate(resolvedTodayKey)}
-                className={[u.text_primary]}
-              >
-                Hari Ini
-              </Button>
-            </div>
-          </section>,
-          portalTarget,
-        )}
+      {popoverMode
+        ? popoverElement
+        : open && (cssAnchor || popoverPos) && portalTarget && createPortal(popoverElement, portalTarget)}
     </div>
   );
 }

@@ -12,12 +12,14 @@ import {
   type FocusEvent,
   type KeyboardEvent,
   type SelectHTMLAttributes,
+  type ToggleEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
 import {
   readViewportBounds,
   supportsCssAnchorPositioning,
+  supportsPopoverApi,
   useFloatingAnchor,
   type AnchorRect,
   type ViewportBounds,
@@ -169,9 +171,16 @@ export function Select({
   const selectId = id ?? generatedId;
   const listboxId = `${selectId}-listbox`;
   const anchorName = `--sel-${generatedId.replace(/[^a-zA-Z0-9]/g, '')}`;
-  const cssAnchor = supportsCssAnchorPositioning();
   const labelId = label ? `${selectId}-label` : undefined;
   const hintMessage = error ?? validatorHint ?? 'Pilih salah satu opsi yang valid.';
+
+  const [popoverMode, setPopoverMode] = useState(false);
+  const [cssAnchor, setCssAnchor] = useState(false);
+
+  useEffect(() => {
+    setPopoverMode(supportsPopoverApi());
+    setCssAnchor(supportsCssAnchorPositioning());
+  }, []);
 
   const isControlled = value !== undefined;
   const [uncontrolledValue, setUncontrolledValue] = useState<string>(() =>
@@ -197,6 +206,7 @@ export function Select({
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLUListElement | null>(null);
+  const pendingBlurOnCloseRef = useRef(false);
 
   useScrollLock(open, menuRef);
 
@@ -229,7 +239,7 @@ export function Select({
       });
 
       const menuEl = menuRef.current;
-      if (menuEl) {
+      if (menuEl && !cssAnchor) {
         menuEl.dataset.placement = next.placement;
         menuEl.style.left = `${next.left}px`;
         menuEl.style.width = `${next.width}px`;
@@ -245,12 +255,12 @@ export function Select({
 
       setMenuPos((prev) => (isSameMenuPosition(prev, next) ? prev : next));
     },
-    [allOptions.length],
+    [allOptions.length, cssAnchor],
   );
 
   const updateMenuPosition = useCallback(() => {
     const trigger = triggerRef.current;
-    if (!trigger || typeof window === 'undefined') return;
+    if (!trigger || typeof window === 'undefined' || cssAnchor) return;
     const rect = trigger.getBoundingClientRect();
     applyMenuPosition(
       {
@@ -261,7 +271,7 @@ export function Select({
       },
       readViewportBounds(),
     );
-  }, [applyMenuPosition]);
+  }, [applyMenuPosition, cssAnchor]);
 
   const emitBlur = useCallback(() => {
     if (!onBlur) return;
@@ -274,6 +284,24 @@ export function Select({
 
   const closeMenu = useCallback(
     (optionsClose?: { restoreFocus?: boolean; notifyBlur?: boolean }) => {
+      if (popoverMode) {
+        pendingBlurOnCloseRef.current = Boolean(optionsClose?.notifyBlur);
+        const menuEl = menuRef.current;
+        if (menuEl && menuEl.matches(':popover-open')) {
+          try {
+            menuEl.hidePopover();
+          } catch {
+            setOpen(false);
+          }
+        } else {
+          setOpen(false);
+        }
+        if (optionsClose?.restoreFocus) {
+          triggerRef.current?.focus({ preventScroll: true });
+        }
+        return;
+      }
+
       setOpen(false);
       if (optionsClose?.restoreFocus) {
         triggerRef.current?.focus({ preventScroll: true });
@@ -282,24 +310,67 @@ export function Select({
         emitBlur();
       }
     },
-    [emitBlur],
+    [emitBlur, popoverMode],
   );
 
   const openMenu = useCallback(() => {
     if (disabled || allOptions.length === 0) return;
-    const trigger = triggerRef.current;
-    if (trigger && typeof document !== 'undefined') {
-      const dialogAncestor = trigger.closest('dialog');
-      setPortalTarget(dialogAncestor instanceof HTMLElement ? dialogAncestor : document.body);
-    }
     const initialIdx =
       selectedIndex >= 0 && !allOptions[selectedIndex]?.disabled
         ? selectedIndex
         : findFirstEnabledIndex(0, 1);
     setHighlightedIndex(initialIdx);
-    updateMenuPosition();
+
+    if (popoverMode) {
+      const menuEl = menuRef.current;
+      if (menuEl && !menuEl.matches(':popover-open')) {
+        try {
+          menuEl.showPopover();
+        } catch {
+          setOpen(true);
+        }
+      }
+      return;
+    }
+
+    const trigger = triggerRef.current;
+    if (trigger && typeof document !== 'undefined') {
+      const dialogAncestor = trigger.closest('dialog');
+      setPortalTarget(dialogAncestor instanceof HTMLElement ? dialogAncestor : document.body);
+    }
+    if (!cssAnchor) {
+      updateMenuPosition();
+    }
     setOpen(true);
-  }, [allOptions, disabled, findFirstEnabledIndex, selectedIndex, updateMenuPosition]);
+  }, [allOptions, cssAnchor, disabled, findFirstEnabledIndex, popoverMode, selectedIndex, updateMenuPosition]);
+
+  const handlePopoverToggle = useCallback(
+    (e: ToggleEvent<HTMLUListElement>) => {
+      const nextOpen = e.newState === 'open';
+      if (nextOpen) {
+        pendingBlurOnCloseRef.current = false;
+        const initialIdx =
+          selectedIndex >= 0 && !allOptions[selectedIndex]?.disabled
+            ? selectedIndex
+            : findFirstEnabledIndex(0, 1);
+        setHighlightedIndex(initialIdx);
+        if (!cssAnchor) {
+          updateMenuPosition();
+        }
+        setOpen(true);
+      } else {
+        setOpen(false);
+        const shouldNotifyBlur =
+          pendingBlurOnCloseRef.current ||
+          (typeof document !== 'undefined' && document.activeElement !== triggerRef.current);
+        pendingBlurOnCloseRef.current = false;
+        if (shouldNotifyBlur) {
+          emitBlur();
+        }
+      }
+    },
+    [allOptions, cssAnchor, emitBlur, findFirstEnabledIndex, selectedIndex, updateMenuPosition],
+  );
 
   const handleSelectOption = useCallback(
     (opt: InternalOption) => {
@@ -319,9 +390,16 @@ export function Select({
     [closeMenu, isControlled, name, onChange],
   );
 
-  // Kunci menu-list mengikuti posisi pemicu secara real-time (scroll, resize, keyboard, animasi modal)
+  // Tutup popover bila Select dinonaktifkan saat terbuka
+  useEffect(() => {
+    if (disabled && open) {
+      closeMenu();
+    }
+  }, [disabled, open, closeMenu]);
+
+  // Fallback penjangkaran JS hanya berjalan bila browser belum mendukung CSS Anchor Positioning
   useFloatingAnchor({
-    open,
+    open: open && !cssAnchor,
     getAnchorEl: () => triggerRef.current,
     onUpdate: applyMenuPosition,
   });
@@ -343,9 +421,9 @@ export function Select({
     }
   }, [open, highlightedIndex]);
 
-  // Tutup saat klik di luar pemicu & menu, serta tahan tombol Escape agar tidak menutup Modal induk
+  // Fallback dismiss klik luar & Escape hanya untuk browser tanpa Popover API native
   useEffect(() => {
-    if (!open) return;
+    if (!open || popoverMode) return;
 
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node | null;
@@ -372,7 +450,7 @@ export function Select({
       document.removeEventListener('touchstart', handlePointerDown, true);
       document.removeEventListener('keydown', handleCaptureKeyDown, true);
     };
-  }, [open, closeMenu]);
+  }, [open, popoverMode, closeMenu]);
 
   const handleTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled) return;
@@ -431,9 +509,11 @@ export function Select({
         break;
       }
       case 'Escape': {
-        e.preventDefault();
-        e.stopPropagation();
-        closeMenu({ restoreFocus: true });
+        if (!popoverMode) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu({ restoreFocus: true });
+        }
         break;
       }
       default:
@@ -455,6 +535,80 @@ export function Select({
   const isShowingPlaceholder = !selectedOption || Boolean(selectedOption.isPlaceholder);
 
   const menuStylex = stylex.props(u.select_menu);
+  const canInvokePopover = popoverMode && allOptions.length > 0;
+
+  const menuInlineStyle: React.CSSProperties | undefined = cssAnchor
+    ? ({
+        ...menuStylex.style,
+        '--anchor-name': anchorName,
+      } as React.CSSProperties)
+    : menuPos
+      ? {
+          ...menuStylex.style,
+          left: `${menuPos.left}px`,
+          width: `${menuPos.width}px`,
+          maxHeight: `${menuPos.maxHeight}px`,
+          ...(menuPos.placement === 'top'
+            ? { top: 'auto', bottom: `${menuPos.bottom}px` }
+            : { top: `${menuPos.top}px`, bottom: 'auto' }),
+        }
+      : menuStylex.style;
+
+  const menuElement = (
+    <ul
+      ref={menuRef}
+      id={listboxId}
+      role="listbox"
+      popover={popoverMode ? 'auto' : undefined}
+      onToggle={popoverMode ? handlePopoverToggle : undefined}
+      aria-labelledby={labelId}
+      aria-label={!label ? ariaLabel ?? 'Daftar pilihan' : undefined}
+      tabIndex={-1}
+      data-popover-menu={popoverMode ? '' : undefined}
+      data-placement={!cssAnchor && menuPos ? menuPos.placement : undefined}
+      data-anchor-menu={cssAnchor ? 'match-width' : undefined}
+      {...menuStylex}
+      style={menuInlineStyle}
+    >
+      {allOptions.map((opt, idx) => {
+        const isSelected = opt.value === currentValue;
+        const isHighlighted = idx === highlightedIndex;
+        return (
+          <li
+            key={`${opt.value}-${idx}`}
+            id={`${listboxId}-opt-${idx}`}
+            role="option"
+            aria-selected={isSelected}
+            aria-disabled={opt.disabled ? true : undefined}
+            data-option-index={idx}
+            onMouseDown={(e) => {
+              // Cegah blur pemicu sebelum klik opsi diproses
+              e.preventDefault();
+            }}
+            onClick={() => handleSelectOption(opt)}
+            {...stylex.props(
+              u.select_option,
+              isSelected && isHighlighted
+                ? u.select_option_selected_highlighted
+                : isSelected
+                  ? u.select_option_selected
+                  : isHighlighted
+                    ? u.select_option_highlighted
+                    : null,
+              opt.disabled && u.select_option_disabled,
+            )}
+          >
+            {isSelected ? (
+              <Check {...stylex.props(u.select_check_icon)} aria-hidden="true" />
+            ) : (
+              <span {...stylex.props(u.select_check_icon)} aria-hidden="true" />
+            )}
+            <span {...stylex.props(u.select_option_label)}>{opt.label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
 
   return (
     <div {...stylex.props(u.form_control, fullWidth ? u.w_full : u.select_wrapper_auto)}>
@@ -475,9 +629,11 @@ export function Select({
         type="button"
         role="combobox"
         disabled={disabled}
+        popoverTarget={canInvokePopover ? listboxId : undefined}
+        popoverTargetAction={canInvokePopover ? 'toggle' : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-controls={open ? listboxId : undefined}
+        aria-controls={open || popoverMode ? listboxId : undefined}
         aria-activedescendant={
           open && highlightedIndex >= 0 ? `${listboxId}-opt-${highlightedIndex}` : undefined
         }
@@ -489,13 +645,17 @@ export function Select({
         data-sx={validator ? 'validator' : undefined}
         data-anchor-trigger={cssAnchor ? true : undefined}
         style={cssAnchor ? ({ '--anchor-name': anchorName } as React.CSSProperties) : undefined}
-        onClick={() => {
-          if (open) {
-            closeMenu();
-          } else {
-            openMenu();
-          }
-        }}
+        onClick={
+          popoverMode
+            ? undefined
+            : () => {
+                if (open) {
+                  closeMenu();
+                } else {
+                  openMenu();
+                }
+              }
+        }
         onKeyDown={handleTriggerKeyDown}
         onBlur={handleTriggerBlur}
         {...stylex.props(
@@ -529,78 +689,9 @@ export function Select({
         />
       </button>
 
-      {open &&
-        menuPos &&
-        portalTarget &&
-        createPortal(
-          <ul
-            ref={menuRef}
-            id={listboxId}
-            role="listbox"
-            aria-labelledby={labelId}
-            aria-label={!label ? ariaLabel ?? 'Daftar pilihan' : undefined}
-            tabIndex={-1}
-            data-placement={menuPos.placement}
-            data-anchor-menu={cssAnchor ? 'match-width' : undefined}
-            {...menuStylex}
-            style={
-              cssAnchor
-                ? ({
-                    ...menuStylex.style,
-                    maxHeight: `${menuPos.maxHeight}px`,
-                    '--anchor-name': anchorName,
-                  } as React.CSSProperties)
-                : {
-                    ...menuStylex.style,
-                    left: `${menuPos.left}px`,
-                    width: `${menuPos.width}px`,
-                    maxHeight: `${menuPos.maxHeight}px`,
-                    ...(menuPos.placement === 'top'
-                      ? { top: 'auto', bottom: `${menuPos.bottom}px` }
-                      : { top: `${menuPos.top}px`, bottom: 'auto' }),
-                  }
-            }
-          >
-            {allOptions.map((opt, idx) => {
-              const isSelected = opt.value === currentValue;
-              const isHighlighted = idx === highlightedIndex;
-              return (
-                <li
-                  key={`${opt.value}-${idx}`}
-                  id={`${listboxId}-opt-${idx}`}
-                  role="option"
-                  aria-selected={isSelected}
-                  aria-disabled={opt.disabled ? true : undefined}
-                  data-option-index={idx}
-                  onMouseDown={(e) => {
-                    // Cegah blur pemicu sebelum klik opsi diproses
-                    e.preventDefault();
-                  }}
-                  onClick={() => handleSelectOption(opt)}
-                  {...stylex.props(
-                    u.select_option,
-                    isSelected && isHighlighted
-                      ? u.select_option_selected_highlighted
-                      : isSelected
-                        ? u.select_option_selected
-                        : isHighlighted
-                          ? u.select_option_highlighted
-                          : null,
-                    opt.disabled && u.select_option_disabled,
-                  )}
-                >
-                  {isSelected ? (
-                    <Check {...stylex.props(u.select_check_icon)} aria-hidden="true" />
-                  ) : (
-                    <span {...stylex.props(u.select_check_icon)} aria-hidden="true" />
-                  )}
-                  <span {...stylex.props(u.select_option_label)}>{opt.label}</span>
-                </li>
-              );
-            })}
-          </ul>,
-          portalTarget,
-        )}
+      {popoverMode
+        ? menuElement
+        : open && (cssAnchor || menuPos) && portalTarget && createPortal(menuElement, portalTarget)}
 
       {error ? (
         <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">

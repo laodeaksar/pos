@@ -118,4 +118,12 @@ describe('Komponen Calendar reusable, pembersihan ikon ganda, dan modularisasi s
     expect(u.calendar_popover).toBeDefined();
     expect(u.calendar_day_selected).toBeDefined();
   });
+
+  it('mereset inset/margin bawaan [popover] dan mendukung CSS Anchor Positioning deklaratif', () => {
+    const css = readProjectFile('src/styles.css');
+    expect(css).toContain('[popover][data-popover-menu]');
+    expect(css).toContain('inset: auto;');
+    expect(css).toContain('position-anchor: var(--anchor-name);');
+    expect(css).toContain('position-try-fallbacks: flip-block');
+  });
 });

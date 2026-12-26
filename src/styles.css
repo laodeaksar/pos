@@ -664,9 +664,17 @@ dialog::backdrop {
   }
 }
 
-/* CSS Anchor Positioning: menu Select/Calendar menempel deklaratif ke pemicu.
-   JS hanya memasang --anchor-name unik; fallback posisi JS tetap untuk
-   browser tanpa dukungan. */
+/* Native Popover API (Select & Calendar): reset inset/margin bawaan UA agar
+   tidak menengahkan diri di layar, baik saat diposisikan CSS Anchor maupun
+   fallback JS. */
+[popover][data-popover-menu] {
+  inset: auto;
+  margin: 0;
+}
+
+/* CSS Anchor Positioning: menu Select/Calendar menempel deklaratif ke pemicu
+   tanpa loop requestAnimationFrame di JS; fallback JS hanya jalan pada browser
+   yang belum mendukung. */
 @supports (position-anchor: --a) and (position-area: bottom) {
   [data-anchor-trigger] {
     anchor-name: var(--anchor-name);
@@ -674,11 +682,13 @@ dialog::backdrop {
   [data-anchor-menu] {
     position-anchor: var(--anchor-name);
     position-area: bottom span-right;
-    position-try-fallbacks: flip-block;
-    margin-top: 0.25rem;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    margin-top: 0.375rem;
+    max-width: calc(100vw - 1.5rem);
   }
   [data-anchor-menu="match-width"] {
-    width: anchor-size(width);
+    width: max(anchor-size(width), 5.5rem);
+    max-height: min(16rem, calc(100dvh - 1.5rem));
   }
 }
 
