@@ -1,29 +1,23 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Lock, Plus, ShieldAlert, Wallet } from 'lucide-react';
+import { Lock, ShieldAlert } from 'lucide-react';
 import { Alert, Badge, Button, LoadingState, PageHeader, Tabs } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { listAuditLogs, listCachedUsers } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
-import { listSupplierPurchases } from '@/lib/db/suppliers.repo';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { formatDateTimeId } from '@/lib/format';
-import { isFeatureEnabled } from '@/lib/feature-flags';
+import { legacyPengaturanRedirect } from '@/lib/route-search';
 import { AuditLogTab } from './AuditLogTab';
-import {
-  SuppliersTab,
-  type SupplierHeaderActionRequest,
-  type SupplierSection,
-} from './SuppliersTab';
 import { BackupRestoreSection } from './BackupRestoreSection';
 import { FeaturesTab } from './FeaturesTab';
 import { StoreProfileTab } from './StoreProfileTab';
 import { UsersPinTab } from './UsersPinTab';
 
-type SettingsTab = 'store' | 'users' | 'supplier' | 'backup' | 'audit' | 'features';
+type SettingsTab = 'store' | 'users' | 'backup' | 'audit' | 'features';
 
 export function SettingsPage() {
   const { user, isAdmin, offlineSession, session, lockScreen } = useAuth();
@@ -33,14 +27,18 @@ export function SettingsPage() {
   const navigate = useNavigate({ from: '/pengaturan' });
 
   const activeTab: SettingsTab =
-    routeSearch.tab && routeSearch.tab !== 'members' ? routeSearch.tab : 'store';
+    routeSearch.tab && routeSearch.tab !== 'members' && routeSearch.tab !== 'supplier'
+      ? routeSearch.tab
+      : 'store';
 
-  // Tautan lama ?tab=members diarahkan ke route /member.
+  // Tautan lama ?tab=members -> /member dan ?tab=supplier -> /supplier.
   useEffect(() => {
-    if (routeSearch.tab === 'members') {
-      void navigate({ to: '/member', replace: true });
+    const target = legacyPengaturanRedirect(routeSearch);
+    if (target) {
+      void navigate({ to: target.to, search: target.search, replace: true });
     }
-  }, [navigate, routeSearch.tab]);
+  }, [navigate, routeSearch]);
+
   const setActiveTab = useCallback(
     (next: SettingsTab) => {
       void navigate({
@@ -52,25 +50,13 @@ export function SettingsPage() {
     [navigate],
   );
 
-  const [supplierSection, setSupplierSection] = useState<SupplierSection>('suppliers');
-  const [supplierActionRequest, setSupplierActionRequest] =
-    useState<SupplierHeaderActionRequest | null>(null);
-
-  const triggerSupplierAction = useCallback((section: SupplierSection) => {
-    setSupplierActionRequest((prev) => ({ section, seq: (prev?.seq ?? 0) + 1 }));
-  }, []);
-
   const { data: liveData, error: liveDataError } = usePosLiveQueryState(async () => {
-    const [settings, users, auditLogs, supplierPurchases] = await Promise.all([
+    const [settings, users, auditLogs] = await Promise.all([
       getStoreSettings(db),
       listCachedUsers(db),
       listAuditLogs(50, db),
-      listSupplierPurchases(db),
     ]);
-    const unsettledSupplierCount = supplierPurchases.filter(
-      (purchase) => purchase.outstanding_amount > 0,
-    ).length;
-    return { settings, users, auditLogs, unsettledSupplierCount };
+    return { settings, users, auditLogs };
   }, []);
 
   if (!isAdmin) {
@@ -139,66 +125,19 @@ export function SettingsPage() {
     return <LoadingState label="Memuat pengaturan toko dan daftar pengguna..." />;
   }
 
-  // Tab Supplier & Pembelian hanya ada saat fiturnya aktif.
-  // Member & Poin kini route tersendiri /member.
-  const supplierEnabled = isFeatureEnabled(liveData.settings, 'supplier_purchases');
-  const effectiveTab: SettingsTab =
-    activeTab === 'supplier' && !supplierEnabled ? 'store' : activeTab;
-
-  const supplierHeaderAction =
-    supplierEnabled && effectiveTab === 'supplier' ? (
-      supplierSection === 'suppliers' ? (
-        <Button
-          type="button"
-          variant="primary"
-          leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-          onClick={() => triggerSupplierAction('suppliers')}
-        >
-          Tambah Supplier
-        </Button>
-      ) : supplierSection === 'purchases' ? (
-        <Button
-          type="button"
-          variant="primary"
-          leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-          onClick={() => triggerSupplierAction('purchases')}
-        >
-          Catat Pembelian
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="primary"
-          disabled={liveData.unsettledSupplierCount === 0}
-          title={
-            liveData.unsettledSupplierCount === 0
-              ? 'Semua pembelian supplier sudah lunas'
-              : undefined
-          }
-          leftIcon={<Wallet {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-          onClick={() => triggerSupplierAction('debt')}
-        >
-          Bayar Utang
-        </Button>
-      )
-    ) : null;
-
   return (
     <div data-sx="space-y-5">
       <PageHeader
         title="Pengaturan Toko"
         description="Atur identitas struk 58 mm, pajak opsional, akun Admin/Kasir, PIN perangkat, dan lihat riwayat aktivitas sensitif."
         actions={
-          <>
-            {supplierHeaderAction}
-            <Button
-              variant="outline"
-              leftIcon={<Lock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              onClick={lockScreen}
-            >
-              Kunci Layar
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            leftIcon={<Lock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            onClick={lockScreen}
+          >
+            Kunci Layar
+          </Button>
         }
       />
 
@@ -279,32 +218,22 @@ export function SettingsPage() {
       <Tabs
         ariaLabel="Kategori pengaturan"
         size="sm"
-        value={effectiveTab}
+        value={activeTab}
         onChange={setActiveTab}
         items={[
           { value: 'store', label: 'Profil Toko & Pajak' },
           { value: 'users', label: 'Pengguna & PIN', count: liveData.users.length },
-          ...(supplierEnabled
-            ? [{ value: 'supplier' as const, label: 'Supplier & Pembelian' }]
-            : []),
           { value: 'backup', label: 'Cadangan & Sistem' },
           { value: 'audit', label: 'Riwayat Audit', count: liveData.auditLogs.length },
           { value: 'features', label: 'Fitur' },
         ]}
       />
 
-      {effectiveTab === 'store' && <StoreProfileTab settings={liveData.settings} />}
-      {effectiveTab === 'users' && <UsersPinTab users={liveData.users} />}
-      {supplierEnabled && effectiveTab === 'supplier' && (
-        <SuppliersTab
-          section={supplierSection}
-          onSectionChange={setSupplierSection}
-          actionRequest={supplierActionRequest}
-        />
-      )}
-      {effectiveTab === 'backup' && <BackupRestoreSection />}
-      {effectiveTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}
-      {effectiveTab === 'features' && <FeaturesTab settings={liveData.settings} />}
+      {activeTab === 'store' && <StoreProfileTab settings={liveData.settings} />}
+      {activeTab === 'users' && <UsersPinTab users={liveData.users} />}
+      {activeTab === 'backup' && <BackupRestoreSection />}
+      {activeTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}
+      {activeTab === 'features' && <FeaturesTab settings={liveData.settings} />}
     </div>
   );
 }

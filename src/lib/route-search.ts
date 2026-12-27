@@ -9,6 +9,7 @@ export const ALLOWED_REDIRECT_PATHS = [
   '/utang',
   '/akuntansi',
   '/member',
+  '/supplier',
   '/pengaturan',
 ] as const;
 
@@ -59,6 +60,9 @@ export type AkuntansiSectionSearch = (typeof AKUNTANSI_SECTION_VALUES)[number];
 export const LAPORAN_AKUNTANSI_SECTION_VALUES = AKUNTANSI_SECTION_VALUES;
 export type LaporanAkuntansiSectionSearch = AkuntansiSectionSearch;
 
+export const SUPPLIER_SECTION_VALUES = ['purchases', 'debt'] as const;
+export type SupplierSectionSearch = (typeof SUPPLIER_SECTION_VALUES)[number];
+
 export const LAPORAN_SECTION_SEARCH_VALUES = [
   ...LAPORAN_LANJUTAN_SECTION_VALUES,
   ...AKUNTANSI_SECTION_VALUES,
@@ -96,6 +100,10 @@ export interface LaporanSearch {
 export interface UtangSearch {}
 
 export interface MemberSearch {}
+
+export interface SupplierSearch {
+  section?: SupplierSectionSearch;
+}
 
 export interface AkuntansiSearch {
   date?: string;
@@ -268,6 +276,11 @@ export const memberSearchSchema = z.object({
   q: droppedQuerySchema,
 });
 
+export const supplierSearchSchema = z.object({
+  section: z.enum(SUPPLIER_SECTION_VALUES).optional().catch(undefined),
+  q: droppedQuerySchema,
+});
+
 export const akuntansiSearchSchema = z.object({
   date: optionalDateSchema,
   section: z.enum(AKUNTANSI_SECTION_VALUES).optional().catch(undefined),
@@ -306,6 +319,10 @@ export function validateMemberSearch(search: Record<string, unknown>): MemberSea
   return finalizeSearch(search, memberSearchSchema.parse(search)) as MemberSearch;
 }
 
+export function validateSupplierSearch(search: Record<string, unknown>): SupplierSearch {
+  return finalizeSearch(search, supplierSearchSchema.parse(search)) as SupplierSearch;
+}
+
 export function validateAkuntansiSearch(search: Record<string, unknown>): AkuntansiSearch {
   return finalizeSearch(search, akuntansiSearchSchema.parse(search));
 }
@@ -341,10 +358,11 @@ export function validateLoginSearch(search: Record<string, unknown>): LoginSearc
   return finalizeSearch(search, loginSearchSchema.parse(search));
 }
 
-/** Tautan lama tab Member & Poin di Pengaturan diarahkan ke /member. */
+/** Tautan lama tab Member & Poin atau Supplier & Pembelian di Pengaturan diarahkan ke route tersendiri. */
 export function legacyPengaturanRedirect(
   search: PengaturanSearch,
-): { to: '/member'; search: MemberSearch } | null {
+): { to: '/member'; search: MemberSearch } | { to: '/supplier'; search: SupplierSearch } | null {
   if (search.tab === 'members') return { to: '/member', search: {} };
+  if (search.tab === 'supplier') return { to: '/supplier', search: {} };
   return null;
 }

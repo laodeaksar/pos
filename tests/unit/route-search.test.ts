@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   legacyLaporanRedirect,
+  legacyPengaturanRedirect,
   normalizeDateParam,
   sanitizeInternalRedirect,
   validateAkuntansiSearch,
@@ -13,6 +14,7 @@ import {
   validatePengaturanSearch,
   validateProdukSearch,
   validateRiwayatSearch,
+  validateSupplierSearch,
 } from '@/lib/route-search';
 
 describe('Validasi URL Search Params (validateSearch)', () => {
@@ -185,6 +187,9 @@ describe('Validasi URL Search Params (validateSearch)', () => {
     expect(read('src/routes/_app/pengaturan.tsx')).toContain(
       'validateSearch: validatePengaturanSearch',
     );
+    expect(read('src/routes/_app/supplier.tsx')).toContain(
+      'validateSearch: validateSupplierSearch',
+    );
     expect(read('src/routes/login.tsx')).toContain('validateSearch: validateLoginSearch');
 
     for (const pageFile of [
@@ -193,6 +198,7 @@ describe('Validasi URL Search Params (validateSearch)', () => {
       'src/features/transactions/TransactionsPage.tsx',
       'src/features/reports/ReportsPage.tsx',
       'src/features/settings/SettingsPage.tsx',
+      'src/features/settings/SuppliersPage.tsx',
       'src/features/auth/LoginPage.tsx',
     ]) {
       const content = read(pageFile);
@@ -233,11 +239,31 @@ describe('Validasi URL Search Params (validateSearch)', () => {
     expect(legacyLaporanRedirect(validateLaporanSearch({}))).toBeNull();
   });
 
-  it('redirect login mengizinkan /utang dan /akuntansi, tetap menolak path lain', () => {
+  it('route /supplier: search tervalidasi, default dibersihkan, dan tautan lama /pengaturan?tab=supplier di-redirect', () => {
+    expect(validateSupplierSearch({})).toEqual({});
+    expect(validateSupplierSearch({ section: 'suppliers' })).toEqual({});
+    expect(validateSupplierSearch({ section: 'purchases' })).toEqual({ section: 'purchases' });
+    expect(validateSupplierSearch({ section: 'debt' })).toEqual({ section: 'debt' });
+    expect(validateSupplierSearch({ section: 'invalid', q: 'distributor' })).toEqual({});
+
+    expect(legacyPengaturanRedirect(validatePengaturanSearch({ tab: 'supplier' }))).toEqual({
+      to: '/supplier',
+      search: {},
+    });
+    expect(legacyPengaturanRedirect(validatePengaturanSearch({ tab: 'members' }))).toEqual({
+      to: '/member',
+      search: {},
+    });
+    expect(legacyPengaturanRedirect(validatePengaturanSearch({ tab: 'users' }))).toBeNull();
+    expect(legacyPengaturanRedirect(validatePengaturanSearch({}))).toBeNull();
+  });
+
+  it('redirect login mengizinkan /utang, /akuntansi, dan /supplier, tetap menolak path lain', () => {
     expect(sanitizeInternalRedirect('/utang')).toBe('/utang');
     expect(sanitizeInternalRedirect('/akuntansi?section=neraca')).toBe(
       '/akuntansi?section=neraca',
     );
+    expect(sanitizeInternalRedirect('/supplier?section=debt')).toBe('/supplier?section=debt');
     expect(sanitizeInternalRedirect('/utang-pelanggan')).toBeUndefined();
   });
 });

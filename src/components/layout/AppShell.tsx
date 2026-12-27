@@ -102,7 +102,16 @@ const styles = stylex.create({
 });
 
 export interface AppNavItem {
-  to: '/kasir' | '/produk' | '/riwayat' | '/laporan' | '/utang' | '/akuntansi' | '/member' | '/pengaturan';
+  to:
+    | '/kasir'
+    | '/produk'
+    | '/riwayat'
+    | '/laporan'
+    | '/utang'
+    | '/akuntansi'
+    | '/member'
+    | '/supplier'
+    | '/pengaturan';
   label: string;
   icon: ReactNode;
 }

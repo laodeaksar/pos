@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Settings,
   ShoppingCart,
+  Truck,
   Users,
 } from 'lucide-react';
 import { AppShell, type AppNavItem } from '@/components/layout/AppShell';
@@ -86,6 +87,12 @@ const MEMBER_NAV_ITEM: AppNavItem = {
   to: '/member',
   label: 'Member & Poin',
   icon: <Users {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+};
+
+const SUPPLIER_NAV_ITEM: AppNavItem = {
+  to: '/supplier',
+  label: 'Supplier & Pembelian',
+  icon: <Truck {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 const ADMIN_SETTINGS_NAV_ITEM: AppNavItem = {
@@ -168,15 +175,17 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const creditEnabled = isFeatureEnabled(liveMeta?.settings, 'customer_credit');
   const accountingEnabled = isFeatureEnabled(liveMeta?.settings, 'full_accounting');
   const loyaltyEnabled = isFeatureEnabled(liveMeta?.settings, 'loyalty');
+  const supplierEnabled = isFeatureEnabled(liveMeta?.settings, 'supplier_purchases');
   const navItems = useMemo(
     () => [
       ...BASE_NAV_ITEMS,
       ...(creditEnabled ? [CREDIT_NAV_ITEM] : []),
       ...(accountingEnabled ? [ACCOUNTING_NAV_ITEM] : []),
       ...(isAdmin && loyaltyEnabled ? [MEMBER_NAV_ITEM] : []),
+      ...(isAdmin && supplierEnabled ? [SUPPLIER_NAV_ITEM] : []),
       ...(isAdmin ? [ADMIN_SETTINGS_NAV_ITEM] : []),
     ],
-    [accountingEnabled, creditEnabled, isAdmin, loyaltyEnabled],
+    [accountingEnabled, creditEnabled, isAdmin, loyaltyEnabled, supplierEnabled],
   );
 
   const hasActiveCart = liveMeta?.hasActiveCart ?? false;

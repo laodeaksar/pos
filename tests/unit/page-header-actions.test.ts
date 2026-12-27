@@ -49,16 +49,27 @@ describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supp
     expect(analysisSrc).not.toContain('Ekspor CSV');
   });
 
-  it('Supplier & Pembelian mengubah seluruh formulir/detail menjadi Modal dengan tombol dinamis di PageHeader', () => {
+  it('Supplier & Pembelian berada di route /supplier, menu navigasi Admin, dan memakai Modal dengan tombol dinamis di PageHeader', () => {
+    const pageSrc = readProjectFile('src/features/settings/SuppliersPage.tsx');
     const settingsSrc = readProjectFile('src/features/settings/SettingsPage.tsx');
+    const shellSrc = readProjectFile('src/components/layout/WorkspaceShell.tsx');
     const suppliersSrc = readProjectFile('src/features/settings/SuppliersTab.tsx');
 
-    expect(settingsSrc).toContain('<PageHeader');
-    expect(settingsSrc).toContain('Tambah Supplier');
-    expect(settingsSrc).toContain('Catat Pembelian');
-    expect(settingsSrc).toContain('Bayar Utang');
-    expect(settingsSrc).toContain('onSectionChange={setSupplierSection}');
-    expect(settingsSrc).toContain('actionRequest={supplierActionRequest}');
+    expect(pageSrc).toContain('<FeatureRouteGuard');
+    expect(pageSrc).toContain('featureKey="supplier_purchases"');
+    expect(pageSrc).toContain('<PageHeader');
+    expect(pageSrc).toContain('Tambah Supplier');
+    expect(pageSrc).toContain('Catat Pembelian');
+    expect(pageSrc).toContain('Bayar Utang');
+    expect(pageSrc).toContain('onSectionChange={setActiveSection}');
+    expect(pageSrc).toContain('actionRequest={actionRequest}');
+
+    expect(shellSrc).toContain("to: '/supplier'");
+    expect(shellSrc).toContain("label: 'Supplier & Pembelian'");
+    expect(shellSrc).toContain('isAdmin && supplierEnabled');
+
+    expect(settingsSrc).toContain('legacyPengaturanRedirect');
+    expect(settingsSrc).not.toContain('SuppliersTab');
 
     const formModalMatches = suppliersSrc.match(/<FormModal/g) ?? [];
     expect(formModalMatches.length).toBe(3);
