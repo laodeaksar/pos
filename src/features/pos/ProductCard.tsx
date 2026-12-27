@@ -4,6 +4,7 @@ import { u } from '@/styles/utilities';
 import { Plus } from 'lucide-react';
 import { MoneyText, StockBadge } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
+import { hasPackUnit } from '@/lib/pack';
 
 const styles = stylex.create({
   cardSelected: {
@@ -98,6 +99,18 @@ export function ProductCard({
             amount={product.price}
             className={[u.block, u.text_sm, u.sm_text_base, u.font_bold, u.text_base_content]}
           />
+          {hasPackUnit(product.pack_size) && (
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+              {product.pack_price != null ? (
+                <>
+                  Pack ({product.pack_size} pcs) ·{' '}
+                  <MoneyText amount={product.pack_price} className={[u.font_medium]} />
+                </>
+              ) : (
+                `1 pack = ${product.pack_size} pcs`
+              )}
+            </p>
+          )}
           <StockBadge
             stock={product.stock_on_hand}
             lowStockThreshold={product.low_stock_threshold}

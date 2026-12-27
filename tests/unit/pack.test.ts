@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { convertPackPurchase, formatPcsAsPack, pcsToPack } from '@/lib/pack';
+import { calculateLineTotal } from '@/lib/money';
+import {
+  convertPackPurchase,
+  formatPcsAsPack,
+  hasPackUnit,
+  pcsToPack,
+  resolvePackSalePrice,
+  resolveTransactionItemPackDisplay,
+} from '@/lib/pack';
 
 describe('konversi pack/pcs', () => {
   it('pembelian pack menjadi pcs dan harga per pcs', () => {
@@ -19,5 +27,66 @@ describe('konversi pack/pcs', () => {
     expect(formatPcsAsPack(24, 12)).toBe('2 pack');
     expect(formatPcsAsPack(30, 12)).toBe('2 pack + 6 pcs');
     expect(formatPcsAsPack(5, null)).toBe('5 pcs');
+  });
+
+  it('menghitung harga jual pack: harga khusus opsional atau bawaan satuan x isi pack', () => {
+    expect(hasPackUnit(12)).toBe(true);
+    expect(hasPackUnit(1)).toBe(false);
+    expect(hasPackUnit(null)).toBe(false);
+
+    expect(resolvePackSalePrice(3500, 12, null)).toBe(42000);
+    expect(resolvePackSalePrice(3500, 12, undefined)).toBe(42000);
+    expect(resolvePackSalePrice(3500, 12, 40000)).toBe(40000);
+
+    // Hitung baris dengan harga khusus pack tanpa pecahan float
+    const line = calculateLineTotal({
+      unitPrice: 3500,
+      quantity: 24,
+      packSize: 12,
+      packPrice: 40000,
+    });
+    expect(line.grossTotal).toBe(80000);
+    expect(line.lineTotal).toBe(80000);
+
+    expect(() =>
+      calculateLineTotal({
+        unitPrice: 3500,
+        quantity: 25,
+        packSize: 12,
+        packPrice: 40000,
+      }),
+    ).toThrow(/kelipatan isi per pack/i);
+  });
+
+  it('memformat tampilan item struk untuk penjualan pack dan pcs', () => {
+    expect(
+      resolveTransactionItemPackDisplay({
+        quantity: 24,
+        unit_price_snapshot: 3500,
+        sale_unit: 'pack',
+        pack_size_snapshot: 12,
+        pack_price_snapshot: 40000,
+      }),
+    ).toEqual({
+      isPackSale: true,
+      packCount: 2,
+      packSize: 12,
+      displayPrice: 40000,
+      qtySummary: '2 pack (24 pcs)',
+    });
+
+    expect(
+      resolveTransactionItemPackDisplay({
+        quantity: 3,
+        unit_price_snapshot: 3500,
+        sale_unit: 'pcs',
+      }),
+    ).toEqual({
+      isPackSale: false,
+      packCount: 0,
+      packSize: null,
+      displayPrice: 3500,
+      qtySummary: '3',
+    });
   });
 });

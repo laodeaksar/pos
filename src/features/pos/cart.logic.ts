@@ -1,5 +1,6 @@
-import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
+import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateCartTotals, type CartTotalsResult, type DiscountType } from '@/lib/money';
+import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
 
 export interface StockViolation {
   productId: string;
@@ -14,13 +15,69 @@ export interface AddToCartResult {
   availableStock: number;
 }
 
+export interface CartItemPackPricing {
+  isPackSale: boolean;
+  packSize: number | null;
+  packPrice: number | null;
+  packCount: number;
+  isCustomPackPrice: boolean;
+}
+
+/** Harga satuan terpilih: grosir hanya bila fitur aktif dan produk punya harga grosir. */
+export function cartItemUnitPrice(
+  item: CartDraftItem,
+  product: ProductRecord,
+  wholesaleEnabled: boolean,
+): number {
+  return wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null
+    ? product.wholesale_price
+    : product.price;
+}
+
+/** Resolusi mode jual pack pada baris keranjang (bilangan bulat Rupiah). */
+export function cartItemEffectivePackPricing(
+  item: CartDraftItem,
+  product: ProductRecord,
+  wholesaleEnabled: boolean,
+): CartItemPackPricing {
+  if (
+    item.sale_unit === 'pack' &&
+    hasPackUnit(product.pack_size) &&
+    item.quantity > 0 &&
+    item.quantity % product.pack_size === 0
+  ) {
+    const isWholesale =
+      wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
+    const unitPrice = cartItemUnitPrice(item, product, wholesaleEnabled);
+    const customPackPrice = isWholesale ? null : product.pack_price;
+    const packPrice = resolvePackSalePrice(unitPrice, product.pack_size, customPackPrice);
+    return {
+      isPackSale: true,
+      packSize: product.pack_size,
+      packPrice,
+      packCount: item.quantity / product.pack_size,
+      isCustomPackPrice: !isWholesale && product.pack_price != null,
+    };
+  }
+
+  return {
+    isPackSale: false,
+    packSize: null,
+    packPrice: null,
+    packCount: 0,
+    isCustomPackPrice: false,
+  };
+}
+
 export function addProductToCart(
   currentItems: CartDraftItem[],
   product: ProductRecord,
   allowExceedStock = false,
 ): AddToCartResult {
   const existing = currentItems.find((i) => i.product_id === product.id);
-  const nextQty = (existing?.quantity ?? 0) + 1;
+  const step =
+    existing?.sale_unit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
+  const nextQty = (existing?.quantity ?? 0) + step;
 
   if (!allowExceedStock && nextQty > product.stock_on_hand) {
     return {
@@ -46,10 +103,85 @@ export function addProductToCart(
       {
         product_id: product.id,
         quantity: 1,
+        sale_unit: 'pcs',
         discount_type: product.discount_percent ? ('percent' as const) : ('none' as const),
         discount_value: product.discount_percent ?? 0,
       },
     ],
+    exceededStock: false,
+    availableStock: product.stock_on_hand,
+  };
+}
+
+export function decrementProductInCart(
+  currentItems: CartDraftItem[],
+  product: ProductRecord,
+  allowExceedStock = false,
+): AddToCartResult {
+  const existing = currentItems.find((i) => i.product_id === product.id);
+  if (!existing) {
+    return {
+      items: currentItems,
+      exceededStock: false,
+      availableStock: product.stock_on_hand,
+    };
+  }
+
+  const step =
+    existing.sale_unit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
+  return updateCartItemQuantity(currentItems, product, existing.quantity - step, allowExceedStock);
+}
+
+export function toggleCartItemSaleUnit(
+  currentItems: CartDraftItem[],
+  product: ProductRecord,
+  nextUnit: SaleUnit,
+  allowExceedStock = false,
+): AddToCartResult {
+  const existing = currentItems.find((i) => i.product_id === product.id);
+  if (!existing) {
+    return {
+      items: currentItems,
+      exceededStock: false,
+      availableStock: product.stock_on_hand,
+    };
+  }
+
+  if (nextUnit === 'pcs') {
+    return {
+      items: currentItems.map((item) =>
+        item.product_id === product.id ? { ...item, sale_unit: 'pcs' } : item,
+      ),
+      exceededStock: false,
+      availableStock: product.stock_on_hand,
+    };
+  }
+
+  if (!hasPackUnit(product.pack_size)) {
+    return {
+      items: currentItems,
+      exceededStock: false,
+      availableStock: product.stock_on_hand,
+    };
+  }
+
+  const targetPacks = Math.max(1, Math.ceil(existing.quantity / product.pack_size));
+  const targetQty = targetPacks * product.pack_size;
+
+  if (!allowExceedStock && targetQty > product.stock_on_hand) {
+    return {
+      items: currentItems,
+      exceededStock: true,
+      availableStock: product.stock_on_hand,
+    };
+  }
+
+  return {
+    items: currentItems.map((item) =>
+      item.product_id === product.id
+        ? { ...item, sale_unit: 'pack', quantity: targetQty }
+        : item,
+    ),
     exceededStock: false,
     availableStock: product.stock_on_hand,
   };
@@ -113,17 +245,6 @@ export function evaluateStockViolations(
   return violations;
 }
 
-/** Harga satuan terpilih: grosir hanya bila fitur aktif dan produk punya harga grosir. */
-export function cartItemUnitPrice(
-  item: CartDraftItem,
-  product: ProductRecord,
-  wholesaleEnabled: boolean,
-): number {
-  return wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null
-    ? product.wholesale_price
-    : product.price;
-}
-
 export function computeLiveCartTotals(
   items: CartDraftItem[],
   productMap: Map<string, ProductRecord>,
@@ -136,15 +257,19 @@ export function computeLiveCartTotals(
     bundleLines?: Array<{ grossTotal: number; packageTotal: number }>;
   },
 ): CartTotalsResult {
+  const wholesaleEnabled = options.wholesaleEnabled ?? false;
   const validItems = items
     .map((item) => {
       const product = productMap.get(item.product_id);
       if (!product) return null;
+      const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
       return {
-        unitPrice: cartItemUnitPrice(item, product, options.wholesaleEnabled ?? false),
+        unitPrice: cartItemUnitPrice(item, product, wholesaleEnabled),
         quantity: item.quantity,
         discountType: item.discount_type,
         discountValue: item.discount_value,
+        packSize: packPricing.packSize,
+        packPrice: packPricing.packPrice,
       };
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);

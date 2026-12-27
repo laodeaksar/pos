@@ -9,6 +9,7 @@ import {
   Package,
   PackageOpen,
   Pencil,
+  Percent,
   Printer,
   Plus,
   Trash2,
@@ -37,16 +38,36 @@ import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatNumberId } from '@/lib/format';
+import { calculateProductDiscountedPrice } from '@/lib/money';
+import { colors } from '../../styles/tokens.stylex';
 import { CategoryManagerModal } from './CategoryManagerModal';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { BundleManagerModal } from './BundleManagerModal';
 import { PriceLabelsModal } from './PriceLabelsModal';
+import { ProductDiscountModal } from './ProductDiscountModal';
 import { ProductFormModal } from './ProductFormModal';
 import { RestockListModal } from './RestockListModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockHistoryModal } from './StockHistoryModal';
 import { createProductColumns } from './products.columns';
 import { buildRestockList } from './restock.logic';
+
+const styles = stylex.create({
+  originalPriceStrike: {
+    textDecoration: 'line-through',
+  },
+  activeDiscountBtn: {
+    borderTopColor: colors.primary,
+    borderRightColor: colors.primary,
+    borderBottomColor: colors.primary,
+    borderLeftColor: colors.primary,
+    color: colors.primary,
+    backgroundColor: {
+      default: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
+      ':hover': `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
+    },
+  },
+});
 
 type StockFilter = 'all' | 'low' | 'out';
 
@@ -111,6 +132,7 @@ export function ProductsPage() {
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<ProductRecord | null>(null);
+  const [discountingProduct, setDiscountingProduct] = useState<ProductRecord | null>(null);
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [bundlesOpen, setBundlesOpen] = useState(false);
@@ -231,6 +253,7 @@ export function ProductsPage() {
         canManageProducts,
         canAdjustStock,
         onAdjustStock: setAdjustingProduct,
+        onEditDiscount: setDiscountingProduct,
         onShowHistory: setHistoryProduct,
         onEdit: (product) => {
           setEditingProduct(product);
@@ -440,63 +463,93 @@ export function ProductsPage() {
             description="Coba kata kunci lain atau tambah produk baru."
           />
         ) : (
-          filteredProducts.map((p) => (
-            <div
-              key={p.id}
-              {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
-            >
-              <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
-                <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.font_semibold, u.text_base_content, u.leading_snug)}>{p.name}</p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-                    {p.sku} · {p.category_id ? categoryNameById.get(p.category_id) ?? 'Umum' : 'Umum'}
-                  </p>
-                </div>
-                <StockBadge stock={p.stock_on_hand} lowStockThreshold={p.low_stock_threshold} />
-              </div>
-
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.pt_1, u.border_t, u.border_base_300_70)}>
-                <MoneyText amount={p.price} className={[u.text_base, u.font_bold, u.text_base_content]} />
-                <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
-                  {canAdjustStock && (
-                    <Button
-                      size="xs"
-                      variant="outline"
-                      onClick={() => setAdjustingProduct(p)}
-                    >
-                      Stok
-                    </Button>
-                  )}
-                  <IconButton
-                    size="sm"
-                    label={`Riwayat stok ${p.name}`}
-                    onClick={() => setHistoryProduct(p)}
-                    icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          filteredProducts.map((p) => {
+            const pricing = calculateProductDiscountedPrice(p.price, p.discount_percent);
+            return (
+              <div
+                key={p.id}
+                {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
+              >
+                <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.font_semibold, u.text_base_content, u.leading_snug)}>{p.name}</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
+                      {p.sku} · {p.category_id ? categoryNameById.get(p.category_id) ?? 'Umum' : 'Umum'}
+                    </p>
+                  </div>
+                  <StockBadge
+                    stock={p.stock_on_hand}
+                    lowStockThreshold={p.low_stock_threshold}
+                    onClick={canAdjustStock ? () => setAdjustingProduct(p) : undefined}
+                    ariaLabel={`Sesuaikan stok ${p.name}`}
                   />
-                  {canManageProducts && (
-                    <>
-                      <IconButton
-                        size="sm"
-                        label={`Ubah ${p.name}`}
-                        onClick={() => {
-                          setEditingProduct(p);
-                          setProductModalOpen(true);
-                        }}
-                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                </div>
+
+                <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.pt_1, u.border_t, u.border_base_300_70)}>
+                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_baseline, u.gap_1_5, u.min_w_0)}>
+                    {pricing.discountPercent > 0 ? (
+                      <>
+                        <MoneyText
+                          amount={pricing.finalPrice}
+                          className={[u.text_base, u.font_bold, u.text_primary]}
+                        />
+                        <MoneyText
+                          amount={pricing.originalPrice}
+                          className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+                        />
+                      </>
+                    ) : (
+                      <MoneyText
+                        amount={p.price}
+                        className={[u.text_base, u.font_bold, u.text_base_content]}
                       />
-                      <IconButton
-                        size="sm"
-                        label={`Hapus ${p.name}`}
-                        className={[u.text_error]}
-                        onClick={() => void handleDeleteProduct(p)}
-                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                      />
-                    </>
-                  )}
+                    )}
+                  </div>
+                  <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                    {canManageProducts && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        leftIcon={<Percent {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                        className={pricing.discountPercent > 0 ? [styles.activeDiscountBtn] : undefined}
+                        onClick={() => setDiscountingProduct(p)}
+                      >
+                        {pricing.discountPercent > 0
+                          ? `Diskon ${pricing.discountPercent}%`
+                          : 'Tambah Diskon'}
+                      </Button>
+                    )}
+                    <IconButton
+                      size="sm"
+                      label={`Riwayat stok ${p.name}`}
+                      onClick={() => setHistoryProduct(p)}
+                      icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    />
+                    {canManageProducts && (
+                      <>
+                        <IconButton
+                          size="sm"
+                          label={`Ubah ${p.name}`}
+                          onClick={() => {
+                            setEditingProduct(p);
+                            setProductModalOpen(true);
+                          }}
+                          icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        />
+                        <IconButton
+                          size="sm"
+                          label={`Hapus ${p.name}`}
+                          className={[u.text_error]}
+                          onClick={() => void handleDeleteProduct(p)}
+                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        />
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -533,6 +586,20 @@ export function ProductsPage() {
         onAdjusted={(prod, delta) => {
           showToast(
             `Stok ${prod.name} ${delta > 0 ? `bertambah ${delta}` : `berkurang ${Math.abs(delta)}`} (sisa ${prod.stock_on_hand}).`,
+            'success',
+          );
+        }}
+      />
+
+      <ProductDiscountModal
+        open={discountingProduct !== null}
+        onClose={() => setDiscountingProduct(null)}
+        product={discountingProduct}
+        onSaved={(updated) => {
+          showToast(
+            updated.discount_percent && updated.discount_percent > 0
+              ? `Diskon "${updated.name}" diatur menjadi ${updated.discount_percent}%.`
+              : `Diskon "${updated.name}" dihapus.`,
             'success',
           );
         }}

@@ -11,6 +11,7 @@ import {
   completeOfflineTransaction,
   getTransactionDetail,
 } from '@/lib/db/transactions.repo';
+import { verifyTransactionTotalsOnServer } from '@/features/sync/sync.types';
 import { generateId } from '@/lib/ids';
 
 describe('IndexedDB atomic offline checkout & browser reopen persistence', () => {
@@ -210,5 +211,71 @@ describe('IndexedDB atomic offline checkout & browser reopen persistence', () =>
 
     const audits = await db.audit_logs.where('entity_id').equals(result.transaction.id).toArray();
     expect(audits.some((a) => a.action === 'stock_override')).toBe(true);
+  });
+
+  it('menyimpan penjualan mode pack dengan harga khusus pack, mengurangi stok dalam pcs, dan lolos verifikasi total server', async () => {
+    const products = await listProducts({ includeInactive: false }, db);
+    const mie = products.find((p) => p.sku === 'MKN-001')!; // Rp3.500, stok 48
+
+    await updateProduct(
+      mie.id,
+      {
+        sku: mie.sku,
+        barcode: mie.barcode,
+        name: mie.name,
+        category_id: mie.category_id,
+        price: 3500,
+        pack_size: 12,
+        pack_price: 40000,
+        low_stock_threshold: mie.low_stock_threshold,
+        is_active: true,
+      },
+      db,
+    );
+
+    // 2 pack = 24 pcs, harga khusus Rp40.000/pack => total Rp80.000
+    const completed = await completeOfflineTransaction(
+      {
+        items: [{ productId: mie.id, quantity: 24, saleUnit: 'pack' }],
+        paymentMethod: 'cash',
+        amountReceived: 100000,
+      },
+      db,
+    );
+
+    expect(completed.transaction.subtotal).toBe(80000);
+    expect(completed.transaction.grand_total).toBe(80000);
+    expect(completed.transaction.change_amount).toBe(20000);
+    expect(completed.items[0]?.sale_unit).toBe('pack');
+    expect(completed.items[0]?.pack_size_snapshot).toBe(12);
+    expect(completed.items[0]?.pack_price_snapshot).toBe(40000);
+    expect(completed.items[0]?.quantity).toBe(24);
+    expect(completed.movements[0]?.delta).toBe(-24);
+
+    const updatedMie = await db.products.get(mie.id);
+    expect(updatedMie?.stock_on_hand).toBe(24); // 48 - 24
+
+    // Lolos verifikasi total server untuk mode pack
+    const serverCheck = verifyTransactionTotalsOnServer({
+      transaction: completed.transaction,
+      items: completed.items,
+      stock_movements: completed.movements.map((m) => ({
+        ...m,
+        reason: m.reason as 'sale',
+      })),
+    });
+    expect(serverCheck.ok).toBe(true);
+
+    // Gagal jika jumlah mode pack bukan kelipatan isi pack
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [{ productId: mie.id, quantity: 10, saleUnit: 'pack' }],
+          paymentMethod: 'cash',
+          amountReceived: 50000,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/kelipatan isi per pack/i);
   });
 });

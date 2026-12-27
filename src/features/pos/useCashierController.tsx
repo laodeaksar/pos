@@ -14,6 +14,7 @@ import type {
   CartDraftItem,
   MemberRecord,
   ProductRecord,
+  SaleUnit,
 } from '@/lib/db/schema';
 import {
   completeOfflineTransaction,
@@ -30,15 +31,17 @@ import {
   maxRedeemablePoints,
 } from '@/lib/loyalty';
 import type { DiscountType } from '@/lib/money';
+import { hasPackUnit } from '@/lib/pack';
 import { useOnlineStatus } from '@/lib/pwa';
 import { u } from '@/styles/utilities';
 import type { AdminPinModalMode } from './AdminPinModal';
 import {
   addProductToCart,
   computeLiveCartTotals,
+  decrementProductInCart,
   evaluateStockViolations,
   removeCartItem,
-  updateCartItemQuantity,
+  toggleCartItemSaleUnit,
 } from './cart.logic';
 import {
   addHeldCart,
@@ -350,7 +353,10 @@ export function useCashierController({
     const result = addProductToCart(cartItems, product, hasOverride);
 
     if (result.exceededStock) {
-      const nextRequested = (quantityByProductId.get(product.id) ?? 0) + 1;
+      const existing = cartItems.find((i) => i.product_id === product.id);
+      const step =
+        existing?.sale_unit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
+      const nextRequested = (quantityByProductId.get(product.id) ?? 0) + step;
       setAdminPinMode({
         kind: 'stock_override',
         productName: product.name,
@@ -464,18 +470,37 @@ export function useCashierController({
   };
 
   const handleDecrement = (product: ProductRecord) => {
-    const currentItemQty = cartItems.find((item) => item.product_id === product.id)?.quantity ?? 0;
-    const result = updateCartItemQuantity(
-      cartItems,
-      product,
-      currentItemQty - 1,
-      stockOverrideReason !== null,
-    );
+    const result = decrementProductInCart(cartItems, product, stockOverrideReason !== null);
     setCartItems(result.items);
   };
 
   const handleRemove = (productId: string) => {
     setCartItems((prev) => removeCartItem(prev, productId));
+  };
+
+  const handleToggleSaleUnit = (product: ProductRecord, nextUnit: SaleUnit) => {
+    const hasOverride = stockOverrideReason !== null;
+    const result = toggleCartItemSaleUnit(cartItems, product, nextUnit, hasOverride);
+
+    if (result.exceededStock && hasPackUnit(product.pack_size)) {
+      const existingQty = cartItems.find((i) => i.product_id === product.id)?.quantity ?? 1;
+      const targetPacks = Math.max(1, Math.ceil(existingQty / product.pack_size));
+      const targetQty = targetPacks * product.pack_size;
+      setAdminPinMode({
+        kind: 'stock_override',
+        productName: product.name,
+        availableStock: product.stock_on_hand,
+        requestedQty: targetQty,
+        onApproved: (reason) => {
+          setStockOverrideReason(reason);
+          setCartItems((prev) => toggleCartItemSaleUnit(prev, product, nextUnit, true).items);
+          showToast(`Override stok disetujui Admin untuk ${product.name}.`, 'warning');
+        },
+      });
+      return;
+    }
+
+    setCartItems(result.items);
   };
 
   const handleTogglePriceType = (productId: string) => {
@@ -735,6 +760,7 @@ export function useCashierController({
           items: cartItems.map((item) => ({
             productId: item.product_id,
             quantity: item.quantity,
+            saleUnit: item.sale_unit,
             discountType: item.discount_type,
             discountValue: item.discount_value,
             priceType: wholesaleEnabled ? item.price_type : undefined,
@@ -863,6 +889,7 @@ export function useCashierController({
     handleIncrement,
     handleDecrement,
     handleRemove,
+    handleToggleSaleUnit,
     handleTogglePriceType,
     handleSelectMember,
     handleResetCart,

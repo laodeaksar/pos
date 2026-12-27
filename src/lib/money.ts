@@ -3,6 +3,9 @@ export type DiscountType = 'none' | 'percent' | 'nominal';
 export interface LineItemCalcInput {
   unitPrice: number;
   quantity: number;
+  /** Jika dijual per pack, subtotal dihitung tepat dari packPrice × (quantity / packSize). */
+  packSize?: number | null;
+  packPrice?: number | null;
   discountType?: DiscountType;
   discountValue?: number;
 }
@@ -68,12 +71,47 @@ export function calculateDiscountAmount(
   return Math.min(baseAmount, discountValue);
 }
 
+export interface ProductDiscountPriceResult {
+  originalPrice: number;
+  discountPercent: number;
+  discountAmount: number;
+  finalPrice: number;
+}
+
+export function calculateProductDiscountedPrice(
+  price: number,
+  discountPercent: number | null | undefined,
+): ProductDiscountPriceResult {
+  const originalPrice = assertNonNegativeRupiah(price, 'Harga jual');
+  const percent =
+    typeof discountPercent === 'number' && Number.isFinite(discountPercent) && discountPercent > 0
+      ? Math.min(100, Math.max(0, Math.trunc(discountPercent)))
+      : 0;
+  const discountAmount =
+    percent > 0 ? calculateDiscountAmount(originalPrice, 'percent', percent) : 0;
+  return {
+    originalPrice,
+    discountPercent: percent,
+    discountAmount,
+    finalPrice: originalPrice - discountAmount,
+  };
+}
+
 export function calculateLineTotal(input: LineItemCalcInput): LineItemCalcResult {
   const unitPrice = assertNonNegativeRupiah(input.unitPrice, 'Harga satuan');
   if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) {
     throw new Error('Jumlah barang harus bilangan bulat minimal 1.');
   }
-  const grossTotal = unitPrice * input.quantity;
+  let grossTotal: number;
+  if (input.packSize != null && input.packSize > 1 && input.packPrice != null) {
+    const packPrice = assertNonNegativeRupiah(input.packPrice, 'Harga per pack');
+    if (!Number.isSafeInteger(input.packSize) || input.quantity % input.packSize !== 0) {
+      throw new Error('Jumlah pcs penjualan pack harus kelipatan isi per pack.');
+    }
+    grossTotal = packPrice * (input.quantity / input.packSize);
+  } else {
+    grossTotal = unitPrice * input.quantity;
+  }
   const discountAmount = calculateDiscountAmount(
     grossTotal,
     input.discountType ?? 'none',

@@ -3,6 +3,7 @@ import {
   formatReceiptDateTimeId,
   formatRupiah,
 } from '@/lib/format';
+import { resolveTransactionItemPackDisplay } from '@/lib/pack';
 import { formatPhoneDisplay, toWhatsAppNumberId } from '@/lib/phone';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
@@ -155,10 +156,11 @@ export function buildReceiptShareText(
 
   lines.push('------------------------');
   for (const item of items) {
+    const packDisplay = resolveTransactionItemPackDisplay(item);
     const wholesaleTag = item.price_type === 'wholesale' ? ' (Grosir)' : '';
     lines.push(item.product_name_snapshot);
     lines.push(
-      `${item.quantity} x ${formatRupiah(item.unit_price_snapshot)}${wholesaleTag} = ${formatRupiah(item.line_total)}`,
+      `${packDisplay.qtySummary} x ${formatRupiah(packDisplay.displayPrice)}${wholesaleTag} = ${formatRupiah(item.line_total)}`,
     );
     if (item.discount_amount > 0) {
       lines.push(

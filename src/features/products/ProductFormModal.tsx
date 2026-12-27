@@ -17,6 +17,8 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { createProduct, updateProduct } from '@/lib/db/products.repo';
 import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
+import { formatRupiah } from '@/lib/format';
+import { hasPackUnit } from '@/lib/pack';
 import { createProductFormSchema, type ProductFormValues } from './schemas';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -46,6 +48,7 @@ export function buildProductFormDefaults(
       price: editingProduct.price,
       wholesale_price: editingProduct.wholesale_price ?? '',
       pack_size: editingProduct.pack_size ?? '',
+      pack_price: editingProduct.pack_price ?? '',
       discount_percent: editingProduct.discount_percent ?? '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
@@ -60,6 +63,7 @@ export function buildProductFormDefaults(
     price: '',
     wholesale_price: '',
     pack_size: '',
+    pack_price: '',
     discount_percent: '',
     initial_stock: '',
     low_stock_threshold: defaultLowStockThreshold,
@@ -101,6 +105,12 @@ export function ProductFormModal({
         const price = toIntegerOrDefault(value.price, 0);
         const wholesalePrice =
           value.wholesale_price === '' ? null : toIntegerOrDefault(value.wholesale_price, 0);
+        const packSize =
+          value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1);
+        const packPrice =
+          hasPackUnit(packSize) && value.pack_price !== ''
+            ? toIntegerOrDefault(value.pack_price, 0)
+            : null;
         const initialStock = toIntegerOrDefault(value.initial_stock, 0);
         const lowStockThreshold = toIntegerOrDefault(
           value.low_stock_threshold,
@@ -115,7 +125,8 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
-              pack_size: value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1),
+              pack_size: packSize,
+              pack_price: packPrice,
               discount_percent:
                 value.discount_percent === ''
                   ? null
@@ -132,7 +143,8 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : null,
-              pack_size: value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1),
+              pack_size: packSize,
+              pack_price: packPrice,
               discount_percent:
                 value.discount_percent === ''
                   ? null
@@ -155,6 +167,13 @@ export function ProductFormModal({
   });
 
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
+  const currentPackSize = useSelector(form.store, (s) => s.values.pack_size);
+  const currentPrice = useSelector(form.store, (s) => s.values.price);
+  const packEnabled = typeof currentPackSize === 'number' && hasPackUnit(currentPackSize);
+  const autoPackPriceHint =
+    packEnabled && typeof currentPrice === 'number' && currentPrice >= 0
+      ? `Kosongkan untuk otomatis ${formatRupiah(currentPrice * currentPackSize)} (${currentPackSize} × harga satuan).`
+      : 'Kosongkan untuk otomatis memakai harga satuan × isi per pack.';
 
   // Reset form hanya saat modal dibuka (false -> true) atau target produk yang disunting berubah.
   // Jangan ikut mereset ketika referensi array `categories` dari useLiveQuery berubah saat pengguna mengetik.
@@ -204,7 +223,7 @@ export function ProductFormModal({
       title={isEdit ? 'Ubah Produk' : 'Tambah Produk Baru'}
       description={
         isEdit
-          ? 'Perubahan langsung tersimpan lokal di perangkat. Untuk mengubah stok, gunakan tombol Sesuaikan Stok.'
+          ? 'Perubahan langsung tersimpan lokal di perangkat. Untuk mengubah stok, klik badge stok pada daftar produk.'
           : 'Produk baru langsung tersimpan di perangkat dan siap dijual meski tanpa internet.'
       }
       submitLabel="Simpan"
@@ -351,20 +370,44 @@ export function ProductFormModal({
           </form.Field>
         )}
 
-        <form.Field name="pack_size">
-          {(field) => (
-            <NumberInput
-              label="Isi per Pack (Opsional)"
-              placeholder="Contoh: 12"
-              value={field.state.value}
-              onBlur={field.handleBlur}
-              onValueChange={field.handleChange}
-              error={getFieldError(field.state.meta.errors)}
-              validatorHint="Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan."
-              helperText="Untuk pembelian dan penjualan per pack. Stok tetap tercatat per pcs."
-            />
-          )}
-        </form.Field>
+        <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
+          <form.Field name="pack_size">
+            {(field) => (
+              <NumberInput
+                label="Isi per Pack (Opsional)"
+                suffixText="pcs"
+                placeholder="Contoh: 12"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+                validatorHint="Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan."
+                helperText="Untuk pembelian dan penjualan per pack. Stok tetap tercatat per pcs."
+              />
+            )}
+          </form.Field>
+
+          <form.Field name="pack_price">
+            {(field) => (
+              <NumberInput
+                label="Harga per Pack (Opsional)"
+                prefixText="Rp"
+                placeholder={packEnabled ? 'Otomatis' : 'Isi pack > 1 dulu'}
+                disabled={!packEnabled}
+                value={packEnabled ? field.state.value : ''}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={packEnabled ? getFieldError(field.state.meta.errors) : undefined}
+                validatorHint="Harga per pack harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan."
+                helperText={
+                  packEnabled
+                    ? autoPackPriceHint
+                    : 'Aktif setelah Isi per Pack diisi lebih dari 1.'
+                }
+              />
+            )}
+          </form.Field>
+        </div>
 
         <form.Field name="discount_percent">
           {(field) => (

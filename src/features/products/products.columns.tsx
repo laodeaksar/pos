@@ -1,14 +1,34 @@
 import * as stylex from '@stylexjs/stylex';
-import { ArrowUpDown, History, Pencil, Trash2 } from 'lucide-react';
+import { History, Pencil, Percent, Trash2 } from 'lucide-react';
 import { Badge, Button, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
+import { calculateProductDiscountedPrice } from '@/lib/money';
+import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
+
+const styles = stylex.create({
+  originalPriceStrike: {
+    textDecoration: 'line-through',
+  },
+  activeDiscountBtn: {
+    borderTopColor: colors.primary,
+    borderRightColor: colors.primary,
+    borderBottomColor: colors.primary,
+    borderLeftColor: colors.primary,
+    color: colors.primary,
+    backgroundColor: {
+      default: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
+      ':hover': `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
+    },
+  },
+});
 
 export interface ProductColumnsDeps {
   categoryNameById: Map<string, string>;
   canManageProducts: boolean;
   canAdjustStock: boolean;
   onAdjustStock: (product: ProductRecord) => void;
+  onEditDiscount: (product: ProductRecord) => void;
   onShowHistory: (product: ProductRecord) => void;
   onEdit: (product: ProductRecord) => void;
   onDelete: (product: ProductRecord) => void;
@@ -64,16 +84,39 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       sortFn: 'basic',
       sortDescFirst: false,
       meta: { align: 'right' },
-      cell: ({ row }) => <MoneyText amount={row.original.price} className={[u.font_semibold]} />,
+      cell: ({ row }) => {
+        const p = row.original;
+        const pricing = calculateProductDiscountedPrice(p.price, p.discount_percent);
+        if (pricing.discountPercent > 0) {
+          return (
+            <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1_5)}>
+              <MoneyText
+                amount={pricing.originalPrice}
+                className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+              />
+              <MoneyText amount={pricing.finalPrice} className={[u.font_semibold, u.text_primary]} />
+            </div>
+          );
+        }
+        return <MoneyText amount={p.price} className={[u.font_semibold]} />;
+      },
     }),
     columnHelper.accessor('stock_on_hand', {
       header: 'Stok',
       sortFn: 'basic',
       sortDescFirst: false,
       meta: { align: 'center' },
-      cell: ({ row }) => (
-        <StockBadge stock={row.original.stock_on_hand} lowStockThreshold={row.original.low_stock_threshold} />
-      ),
+      cell: ({ row }) => {
+        const p = row.original;
+        return (
+          <StockBadge
+            stock={p.stock_on_hand}
+            lowStockThreshold={p.low_stock_threshold}
+            onClick={deps.canAdjustStock ? () => deps.onAdjustStock(p) : undefined}
+            ariaLabel={`Sesuaikan stok ${p.name}`}
+          />
+        );
+      },
     }),
     columnHelper.display({
       id: 'actions',
@@ -81,16 +124,19 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       meta: { align: 'right' },
       cell: ({ row }) => {
         const p = row.original;
+        const activeDiscount =
+          p.discount_percent != null && p.discount_percent > 0 ? p.discount_percent : 0;
         return (
           <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_1)}>
-            {deps.canAdjustStock && (
+            {deps.canManageProducts && (
               <Button
                 size="xs"
                 variant="outline"
-                leftIcon={<ArrowUpDown {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                onClick={() => deps.onAdjustStock(p)}
+                leftIcon={<Percent {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                className={activeDiscount > 0 ? [styles.activeDiscountBtn] : undefined}
+                onClick={() => deps.onEditDiscount(p)}
               >
-                Stok
+                {activeDiscount > 0 ? `Diskon ${activeDiscount}%` : 'Tambah Diskon'}
               </Button>
             )}
             <IconButton

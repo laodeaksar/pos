@@ -14,6 +14,7 @@ import {
   listStockMovementsByProduct,
   softDeleteProduct,
   updateProduct,
+  updateProductDiscount,
 } from '@/lib/db/products.repo';
 import { generateId } from '@/lib/ids';
 
@@ -151,5 +152,66 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
     const lockedAttempt = await verifyAdminPin(TEST_ADMIN_PIN, db);
     expect(lockedAttempt.valid).toBe(false);
     expect(lockedAttempt.message).toMatch(/coba lagi/i);
+  });
+
+  it('mengatur & menghapus diskon produk secara atomik (audit log + outbox) dan menolak akun Kasir', async () => {
+    const products = await listProducts({ includeInactive: true }, db);
+    const target = products.find((p) => p.sku === 'SMB-001')!;
+    const initialVersion = target.version;
+
+    // Kasir ditolak
+    await expect(
+      updateProductDiscount(
+        { product_id: target.id, discount_percent: 10, actor_role: 'cashier' },
+        db,
+      ),
+    ).rejects.toThrow(/hanya Admin/i);
+
+    // Persentase di luar rentang 0-100 atau desimal ditolak
+    await expect(
+      updateProductDiscount(
+        { product_id: target.id, discount_percent: 105, actor_role: 'admin' },
+        db,
+      ),
+    ).rejects.toThrow(/0 sampai 100/i);
+    await expect(
+      updateProductDiscount(
+        { product_id: target.id, discount_percent: 12.5, actor_role: 'admin' },
+        db,
+      ),
+    ).rejects.toThrow(/0 sampai 100/i);
+
+    // Admin mengatur diskon 15%
+    const discounted = await updateProductDiscount(
+      { product_id: target.id, discount_percent: 15, actor_role: 'admin' },
+      db,
+    );
+    expect(discounted.discount_percent).toBe(15);
+    expect(discounted.version).toBe(initialVersion + 1);
+
+    const auditsAfterSet = await db.audit_logs.where('entity_id').equals(target.id).toArray();
+    expect(
+      auditsAfterSet.some(
+        (a) => a.action === 'discount_applied' && a.metadata.next_discount_percent === 15,
+      ),
+    ).toBe(true);
+
+    const outboxAfterSet = await db.outbox.where('entity_id').equals(target.id).toArray();
+    expect(
+      outboxAfterSet.some(
+        (o) =>
+          o.entity_type === 'product' &&
+          o.operation === 'update' &&
+          o.payload.discount_percent === 15,
+      ),
+    ).toBe(true);
+
+    // Mengisi 0 menormalkan menjadi null (hapus diskon)
+    const cleared = await updateProductDiscount(
+      { product_id: target.id, discount_percent: 0, actor_role: 'admin' },
+      db,
+    );
+    expect(cleared.discount_percent).toBeNull();
+    expect(cleared.version).toBe(initialVersion + 2);
   });
 });

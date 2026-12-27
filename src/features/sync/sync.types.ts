@@ -138,6 +138,9 @@ const txItemPayloadSchema = z.object({
   product_name_snapshot: z.string().min(1),
   sku_snapshot: z.string().min(1),
   unit_price_snapshot: z.number().int().min(0),
+  sale_unit: z.enum(['pcs', 'pack']).optional(),
+  pack_size_snapshot: z.number().int().min(2).max(10000).nullable().optional(),
+  pack_price_snapshot: z.number().int().min(0).nullable().optional(),
   price_type: z.enum(['retail', 'wholesale']).optional(),
   bundle_id: z.string().nullable().optional(),
   quantity: z.number().int().min(1),
@@ -381,7 +384,29 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
     if (item.transaction_id !== transaction.id) {
       return { ok: false, message: 'ID transaksi pada item tidak cocok.' };
     }
-    const grossLine = item.unit_price_snapshot * item.quantity;
+    let grossLine: number;
+    if (item.sale_unit === 'pack') {
+      if (
+        item.pack_size_snapshot == null ||
+        !Number.isSafeInteger(item.pack_size_snapshot) ||
+        item.pack_size_snapshot <= 1
+      ) {
+        return { ok: false, message: 'Isi per pack pada item transaksi tidak valid.' };
+      }
+      if (item.quantity % item.pack_size_snapshot !== 0) {
+        return { ok: false, message: 'Jumlah item mode pack harus kelipatan isi per pack.' };
+      }
+      if (
+        item.pack_price_snapshot == null ||
+        !Number.isSafeInteger(item.pack_price_snapshot) ||
+        item.pack_price_snapshot < 0
+      ) {
+        return { ok: false, message: 'Harga per pack pada item transaksi tidak valid.' };
+      }
+      grossLine = item.pack_price_snapshot * (item.quantity / item.pack_size_snapshot);
+    } else {
+      grossLine = item.unit_price_snapshot * item.quantity;
+    }
     if (item.discount_amount > grossLine) {
       return { ok: false, message: 'Diskon item melebihi subtotal item.' };
     }

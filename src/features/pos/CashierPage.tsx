@@ -124,6 +124,7 @@ export function CashierPage() {
       onRemoveItem={cashier.handleRemove}
       onRequestItemDiscount={cashier.handleOpenItemDiscount}
       onTogglePriceType={cashier.handleTogglePriceType}
+      onToggleSaleUnit={cashier.handleToggleSaleUnit}
       onAddBundle={cashier.handleAddBundle}
       onDecrementBundle={cashier.handleDecrementBundle}
       onOpenTransactionDiscount={cashier.handleOpenTransactionDiscount}

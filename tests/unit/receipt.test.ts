@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  buildReceiptShareText,
   computeReceiptRefundSummary,
   effectiveReceiptWidthMm,
 } from '@/features/pos/receipt.logic';
@@ -204,5 +205,38 @@ describe('Ringkasan Nilai Refund pada Struk 58 mm', () => {
     expect(
       effectiveReceiptWidthMm({ receipt_width_mm: 80, feature_flags: { receipt_80mm: true } }),
     ).toBe(58);
+  });
+
+  it('menampilkan informasi pack (jumlah pack, total pcs, dan harga per pack) pada struk 58 mm dan teks bagikan', () => {
+    const previewSource = readFileSync(
+      resolve(process.cwd(), 'src/features/pos/ReceiptPreview.tsx'),
+      'utf8',
+    );
+    expect(previewSource).toContain('resolveTransactionItemPackDisplay(item)');
+
+    const shareText = buildReceiptShareText({
+      transaction: { ...baseTx, subtotal: 80_000, grand_total: 80_000, amount_received: 80_000 },
+      items: [
+        {
+          id: 'item-pack',
+          transaction_id: 'tx-100',
+          product_id: 'prod-pack',
+          product_name_snapshot: 'Mie Instan Goreng',
+          sku_snapshot: 'MKN-001',
+          unit_price_snapshot: 3_500,
+          sale_unit: 'pack',
+          pack_size_snapshot: 12,
+          pack_price_snapshot: 40_000,
+          quantity: 24,
+          discount_amount: 0,
+          line_total: 80_000,
+        },
+      ],
+      movements: [],
+      refunds: [],
+    });
+
+    expect(shareText).toContain('Mie Instan Goreng');
+    expect(shareText).toContain('2 pack (24 pcs) x Rp40.000 = Rp80.000');
   });
 });

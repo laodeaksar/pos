@@ -130,8 +130,25 @@ describe('Skema Zod seluruh form aplikasi', () => {
         price: 72000,
         wholesale_price: '',
         pack_size: '',
+        pack_price: '',
         discount_percent: '',
         initial_stock: 10,
+        low_stock_threshold: 5,
+        is_active: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      productCreateSchema.safeParse({
+        name: 'Mie Instan',
+        sku: 'MKN-01',
+        barcode: '',
+        category_id: '',
+        price: 3500,
+        wholesale_price: '',
+        pack_size: 12,
+        pack_price: 40000,
+        discount_percent: '',
+        initial_stock: 24,
         low_stock_threshold: 5,
         is_active: true,
       }).success,
@@ -145,6 +162,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         price: '',
         wholesale_price: '',
         pack_size: '',
+        pack_price: -100,
         discount_percent: '',
         initial_stock: '',
         low_stock_threshold: '',
@@ -282,6 +300,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
     const newDefaults = buildProductFormDefaults(null, [{ id: 'cat-1' }], 5);
     expect(newDefaults.initial_stock).toBe('');
     expect(newDefaults.price).toBe('');
+    expect(newDefaults.pack_price).toBe('');
     expect(newDefaults.low_stock_threshold).toBe(5);
     expect(newDefaults.category_id).toBe('cat-1');
 

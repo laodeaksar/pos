@@ -5,6 +5,7 @@ import type { BundleExpansion } from '@/lib/db/bundles.repo';
 import type {
   CartDraftItem,
   ProductRecord,
+  SaleUnit,
   StoreSettingsRecord,
 } from '@/lib/db/schema';
 import type { CartTotalsResult } from '@/lib/money';
@@ -27,6 +28,7 @@ export interface CashierCartPanelProps {
   onRemoveItem: (productId: string) => void;
   onRequestItemDiscount: (item: CartDraftItem, product: ProductRecord) => void;
   onTogglePriceType: (productId: string) => void;
+  onToggleSaleUnit: (product: ProductRecord, nextUnit: SaleUnit) => void;
   onAddBundle: (bundleId: string) => void;
   onDecrementBundle: (bundleId: string) => void;
   onOpenTransactionDiscount: () => void;
@@ -48,6 +50,7 @@ export function CashierCartPanel({
   onRemoveItem,
   onRequestItemDiscount: _onRequestItemDiscount,
   onTogglePriceType,
+  onToggleSaleUnit,
   onAddBundle,
   onDecrementBundle,
   onOpenTransactionDiscount: _onOpenTransactionDiscount,
@@ -109,11 +112,7 @@ export function CashierCartPanel({
                   onRequestItemDiscount={() => _onRequestItemDiscount(item, product)}
                   wholesaleEnabled={wholesaleEnabled}
                   onTogglePriceType={() => onTogglePriceType(item.product_id)}
-                  onAddPack={() => {
-                    for (let i = 0; i < (product.pack_size ?? 1); i += 1) {
-                      onIncrementItem(product);
-                    }
-                  }}
+                  onToggleSaleUnit={(nextUnit) => onToggleSaleUnit(product, nextUnit)}
                 />
               );
             })}

@@ -7,6 +7,7 @@ import {
   formatReceiptDateTimeId,
   formatRupiah,
 } from '@/lib/format';
+import { resolveTransactionItemPackDisplay } from '@/lib/pack';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { computeReceiptRefundSummary, effectiveReceiptWidthMm } from './receipt.logic';
 
@@ -107,12 +108,14 @@ export function ReceiptPreview({
         <div {...stylex.props(u.py_2, u.border_b_dashed, u.border_neutral_400)} data-sx="space-y-2">
           {items.map((item) => {
             const itemRefund = refundSummary.itemRefundsById[item.id];
+            const packDisplay = resolveTransactionItemPackDisplay(item);
             return (
               <div key={item.id} data-sx="space-y-0.5">
                 <p {...stylex.props(u.font_semibold, u.leading_tight)}>{item.product_name_snapshot}</p>
                 <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
                   <span {...stylex.props(u.tabular_nums)}>
-                    {item.quantity} × {formatRupiah(item.unit_price_snapshot)}{item.price_type === 'wholesale' ? ' (Grosir)' : ''}
+                    {packDisplay.qtySummary} × {formatRupiah(packDisplay.displayPrice)}
+                    {item.price_type === 'wholesale' ? ' (Grosir)' : ''}
                   </span>
                   <span {...stylex.props(u.font_semibold, u.tabular_nums)}>
                     {formatRupiah(item.line_total)}

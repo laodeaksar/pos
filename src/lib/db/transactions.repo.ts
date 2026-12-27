@@ -16,6 +16,7 @@ import {
   calculateCashChange,
   type DiscountType,
 } from '@/lib/money';
+import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
 import {
   DEFAULT_LOCAL_ADMIN_ID,
   DEFAULT_LOCAL_CASHIER_ID,
@@ -30,6 +31,7 @@ import type {
   PointLedgerRecord,
   ProductRecord,
   RefundRecord,
+  SaleUnit,
   StockMovementRecord,
   StoreSettingsRecord,
   SyncStateRecord,
@@ -40,6 +42,7 @@ import type {
 export interface CheckoutItemInput {
   productId: string;
   quantity: number;
+  saleUnit?: SaleUnit;
   discountType?: DiscountType;
   discountValue?: number;
   priceType?: 'retail' | 'wholesale';
@@ -327,13 +330,48 @@ export async function completeOfflineTransaction(
           return prod.price;
         };
 
+        const packPricingFor = (
+          item: EffectiveItem,
+        ): {
+          saleUnit: SaleUnit;
+          packSize: number | null;
+          packPrice: number | null;
+        } => {
+          if (item.saleUnit !== 'pack') {
+            return { saleUnit: 'pcs', packSize: null, packPrice: null };
+          }
+          const prod = loadedProducts.get(item.productId)!;
+          if (!hasPackUnit(prod.pack_size)) {
+            throw new Error(
+              `Produk ${prod.name} tidak memiliki isi per pack (> 1) untuk dijual per pack.`,
+            );
+          }
+          if (item.quantity % prod.pack_size !== 0) {
+            throw new Error(
+              `Jumlah ${prod.name} (${item.quantity} pcs) harus kelipatan isi per pack (${prod.pack_size} pcs).`,
+            );
+          }
+          const unitPrice = unitPriceFor(item);
+          const customPackPrice = item.priceType === 'wholesale' ? null : prod.pack_price;
+          return {
+            saleUnit: 'pack',
+            packSize: prod.pack_size,
+            packPrice: resolvePackSalePrice(unitPrice, prod.pack_size, customPackPrice),
+          };
+        };
+
+        const resolvedPackPricings = effectiveItems.map((item) => packPricingFor(item));
+
         const totals = calculateCartTotals({
-          items: effectiveItems.map((item) => {
+          items: effectiveItems.map((item, idx) => {
+            const pack = resolvedPackPricings[idx]!;
             return {
               unitPrice: unitPriceFor(item),
               quantity: item.quantity,
               discountType: item.discountType,
               discountValue: item.discountValue,
+              packSize: pack.packSize,
+              packPrice: pack.packPrice,
             };
           }),
           transactionDiscountType: input.transactionDiscountType,
@@ -426,6 +464,7 @@ export async function completeOfflineTransaction(
         savedItems = effectiveItems.map((item, idx) => {
           const prod = loadedProducts.get(item.productId)!;
           const lineCalc = totals.lineResults[idx]!;
+          const pack = resolvedPackPricings[idx]!;
           return {
             id: generateId(),
             transaction_id: transactionId,
@@ -433,6 +472,9 @@ export async function completeOfflineTransaction(
             product_name_snapshot: prod.name,
             sku_snapshot: prod.sku,
             unit_price_snapshot: unitPriceFor(item),
+            sale_unit: pack.saleUnit,
+            pack_size_snapshot: pack.packSize,
+            pack_price_snapshot: pack.packPrice,
             price_type: item.priceType === 'wholesale' ? 'wholesale' : 'retail',
             bundle_id: item.bundleId ?? null,
             quantity: item.quantity,

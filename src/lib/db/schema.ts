@@ -12,6 +12,7 @@ export type StockMovementReason =
   | 'override_sale'
   | 'purchase';
 export type UserRole = 'admin' | 'cashier';
+export type SaleUnit = 'pcs' | 'pack';
 
 export interface CategoryRecord {
   id: string;
@@ -34,6 +35,8 @@ export interface ProductRecord {
   wholesale_price?: number | null;
   /** Isi pcs per pack; null/1 = dijual per pcs saja. Stok selalu pcs. */
   pack_size?: number | null;
+  /** Harga khusus per pack opsional (integer Rupiah); null = harga satuan × pack_size. */
+  pack_price?: number | null;
   /** Diskon tetap produk dalam persen 0-100; otomatis di keranjang. */
   discount_percent?: number | null;
   /**
@@ -381,6 +384,9 @@ export interface TransactionItemRecord {
   sku_snapshot: string;
   unit_price_snapshot: number;
   price_type?: 'retail' | 'wholesale';
+  sale_unit?: SaleUnit;
+  pack_size_snapshot?: number | null;
+  pack_price_snapshot?: number | null;
   bundle_id?: string | null;
   quantity: number;
   discount_amount: number;
@@ -575,6 +581,7 @@ export interface CartDraftItem {
   product_id: string;
   quantity: number;
   price_type?: 'retail' | 'wholesale';
+  sale_unit?: SaleUnit;
   discount_type: DiscountType;
   discount_value: number;
   discount_reason?: string;

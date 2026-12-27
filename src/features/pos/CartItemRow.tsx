@@ -1,11 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
-import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
+import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
-import { cartItemUnitPrice } from './cart.logic';
-import { formatPcsAsPack } from '@/lib/pack';
+import { formatPcsAsPack, hasPackUnit } from '@/lib/pack';
 import { u } from '@/styles/utilities';
+import { cartItemEffectivePackPricing, cartItemUnitPrice } from './cart.logic';
 
 export interface CartItemRowProps {
   item: CartDraftItem;
@@ -16,7 +16,7 @@ export interface CartItemRowProps {
   onRequestItemDiscount: () => void;
   wholesaleEnabled?: boolean;
   onTogglePriceType?: () => void;
-  onAddPack?: () => void;
+  onToggleSaleUnit?: (nextUnit: SaleUnit) => void;
 }
 
 export function CartItemRow({
@@ -28,15 +28,21 @@ export function CartItemRow({
   onRequestItemDiscount: _onRequestItemDiscount,
   wholesaleEnabled = false,
   onTogglePriceType,
-  onAddPack,
+  onToggleSaleUnit,
 }: CartItemRowProps) {
   const unitPrice = cartItemUnitPrice(item, product, wholesaleEnabled);
-  const isWholesale = wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
+  const isWholesale =
+    wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
+  const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
+  const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
+
   const calc = calculateLineTotal({
     unitPrice,
     quantity: item.quantity,
     discountType: item.discount_type,
     discountValue: item.discount_value,
+    packSize: packPricing.packSize,
+    packPrice: packPricing.packPrice,
   });
 
   const isExceedingStock = item.quantity > product.stock_on_hand;
@@ -45,9 +51,26 @@ export function CartItemRow({
     <div {...stylex.props(u.list_item_py_3_tight)} data-sx="space-y-2">
       <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
         <div {...stylex.props(u.min_w_0)}>
-          <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>{product.name}</p>
+          <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>
+            {product.name}
+          </p>
           <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-            <MoneyText amount={unitPrice} /> × {item.quantity} pcs{product.pack_size && product.pack_size > 1 ? ` (${formatPcsAsPack(item.quantity, product.pack_size)})` : ''}{isWholesale ? ' (Grosir)' : ''}
+            {packPricing.isPackSale && packPricing.packPrice != null ? (
+              <>
+                <MoneyText amount={packPricing.packPrice} /> × {packPricing.packCount} pack (
+                {item.quantity} pcs)
+                {packPricing.isCustomPackPrice ? ' (Harga Pack)' : ''}
+                {isWholesale ? ' (Grosir)' : ''}
+              </>
+            ) : (
+              <>
+                <MoneyText amount={unitPrice} /> × {item.quantity} pcs
+                {packSize !== null && item.quantity >= packSize
+                  ? ` (${formatPcsAsPack(item.quantity, packSize)})`
+                  : ''}
+                {isWholesale ? ' (Grosir)' : ''}
+              </>
+            )}
             {calc.discountAmount > 0 && (
               <span {...stylex.props(u.text_success, u.font_medium, u.ml_1_5)}>
                 (Diskon -<MoneyText amount={calc.discountAmount} />)
@@ -56,50 +79,92 @@ export function CartItemRow({
           </p>
           {isExceedingStock && (
             <p {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.mt_0_5)}>
-              Melebihi stok tercatat ({product.stock_on_hand}) — override Admin aktif
+              Melebihi stok tercatat ({product.stock_on_hand} pcs) — override Admin aktif
             </p>
           )}
         </div>
 
         <div {...stylex.props(u.text_right, u.shrink_0)}>
-          <MoneyText amount={calc.lineTotal} className={[u.text_sm, u.font_bold, u.text_base_content]} />
+          <MoneyText
+            amount={calc.lineTotal}
+            className={[u.text_sm, u.font_bold, u.text_base_content]}
+          />
         </div>
       </div>
 
-      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.flex_wrap)}>
         <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
           <IconButton
             size="sm"
             variant="outline"
             className={[u.border_base_300]}
-            label={`Kurangi jumlah ${product.name}`}
+            label={
+              packPricing.isPackSale
+                ? `Kurangi 1 pack ${product.name}`
+                : `Kurangi jumlah ${product.name}`
+            }
             onClick={onDecrement}
             icon={<Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />
-          <span {...stylex.props(u.min_w_9, u.text_center, u.text_sm, u.font_bold, u.font_money, u.tabular_nums)}>
-            {item.quantity}
+          <span
+            {...stylex.props(
+              u.min_w_9,
+              u.px_1,
+              u.text_center,
+              u.text_sm,
+              u.font_bold,
+              u.font_money,
+              u.tabular_nums,
+            )}
+          >
+            {packPricing.isPackSale ? `${packPricing.packCount} pack` : item.quantity}
           </span>
           <IconButton
             size="sm"
             variant="outline"
             className={[u.border_base_300]}
-            label={`Tambah jumlah ${product.name}`}
+            label={
+              packPricing.isPackSale
+                ? `Tambah 1 pack ${product.name}`
+                : `Tambah jumlah ${product.name}`
+            }
             onClick={onIncrement}
             icon={<Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />
         </div>
 
         <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
-          {product.pack_size != null && product.pack_size > 1 && onAddPack && (
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={onAddPack}
-              className={[u.min_h_9]}
-              title={`Tambah 1 pack (${product.pack_size} pcs)`}
+          {packSize !== null && onToggleSaleUnit && (
+            <div
+              role="group"
+              aria-label={`Pilih satuan jual ${product.name}`}
+              {...stylex.props(u.inline_flex, u.items_center, u.gap_1)}
             >
-              +1 Pack
-            </Button>
+              <Button
+                variant={!packPricing.isPackSale ? 'primary' : 'outline'}
+                size="xs"
+                aria-pressed={!packPricing.isPackSale}
+                onClick={() => {
+                  if (packPricing.isPackSale) onToggleSaleUnit('pcs');
+                }}
+                className={[u.min_h_9]}
+                title="Jual per pcs (satuan)"
+              >
+                Pcs
+              </Button>
+              <Button
+                variant={packPricing.isPackSale ? 'primary' : 'outline'}
+                size="xs"
+                aria-pressed={packPricing.isPackSale}
+                onClick={() => {
+                  if (!packPricing.isPackSale) onToggleSaleUnit('pack');
+                }}
+                className={[u.min_h_9]}
+                title={`Jual per pack (1 pack = ${packSize} pcs)`}
+              >
+                Pack
+              </Button>
+            </div>
           )}
           {wholesaleEnabled && product.wholesale_price != null && onTogglePriceType && (
             <Button

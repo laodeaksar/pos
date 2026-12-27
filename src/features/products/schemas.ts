@@ -19,6 +19,7 @@ export interface ProductFormValues {
   price: NumberFieldValue;
   wholesale_price: NumberFieldValue;
   pack_size: NumberFieldValue;
+  pack_price: NumberFieldValue;
   discount_percent: NumberFieldValue;
   initial_stock: NumberFieldValue;
   low_stock_threshold: NumberFieldValue;
@@ -56,6 +57,12 @@ export function createProductFormSchema(isEdit: boolean) {
       .refine(
         (v) => v === '' || (Number.isSafeInteger(v) && v >= 1 && v <= 10000),
         'Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan.',
+      ),
+    pack_price: z
+      .union([z.number(), z.literal('')])
+      .refine(
+        (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
+        'Harga per pack harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
       ),
     discount_percent: z
       .union([z.number(), z.literal('')])
@@ -131,4 +138,17 @@ export const stockAdjustmentSchema = z.object({
     .trim()
     .min(3, 'Alasan penyesuaian stok minimal 3 karakter.')
     .max(200, 'Alasan maksimal 200 karakter.'),
+});
+
+export interface ProductDiscountFormValues {
+  discount_percent: NumberFieldValue;
+}
+
+export const productDiscountSchema = z.object({
+  discount_percent: z
+    .union([z.number(), z.literal('')])
+    .refine(
+      (v) => v === '' || (Number.isSafeInteger(v) && v >= 0 && v <= 100),
+      'Diskon produk harus bilangan bulat antara 0 sampai 100 persen.',
+    ),
 });

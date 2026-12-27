@@ -12,6 +12,7 @@ export interface CreateProductInput {
   price: number;
   wholesale_price?: number | null;
   pack_size?: number | null;
+  pack_price?: number | null;
   discount_percent?: number | null;
   initial_stock: number;
   low_stock_threshold: number;
@@ -28,6 +29,7 @@ export interface UpdateProductInput {
   price: number;
   wholesale_price?: number | null;
   pack_size?: number | null;
+  pack_price?: number | null;
   discount_percent?: number | null;
   low_stock_threshold: number;
   is_active: boolean;
@@ -41,6 +43,25 @@ export interface AdjustStockInput {
   note: string;
   actor_id?: string;
   actor_role?: UserRole;
+}
+
+export interface UpdateProductDiscountInput {
+  product_id: string;
+  discount_percent: number | null;
+  actor_id?: string;
+  actor_role?: UserRole;
+}
+
+export function normalizeProductDiscountPercent(
+  value: number | null | undefined,
+): number | null {
+  if (value === null || value === undefined || value === 0) {
+    return null;
+  }
+  if (!Number.isSafeInteger(value) || value < 0 || value > 100) {
+    throw new Error('Diskon produk harus berupa bilangan bulat antara 0 sampai 100 persen.');
+  }
+  return value;
 }
 
 async function resolveActorRole(
@@ -105,6 +126,11 @@ export async function createProduct(
   if (input.wholesale_price != null) {
     assertNonNegativeRupiah(input.wholesale_price, 'Harga grosir');
   }
+  const normalizedPackSize = input.pack_size != null && input.pack_size > 1 ? input.pack_size : (input.pack_size ?? null);
+  const normalizedPackPrice =
+    normalizedPackSize != null && normalizedPackSize > 1 && input.pack_price != null
+      ? assertNonNegativeRupiah(input.pack_price, 'Harga per pack')
+      : null;
 
   if (!Number.isSafeInteger(input.initial_stock) || input.initial_stock < 0) {
     throw new Error('Stok awal harus bilangan bulat 0 atau lebih.');
@@ -117,6 +143,8 @@ export async function createProduct(
   const id = generateId();
   const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
 
+  const normalizedDiscountPercent = normalizeProductDiscountPercent(input.discount_percent);
+
   const product: ProductRecord = {
     id,
     sku,
@@ -125,8 +153,9 @@ export async function createProduct(
     category_id: input.category_id,
     price: input.price,
     wholesale_price: input.wholesale_price ?? null,
-    pack_size: input.pack_size ?? null,
-    discount_percent: input.discount_percent ?? null,
+    pack_size: normalizedPackSize,
+    pack_price: normalizedPackPrice,
+    discount_percent: normalizedDiscountPercent,
     last_purchase_cost: null,
     stock_on_hand: input.initial_stock,
     low_stock_threshold: input.low_stock_threshold,
@@ -225,6 +254,9 @@ export async function updateProduct(
   if (input.wholesale_price != null) {
     assertNonNegativeRupiah(input.wholesale_price, 'Harga grosir');
   }
+  if (input.pack_price != null) {
+    assertNonNegativeRupiah(input.pack_price, 'Harga per pack');
+  }
   if (!Number.isSafeInteger(input.low_stock_threshold) || input.low_stock_threshold < 0) {
     throw new Error('Batas stok menipis harus bilangan bulat 0 atau lebih.');
   }
@@ -250,6 +282,13 @@ export async function updateProduct(
         throw new Error(`Barcode "${barcode}" sudah digunakan produk lain.`);
       }
 
+      const nextPackSize =
+        input.pack_size === undefined ? (current.pack_size ?? null) : input.pack_size;
+      const rawNextPackPrice =
+        input.pack_price === undefined ? (current.pack_price ?? null) : input.pack_price;
+      const nextPackPrice =
+        nextPackSize != null && nextPackSize > 1 ? rawNextPackPrice : null;
+
       updated = {
         ...current,
         sku,
@@ -261,12 +300,12 @@ export async function updateProduct(
           input.wholesale_price === undefined
             ? (current.wholesale_price ?? null)
             : input.wholesale_price,
-        pack_size:
-          input.pack_size === undefined ? (current.pack_size ?? null) : input.pack_size,
+        pack_size: nextPackSize,
+        pack_price: nextPackPrice,
         discount_percent:
           input.discount_percent === undefined
             ? (current.discount_percent ?? null)
-            : input.discount_percent,
+            : normalizeProductDiscountPercent(input.discount_percent),
         low_stock_threshold: input.low_stock_threshold,
         is_active: input.is_active,
         version: current.version + 1,
@@ -451,6 +490,87 @@ export async function adjustProductStock(
   );
 
   return { product: updatedProduct, movement };
+}
+
+export async function updateProductDiscount(
+  input: UpdateProductDiscountInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengatur diskon produk.',
+  );
+
+  const nextDiscountPercent = normalizeProductDiscountPercent(input.discount_percent);
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+
+      const previousDiscountPercent = normalizeProductDiscountPercent(current.discount_percent);
+      if (previousDiscountPercent === nextDiscountPercent) {
+        updated = current;
+        return;
+      }
+
+      updated = {
+        ...current,
+        discount_percent: nextDiscountPercent,
+        version: current.version + 1,
+        updated_at: now,
+      };
+
+      await database.products.put(updated);
+
+      const reason =
+        nextDiscountPercent === null
+          ? `Diskon produk "${current.name}" dihapus (sebelumnya ${previousDiscountPercent ?? 0}%)`
+          : `Diskon produk "${current.name}" diatur dari ${previousDiscountPercent ?? 0}% menjadi ${nextDiscountPercent}%`;
+
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'discount_applied',
+        actor_id: actorId,
+        entity_type: 'product',
+        entity_id: current.id,
+        reason,
+        metadata: {
+          previous_discount_percent: previousDiscountPercent,
+          next_discount_percent: nextDiscountPercent,
+        },
+        created_at: now,
+      });
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'product',
+        entity_id: current.id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: `product:update:${current.id}:v${updated.version}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
 }
 
 export async function listStockMovementsByProduct(
