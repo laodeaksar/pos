@@ -1,7 +1,8 @@
-import type { SaleUnit } from '@/lib/db/schema';
+import type { BaseUnit, SaleUnit } from '@/lib/db/schema';
+import { normalizeBaseUnit } from '@/lib/unit';
 import { calculateProductDiscountedPrice } from '@/lib/money';
 
-/** Konversi pack <-> pcs. Stok dan transaksi selalu dalam pcs. */
+/** Konversi pack <-> satuan dasar. Stok dan transaksi selalu dalam satuan dasar. */
 export interface PackPurchaseInput {
   packCount: number;
   packPrice: number;
@@ -31,11 +32,16 @@ export function pcsToPack(quantityPcs: number, pcsPerPack: number): { packs: num
   return { packs: Math.floor(qty / size), remainderPcs: qty % size };
 }
 
-export function formatPcsAsPack(quantityPcs: number, pcsPerPack: number | null | undefined): string {
-  if (!pcsPerPack || pcsPerPack <= 1) return `${quantityPcs} pcs`;
+export function formatPcsAsPack(
+  quantityPcs: number,
+  pcsPerPack: number | null | undefined,
+  baseUnit?: BaseUnit | null,
+): string {
+  const unit = normalizeBaseUnit(baseUnit);
+  if (!pcsPerPack || pcsPerPack <= 1) return `${quantityPcs} ${unit}`;
   const { packs, remainderPcs } = pcsToPack(quantityPcs, pcsPerPack);
-  if (packs === 0) return `${remainderPcs} pcs`;
-  return remainderPcs > 0 ? `${packs} pack + ${remainderPcs} pcs` : `${packs} pack`;
+  if (packs === 0) return `${remainderPcs} ${unit}`;
+  return remainderPcs > 0 ? `${packs} pack + ${remainderPcs} ${unit}` : `${packs} pack`;
 }
 
 export function hasPackUnit(packSize: number | null | undefined): packSize is number {
@@ -117,12 +123,14 @@ export interface PackItemDisplayInfo {
 
 /**
  * Format tampilan baris item transaksi untuk struk 58 mm dan teks bagikan struk.
- * Item mode pack tampil sebagai `2 pack (24 pcs)` dengan harga per pack.
+ * Item mode pack tampil sebagai `2 pack (24 pcs)` / `1 pack (25 kg)` dengan harga per pack.
+ * Item satuan tampil dengan label satuan dasarnya, mis. `3 kg`.
  */
 export function resolveTransactionItemPackDisplay(item: {
   quantity: number;
   unit_price_snapshot: number;
   sale_unit?: SaleUnit;
+  base_unit_snapshot?: BaseUnit;
   pack_size_snapshot?: number | null;
   pack_price_snapshot?: number | null;
 }): PackItemDisplayInfo {
@@ -143,7 +151,7 @@ export function resolveTransactionItemPackDisplay(item: {
       packCount,
       packSize: item.pack_size_snapshot,
       displayPrice,
-      qtySummary: `${packCount} pack (${item.quantity} pcs)`,
+      qtySummary: `${packCount} pack (${item.quantity} ${normalizeBaseUnit(item.base_unit_snapshot)})`,
     };
   }
 
@@ -152,6 +160,6 @@ export function resolveTransactionItemPackDisplay(item: {
     packCount: 0,
     packSize: null,
     displayPrice: item.unit_price_snapshot,
-    qtySummary: String(item.quantity),
+    qtySummary: `${item.quantity} ${normalizeBaseUnit(item.base_unit_snapshot)}`,
   };
 }

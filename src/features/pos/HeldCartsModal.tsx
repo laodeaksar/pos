@@ -130,7 +130,7 @@ export function HeldCartsModal({
             </div>
 
             <TextInput
-              label="Nama Pelanggan / Catatan (Opsional)"
+              label="Nama Pelanggan / Catatan"
               placeholder="Contoh: Ibu Ani, Meja 2"
               maxLength={MAX_HELD_CART_LABEL_LENGTH}
               value={label}

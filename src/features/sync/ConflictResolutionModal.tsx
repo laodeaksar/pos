@@ -10,6 +10,7 @@ import type { SyncConflictRecord, SyncConflictResolution } from '@/lib/db/schema
 import { resolveSyncConflict } from '@/lib/db/sync.repo';
 import { formatDateTimeId, formatRupiah } from '@/lib/format';
 import { formatPhoneDisplay } from '@/lib/phone';
+import { normalizeBaseUnit } from '@/lib/unit';
 import { useSync } from './SyncProvider';
 
 export interface ConflictResolutionModalProps {
@@ -29,9 +30,10 @@ function renderVersionDetails(
         label: 'Harga Jual',
         value: typeof data.price === 'number' ? formatRupiah(data.price) : '-',
       },
+      { label: 'Satuan Dasar', value: normalizeBaseUnit(data.base_unit) },
       {
         label: 'Batas Stok Menipis',
-        value: `${String(data.low_stock_threshold ?? 5)} pcs`,
+        value: `${String(data.low_stock_threshold ?? 5)} ${normalizeBaseUnit(data.base_unit)}`,
       },
       {
         label: 'Status',

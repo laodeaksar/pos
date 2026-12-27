@@ -1,7 +1,14 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
 import { u, type SxStyles } from '@/styles/utilities';
-import { forwardRef, useId, useRef, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import {
+  forwardRef,
+  useId,
+  useRef,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react';
 
 /** Format ribuan Indonesia: 10000 -> "10.000", -1500000 -> "-1.500.000". */
 export function formatThousands(value: number | ''): string {
@@ -16,10 +23,11 @@ export interface NumberInputProps
   helperText?: string;
   validatorHint?: string;
   error?: string;
-  requiredMark?: boolean;
   validator?: boolean;
   prefixText?: string;
   suffixText?: string;
+  /** Aksi kecil di kanan input menggantikan suffixText, mis. popover pilih satuan. */
+  suffixAction?: ReactNode;
   allowNegative?: boolean;
   value: number | '';
   onValueChange: (value: number | '') => void;
@@ -31,10 +39,11 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     helperText,
     validatorHint,
     error,
-    requiredMark,
+    required,
     validator = true,
     prefixText,
     suffixText,
+    suffixAction,
     allowNegative = false,
     value,
     onValueChange,
@@ -96,7 +105,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
         <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
           <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
-            {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
+            {required && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
         </label>
       )}
@@ -120,16 +129,20 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           inputMode={allowNegative ? 'text' : 'numeric'}
           pattern={allowNegative ? '-?[0-9.]+' : '[0-9.]+'}
           aria-invalid={error ? true : undefined}
+          required={required}
+          aria-required={required ? true : undefined}
           value={formatThousands(value)}
           onChange={handleChange}
           {...stylex.props(u.grow, u.min_w_0, u.font_money, u.tabular_nums)} data-sx="input-inner"
           {...rest}
         />
-        {suffixText && (
+        {suffixAction ? (
+          <span {...stylex.props(u.shrink_0)}>{suffixAction}</span>
+        ) : suffixText ? (
           <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content_65, u.select_none, u.shrink_0)}>
             {suffixText}
           </span>
-        )}
+        ) : null}
       </label>
       {error ? (
         <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">

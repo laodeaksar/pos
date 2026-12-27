@@ -3,7 +3,8 @@ import { generateId, nowUtcIso } from '@/lib/ids';
 import { assertNonNegativeRupiah } from '@/lib/money';
 import { hasPackUnit } from '@/lib/pack';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
-import type { ProductRecord, StockMovementRecord, UserRole } from './schema';
+import { normalizeBaseUnit } from '@/lib/unit';
+import type { BaseUnit, ProductRecord, StockMovementRecord, UserRole } from './schema';
 
 export interface CreateProductInput {
   sku: string;
@@ -12,6 +13,7 @@ export interface CreateProductInput {
   category_id: string | null;
   price: number;
   wholesale_price?: number | null;
+  base_unit?: BaseUnit;
   pack_size?: number | null;
   pack_price?: number | null;
   discount_percent?: number | null;
@@ -29,6 +31,7 @@ export interface UpdateProductInput {
   category_id: string | null;
   price: number;
   wholesale_price?: number | null;
+  base_unit?: BaseUnit;
   pack_size?: number | null;
   pack_price?: number | null;
   discount_percent?: number | null;
@@ -156,6 +159,7 @@ export async function createProduct(
     category_id: input.category_id,
     price: input.price,
     wholesale_price: input.wholesale_price ?? null,
+    base_unit: normalizeBaseUnit(input.base_unit),
     pack_size: normalizedPackSize,
     pack_price: normalizedPackPrice,
     discount_percent: normalizedDiscountPercent,
@@ -308,6 +312,7 @@ export async function updateProduct(
           input.wholesale_price === undefined
             ? (current.wholesale_price ?? null)
             : input.wholesale_price,
+        base_unit: normalizeBaseUnit(input.base_unit ?? current.base_unit),
         pack_size: nextPackSize,
         pack_price: nextPackPrice,
         discount_percent: nextDiscountPercent,

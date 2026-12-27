@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { Pencil, Percent, Trash2 } from 'lucide-react';
 import { Badge, Button, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
+import { productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { colors } from '../../styles/tokens.stylex';
@@ -149,6 +150,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         return (
           <StockBadge
             stock={p.stock_on_hand}
+            unit={productBaseUnit(p)}
             lowStockThreshold={p.low_stock_threshold}
             onClick={deps.canAdjustStock ? () => deps.onAdjustStock(p) : undefined}
             ariaLabel={`Sesuaikan stok ${p.name}`}

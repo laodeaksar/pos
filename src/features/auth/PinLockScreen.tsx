@@ -153,7 +153,6 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
                 label="PIN Pengguna (6 digit)"
                 pin
                 required
-                requiredMark
                 monospace
                 inputMode="numeric"
                 autoComplete="off"

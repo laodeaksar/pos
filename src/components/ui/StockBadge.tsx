@@ -44,6 +44,8 @@ const styles = stylex.create({
 
 export interface StockBadgeProps {
   stock: number;
+  /** Satuan dasar produk, mis. kg untuk beras. Kosong = tanpa label satuan. */
+  unit?: string;
   lowStockThreshold: number;
   showLabel?: boolean;
   onClick?: () => void;
@@ -53,6 +55,7 @@ export interface StockBadgeProps {
 
 export function StockBadge({
   stock,
+  unit,
   lowStockThreshold,
   showLabel = true,
   onClick,
@@ -61,17 +64,18 @@ export function StockBadge({
 }: StockBadgeProps) {
   const isOut = stock <= 0;
   const isLow = !isOut && stock <= lowStockThreshold;
+  const qty = unit ? `${formatNumberId(stock)} ${unit}` : formatNumberId(stock);
   const text = isOut
     ? showLabel
-      ? `Habis (${formatNumberId(stock)})`
-      : formatNumberId(stock)
+      ? `Habis (${qty})`
+      : qty
     : isLow
       ? showLabel
-        ? `Menipis (${formatNumberId(stock)})`
-        : formatNumberId(stock)
+        ? `Menipis (${qty})`
+        : qty
       : showLabel
-        ? `Stok ${formatNumberId(stock)}`
-        : formatNumberId(stock);
+        ? `Stok ${qty}`
+        : qty;
 
   // Stok normal senyap: teks muted tanpa pill, warna hanya untuk menipis/habis.
   const badge =

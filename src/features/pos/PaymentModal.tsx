@@ -359,7 +359,6 @@ export function PaymentModal({
                         <TextInput
                           label="Nama Pelanggan Baru"
                           required
-                          requiredMark
                           placeholder="Contoh: Ibu Sari"
                           value={field.state.value}
                           onBlur={field.handleBlur}
@@ -371,7 +370,7 @@ export function PaymentModal({
                     <form.Field name="newCreditCustomerPhone">
                       {(field) => (
                         <PhoneInput
-                          label="Telepon (Opsional)"
+                          label="Telepon"
                           value={field.state.value ?? ''}
                           onBlur={field.handleBlur}
                           onValueChange={field.handleChange}
@@ -387,7 +386,6 @@ export function PaymentModal({
                       <NumberInput
                         label="Uang Diterima"
                         required
-                        requiredMark
                         prefixText="Rp"
                         placeholder="0"
                         value={field.state.value}
@@ -420,7 +418,6 @@ export function PaymentModal({
                 <NumberInput
                   label="Uang Diterima"
                   required
-                  requiredMark
                   prefixText="Rp"
                   placeholder="0"
                   value={field.state.value}
@@ -492,7 +489,7 @@ export function PaymentModal({
             <form.Field name="reference">
               {(field) => (
                 <TextInput
-                  label="Catatan / Referensi Bukti (Opsional)"
+                  label="Catatan / Referensi Bukti"
                   placeholder={
                     values.paymentMethod === 'qris_manual'
                       ? 'Contoh: Nama akun / 4 digit terakhir referensi QRIS'

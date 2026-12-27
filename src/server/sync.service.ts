@@ -89,6 +89,7 @@ const productPayloadSchema = z.object({
   category_id: z.string().nullable(),
   price: z.number().int().min(0),
   wholesale_price: z.number().int().min(0).nullable().optional(),
+  base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']).optional(),
   pack_size: z.number().int().min(1).max(10000).nullable().optional(),
   pack_price: z.number().int().min(0).nullable().optional(),
   discount_percent: z.number().int().min(0).max(100).nullable().optional(),
@@ -735,6 +736,9 @@ export async function processSyncPushBatch(
           ...parsed.data,
           barcode: parsed.data.barcode ?? null,
           wholesale_price: parsed.data.wholesale_price ?? null,
+          // Perangkat lama tidak mengirim base_unit: pertahankan satuan
+          // server yang ada, produk baru bawaan pcs.
+          base_unit: parsed.data.base_unit ?? existing?.base_unit ?? 'pcs',
           pack_size: normalizedPackSize,
           pack_price: hasPackUnit(normalizedPackSize) ? (parsed.data.pack_price ?? null) : null,
           discount_percent: hasPackUnit(normalizedPackSize)
@@ -753,6 +757,7 @@ export async function processSyncPushBatch(
             existing.sku === incoming.sku &&
             existing.price === incoming.price &&
             (existing.wholesale_price ?? null) === (incoming.wholesale_price ?? null) &&
+            (existing.base_unit ?? 'pcs') === (incoming.base_unit ?? 'pcs') &&
             (existing.pack_size ?? null) === (incoming.pack_size ?? null) &&
             (existing.pack_price ?? null) === (incoming.pack_price ?? null) &&
             (existing.discount_percent ?? null) === (incoming.discount_percent ?? null) &&

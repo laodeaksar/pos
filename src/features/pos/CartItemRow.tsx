@@ -4,6 +4,7 @@ import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
 import { formatPcsAsPack, hasPackUnit } from '@/lib/pack';
+import { productBaseUnit } from '@/lib/unit';
 import { u } from '@/styles/utilities';
 import { cartItemEffectivePackPricing, cartItemUnitPrice } from './cart.logic';
 
@@ -35,6 +36,7 @@ export function CartItemRow({
     wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
   const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
   const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
+  const baseUnit = productBaseUnit(product);
 
   const calc = calculateLineTotal({
     unitPrice,
@@ -58,15 +60,15 @@ export function CartItemRow({
             {packPricing.isPackSale && packPricing.packPrice != null ? (
               <>
                 <MoneyText amount={packPricing.packPrice} /> × {packPricing.packCount} pack (
-                {item.quantity} pcs)
+                {item.quantity} {baseUnit})
                 {packPricing.isCustomPackPrice ? ' (Harga Pack)' : ''}
                 {isWholesale ? ' (Grosir)' : ''}
               </>
             ) : (
               <>
-                <MoneyText amount={unitPrice} /> × {item.quantity} pcs
+                <MoneyText amount={unitPrice} /> × {item.quantity} {baseUnit}
                 {packSize !== null && item.quantity >= packSize
-                  ? ` (${formatPcsAsPack(item.quantity, packSize)})`
+                  ?  ` (${formatPcsAsPack(item.quantity, packSize, baseUnit)})`
                   : ''}
                 {isWholesale ? ' (Grosir)' : ''}
               </>
@@ -79,7 +81,7 @@ export function CartItemRow({
           </p>
           {isExceedingStock && (
             <p {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.mt_0_5)}>
-              Melebihi stok tercatat ({product.stock_on_hand} pcs) — override Admin aktif
+              Melebihi stok tercatat ({product.stock_on_hand} {baseUnit}) — override Admin aktif
             </p>
           )}
         </div>
@@ -148,9 +150,9 @@ export function CartItemRow({
                   if (packPricing.isPackSale) onToggleSaleUnit('pcs');
                 }}
                 className={[u.min_h_9]}
-                title="Jual per pcs (satuan)"
+                title={`Jual per ${baseUnit} (satuan)`}
               >
-                Pcs
+                {baseUnit === 'pcs' ? 'Pcs' : baseUnit}
               </Button>
               <Button
                 variant={packPricing.isPackSale ? 'primary' : 'outline'}
@@ -160,7 +162,7 @@ export function CartItemRow({
                   if (!packPricing.isPackSale) onToggleSaleUnit('pack');
                 }}
                 className={[u.min_h_9]}
-                title={`Jual per pack (1 pack = ${packSize} pcs)`}
+                title={`Jual per pack (1 pack = ${packSize} ${baseUnit})`}
               >
                 Pack
               </Button>

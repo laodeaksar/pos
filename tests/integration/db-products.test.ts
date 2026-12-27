@@ -263,4 +263,63 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
     );
     expect(unpacked.discount_percent).toBeNull();
   });
+
+  it('menyimpan satuan dasar produk (beras kg) dan bawaan pcs untuk produk tanpa satuan', async () => {
+    const beras = await createProduct(
+      {
+        sku: 'BRS-025',
+        name: 'Beras Premium',
+        category_id: null,
+        price: 15000,
+        base_unit: 'kg',
+        pack_size: 25,
+        pack_price: 350000,
+        initial_stock: 100,
+        low_stock_threshold: 25,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    expect(beras.base_unit).toBe('kg');
+    expect(beras.pack_size).toBe(25);
+
+    const pendingOutbox = await db.outbox.where('status').equals('pending').toArray();
+    expect(
+      pendingOutbox.some(
+        (o) => o.entity_type === 'product' && o.entity_id === beras.id && o.payload.base_unit === 'kg',
+      ),
+    ).toBe(true);
+
+    const telur = await createProduct(
+      {
+        sku: 'TLR-001',
+        name: 'Telur Ayam',
+        category_id: null,
+        price: 2000,
+        initial_stock: 30,
+        low_stock_threshold: 10,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    expect(telur.base_unit).toBe('pcs');
+
+    const updated = await updateProduct(
+      telur.id,
+      {
+        sku: telur.sku,
+        barcode: telur.barcode,
+        name: telur.name,
+        category_id: telur.category_id,
+        price: telur.price,
+        base_unit: 'butir',
+        pack_size: 30,
+        low_stock_threshold: telur.low_stock_threshold,
+        is_active: telur.is_active,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    expect(updated.base_unit).toBe('butir');
+  });
 });

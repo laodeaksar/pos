@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { integerFieldSchema, type NumberFieldValue } from '@/lib/form';
+import type { BaseUnit } from '@/lib/db/schema';
 
 export const categorySchema = z.object({
   name: z
@@ -18,6 +19,7 @@ export interface ProductFormValues {
   category_id: string;
   price: NumberFieldValue;
   wholesale_price: NumberFieldValue;
+  base_unit: BaseUnit;
   pack_size: NumberFieldValue;
   pack_price: NumberFieldValue;
   discount_percent: NumberFieldValue;
@@ -52,6 +54,7 @@ export function createProductFormSchema(isEdit: boolean) {
         (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
         'Harga grosir harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
       ),
+    base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']),
     pack_size: z
       .union([z.number(), z.literal('')])
       .refine(

@@ -22,7 +22,6 @@ export interface PasswordInputProps
   helperText?: string;
   validatorHint?: string;
   error?: string;
-  requiredMark?: boolean;
   validator?: boolean;
   monospace?: boolean;
   /** PIN angka: bukan type=password agar browser tidak menawarkan rekomendasi/simpan sandi; digit ditutup lewat CSS. */
@@ -36,7 +35,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
       helperText,
       validatorHint,
       error,
-      requiredMark,
+      required,
       validator = true,
       monospace = false,
       pin = false,
@@ -64,7 +63,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
             <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
               {label}
-              {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
+              {required && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
             </span>
           </label>
         )}
@@ -84,6 +83,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             spellCheck={pin ? false : spellCheck}
             disabled={disabled}
             aria-invalid={error ? true : undefined}
+            required={required}
+            aria-required={required ? true : undefined}
             {...stylex.props(u.grow, u.min_w_0, (monospace) && u.font_money, (monospace) && u.tabular_nums, (monospace) && u.tracking_wider)} data-sx={pin && !visible ? 'input-inner pin-masked' : 'input-inner'}
             {...rest}
           />

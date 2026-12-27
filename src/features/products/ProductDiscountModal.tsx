@@ -5,6 +5,7 @@ import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { RotateCcw } from 'lucide-react';
 import { Alert, Button, FormModal, MoneyText, NumberInput } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { productBaseUnit } from '@/lib/unit';
 import { updateProductDiscount } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
@@ -106,7 +107,7 @@ export function ProductDiscountModal({
       title="Atur Diskon Pack"
       description={
         packPricing.hasPack
-          ? `${product.name} (${product.sku}) · 1 pack = ${packPricing.packSize} pcs`
+          ? `${product.name} (${product.sku}) · 1 pack = ${packPricing.packSize} ${productBaseUnit(product)}`
           : `${product.name} (${product.sku})`
       }
       size="sm"
@@ -119,7 +120,7 @@ export function ProductDiscountModal({
 
         {!packPricing.hasPack ? (
           <Alert variant="warning">
-            Diskon hanya berlaku untuk penjualan per pack (tidak berlaku per pcs). Atur Isi per Pack
+            Diskon hanya berlaku untuk penjualan per pack (tidak berlaku per satuan). Atur Isi per Pack
             lebih dari 1 pada menu Ubah Produk terlebih dahulu.
           </Alert>
         ) : (
@@ -151,7 +152,7 @@ export function ProductDiscountModal({
                 <MoneyText amount={packPricing.originalPackPrice ?? 0} />
               </p>
               <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_55)}>
-                Satuan: <MoneyText amount={product.price} />/pcs
+                Satuan: <MoneyText amount={product.price} />/{productBaseUnit(product)}
               </p>
             </div>
             <div>

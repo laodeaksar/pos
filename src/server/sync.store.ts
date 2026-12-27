@@ -21,6 +21,7 @@ import type {
 } from '@/lib/db/schema';
 import type { SyncPullChanges } from '@/features/sync/sync.types';
 import { getSupabaseServerConfig, type SupabaseServerConfig } from './supabase.server';
+import { normalizeBaseUnit } from '@/lib/unit';
 
 export const PULL_HISTORY_PAGE_SIZE = 500;
 
@@ -273,7 +274,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
 
   async getProduct(storeId: string, id: string): Promise<ProductRecord | null> {
     const rows = await this.getJson<ProductRecord[]>(
-      `products?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,sku,barcode,name,category_id,price,wholesale_price,pack_size,pack_price,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+      `products?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,sku,barcode,name,category_id,price,wholesale_price,base_unit,pack_size,pack_price,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&limit=1`,
     );
     const row = rows[0];
     return row
@@ -281,6 +282,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
           ...row,
           price: Number(row.price),
           wholesale_price: row.wholesale_price == null ? null : Number(row.wholesale_price),
+          base_unit: normalizeBaseUnit(row.base_unit),
           pack_size: row.pack_size == null ? null : Number(row.pack_size),
           pack_price: row.pack_price == null ? null : Number(row.pack_price),
           discount_percent: row.discount_percent == null ? null : Number(row.discount_percent),
@@ -1045,7 +1047,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
           `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<ProductRecord[]>(
-          `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,wholesale_price,pack_size,pack_price,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+          `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,wholesale_price,base_unit,pack_size,pack_price,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<BundleRecord[]>(
           `bundles?${storeFilter}${updatedFilter}&select=id,name,items,package_price,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
@@ -1132,13 +1134,14 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     for (let i = 0; i < transactions.length; i += 100) {
       const ids = transactions.slice(i, i + 100).map((tx) => tx.id);
       const rows = await this.getJson<TransactionItemRecord[]>(
-        `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
+        `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,base_unit_snapshot,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
       );
       transaction_items.push(
         ...rows.map((item) => ({
           ...item,
           unit_price_snapshot: Number(item.unit_price_snapshot),
           sale_unit: (item.sale_unit === 'pack' ? 'pack' : 'pcs') as 'pcs' | 'pack',
+          base_unit_snapshot: normalizeBaseUnit(item.base_unit_snapshot),
           pack_size_snapshot:
             item.pack_size_snapshot == null ? null : Number(item.pack_size_snapshot),
           pack_price_snapshot:
@@ -1211,6 +1214,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         ...prod,
         price: Number(prod.price),
         wholesale_price: prod.wholesale_price == null ? null : Number(prod.wholesale_price),
+        base_unit: normalizeBaseUnit(prod.base_unit),
         pack_size: prod.pack_size == null ? null : Number(prod.pack_size),
         pack_price: prod.pack_price == null ? null : Number(prod.pack_price),
         discount_percent: prod.discount_percent == null ? null : Number(prod.discount_percent),

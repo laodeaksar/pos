@@ -19,6 +19,7 @@ import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { formatRupiah } from '@/lib/format';
 import { hasPackUnit } from '@/lib/pack';
+import { BASE_UNIT_OPTIONS, normalizeBaseUnit } from '@/lib/unit';
 import { createProductFormSchema, type ProductFormValues } from './schemas';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -47,6 +48,7 @@ export function buildProductFormDefaults(
       category_id: editingProduct.category_id ?? '',
       price: editingProduct.price,
       wholesale_price: editingProduct.wholesale_price ?? '',
+      base_unit: normalizeBaseUnit(editingProduct.base_unit),
       pack_size: editingProduct.pack_size ?? '',
       pack_price: editingProduct.pack_price ?? '',
       discount_percent: hasPackUnit(editingProduct.pack_size)
@@ -64,6 +66,7 @@ export function buildProductFormDefaults(
     category_id: categories[0]?.id ?? '',
     price: '',
     wholesale_price: '',
+    base_unit: 'pcs',
     pack_size: '',
     pack_price: '',
     discount_percent: '',
@@ -131,6 +134,7 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
+              base_unit: value.base_unit,
               pack_size: packSize,
               pack_price: packPrice,
               discount_percent: discountPercent,
@@ -146,6 +150,7 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : null,
+              base_unit: value.base_unit,
               pack_size: packSize,
               pack_price: packPrice,
               discount_percent: discountPercent,
@@ -168,6 +173,7 @@ export function ProductFormModal({
 
   const submitting = useSelector(form.store, (s) => s.isSubmitting);
   const currentPackSize = useSelector(form.store, (s) => s.values.pack_size);
+  const currentBaseUnit = useSelector(form.store, (s) => s.values.base_unit);
   const currentPrice = useSelector(form.store, (s) => s.values.price);
   const packEnabled = typeof currentPackSize === 'number' && hasPackUnit(currentPackSize);
   const autoPackPriceHint =
@@ -201,15 +207,14 @@ export function ProductFormModal({
         <NumberInput
           label="Batas Stok Menipis"
           required
-          requiredMark
-          suffixText="pcs"
+          suffixText={currentBaseUnit}
           placeholder={String(defaultLowStockThreshold)}
           value={field.state.value}
           onBlur={field.handleBlur}
           onValueChange={field.handleChange}
           error={getFieldError(field.state.meta.errors)}
           validatorHint="Masukkan angka batas stok menipis (0 atau lebih)."
-          helperText={`Hanya penanda peringatan stok menipis (bukan jumlah stok). Bawaan toko: ${defaultLowStockThreshold} pcs.`}
+          helperText={`Hanya penanda peringatan stok menipis (bukan jumlah stok). Bawaan toko: ${defaultLowStockThreshold} ${currentBaseUnit}.`}
         />
       )}
     </form.Field>
@@ -237,7 +242,6 @@ export function ProductFormModal({
             <TextInput
               label="Nama Produk"
               required
-              requiredMark
               minLength={2}
               validatorHint="Nama produk wajib diisi minimal 2 karakter."
               placeholder="Contoh: Beras Pandan Wangi 5 kg"
@@ -256,7 +260,6 @@ export function ProductFormModal({
               <TextInput
                 label="Kode SKU"
                 required
-                requiredMark
                 minLength={2}
                 validatorHint="Kode SKU wajib diisi minimal 2 karakter."
                 placeholder="Contoh: SMB-006"
@@ -271,7 +274,7 @@ export function ProductFormModal({
           <form.Field name="barcode">
             {(field) => (
               <TextInput
-                label="Barcode (Opsional)"
+                label="Barcode"
                 placeholder="Pindai atau ketik barcode"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -316,7 +319,6 @@ export function ProductFormModal({
               <NumberInput
                 label="Harga Jual"
                 required
-                requiredMark
                 prefixText="Rp"
                 placeholder="0"
                 value={field.state.value}
@@ -335,8 +337,7 @@ export function ProductFormModal({
                 <NumberInput
                   label="Stok Awal"
                   required
-                  requiredMark
-                  suffixText="pcs"
+                  suffixText={currentBaseUnit}
                   placeholder="0"
                   value={field.state.value}
                   onBlur={field.handleBlur}
@@ -356,7 +357,7 @@ export function ProductFormModal({
           <form.Field name="wholesale_price">
             {(field) => (
               <NumberInput
-                label="Harga Grosir (Opsional)"
+                label="Harga Grosir"
                 prefixText="Rp"
                 placeholder="Kosongkan bila tidak ada"
                 value={field.state.value}
@@ -374,15 +375,35 @@ export function ProductFormModal({
           <form.Field name="pack_size">
             {(field) => (
               <NumberInput
-                label="Isi per Pack (Opsional)"
-                suffixText="pcs"
+                label="Isi per Pack"
+                suffixAction={
+                  <form.Field name="base_unit">
+                    {(unitField) => (
+                      <Select
+                        aria-label="Satuan dasar produk"
+                        size="xs"
+                        fullWidth={false}
+                        validator={false}
+                        value={unitField.state.value}
+                        onBlur={unitField.handleBlur}
+                        onChange={(e) =>
+                          unitField.handleChange(normalizeBaseUnit(e.target.value))
+                        }
+                        options={BASE_UNIT_OPTIONS.map((opt) => ({
+                          value: opt.value,
+                          label: opt.label,
+                        }))}
+                      />
+                    )}
+                  </form.Field>
+                }
                 placeholder="Contoh: 12"
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
                 error={getFieldError(field.state.meta.errors)}
                 validatorHint="Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan."
-                helperText="Untuk pembelian dan penjualan per pack. Stok tetap tercatat per pcs."
+                helperText={`Ketuk satuan di kanan untuk memilih pcs/kg/butir/liter. Stok tetap tercatat per ${currentBaseUnit}.`}
               />
             )}
           </form.Field>
@@ -390,7 +411,7 @@ export function ProductFormModal({
           <form.Field name="pack_price">
             {(field) => (
               <NumberInput
-                label="Harga per Pack (Opsional)"
+                label="Harga per Pack"
                 prefixText="Rp"
                 placeholder={packEnabled ? 'Otomatis' : 'Isi pack > 1 dulu'}
                 disabled={!packEnabled}
@@ -412,7 +433,7 @@ export function ProductFormModal({
         <form.Field name="discount_percent">
           {(field) => (
             <NumberInput
-              label="Diskon Pack % (Opsional)"
+              label="Diskon Pack %"
               suffixText="%"
               placeholder={packEnabled ? 'Contoh: 10' : 'Isi pack > 1 dulu'}
               disabled={!packEnabled}

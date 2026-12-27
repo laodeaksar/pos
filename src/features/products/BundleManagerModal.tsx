@@ -242,7 +242,6 @@ export function BundleManagerModal({
                   ref={nameInputRef}
                   label="Nama Paket"
                   required
-                  requiredMark
                   placeholder="Contoh: Paket Sembako Hemat"
                   value={field.state.value}
                   onBlur={field.handleBlur}
@@ -256,7 +255,6 @@ export function BundleManagerModal({
                 <NumberInput
                   label="Harga Paket"
                   required
-                  requiredMark
                   prefixText="Rp"
                   placeholder="0"
                   value={field.state.value}

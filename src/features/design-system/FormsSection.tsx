@@ -63,7 +63,7 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
             <div {...stylex.props(styles.formGrid)}>
               <TextInput
                 label="Nama Produk"
-                requiredMark
+                required
                 value={productName}
                 onChange={(e) => setProductName(e.target.value)}
                 helperText="Gunakan nama yang singkat dan mudah dikenali kasir."
@@ -71,7 +71,7 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
 
               <TextInput
                 label="Contoh Validasi Galat"
-                requiredMark
+                required
                 value={invalidCode}
                 onChange={(e) => setInvalidCode(e.target.value)}
                 error={invalidCode.trim().length < 3 ? 'SKU minimal 3 karakter.' : undefined}

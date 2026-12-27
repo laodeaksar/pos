@@ -133,7 +133,6 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
   helperText?: string;
   validatorHint?: string;
   error?: string;
-  requiredMark?: boolean;
   validator?: boolean;
   options: SelectOption[];
   placeholder?: string;
@@ -150,7 +149,6 @@ export function Select({
   helperText,
   validatorHint,
   error,
-  requiredMark,
   validator = true,
   options,
   placeholder,
@@ -616,7 +614,7 @@ export function Select({
         <label id={labelId} htmlFor={selectId} {...stylex.props(u.label, u.py_1)}>
           <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
-            {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
+            {required && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
         </label>
       )}

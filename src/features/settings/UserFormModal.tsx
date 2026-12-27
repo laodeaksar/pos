@@ -150,7 +150,6 @@ export function UserFormModal({ open, editingUser, onClose }: UserFormModalProps
             <TextInput
               label="Nama Pengguna"
               required
-              requiredMark
               minLength={2}
               validatorHint="Nama pengguna minimal 2 karakter."
               placeholder="Contoh: Siti (Kasir Shift Sore)"
@@ -165,7 +164,7 @@ export function UserFormModal({ open, editingUser, onClose }: UserFormModalProps
         <userForm.Field name="email">
           {(field) => (
             <TextInput
-              label="Email (Opsional)"
+              label="Email"
               type="email"
               placeholder="Contoh: siti@toko.id"
               validatorHint="Masukkan alamat email yang valid."
@@ -187,7 +186,6 @@ export function UserFormModal({ open, editingUser, onClose }: UserFormModalProps
             <Select
               label="Peran Akses"
               required
-              requiredMark
               value={field.state.value}
               onBlur={field.handleBlur}
               onChange={(e) => field.handleChange(e.target.value as UserRole)}
@@ -207,7 +205,6 @@ export function UserFormModal({ open, editingUser, onClose }: UserFormModalProps
                 label="PIN Awal (6 digit)"
                 pin
                 required
-                requiredMark
                 monospace
                 inputMode="numeric"
                 autoComplete="off"

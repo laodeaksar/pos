@@ -5,6 +5,7 @@ import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
 import { Alert, Button, FormModal, NumberInput, TextInput } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { productBaseUnit } from '@/lib/unit';
 import { adjustProductStock } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatNumberId } from '@/lib/format';
@@ -143,8 +144,7 @@ export function StockAdjustmentModal({
             <NumberInput
               label="Jumlah Satuan"
               required
-              requiredMark
-              suffixText="pcs"
+              suffixText={product ? productBaseUnit(product) : 'pcs'}
               placeholder="Contoh: 10"
               value={field.state.value}
               onBlur={field.handleBlur}
@@ -164,7 +164,6 @@ export function StockAdjustmentModal({
             <TextInput
               label="Alasan Penyesuaian"
               required
-              requiredMark
               minLength={3}
               validatorHint="Alasan penyesuaian wajib diisi minimal 3 karakter."
               placeholder={
