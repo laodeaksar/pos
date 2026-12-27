@@ -20,6 +20,7 @@ import { Route as AppMemberRouteImport } from './routes/_app/member'
 import { Route as AppPengaturanRouteImport } from './routes/_app/pengaturan'
 import { Route as AppProdukRouteImport } from './routes/_app/produk'
 import { Route as AppRiwayatRouteImport } from './routes/_app/riwayat'
+import { Route as AppSupplierRouteImport } from './routes/_app/supplier'
 import { Route as AppUtangRouteImport } from './routes/_app/utang'
 import { Route as ApiSplatRouteImport } from './routes/api/$'
 
@@ -77,6 +78,11 @@ const AppRiwayatRoute = AppRiwayatRouteImport.update({
   path: '/riwayat',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSupplierRoute = AppSupplierRouteImport.update({
+  id: '/supplier',
+  path: '/supplier',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUtangRoute = AppUtangRouteImport.update({
   id: '/utang',
   path: '/utang',
@@ -99,6 +105,7 @@ export interface FileRoutesByFullPath {
   '/pengaturan': typeof AppPengaturanRoute
   '/produk': typeof AppProdukRoute
   '/riwayat': typeof AppRiwayatRoute
+  '/supplier': typeof AppSupplierRoute
   '/utang': typeof AppUtangRoute
   '/api/$': typeof ApiSplatRoute
 }
@@ -113,6 +120,7 @@ export interface FileRoutesByTo {
   '/pengaturan': typeof AppPengaturanRoute
   '/produk': typeof AppProdukRoute
   '/riwayat': typeof AppRiwayatRoute
+  '/supplier': typeof AppSupplierRoute
   '/utang': typeof AppUtangRoute
   '/api/$': typeof ApiSplatRoute
 }
@@ -129,6 +137,7 @@ export interface FileRoutesById {
   '/_app/pengaturan': typeof AppPengaturanRoute
   '/_app/produk': typeof AppProdukRoute
   '/_app/riwayat': typeof AppRiwayatRoute
+  '/_app/supplier': typeof AppSupplierRoute
   '/_app/utang': typeof AppUtangRoute
   '/api/$': typeof ApiSplatRoute
 }
@@ -145,6 +154,7 @@ export interface FileRouteTypes {
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
+    | '/supplier'
     | '/utang'
     | '/api/$'
   fileRoutesByTo: FileRoutesByTo
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/pengaturan'
     | '/produk'
     | '/riwayat'
+    | '/supplier'
     | '/utang'
     | '/api/$'
   id:
@@ -174,6 +185,7 @@ export interface FileRouteTypes {
     | '/_app/pengaturan'
     | '/_app/produk'
     | '/_app/riwayat'
+    | '/_app/supplier'
     | '/_app/utang'
     | '/api/$'
   fileRoutesById: FileRoutesById
@@ -265,6 +277,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRiwayatRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/supplier': {
+      id: '/_app/supplier'
+      path: '/supplier'
+      fullPath: '/supplier'
+      preLoaderRoute: typeof AppSupplierRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/utang': {
       id: '/_app/utang'
       path: '/utang'
@@ -290,6 +309,7 @@ interface AppRouteChildren {
   AppPengaturanRoute: typeof AppPengaturanRoute
   AppProdukRoute: typeof AppProdukRoute
   AppRiwayatRoute: typeof AppRiwayatRoute
+  AppSupplierRoute: typeof AppSupplierRoute
   AppUtangRoute: typeof AppUtangRoute
 }
 
@@ -301,6 +321,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPengaturanRoute: AppPengaturanRoute,
   AppProdukRoute: AppProdukRoute,
   AppRiwayatRoute: AppRiwayatRoute,
+  AppSupplierRoute: AppSupplierRoute,
   AppUtangRoute: AppUtangRoute,
 }
 
