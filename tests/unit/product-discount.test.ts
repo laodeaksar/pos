@@ -146,7 +146,7 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
 
     // Modal Atur Diskon Pack memakai FormModal + TanStack Form + useSelector (tanpa useStore)
     expect(modalSrc).toContain('<FormModal');
-    expect(modalSrc).toContain('title="Atur Diskon Pack"');
+    expect(modalSrc).toContain('title={`Atur Diskon ${containerLabel}`}');
     expect(modalSrc).toContain('submitDisabled={!packPricing.hasPack}');
     expect(modalSrc).toContain('resolvePackDiscountedPricing');
     expect(modalSrc).toContain('revalidateLogic()');
