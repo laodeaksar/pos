@@ -22,10 +22,10 @@ const variantClasses = {
 };
 
 const icons: Record<AlertVariant, ReactNode> = {
-  info: <Info {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
-  success: <CheckCircle2 {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
-  warning: <AlertTriangle {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
-  error: <AlertCircle {...stylex.props(u.w_5, u.h_5, u.shrink_0)} aria-hidden="true" />,
+  info: <Info {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_info)} aria-hidden="true" />,
+  success: <CheckCircle2 {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_success)} aria-hidden="true" />,
+  warning: <AlertTriangle {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_warning)} aria-hidden="true" />,
+  error: <AlertCircle {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_error)} aria-hidden="true" />,
 };
 
 const alertLayoutStyles = stylex.create({

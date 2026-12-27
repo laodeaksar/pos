@@ -168,7 +168,7 @@ export function CashierCartPanel({
           )}
 
           <div
-            {...stylex.props(u.pt_3, u.mt_3, u.border_t, u.border_base_300, u.text_sm)}
+            {...stylex.props(u.pt_3, u.mt_3, u.border_t_dashed, u.border_base_300, u.text_sm)}
             data-sx="space-y-2"
           >
             <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
@@ -199,14 +199,15 @@ export function CashierCartPanel({
                 u.items_baseline,
                 u.justify_between,
                 u.pt_2,
-                u.border_t,
+                u.border_t_dashed,
                 u.border_base_300,
               )}
             >
               <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Total</span>
               <MoneyText
+                variant="large"
                 amount={finalGrandTotal}
-                className={[u.text_2xl, u.font_bold, u.text_primary]}
+                className={[u.text_2xl, u.font_bold, u.text_base_content]}
               />
             </div>
 

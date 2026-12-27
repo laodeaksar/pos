@@ -8,7 +8,6 @@ import {
   Alert,
   Badge,
   Button,
-  Card,
   EmptyState,
   Modal,
   MoneyText,
@@ -193,83 +192,66 @@ export function CashierShiftPanel() {
 
   return (
     <>
-      <Card
-        title="Shift Kasir"
-        subtitle={
-          ownOpenShift
-            ? `Shift Anda terbuka sejak ${formatDateTimeId(ownOpenShift.opened_at)} · modal awal ${formatRupiah(ownOpenShift.opening_cash)}`
-            : 'Belum ada shift terbuka. Transaksi tetap dapat berjalan; buka shift agar kas tercatat per kasir.'
-        }
-        actions={
-          <>
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-              onClick={() => setHistoryOpen(true)}
-            >
-              Riwayat Shift
-            </Button>
-            {ownOpenShift ? (
-              <Button variant="primary" size="sm" onClick={() => startClose(ownOpenShift)}>
-                Tutup Shift
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                leftIcon={<Clock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                onClick={() => {
-                  setError(null);
-                  setOpenModalOpen(true);
-                }}
-              >
-                Buka Shift
-              </Button>
-            )}
-          </>
-        }
-      >
-        {ownOpenShift && ownSummary ? (
-          <div
-            {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}
-          >
-            <div>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Penjualan Tunai</p>
-              <MoneyText
-                amount={ownSummary.cashSalesTotal}
-                className={[u.text_base, u.font_bold, u.text_base_content]}
-              />
-            </div>
-            <div>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Penjualan Non-Tunai</p>
-              <MoneyText
-                amount={ownSummary.nonCashSalesTotal}
-                className={[u.text_base, u.font_bold, u.text_base_content]}
-              />
-            </div>
-            <div>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Transaksi</p>
-              <p {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                {ownSummary.transactionCount.toLocaleString('id-ID')}
-              </p>
-            </div>
-            <div>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Kas Seharusnya</p>
-              <MoneyText
-                amount={ownSummary.expectedCash}
-                className={[u.text_base, u.font_bold, u.text_primary]}
-              />
-            </div>
-          </div>
-        ) : (
-          <p {...stylex.props(u.text_sm, u.text_base_content_75)}>
-            {user?.role === 'admin'
-              ? 'Sebagai Admin Anda melihat riwayat shift semua kasir dan dapat menutup shift kasir bila perlu dari Riwayat Shift.'
-              : 'Anda hanya melihat dan mengelola shift milik Anda sendiri.'}
-          </p>
+      {/* Baris status ringkas: Bayar tetap satu-satunya tombol primary di Kasir. */}
+      <div
+        {...stylex.props(
+          u.flex,
+          u.flex_wrap,
+          u.items_center,
+          u.justify_between,
+          u.gap_3,
+          u.rounded_box,
+          u.border,
+          u.border_base_300,
+          u.bg_base_100,
+          u.px_4,
+          u.py_3,
         )}
-      </Card>
+      >
+        <div {...stylex.props(u.min_w_0)}>
+          <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
+            Shift Kasir
+            <span {...stylex.props(u.text_base_content_65)}>
+              {' · '}
+              {ownOpenShift
+                ? `terbuka sejak ${formatDateTimeId(ownOpenShift.opened_at)}`
+                : 'belum dibuka'}
+            </span>
+          </p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+            {ownOpenShift && ownSummary
+              ? `Tunai ${formatRupiah(ownSummary.cashSalesTotal)} · ${ownSummary.transactionCount.toLocaleString('id-ID')} transaksi · kas seharusnya ${formatRupiah(ownSummary.expectedCash)}`
+              : 'Transaksi tetap dapat berjalan tanpa shift.'}
+          </p>
+        </div>
+        <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>
+          <Button
+            variant="outline"
+            size="sm"
+            leftIcon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            onClick={() => setHistoryOpen(true)}
+          >
+            Riwayat Shift
+          </Button>
+          {ownOpenShift ? (
+            <Button variant="secondary" size="sm" onClick={() => startClose(ownOpenShift)}>
+              Tutup Shift
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<Clock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              onClick={() => {
+                setError(null);
+                setOpenModalOpen(true);
+              }}
+            >
+              Buka Shift
+            </Button>
+          )}
+        </div>
+      </div>
 
       <Modal
         open={openModalOpen}

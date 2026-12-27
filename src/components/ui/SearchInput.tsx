@@ -105,7 +105,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     value,
     onChange,
     onSubmitEnter,
-    placeholder = 'Cari nama produk, SKU, atau pindai barcode...',
+    placeholder = 'Cari produk atau SKU',
     ariaLabel = 'Pencarian produk',
     className,
     autoFocus = false,

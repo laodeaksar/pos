@@ -8,7 +8,7 @@ describe('Toast close button & consistent width layout', () => {
       path.resolve(process.cwd(), 'src/components/ui/Toast.tsx'),
       'utf8',
     );
-    expect(source).toContain("width: 'min(calc(100vw - 2rem), 24rem)'");
+    expect(source).toContain("width: 'min(calc(100vw - 2rem), 22rem)'");
     expect(source).toContain("gridTemplateColumns: 'auto minmax(0, 1fr) auto'");
     expect(source).toContain("alignItems: 'start'");
     expect(source).toContain("justifySelf: 'end'");

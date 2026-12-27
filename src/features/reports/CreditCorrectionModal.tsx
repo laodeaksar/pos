@@ -112,14 +112,14 @@ export function CreditCorrectionModal({
             )}
           >
             <div>
-              <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Pokok Saat Ini</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Saat Ini</p>
               <MoneyText
                 amount={credit.principal_amount}
                 className={[u.text_sm, u.font_bold, u.text_base_content]}
               />
             </div>
             <div>
-              <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Sudah Terbayar</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sudah Terbayar</p>
               <MoneyText
                 amount={paidAmount}
                 className={[u.text_sm, u.font_bold, u.text_success]}

@@ -20,16 +20,18 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const alertTypeClass = {
-  success: [u.alert_success],
-  error: [u.alert_error],
-  warning: [u.alert_warning],
-  info: [u.alert_info],
+// Toast netral: permukaan biasa, warna hanya pada ikon status.
+const iconTypeClass = {
+  success: u.text_success,
+  error: u.text_error,
+  warning: u.text_warning,
+  info: u.text_info,
 };
 
 const toastLayoutStyles = stylex.create({
   container: {
-    width: 'min(calc(100vw - 2rem), 24rem)',
+    width: 'min(calc(100vw - 2rem), 22rem)',
+    top: '4.5rem',
     maxWidth: 'calc(100vw - 2rem)',
     alignItems: 'stretch',
   },
@@ -89,7 +91,10 @@ export function ToastList({
           data-toast-item="true"
           {...stylex.props(
             u.alert,
-            alertTypeClass[item.type],
+            u.bg_base_100,
+            u.text_base_content,
+            u.border,
+            u.border_base_300,
             u.shadow_md,
             u.pointer_events_auto,
             u.text_sm,
@@ -100,19 +105,19 @@ export function ToastList({
         >
           {item.type === 'success' && (
             <CheckCircle2
-              {...stylex.props(u.w_4, u.h_4, u.shrink_0, toastLayoutStyles.statusIcon)}
+              {...stylex.props(u.w_4, u.h_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
               aria-hidden="true"
             />
           )}
           {(item.type === 'error' || item.type === 'warning') && (
             <AlertCircle
-              {...stylex.props(u.w_4, u.h_4, u.shrink_0, toastLayoutStyles.statusIcon)}
+              {...stylex.props(u.w_4, u.h_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
               aria-hidden="true"
             />
           )}
           {item.type === 'info' && (
             <Info
-              {...stylex.props(u.w_4, u.h_4, u.shrink_0, toastLayoutStyles.statusIcon)}
+              {...stylex.props(u.w_4, u.h_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
               aria-hidden="true"
             />
           )}

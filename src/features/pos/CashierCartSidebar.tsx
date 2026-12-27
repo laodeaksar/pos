@@ -62,7 +62,7 @@ export function CashierCartSidebar({
             Keranjang Belanja
           </h2>
           <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            {totalItemUnits > 0 ? `${totalItemUnits} barang dipilih` : 'Siap melayani transaksi'}
+            {totalItemUnits > 0 ? `${totalItemUnits} barang dipilih` : 'Belum ada barang'}
           </p>
         </div>
         {hasCartEntries && (
@@ -79,7 +79,7 @@ export function CashierCartSidebar({
             <Button
               size="xs"
               variant="ghost"
-              className={[u.text_error, u.hover_bg_error_10]}
+              className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
               leftIcon={<Trash2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
               onClick={onResetCart}
             >
@@ -107,7 +107,7 @@ export function CashierCartSidebar({
             ? 'Sesi Offline Berakhir'
             : `Bayar ${hasCartEntries ? `· ${finalGrandTotal.toLocaleString('id-ID')}` : ''}`}
         </Button>
-        <p {...stylex.props(u.mt_2, u.text_11px, u.text_center, u.text_base_content_60)}>
+        <p {...stylex.props(u.mt_2, u.text_xs, u.text_center, u.text_base_content_60)}>
           Pintasan: {CASHIER_SHORTCUT_LEGEND.map((item) => `${item.key} ${item.label}`).join(' · ')}
         </p>
       </div>

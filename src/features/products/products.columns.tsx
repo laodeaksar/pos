@@ -94,7 +94,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                 amount={pricing.originalPrice}
                 className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
               />
-              <MoneyText amount={pricing.finalPrice} className={[u.font_semibold, u.text_primary]} />
+              <MoneyText amount={pricing.finalPrice} className={[u.font_semibold, u.text_base_content]} />
             </div>
           );
         }
@@ -156,7 +156,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                 <IconButton
                   size="sm"
                   label={`Hapus produk ${p.name}`}
-                  className={[u.text_error, u.hover_bg_error_10]}
+                  className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                   onClick={() => deps.onDelete(p)}
                   icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                 />

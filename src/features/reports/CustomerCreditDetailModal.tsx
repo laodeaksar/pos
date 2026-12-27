@@ -180,14 +180,14 @@ export function CustomerCreditDetailModal({
         <div data-sx="space-y-4">
           <div {...stylex.props(detailStyles.summaryGrid)}>
             <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
-              <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Pokok Utang</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
               <MoneyText
                 amount={credit.principal_amount}
                 className={[u.text_base, u.font_bold, u.text_base_content, u.mt_0_5, u.block]}
               />
             </div>
             <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
-              <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Sudah Dibayar</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sudah Dibayar</p>
               <MoneyText
                 amount={paidAmount}
                 className={[u.text_base, u.font_bold, u.text_success, u.mt_0_5, u.block]}
@@ -204,7 +204,7 @@ export function CustomerCreditDetailModal({
               )}
             >
               <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Sisa Utang</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
                 <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="xs">
                   {CREDIT_STATUS_LABELS[credit.status]}
                 </Badge>
@@ -356,7 +356,7 @@ export function CustomerCreditDetailModal({
                         amount={payment.amount}
                         className={[u.text_sm, u.font_semibold, u.text_success]}
                       />
-                      <p {...stylex.props(u.text_11px, u.text_base_content_60)}>
+                      <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
                         Sisa <MoneyText amount={payment.outstanding_after} />
                       </p>
                     </div>

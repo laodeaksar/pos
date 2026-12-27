@@ -212,7 +212,7 @@ export function PaymentModal({
           <div>
             <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total yang Harus Dibayar</p>
             <p {...stylex.props(u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_primary, u.mt_0_5, u.combo_text_2xl_sm_text_3xl)}>
-              <MoneyText amount={grandTotal} />
+              <MoneyText variant="large" amount={grandTotal} />
             </p>
           </div>
           {!isOnline && (

@@ -8,9 +8,10 @@ export const typography = stylex.create({
   break_all: {
     wordBreak: "break-all",
   },
+  // Polish unslop: bobot terberat UI 600 agar hierarki dari ukuran/warna, bukan 700.
   font_bold: {
-    "--tw-font-weight": "var(--font-weight-bold)",
-    fontWeight: "var(--font-weight-bold)",
+    "--tw-font-weight": "var(--font-weight-semibold)",
+    fontWeight: "var(--font-weight-semibold)",
   },
   font_medium: {
     "--tw-font-weight": "var(--font-weight-medium)",
@@ -19,6 +20,13 @@ export const typography = stylex.create({
   font_money: {
     fontVariantNumeric: "tabular-nums",
     fontFamily: "Geist Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace",
+    // Rapatkan sel mono agar titik ribuan tidak terlihat renggang (Rp68 .500).
+    letterSpacing: "-0.09em",
+  },
+  font_money_large: {
+    fontVariantNumeric: "tabular-nums",
+    fontFamily: "Geist,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
+    letterSpacing: "-0.01em",
   },
   font_mono: {
     fontFamily: "var(--font-mono)",

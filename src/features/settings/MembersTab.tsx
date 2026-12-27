@@ -448,7 +448,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
             <SearchInput
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Cari nama atau nomor telepon member..."
+              placeholder="Cari member"
               ariaLabel="Pencarian member"
               suggestions={memberSuggestions}
             />

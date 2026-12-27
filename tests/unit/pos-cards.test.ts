@@ -13,7 +13,7 @@ describe('Kartu katalog & pemecahan modular layar Kasir', () => {
     const src = readProjectFile('src/features/pos/ProductCard.tsx');
 
     expect(src).toContain('u.flex, u.items_center, u.justify_between, u.gap_2, u.h_6');
-    expect(src).toContain('u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_60');
+    expect(src).toContain('u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_50');
     expect(src).toContain('quantityInCart > 0 && (');
   });
 
@@ -23,7 +23,8 @@ describe('Kartu katalog & pemecahan modular layar Kasir', () => {
     expect(src).toContain('quantityInCart?: number');
     expect(src).toContain('cardSelected:');
     expect(src).toContain('cardIdle:');
-    expect(src).toContain('u.min_h_126px');
+    expect(src).not.toContain('u.min_h_126px');
+    expect(src).toContain('u.transition_colors');
     expect(src).toContain('u.cursor_pointer');
     expect(src).toContain('u.active_scale_0_99');
     expect(src).toContain('u.focus_visible_outline_primary');

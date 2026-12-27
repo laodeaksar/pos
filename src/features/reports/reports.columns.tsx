@@ -89,7 +89,7 @@ export function createReportColumns(deps: ReportColumnsDeps) {
         <div {...stylex.props(u.text_right, u.whitespace_nowrap)}>
           <MoneyText amount={row.original.netTotal} className={[u.font_semibold]} />
           {row.original.refundTotal > 0 && (
-            <p {...stylex.props(u.text_11px, u.text_error, u.font_money, u.whitespace_nowrap)}>
+            <p {...stylex.props(u.text_xs, u.text_error, u.font_money, u.whitespace_nowrap)}>
               Refund -<MoneyText amount={row.original.refundTotal} />
             </p>
           )}
