@@ -117,16 +117,6 @@ export function CashierPage() {
       totals={cashier.totals}
       settings={cashier.settings}
       wholesaleEnabled={cashier.wholesaleEnabled}
-      loyaltyEnabled={cashier.loyaltyEnabled}
-      members={cashier.members}
-      selectedMemberId={cashier.selectedMemberId}
-      selectedMember={cashier.selectedMember}
-      pointsRedeemedInput={cashier.pointsRedeemedInput}
-      maxRedeemable={cashier.maxRedeemable}
-      requestedPoints={cashier.requestedPoints}
-      effectivePointsRedeemed={cashier.effectivePointsRedeemed}
-      pointsDiscountAmount={cashier.pointsDiscountAmount}
-      pointsEarnedPreview={cashier.pointsEarnedPreview}
       finalGrandTotal={cashier.finalGrandTotal}
       stockOverrideReason={cashier.stockOverrideReason}
       onIncrementItem={cashier.handleIncrement}
@@ -137,8 +127,6 @@ export function CashierPage() {
       onAddBundle={cashier.handleAddBundle}
       onDecrementBundle={cashier.handleDecrementBundle}
       onOpenTransactionDiscount={cashier.handleOpenTransactionDiscount}
-      onSelectMember={cashier.handleSelectMember}
-      onChangePointsRedeemed={cashier.setPointsRedeemedInput}
     />
   );
 
@@ -231,6 +219,18 @@ export function CashierPage() {
         onConfirmPayment={cashier.handleConfirmPayment}
         creditEnabled={cashier.creditEnabled}
         creditCustomers={cashier.liveData.creditCustomers}
+        loyaltyEnabled={cashier.loyaltyEnabled}
+        members={cashier.members}
+        selectedMemberId={cashier.selectedMemberId}
+        selectedMember={cashier.selectedMember}
+        pointsRedeemedInput={cashier.pointsRedeemedInput}
+        maxRedeemable={cashier.maxRedeemable}
+        requestedPoints={cashier.requestedPoints}
+        effectivePointsRedeemed={cashier.effectivePointsRedeemed}
+        pointsDiscountAmount={cashier.pointsDiscountAmount}
+        pointsEarnedPreview={cashier.pointsEarnedPreview}
+        onSelectMember={cashier.handleSelectMember}
+        onChangePointsRedeemed={cashier.setPointsRedeemedInput}
         adminPinMode={cashier.adminPinMode}
         onCloseAdminPin={() => cashier.setAdminPinMode(null)}
         cameraBarcodeEnabled={cashier.cameraBarcodeEnabled}

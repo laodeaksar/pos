@@ -46,8 +46,8 @@ export function addProductToCart(
       {
         product_id: product.id,
         quantity: 1,
-        discount_type: 'none',
-        discount_value: 0,
+        discount_type: product.discount_percent ? ('percent' as const) : ('none' as const),
+        discount_value: product.discount_percent ?? 0,
       },
     ],
     exceededStock: false,

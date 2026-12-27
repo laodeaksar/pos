@@ -1,21 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
-import { Minus, Plus, Tag, Trash2 } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
 import { cartItemUnitPrice } from './cart.logic';
 import { formatPcsAsPack } from '@/lib/pack';
-import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  discountBtn: {
-    color: {
-      default: `color-mix(in oklab, ${colors.baseContent} 75%, transparent)`,
-      ':hover': colors.primary,
-    },
-  },
-});
 
 export interface CartItemRowProps {
   item: CartDraftItem;
@@ -35,7 +25,7 @@ export function CartItemRow({
   onIncrement,
   onDecrement,
   onRemove,
-  onRequestItemDiscount,
+  onRequestItemDiscount: _onRequestItemDiscount,
   wholesaleEnabled = false,
   onTogglePriceType,
   onAddPack,
@@ -122,16 +112,6 @@ export function CartItemRow({
               {isWholesale ? 'Grosir' : 'Eceran'}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={onRequestItemDiscount}
-            leftIcon={<Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-            className={[u.min_h_9, u.gap_1, styles.discountBtn]}
-            title="Berikan diskon item (memerlukan PIN Admin)"
-          >
-            Diskon
-          </Button>
           <IconButton
             size="sm"
             variant="ghost"

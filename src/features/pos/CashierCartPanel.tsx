@@ -1,26 +1,15 @@
 import * as stylex from '@stylexjs/stylex';
-import { ShoppingBag, Tag } from 'lucide-react';
-import { Alert, Button, MoneyText, NumberInput, Select } from '@/components/ui';
+import { ShoppingBag } from 'lucide-react';
+import { Alert, Button, MoneyText } from '@/components/ui';
 import type { BundleExpansion } from '@/lib/db/bundles.repo';
 import type {
   CartDraftItem,
-  MemberRecord,
   ProductRecord,
   StoreSettingsRecord,
 } from '@/lib/db/schema';
 import type { CartTotalsResult } from '@/lib/money';
 import { u } from '@/styles/utilities';
 import { CartItemRow } from './CartItemRow';
-
-const styles = stylex.create({
-  discountTriggerBtn: {
-    height: 'auto',
-    minHeight: '1.75rem',
-    paddingLeft: '0.25rem',
-    paddingRight: '0.25rem',
-    fontWeight: '500',
-  },
-});
 
 export interface CashierCartPanelProps {
   cartItems: CartDraftItem[];
@@ -31,16 +20,6 @@ export interface CashierCartPanelProps {
   totals: CartTotalsResult;
   settings: StoreSettingsRecord | undefined;
   wholesaleEnabled: boolean;
-  loyaltyEnabled: boolean;
-  members: MemberRecord[];
-  selectedMemberId: string;
-  selectedMember: MemberRecord | null;
-  pointsRedeemedInput: number | '';
-  maxRedeemable: number;
-  requestedPoints: number;
-  effectivePointsRedeemed: number;
-  pointsDiscountAmount: number;
-  pointsEarnedPreview: number;
   finalGrandTotal: number;
   stockOverrideReason: string | null;
   onIncrementItem: (product: ProductRecord) => void;
@@ -51,8 +30,6 @@ export interface CashierCartPanelProps {
   onAddBundle: (bundleId: string) => void;
   onDecrementBundle: (bundleId: string) => void;
   onOpenTransactionDiscount: () => void;
-  onSelectMember: (memberId: string) => void;
-  onChangePointsRedeemed: (value: number | '') => void;
 }
 
 export function CashierCartPanel({
@@ -64,28 +41,16 @@ export function CashierCartPanel({
   totals,
   settings,
   wholesaleEnabled,
-  loyaltyEnabled,
-  members,
-  selectedMemberId,
-  selectedMember,
-  pointsRedeemedInput,
-  maxRedeemable,
-  requestedPoints,
-  effectivePointsRedeemed,
-  pointsDiscountAmount,
-  pointsEarnedPreview,
   finalGrandTotal,
   stockOverrideReason,
   onIncrementItem,
   onDecrementItem,
   onRemoveItem,
-  onRequestItemDiscount,
+  onRequestItemDiscount: _onRequestItemDiscount,
   onTogglePriceType,
   onAddBundle,
   onDecrementBundle,
-  onOpenTransactionDiscount,
-  onSelectMember,
-  onChangePointsRedeemed,
+  onOpenTransactionDiscount: _onOpenTransactionDiscount,
 }: CashierCartPanelProps) {
   return (
     <div {...stylex.props(u.flex, u.flex_col, u.h_full)}>
@@ -141,7 +106,7 @@ export function CashierCartPanel({
                   onIncrement={() => onIncrementItem(product)}
                   onDecrement={() => onDecrementItem(product)}
                   onRemove={() => onRemoveItem(product.id)}
-                  onRequestItemDiscount={() => onRequestItemDiscount(item, product)}
+                  onRequestItemDiscount={() => _onRequestItemDiscount(item, product)}
                   wholesaleEnabled={wholesaleEnabled}
                   onTogglePriceType={() => onTogglePriceType(item.product_id)}
                   onAddPack={() => {
@@ -212,92 +177,20 @@ export function CashierCartPanel({
               <MoneyText amount={totals.grossSubtotal} />
             </div>
 
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={onOpenTransactionDiscount}
-                leftIcon={<Tag {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                className={[
-                  u.gap_1_5,
-                  u.text_xs,
-                  u.text_primary,
-                  u.hover_underline,
-                  styles.discountTriggerBtn,
-                ]}
-              >
-                {totals.discountTotal > 0 ? 'Ubah Diskon (PIN Admin)' : 'Tambah Diskon (PIN Admin)'}
-              </Button>
-              <MoneyText
-                amount={-totals.discountTotal}
-                className={[
-                  totals.discountTotal > 0 && u.text_success,
-                  totals.discountTotal > 0 && u.font_semibold,
-                  !(totals.discountTotal > 0) && u.text_base_content_50,
-                ]}
-              />
-            </div>
+            {totals.discountTotal > 0 && (
+              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                <span {...stylex.props(u.text_success, u.font_semibold)}>Diskon</span>
+                <MoneyText
+                  amount={-totals.discountTotal}
+                  className={[u.text_success, u.font_semibold]}
+                />
+              </div>
+            )}
 
             {settings?.tax_enabled && settings.tax_rate_percent > 0 && (
               <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
                 <span>Pajak ({settings.tax_rate_percent}%)</span>
                 <MoneyText amount={totals.taxTotal} />
-              </div>
-            )}
-
-            {loyaltyEnabled && (
-              <div
-                {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
-                data-sx="space-y-2"
-              >
-                <Select
-                  label="Member"
-                  value={selectedMemberId}
-                  onChange={(e) => onSelectMember(e.target.value)}
-                  options={[
-                    { value: '', label: 'Tanpa member' },
-                    ...members.map((member) => ({
-                      value: member.id,
-                      label: `${member.name} · ${member.points.toLocaleString('id-ID')} poin`,
-                    })),
-                  ]}
-                  helperText="1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100."
-                />
-                {selectedMember && (
-                  <>
-                    <NumberInput
-                      label="Tukar Poin"
-                      suffixText="poin"
-                      value={pointsRedeemedInput}
-                      onValueChange={onChangePointsRedeemed}
-                      helperText={`Saldo ${selectedMember.points.toLocaleString('id-ID')} poin · maksimal tukar ${maxRedeemable.toLocaleString('id-ID')} poin untuk transaksi ini.`}
-                      error={
-                        requestedPoints > maxRedeemable
-                          ? `Melebihi batas; yang dipakai ${effectivePointsRedeemed.toLocaleString('id-ID')} poin.`
-                          : undefined
-                      }
-                    />
-                    {pointsDiscountAmount > 0 && (
-                      <div
-                        {...stylex.props(
-                          u.flex,
-                          u.justify_between,
-                          u.text_success,
-                          u.font_semibold,
-                        )}
-                      >
-                        <span>
-                          Potongan poin ({effectivePointsRedeemed.toLocaleString('id-ID')} poin)
-                        </span>
-                        <MoneyText amount={-pointsDiscountAmount} />
-                      </div>
-                    )}
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                      Poin didapat dari transaksi ini: +{pointsEarnedPreview.toLocaleString('id-ID')}{' '}
-                      poin
-                    </p>
-                  </>
-                )}
               </div>
             )}
 

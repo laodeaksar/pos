@@ -12,6 +12,7 @@ export interface CreateProductInput {
   price: number;
   wholesale_price?: number | null;
   pack_size?: number | null;
+  discount_percent?: number | null;
   initial_stock: number;
   low_stock_threshold: number;
   is_active?: boolean;
@@ -27,6 +28,7 @@ export interface UpdateProductInput {
   price: number;
   wholesale_price?: number | null;
   pack_size?: number | null;
+  discount_percent?: number | null;
   low_stock_threshold: number;
   is_active: boolean;
   actor_id?: string;
@@ -124,6 +126,7 @@ export async function createProduct(
     price: input.price,
     wholesale_price: input.wholesale_price ?? null,
     pack_size: input.pack_size ?? null,
+    discount_percent: input.discount_percent ?? null,
     last_purchase_cost: null,
     stock_on_hand: input.initial_stock,
     low_stock_threshold: input.low_stock_threshold,
@@ -260,6 +263,10 @@ export async function updateProduct(
             : input.wholesale_price,
         pack_size:
           input.pack_size === undefined ? (current.pack_size ?? null) : input.pack_size,
+        discount_percent:
+          input.discount_percent === undefined
+            ? (current.discount_percent ?? null)
+            : input.discount_percent,
         low_stock_threshold: input.low_stock_threshold,
         is_active: input.is_active,
         version: current.version + 1,

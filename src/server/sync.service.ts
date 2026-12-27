@@ -89,6 +89,7 @@ const productPayloadSchema = z.object({
   price: z.number().int().min(0),
   wholesale_price: z.number().int().min(0).nullable().optional(),
   pack_size: z.number().int().min(1).max(10000).nullable().optional(),
+  discount_percent: z.number().int().min(0).max(100).nullable().optional(),
   last_purchase_cost: z.number().int().min(0).nullable().optional(),
   stock_on_hand: z.number().int(),
   low_stock_threshold: z.number().int().min(0),
@@ -492,8 +493,21 @@ export async function processSyncPushBatch(
           }
         }
 
+        // Diskon tetap produk resmi diverifikasi terhadap discount_percent
+        // produk di server, seperti bundle/poin.
+        let productDiscountTotal = 0;
+        for (const row of parsed.data.items) {
+          if (row.bundle_id) continue;
+          const serverProduct = serverProducts.get(row.product_id);
+          const percent = serverProduct?.discount_percent ?? 0;
+          if (percent > 0) {
+            productDiscountTotal += Math.round(
+              (row.unit_price_snapshot * row.quantity * percent) / 100,
+            );
+          }
+        }
         const nonBundleDiscount =
-          tx.discount_total - bundleDiscountTotal - pointsDiscountAmount;
+          tx.discount_total - bundleDiscountTotal - pointsDiscountAmount - productDiscountTotal;
         if (nonBundleDiscount < 0) {
           rejectTx('Total diskon transaksi tidak sesuai diskon paket dan potongan poin.');
           continue;
@@ -678,6 +692,7 @@ export async function processSyncPushBatch(
           barcode: parsed.data.barcode ?? null,
           wholesale_price: parsed.data.wholesale_price ?? null,
           pack_size: parsed.data.pack_size ?? null,
+          discount_percent: parsed.data.discount_percent ?? null,
           // Harga beli terakhir hanya berubah lewat pembelian supplier
           // tercatat; edit produk dari perangkat lama tidak menimpanya.
           last_purchase_cost:
@@ -692,6 +707,7 @@ export async function processSyncPushBatch(
             existing.price === incoming.price &&
             (existing.wholesale_price ?? null) === (incoming.wholesale_price ?? null) &&
             (existing.pack_size ?? null) === (incoming.pack_size ?? null) &&
+            (existing.discount_percent ?? null) === (incoming.discount_percent ?? null) &&
             existing.low_stock_threshold === incoming.low_stock_threshold &&
             existing.category_id === incoming.category_id &&
             existing.is_active === incoming.is_active &&

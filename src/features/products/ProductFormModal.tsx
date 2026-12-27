@@ -46,6 +46,7 @@ export function buildProductFormDefaults(
       price: editingProduct.price,
       wholesale_price: editingProduct.wholesale_price ?? '',
       pack_size: editingProduct.pack_size ?? '',
+      discount_percent: editingProduct.discount_percent ?? '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
       is_active: editingProduct.is_active,
@@ -59,6 +60,7 @@ export function buildProductFormDefaults(
     price: '',
     wholesale_price: '',
     pack_size: '',
+    discount_percent: '',
     initial_stock: '',
     low_stock_threshold: defaultLowStockThreshold,
     is_active: true,
@@ -114,6 +116,10 @@ export function ProductFormModal({
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
               pack_size: value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1),
+              discount_percent:
+                value.discount_percent === ''
+                  ? null
+                  : toIntegerOrDefault(value.discount_percent, 0),
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
               actor_id: user?.id,
@@ -127,6 +133,10 @@ export function ProductFormModal({
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : null,
               pack_size: value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1),
+              discount_percent:
+                value.discount_percent === ''
+                  ? null
+                  : toIntegerOrDefault(value.discount_percent, 0),
               initial_stock: initialStock,
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
@@ -352,6 +362,22 @@ export function ProductFormModal({
               error={getFieldError(field.state.meta.errors)}
               validatorHint="Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan."
               helperText="Untuk pembelian dan penjualan per pack. Stok tetap tercatat per pcs."
+            />
+          )}
+        </form.Field>
+
+        <form.Field name="discount_percent">
+          {(field) => (
+            <NumberInput
+              label="Diskon Produk % (Opsional)"
+              suffixText="%"
+              placeholder="Contoh: 10"
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onValueChange={field.handleChange}
+              error={getFieldError(field.state.meta.errors)}
+              validatorHint="Diskon produk harus 0-100 persen, atau kosongkan."
+              helperText="Otomatis tampil di keranjang; kasir tidak mengatur diskon."
             />
           )}
         </form.Field>

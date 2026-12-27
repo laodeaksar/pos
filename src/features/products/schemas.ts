@@ -19,6 +19,7 @@ export interface ProductFormValues {
   price: NumberFieldValue;
   wholesale_price: NumberFieldValue;
   pack_size: NumberFieldValue;
+  discount_percent: NumberFieldValue;
   initial_stock: NumberFieldValue;
   low_stock_threshold: NumberFieldValue;
   is_active: boolean;
@@ -55,6 +56,12 @@ export function createProductFormSchema(isEdit: boolean) {
       .refine(
         (v) => v === '' || (Number.isSafeInteger(v) && v >= 1 && v <= 10000),
         'Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan.',
+      ),
+    discount_percent: z
+      .union([z.number(), z.literal('')])
+      .refine(
+        (v) => v === '' || (Number.isSafeInteger(v) && v >= 0 && v <= 100),
+        'Diskon produk harus 0-100 persen, atau kosongkan.',
       ),
     initial_stock: isEdit
       ? z.union([z.number(), z.literal('')])

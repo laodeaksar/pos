@@ -1,5 +1,5 @@
 import { CameraBarcodeModal, type CameraScanOutcome } from '@/components/ui';
-import type { CreditCustomerRecord, StoreSettingsRecord } from '@/lib/db/schema';
+import type { CreditCustomerRecord, MemberRecord, StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 import { AdminPinModal, type AdminPinModalMode } from './AdminPinModal';
 import type { HeldCartEntry } from './held-carts';
@@ -18,6 +18,18 @@ export interface CashierModalsProps {
   onConfirmPayment: (payload: PaymentConfirmPayload) => Promise<void>;
   creditEnabled: boolean;
   creditCustomers: CreditCustomerRecord[];
+  loyaltyEnabled: boolean;
+  members: MemberRecord[];
+  selectedMemberId: string;
+  selectedMember: MemberRecord | null;
+  pointsRedeemedInput: number | '';
+  maxRedeemable: number;
+  requestedPoints: number;
+  effectivePointsRedeemed: number;
+  pointsDiscountAmount: number;
+  pointsEarnedPreview: number;
+  onSelectMember: (memberId: string) => void;
+  onChangePointsRedeemed: (value: number | '') => void;
   adminPinMode: AdminPinModalMode | null;
   onCloseAdminPin: () => void;
   cameraBarcodeEnabled: boolean;
@@ -48,6 +60,18 @@ export function CashierModals({
   onConfirmPayment,
   creditEnabled,
   creditCustomers,
+  loyaltyEnabled,
+  members,
+  selectedMemberId,
+  selectedMember,
+  pointsRedeemedInput,
+  maxRedeemable,
+  requestedPoints,
+  effectivePointsRedeemed,
+  pointsDiscountAmount,
+  pointsEarnedPreview,
+  onSelectMember,
+  onChangePointsRedeemed,
   adminPinMode,
   onCloseAdminPin,
   cameraBarcodeEnabled,
@@ -80,6 +104,18 @@ export function CashierModals({
         onConfirmPayment={onConfirmPayment}
         creditEnabled={creditEnabled}
         creditCustomers={creditCustomers}
+        loyaltyEnabled={loyaltyEnabled}
+        members={members}
+        selectedMemberId={selectedMemberId}
+        selectedMember={selectedMember}
+        pointsRedeemedInput={pointsRedeemedInput}
+        maxRedeemable={maxRedeemable}
+        requestedPoints={requestedPoints}
+        effectivePointsRedeemed={effectivePointsRedeemed}
+        pointsDiscountAmount={pointsDiscountAmount}
+        pointsEarnedPreview={pointsEarnedPreview}
+        onSelectMember={onSelectMember}
+        onChangePointsRedeemed={onChangePointsRedeemed}
       />
 
       {/* Admin PIN Modal (Diskon & Override Stok) */}

@@ -13,7 +13,7 @@ import {
   Select,
   TextInput,
 } from '@/components/ui';
-import type { CreditCustomerRecord, PaymentMethod } from '@/lib/db/schema';
+import type { CreditCustomerRecord, MemberRecord, PaymentMethod } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { buildQuickCashSuggestions } from '@/lib/money';
@@ -68,6 +68,18 @@ export interface PaymentModalProps {
   /** Fitur Utang Pelanggan aktif: tampilkan mode bayar sebagian. */
   creditEnabled?: boolean;
   creditCustomers?: CreditCustomerRecord[];
+  loyaltyEnabled?: boolean;
+  members?: MemberRecord[];
+  selectedMemberId?: string;
+  selectedMember?: MemberRecord | null;
+  pointsRedeemedInput?: number | '';
+  maxRedeemable?: number;
+  requestedPoints?: number;
+  effectivePointsRedeemed?: number;
+  pointsDiscountAmount?: number;
+  pointsEarnedPreview?: number;
+  onSelectMember?: (memberId: string) => void;
+  onChangePointsRedeemed?: (value: number | '') => void;
 }
 
 const methodOptions: Array<{
@@ -97,6 +109,18 @@ export function PaymentModal({
   onConfirmPayment,
   creditEnabled = false,
   creditCustomers = [],
+  loyaltyEnabled = false,
+  members = [],
+  selectedMemberId = '',
+  selectedMember = null,
+  pointsRedeemedInput = 0,
+  maxRedeemable = 0,
+  requestedPoints = 0,
+  effectivePointsRedeemed = 0,
+  pointsDiscountAmount = 0,
+  pointsEarnedPreview = 0,
+  onSelectMember,
+  onChangePointsRedeemed,
 }: PaymentModalProps) {
   const schema = useMemo(() => createPaymentFormSchema(grandTotal), [grandTotal]);
 
@@ -175,6 +199,7 @@ export function PaymentModal({
       }`}
       size="md"
       submitLabel="Bayar"
+      cancelLabel="Kembali ke Keranjang"
       submitVariant="primary"
       submitting={isBusy}
       submitDisabled={isBusy}
@@ -196,6 +221,63 @@ export function PaymentModal({
             </span>
           )}
         </div>
+
+        {loyaltyEnabled && (
+          <div
+            {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
+            data-sx="space-y-2"
+          >
+            <Select
+              label="Member"
+              value={selectedMemberId}
+              onChange={(e) => onSelectMember?.(e.target.value)}
+              options={[
+                { value: '', label: 'Tanpa member' },
+                ...members.map((member) => ({
+                  value: member.id,
+                  label: `${member.name} · ${member.points.toLocaleString('id-ID')} poin`,
+                })),
+              ]}
+              helperText="1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100."
+            />
+            {selectedMember && (
+              <>
+                <NumberInput
+                  label="Tukar Poin"
+                  suffixText="poin"
+                  value={pointsRedeemedInput}
+                  onValueChange={(value) => onChangePointsRedeemed?.(value)}
+                  helperText={`Saldo ${selectedMember.points.toLocaleString('id-ID')} poin · maksimal tukar ${maxRedeemable.toLocaleString('id-ID')} poin untuk transaksi ini.`}
+                  error={
+                    requestedPoints > maxRedeemable
+                      ? `Melebihi batas; yang dipakai ${effectivePointsRedeemed.toLocaleString('id-ID')} poin.`
+                      : undefined
+                  }
+                />
+                {pointsDiscountAmount > 0 && (
+                  <div
+                    {...stylex.props(
+                      u.flex,
+                      u.justify_between,
+                      u.text_success,
+                      u.font_semibold,
+                    )}
+                  >
+                    <span>
+                      Potongan poin ({effectivePointsRedeemed.toLocaleString('id-ID')} poin)
+                    </span>
+                    <MoneyText amount={-pointsDiscountAmount} />
+                  </div>
+                )}
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                  Poin didapat dari transaksi ini: +{pointsEarnedPreview.toLocaleString('id-ID')}{' '}
+                  poin
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
 
         {/* Pilihan Metode Pembayaran */}
         <form.Field name="paymentMethod">
