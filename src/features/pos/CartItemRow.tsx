@@ -4,6 +4,7 @@ import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
 import { cartItemUnitPrice } from './cart.logic';
+import { formatPcsAsPack } from '@/lib/pack';
 import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 
@@ -25,6 +26,7 @@ export interface CartItemRowProps {
   onRequestItemDiscount: () => void;
   wholesaleEnabled?: boolean;
   onTogglePriceType?: () => void;
+  onAddPack?: () => void;
 }
 
 export function CartItemRow({
@@ -36,6 +38,7 @@ export function CartItemRow({
   onRequestItemDiscount,
   wholesaleEnabled = false,
   onTogglePriceType,
+  onAddPack,
 }: CartItemRowProps) {
   const unitPrice = cartItemUnitPrice(item, product, wholesaleEnabled);
   const isWholesale = wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
@@ -54,7 +57,7 @@ export function CartItemRow({
         <div {...stylex.props(u.min_w_0)}>
           <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>{product.name}</p>
           <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-            <MoneyText amount={unitPrice} /> × {item.quantity}{isWholesale ? ' (Grosir)' : ''}
+            <MoneyText amount={unitPrice} /> × {item.quantity} pcs{product.pack_size && product.pack_size > 1 ? ` (${formatPcsAsPack(item.quantity, product.pack_size)})` : ''}{isWholesale ? ' (Grosir)' : ''}
             {calc.discountAmount > 0 && (
               <span {...stylex.props(u.text_success, u.font_medium, u.ml_1_5)}>
                 (Diskon -<MoneyText amount={calc.discountAmount} />)
@@ -97,6 +100,17 @@ export function CartItemRow({
         </div>
 
         <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+          {product.pack_size != null && product.pack_size > 1 && onAddPack && (
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={onAddPack}
+              className={[u.min_h_9]}
+              title={`Tambah 1 pack (${product.pack_size} pcs)`}
+            >
+              +1 Pack
+            </Button>
+          )}
           {wholesaleEnabled && product.wholesale_price != null && onTogglePriceType && (
             <Button
               variant={isWholesale ? 'primary' : 'outline'}

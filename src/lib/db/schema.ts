@@ -32,6 +32,8 @@ export interface ProductRecord {
   price: number;
   /** Harga grosir opsional (fitur wholesale_price, status stabil); null = tidak ada. */
   wholesale_price?: number | null;
+  /** Isi pcs per pack; null/1 = dijual per pcs saja. Stok selalu pcs. */
+  pack_size?: number | null;
   /**
    * Harga beli terakhir per satuan (fitur supplier_purchases, status stabil);
    * null = belum pernah dibeli dari supplier. Hanya berubah lewat

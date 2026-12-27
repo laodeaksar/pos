@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { convertPackPurchase } from '@/lib/pack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -113,6 +114,10 @@ const purchaseItemSchema = z.object({
     min: 0,
     minMessage: 'Harga beli tidak boleh negatif.',
   }),
+  mode: z.enum(['pcs', 'pack']),
+  packCount: integerFieldSchema({ requiredMessage: 'Jumlah pack wajib diisi.', min: 0 }),
+  packPrice: integerFieldSchema({ requiredMessage: 'Harga pack wajib diisi.', min: 0 }),
+  pcsPerPack: integerFieldSchema({ requiredMessage: 'Pcs per pack wajib diisi.', min: 1 }),
 });
 
 const purchaseFormSchema = z.object({
@@ -132,6 +137,10 @@ interface PurchaseItemFormValues {
   productId: string;
   quantity: NumberFieldValue;
   unitCost: NumberFieldValue;
+  mode: 'pcs' | 'pack';
+  packCount: NumberFieldValue;
+  packPrice: NumberFieldValue;
+  pcsPerPack: NumberFieldValue;
 }
 
 interface PurchaseFormValues {
@@ -179,7 +188,7 @@ function createEmptyPurchaseForm(): PurchaseFormValues {
   return {
     supplierId: '',
     purchaseDate: getLocalTodayDateKey(),
-    items: [{ productId: '', quantity: 1, unitCost: 0 }],
+    items: [{ productId: '', quantity: 1, unitCost: 0, mode: 'pcs', packCount: 1, packPrice: 0, pcsPerPack: 12 }],
     paidAmount: 0,
     paymentMethod: 'cash',
     note: '',
@@ -290,11 +299,25 @@ export function SuppliersTab({
           {
             supplierId: value.supplierId,
             purchaseDate: value.purchaseDate,
-            items: value.items.map((item) => ({
-              productId: item.productId,
-              quantity: toIntegerOrDefault(item.quantity, 0),
-              unitCost: toIntegerOrDefault(item.unitCost, 0),
-            })),
+            items: value.items.map((item) => {
+              if (item.mode === 'pack') {
+                const converted = convertPackPurchase({
+                  packCount: toIntegerOrDefault(item.packCount, 0),
+                  packPrice: toIntegerOrDefault(item.packPrice, 0),
+                  pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
+                });
+                return {
+                  productId: item.productId,
+                  quantity: converted.quantityPcs,
+                  unitCost: converted.unitCostPcs,
+                };
+              }
+              return {
+                productId: item.productId,
+                quantity: toIntegerOrDefault(item.quantity, 0),
+                unitCost: toIntegerOrDefault(item.unitCost, 0),
+              };
+            }),
             paidAmount: toIntegerOrDefault(value.paidAmount, 0),
             paymentMethod: value.paymentMethod,
             note: value.note.trim() || null,
@@ -322,7 +345,14 @@ export function SuppliersTab({
   const purchaseValues = useSelector(purchaseForm.store, (s) => s.values);
   const purchaseTotal = purchaseValues.items.reduce(
     (sum, item) =>
-      sum + toIntegerOrDefault(item.quantity, 0) * toIntegerOrDefault(item.unitCost, 0),
+      sum +
+      (item.mode === 'pack'
+        ? convertPackPurchase({
+            packCount: toIntegerOrDefault(item.packCount, 0),
+            packPrice: toIntegerOrDefault(item.packPrice, 0),
+            pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
+          }).total
+        : toIntegerOrDefault(item.quantity, 0) * toIntegerOrDefault(item.unitCost, 0)),
     0,
   );
   const purchaseOutstanding =
@@ -917,32 +947,117 @@ export function SuppliersTab({
                         label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand}`,
                       }))}
                     />
-                    <NumberInput
-                      label={index === 0 ? 'Jumlah' : undefined}
-                      aria-label={`Jumlah item ${index + 1}`}
-                      value={item.quantity}
-                      onValueChange={(value) => {
+                    <Select
+                      label={index === 0 ? 'Satuan' : undefined}
+                      aria-label={`Satuan item ${index + 1}`}
+                      value={item.mode}
+                      onChange={(e) => {
                         const next = [...field.state.value];
-                        next[index] = { ...item, quantity: value };
+                        const product = (data?.products ?? []).find(
+                          (candidate) => candidate.id === item.productId,
+                        );
+                        next[index] = {
+                          ...item,
+                          mode: e.target.value as 'pcs' | 'pack',
+                          pcsPerPack: product?.pack_size ?? item.pcsPerPack,
+                        };
                         field.handleChange(next);
                       }}
+                      options={[
+                        { value: 'pcs', label: 'Pcs' },
+                        { value: 'pack', label: 'Pack' },
+                      ]}
                     />
-                    <NumberInput
-                      label={index === 0 ? 'Harga Beli / Satuan' : undefined}
-                      aria-label={`Harga beli item ${index + 1}`}
-                      prefixText="Rp"
-                      value={item.unitCost}
-                      onValueChange={(value) => {
-                        const next = [...field.state.value];
-                        next[index] = { ...item, unitCost: value };
-                        field.handleChange(next);
-                      }}
-                    />
+                    {item.mode === 'pack' ? (
+                      <>
+                        <NumberInput
+                          label={index === 0 ? 'Jumlah Pack' : undefined}
+                          aria-label={`Jumlah pack item ${index + 1}`}
+                          value={item.packCount}
+                          onValueChange={(value) => {
+                            const next = [...field.state.value];
+                            next[index] = { ...item, packCount: value };
+                            field.handleChange(next);
+                          }}
+                        />
+                        <NumberInput
+                          label={index === 0 ? 'Harga / Pack' : undefined}
+                          aria-label={`Harga pack item ${index + 1}`}
+                          prefixText="Rp"
+                          value={item.packPrice}
+                          onValueChange={(value) => {
+                            const next = [...field.state.value];
+                            next[index] = { ...item, packPrice: value };
+                            field.handleChange(next);
+                          }}
+                        />
+                        <NumberInput
+                          label={index === 0 ? 'Pcs / Pack' : undefined}
+                          aria-label={`Pcs per pack item ${index + 1}`}
+                          value={item.pcsPerPack}
+                          onValueChange={(value) => {
+                            const next = [...field.state.value];
+                            next[index] = { ...item, pcsPerPack: value };
+                            field.handleChange(next);
+                          }}
+                        />
+                        <span {...stylex.props(u.text_sm, u.text_base_content_60)}>
+                          ={' '}
+                          {
+                            convertPackPurchase({
+                              packCount: toIntegerOrDefault(item.packCount, 0),
+                              packPrice: toIntegerOrDefault(item.packPrice, 0),
+                              pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
+                            }).quantityPcs
+                          }{' '}
+                          pcs @{' '}
+                          <MoneyText
+                            amount={
+                              convertPackPurchase({
+                                packCount: toIntegerOrDefault(item.packCount, 0),
+                                packPrice: toIntegerOrDefault(item.packPrice, 0),
+                                pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
+                              }).unitCostPcs
+                            }
+                          />
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <NumberInput
+                          label={index === 0 ? 'Jumlah' : undefined}
+                          aria-label={`Jumlah item ${index + 1}`}
+                          value={item.quantity}
+                          onValueChange={(value) => {
+                            const next = [...field.state.value];
+                            next[index] = { ...item, quantity: value };
+                            field.handleChange(next);
+                          }}
+                        />
+                        <NumberInput
+                          label={index === 0 ? 'Harga Beli / Satuan' : undefined}
+                          aria-label={`Harga beli item ${index + 1}`}
+                          prefixText="Rp"
+                          value={item.unitCost}
+                          onValueChange={(value) => {
+                            const next = [...field.state.value];
+                            next[index] = { ...item, unitCost: value };
+                            field.handleChange(next);
+                          }}
+                        />
+                      </>
+                    )}
                     <span {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
                       <MoneyText
                         amount={
-                          toIntegerOrDefault(item.quantity, 0) *
-                          toIntegerOrDefault(item.unitCost, 0)
+                          item.mode === 'pack'
+                            ? convertPackPurchase({
+                                packCount: toIntegerOrDefault(item.packCount, 0),
+                                packPrice: toIntegerOrDefault(item.packPrice, 0),
+                                pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
+                              }).total
+                            : toIntegerOrDefault(item.quantity, 0) *
+                              toIntegerOrDefault(item.unitCost, 0)
                         }
                         className={[u.font_semibold]}
                       />
@@ -971,7 +1086,7 @@ export function SuppliersTab({
                   onClick={() =>
                     field.handleChange([
                       ...field.state.value,
-                      { productId: '', quantity: 1, unitCost: 0 },
+                      { productId: '', quantity: 1, unitCost: 0, mode: 'pcs' as const, packCount: 1, packPrice: 0, pcsPerPack: 12 },
                     ])
                   }
                 >
