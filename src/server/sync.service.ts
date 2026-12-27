@@ -88,6 +88,7 @@ const productPayloadSchema = z.object({
   category_id: z.string().nullable(),
   price: z.number().int().min(0),
   wholesale_price: z.number().int().min(0).nullable().optional(),
+  pack_size: z.number().int().min(1).max(10000).nullable().optional(),
   last_purchase_cost: z.number().int().min(0).nullable().optional(),
   stock_on_hand: z.number().int(),
   low_stock_threshold: z.number().int().min(0),
@@ -676,6 +677,7 @@ export async function processSyncPushBatch(
           ...parsed.data,
           barcode: parsed.data.barcode ?? null,
           wholesale_price: parsed.data.wholesale_price ?? null,
+          pack_size: parsed.data.pack_size ?? null,
           // Harga beli terakhir hanya berubah lewat pembelian supplier
           // tercatat; edit produk dari perangkat lama tidak menimpanya.
           last_purchase_cost:
@@ -689,6 +691,7 @@ export async function processSyncPushBatch(
             existing.sku === incoming.sku &&
             existing.price === incoming.price &&
             (existing.wholesale_price ?? null) === (incoming.wholesale_price ?? null) &&
+            (existing.pack_size ?? null) === (incoming.pack_size ?? null) &&
             existing.low_stock_threshold === incoming.low_stock_threshold &&
             existing.category_id === incoming.category_id &&
             existing.is_active === incoming.is_active &&

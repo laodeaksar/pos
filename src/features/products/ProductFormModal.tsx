@@ -45,6 +45,7 @@ export function buildProductFormDefaults(
       category_id: editingProduct.category_id ?? '',
       price: editingProduct.price,
       wholesale_price: editingProduct.wholesale_price ?? '',
+      pack_size: editingProduct.pack_size ?? '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
       is_active: editingProduct.is_active,
@@ -57,6 +58,7 @@ export function buildProductFormDefaults(
     category_id: categories[0]?.id ?? '',
     price: '',
     wholesale_price: '',
+    pack_size: '',
     initial_stock: '',
     low_stock_threshold: defaultLowStockThreshold,
     is_active: true,
@@ -111,6 +113,7 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
+              pack_size: value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1),
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
               actor_id: user?.id,
@@ -123,6 +126,7 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : null,
+              pack_size: value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1),
               initial_stock: initialStock,
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
@@ -336,6 +340,21 @@ export function ProductFormModal({
             )}
           </form.Field>
         )}
+
+        <form.Field name="pack_size">
+          {(field) => (
+            <NumberInput
+              label="Isi per Pack (Opsional)"
+              placeholder="Contoh: 12"
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onValueChange={field.handleChange}
+              error={getFieldError(field.state.meta.errors)}
+              validatorHint="Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan."
+              helperText="Untuk pembelian dan penjualan per pack. Stok tetap tercatat per pcs."
+            />
+          )}
+        </form.Field>
 
         {!isEdit && lowStockField}
 

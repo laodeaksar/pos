@@ -144,6 +144,11 @@ export function CashierCartPanel({
                   onRequestItemDiscount={() => onRequestItemDiscount(item, product)}
                   wholesaleEnabled={wholesaleEnabled}
                   onTogglePriceType={() => onTogglePriceType(item.product_id)}
+                  onAddPack={() => {
+                    for (let i = 0; i < (product.pack_size ?? 1); i += 1) {
+                      onIncrementItem(product);
+                    }
+                  }}
                 />
               );
             })}
