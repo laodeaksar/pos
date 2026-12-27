@@ -28,3 +28,28 @@ export function productBaseUnit(product: { base_unit?: BaseUnit | null }): BaseU
 export function formatQuantityWithUnit(quantity: number, unit: BaseUnit | null | undefined): string {
   return `${formatNumberId(quantity)} ${normalizeBaseUnit(unit)}`;
 }
+
+const PACK_CONTAINER_LABELS: Record<BaseUnit, string> = {
+  pcs: 'Pack',
+  kg: 'Karung',
+  butir: 'Rak',
+  liter: 'Jerigen',
+};
+
+const PACK_SIZE_EXAMPLE_COUNTS: Record<BaseUnit, number> = {
+  pcs: 12,
+  kg: 25,
+  butir: 30,
+  liter: 5,
+};
+
+/** Nama kemasan besar yang selaras dengan satuan dasar (pcs->Pack, kg->Karung, butir->Rak, liter->Jerigen). */
+export function packContainerLabel(unit: BaseUnit | null | undefined): string {
+  return PACK_CONTAINER_LABELS[normalizeBaseUnit(unit)];
+}
+
+/** Contoh placeholder jumlah isi kemasan sesuai satuan dasar. */
+export function packSizeExamplePlaceholder(unit: BaseUnit | null | undefined): string {
+  return `Contoh: ${PACK_SIZE_EXAMPLE_COUNTS[normalizeBaseUnit(unit)]}`;
+}
+

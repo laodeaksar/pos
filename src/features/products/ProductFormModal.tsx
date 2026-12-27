@@ -7,6 +7,7 @@ import {
   Button,
   CameraBarcodeModal,
   FormModal,
+  GhostPopoverSelect,
   NumberInput,
   Select,
   TextInput,
@@ -19,7 +20,12 @@ import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { formatRupiah } from '@/lib/format';
 import { hasPackUnit } from '@/lib/pack';
-import { BASE_UNIT_OPTIONS, normalizeBaseUnit } from '@/lib/unit';
+import {
+  BASE_UNIT_OPTIONS,
+  normalizeBaseUnit,
+  packContainerLabel,
+  packSizeExamplePlaceholder,
+} from '@/lib/unit';
 import { createProductFormSchema, type ProductFormValues } from './schemas';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -175,11 +181,13 @@ export function ProductFormModal({
   const currentPackSize = useSelector(form.store, (s) => s.values.pack_size);
   const currentBaseUnit = useSelector(form.store, (s) => s.values.base_unit);
   const currentPrice = useSelector(form.store, (s) => s.values.price);
+  const containerLabel = packContainerLabel(currentBaseUnit);
+  const containerLabelLower = containerLabel.toLowerCase();
   const packEnabled = typeof currentPackSize === 'number' && hasPackUnit(currentPackSize);
   const autoPackPriceHint =
     packEnabled && typeof currentPrice === 'number' && currentPrice >= 0
       ? `Kosongkan untuk otomatis ${formatRupiah(currentPrice * currentPackSize)} (${currentPackSize} × harga satuan).`
-      : 'Kosongkan untuk otomatis memakai harga satuan × isi per pack.';
+      : `Kosongkan untuk otomatis memakai harga satuan × isi per ${containerLabelLower}.`;
 
   // Reset form hanya saat modal dibuka (false -> true) atau target produk yang disunting berubah.
   // Jangan ikut mereset ketika referensi array `categories` dari useLiveQuery berubah saat pengguna mengetik.
@@ -375,34 +383,28 @@ export function ProductFormModal({
           <form.Field name="pack_size">
             {(field) => (
               <NumberInput
-                label="Isi per Pack"
+                label={`Isi per ${containerLabel}`}
                 suffixAction={
                   <form.Field name="base_unit">
                     {(unitField) => (
-                      <Select
+                      <GhostPopoverSelect
                         aria-label="Satuan dasar produk"
-                        size="xs"
-                        fullWidth={false}
-                        validator={false}
                         value={unitField.state.value}
                         onBlur={unitField.handleBlur}
-                        onChange={(e) =>
-                          unitField.handleChange(normalizeBaseUnit(e.target.value))
+                        onChange={(nextValue) =>
+                          unitField.handleChange(normalizeBaseUnit(nextValue))
                         }
-                        options={BASE_UNIT_OPTIONS.map((opt) => ({
-                          value: opt.value,
-                          label: opt.label,
-                        }))}
+                        options={BASE_UNIT_OPTIONS}
                       />
                     )}
                   </form.Field>
                 }
-                placeholder="Contoh: 12"
+                placeholder={packSizeExamplePlaceholder(currentBaseUnit)}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
                 error={getFieldError(field.state.meta.errors)}
-                validatorHint="Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan."
+                validatorHint={`Isi per ${containerLabelLower} harus bilangan bulat 1 atau lebih, atau kosongkan.`}
                 helperText={`Ketuk satuan di kanan untuk memilih pcs/kg/butir/liter. Stok tetap tercatat per ${currentBaseUnit}.`}
               />
             )}
@@ -411,19 +413,19 @@ export function ProductFormModal({
           <form.Field name="pack_price">
             {(field) => (
               <NumberInput
-                label="Harga per Pack"
+                label={`Harga per ${containerLabel}`}
                 prefixText="Rp"
-                placeholder={packEnabled ? 'Otomatis' : 'Isi pack > 1 dulu'}
+                placeholder={packEnabled ? 'Otomatis' : `Isi ${containerLabelLower} > 1 dulu`}
                 disabled={!packEnabled}
                 value={packEnabled ? field.state.value : ''}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
                 error={packEnabled ? getFieldError(field.state.meta.errors) : undefined}
-                validatorHint="Harga per pack harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan."
+                validatorHint={`Harga per ${containerLabelLower} harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.`}
                 helperText={
                   packEnabled
                     ? autoPackPriceHint
-                    : 'Aktif setelah Isi per Pack diisi lebih dari 1.'
+                    : `Aktif setelah Isi per ${containerLabel} diisi lebih dari 1.`
                 }
               />
             )}
@@ -433,19 +435,19 @@ export function ProductFormModal({
         <form.Field name="discount_percent">
           {(field) => (
             <NumberInput
-              label="Diskon Pack %"
+              label={`Diskon ${containerLabel} %`}
               suffixText="%"
-              placeholder={packEnabled ? 'Contoh: 10' : 'Isi pack > 1 dulu'}
+              placeholder={packEnabled ? 'Contoh: 10' : `Isi ${containerLabelLower} > 1 dulu`}
               disabled={!packEnabled}
               value={packEnabled ? field.state.value : ''}
               onBlur={field.handleBlur}
               onValueChange={field.handleChange}
               error={packEnabled ? getFieldError(field.state.meta.errors) : undefined}
-              validatorHint="Diskon pack harus 0-100 persen, atau kosongkan."
+              validatorHint={`Diskon ${containerLabelLower} harus 0-100 persen, atau kosongkan.`}
               helperText={
                 packEnabled
-                  ? 'Hanya berlaku otomatis saat dijual dalam satuan Pack di kasir (tidak berlaku untuk Pcs).'
-                  : 'Aktif setelah Isi per Pack diisi lebih dari 1.'
+                  ? `Hanya berlaku otomatis saat dijual per ${containerLabel} di kasir (tidak berlaku untuk ${currentBaseUnit}).`
+                  : `Aktif setelah Isi per ${containerLabel} diisi lebih dari 1.`
               }
             />
           )}

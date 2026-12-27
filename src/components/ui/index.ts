@@ -33,6 +33,13 @@ export {
 } from './DataTable';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FormModal, type FormModalProps } from './FormModal';
+export {
+  GhostPopoverSelect,
+  computeGhostPopoverPosition,
+  type GhostPopoverOption,
+  type GhostPopoverPosition,
+  type GhostPopoverSelectProps,
+} from './GhostPopoverSelect';
 export { IconButton, type IconButtonProps, type IconButtonShape } from './IconButton';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
 export {

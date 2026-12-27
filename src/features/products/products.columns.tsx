@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { Pencil, Percent, Trash2 } from 'lucide-react';
 import { Badge, Button, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
-import { productBaseUnit } from '@/lib/unit';
+import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { colors } from '../../styles/tokens.stylex';
@@ -114,6 +114,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       cell: ({ row }) => {
         const p = row.original;
         const packPricing = resolvePackDiscountedPricing(p);
+        const containerLabel = packContainerLabel(productBaseUnit(p));
         if (
           packPricing.hasPack &&
           packPricing.discountPercent > 0 &&
@@ -124,7 +125,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
             <div {...stylex.props(u.flex, u.flex_col, u.items_end)}>
               <MoneyText amount={p.price} className={[u.font_semibold, u.text_base_content]} />
               <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1)}>
-                <span {...stylex.props(u.text_xs, u.text_base_content_60)}>Pack</span>
+                <span {...stylex.props(u.text_xs, u.text_base_content_60)}>{containerLabel}</span>
                 <MoneyText
                   amount={packPricing.originalPackPrice}
                   className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
@@ -165,6 +166,8 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       cell: ({ row }) => {
         const p = row.original;
         const packPricing = resolvePackDiscountedPricing(p);
+        const containerLabel = packContainerLabel(productBaseUnit(p));
+        const containerLabelLower = containerLabel.toLowerCase();
         return (
           <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_1)}>
             {deps.canManageProducts && (
@@ -175,8 +178,8 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                     variant="outline"
                     className={[styles.activeDiscountBtn]}
                     onClick={() => deps.onEditDiscount(p)}
-                    aria-label={`Ubah diskon pack ${p.name} (${packPricing.discountPercent}%)`}
-                    title={`Diskon pack ${packPricing.discountPercent}% — klik untuk ubah`}
+                    aria-label={`Ubah diskon ${containerLabelLower} ${p.name} (${packPricing.discountPercent}%)`}
+                    title={`Diskon ${containerLabelLower} ${packPricing.discountPercent}% — klik untuk ubah`}
                   >
                     {packPricing.discountPercent}%
                   </Button>
@@ -185,8 +188,8 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                     size="sm"
                     label={
                       packPricing.hasPack
-                        ? `Atur diskon pack ${p.name}`
-                        : `Atur Isi per Pack (> 1) untuk memberi diskon pack pada ${p.name}`
+                        ? `Atur diskon ${containerLabelLower} ${p.name}`
+                        : `Atur Isi per ${containerLabel} (> 1) untuk memberi diskon ${containerLabelLower} pada ${p.name}`
                     }
                     disabled={!packPricing.hasPack}
                     onClick={() => deps.onEditDiscount(p)}

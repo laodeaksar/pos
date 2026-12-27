@@ -5,7 +5,7 @@ import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { RotateCcw } from 'lucide-react';
 import { Alert, Button, FormModal, MoneyText, NumberInput } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { productBaseUnit } from '@/lib/unit';
+import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { updateProductDiscount } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
@@ -87,6 +87,9 @@ export function ProductDiscountModal({
 
   if (!product) return null;
 
+  const baseUnit = productBaseUnit(product);
+  const containerLabel = packContainerLabel(baseUnit);
+  const containerLabelLower = containerLabel.toLowerCase();
   const rawPercent = values.discount_percent === '' ? 0 : values.discount_percent;
   const validPreviewPercent =
     Number.isSafeInteger(rawPercent) && rawPercent >= 0 && rawPercent <= 100 ? rawPercent : 0;
@@ -104,10 +107,10 @@ export function ProductDiscountModal({
       open={open}
       onClose={onClose}
       onSubmit={() => form.handleSubmit()}
-      title="Atur Diskon Pack"
+      title={`Atur Diskon ${containerLabel}`}
       description={
         packPricing.hasPack
-          ? `${product.name} (${product.sku}) · 1 pack = ${packPricing.packSize} ${productBaseUnit(product)}`
+          ? `${product.name} (${product.sku}) · 1 ${containerLabelLower} = ${packPricing.packSize} ${baseUnit}`
           : `${product.name} (${product.sku})`
       }
       size="sm"
@@ -120,8 +123,8 @@ export function ProductDiscountModal({
 
         {!packPricing.hasPack ? (
           <Alert variant="warning">
-            Diskon hanya berlaku untuk penjualan per pack (tidak berlaku per satuan). Atur Isi per Pack
-            lebih dari 1 pada menu Ubah Produk terlebih dahulu.
+            Diskon hanya berlaku untuk penjualan per {containerLabelLower} (tidak berlaku per satuan).
+            Atur Isi per {containerLabel} lebih dari 1 pada menu Ubah Produk terlebih dahulu.
           </Alert>
         ) : (
           <div
@@ -138,7 +141,9 @@ export function ProductDiscountModal({
             )}
           >
             <div>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Harga Pack Normal</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                Harga {containerLabel} Normal
+              </p>
               <p
                 {...stylex.props(
                   u.mt_0_5,
@@ -152,14 +157,14 @@ export function ProductDiscountModal({
                 <MoneyText amount={packPricing.originalPackPrice ?? 0} />
               </p>
               <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_55)}>
-                Satuan: <MoneyText amount={product.price} />/{productBaseUnit(product)}
+                Satuan: <MoneyText amount={product.price} />/{baseUnit}
               </p>
             </div>
             <div>
               <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                 {packPricing.discountPercent > 0
-                  ? `Pack Setelah Diskon (${packPricing.discountPercent}%)`
-                  : 'Harga Jual Pack'}
+                  ? `${containerLabel} Setelah Diskon (${packPricing.discountPercent}%)`
+                  : `Harga Jual ${containerLabel}`}
               </p>
               <p
                 {...stylex.props(
@@ -173,7 +178,7 @@ export function ProductDiscountModal({
               </p>
               {packPricing.discountAmount > 0 && (
                 <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_success)}>
-                  Hemat <MoneyText amount={packPricing.discountAmount} />/pack
+                  Hemat <MoneyText amount={packPricing.discountAmount} />/{containerLabelLower}
                 </p>
               )}
             </div>
@@ -184,7 +189,7 @@ export function ProductDiscountModal({
           {(field) => (
             <div data-sx="space-y-2.5">
               <NumberInput
-                label="Persentase Diskon Pack"
+                label={`Persentase Diskon ${containerLabel}`}
                 suffixText="%"
                 placeholder="0 (tanpa diskon)"
                 disabled={!packPricing.hasPack}
@@ -193,7 +198,7 @@ export function ProductDiscountModal({
                 onValueChange={field.handleChange}
                 data-autofocus
                 validatorHint="Masukkan angka bulat antara 0 sampai 100 persen."
-                helperText="Hanya berlaku otomatis saat dijual dalam satuan Pack di kasir (tidak berlaku untuk Pcs). Kosongkan atau isi 0 untuk menghapus diskon."
+                helperText={`Hanya berlaku otomatis saat dijual per ${containerLabel} di kasir (tidak berlaku untuk ${baseUnit}). Kosongkan atau isi 0 untuk menghapus diskon.`}
                 error={packPricing.hasPack ? getFieldError(field.state.meta.errors) : undefined}
               />
 
