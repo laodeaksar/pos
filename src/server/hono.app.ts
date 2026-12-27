@@ -16,6 +16,11 @@ import {
 import { isSupabaseAuthConfigured } from './supabase.server';
 import { processSyncPull, processSyncPushBatch } from './sync.service';
 import { createSupabaseSyncStore, type SyncPersistenceStore } from './sync.store';
+import {
+  createSyncRateLimiter,
+  evaluateWorkerWaf,
+  type SyncRateLimiter,
+} from './waf';
 
 export interface ApiEnv {
   Variables: {
@@ -27,6 +32,8 @@ export interface ApiEnv {
 export interface CreateApiAppOptions {
   /** Override opsional store sinkronisasi untuk pengujian unit/integrasi tanpa jaringan eksternal */
   syncStore?: SyncPersistenceStore;
+  /** Override opsional pembatas laju sinkronisasi untuk pengujian unit */
+  syncRateLimiter?: SyncRateLimiter;
 }
 
 /**
@@ -101,6 +108,7 @@ export const requireSameOriginMiddleware: MiddlewareHandler<ApiEnv> = async (c, 
  */
 export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>().basePath('/api');
+  const syncRateLimiter = options?.syncRateLimiter ?? createSyncRateLimiter();
 
   // Header keamanan + anti-cache untuk seluruh respons API.
   app.use('*', async (c, next) => {
@@ -114,6 +122,15 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     if (new URL(c.req.url).protocol === 'https:') {
       c.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
+  });
+
+  // Lapisan WAF ringan untuk seluruh endpoint API (tolak scanner UA, jalur probe, metode ilegal).
+  app.use('*', async (c, next) => {
+    const blocked = evaluateWorkerWaf(c.req.raw);
+    if (blocked) {
+      return blocked;
+    }
+    await next();
   });
 
   // Batas ukuran body sebelum parse JSON (batch sinkronisasi maks 50 item).
@@ -210,7 +227,22 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     return c.json({ ok: true, configured });
   });
 
-  app.post('/sync/push', requireSameOriginMiddleware, requireAuthMiddleware, async (c) => {
+  const requireSyncRateLimit: MiddlewareHandler<ApiEnv> = async (c, next) => {
+    const limit = syncRateLimiter.check(c.req.raw);
+    if (!limit.allowed) {
+      c.header('Retry-After', String(limit.retryAfterSeconds));
+      return c.json(
+        {
+          ok: false,
+          message: 'Terlalu banyak permintaan sinkronisasi. Tunggu sebentar lalu coba lagi.',
+        },
+        429,
+      );
+    }
+    await next();
+  };
+
+  app.post('/sync/push', requireSyncRateLimit, requireSameOriginMiddleware, requireAuthMiddleware, async (c) => {
     let rawBody: unknown;
     try {
       rawBody = await c.req.json();
@@ -251,7 +283,7 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     return c.json(result, 200);
   });
 
-  app.get('/sync/pull', requireAuthMiddleware, async (c) => {
+  app.get('/sync/pull', requireSyncRateLimit, requireAuthMiddleware, async (c) => {
     const rawCursor = c.req.query('cursor');
     const parsedQuery = syncPullQuerySchema.safeParse({
       cursor: rawCursor ? rawCursor : undefined,

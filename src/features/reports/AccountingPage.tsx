@@ -1,13 +1,181 @@
-import { useCallback } from 'react';
+import * as stylex from '@stylexjs/stylex';
+import { useCallback, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { Alert, Button, LoadingState, PageHeader } from '@/components/ui';
+import { Plus } from 'lucide-react';
+import { Alert, Button, LoadingState, PageHeader, useToast } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
+import {
+  generateAccountingAnalysisCsv,
+  generateBalanceSheetCsv,
+  generateJournalCsv,
+  generateProfitLossCsv,
+} from '@/lib/accounting';
 import { getPosDatabase } from '@/lib/db/database';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { listLocalHistorySnapshot } from '@/lib/db/transactions.repo';
+import type {
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  JournalEntryRecord,
+  ProductRecord,
+  RefundRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseRecord,
+  TransactionItemRecord,
+  TransactionRecord,
+} from '@/lib/db/schema';
 import { AKUNTANSI_SECTION_VALUES } from '@/lib/route-search';
-import { AccountingTab, type AccountingSection } from './AccountingTab';
+import { u } from '@/styles/utilities';
+import { AccountingExportMenu } from './AccountingExportMenu';
+import {
+  AccountingTab,
+  useAccountingReportModel,
+  type AccountingPeriodPreset,
+  type AccountingSection,
+} from './AccountingTab';
 import { FeatureRouteGuard } from './FeatureRouteGuard';
 import { getLocalDateKey } from './reports.logic';
+
+function downloadCsv(filename: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+interface AccountingLoadedData {
+  transactions: TransactionRecord[];
+  items: TransactionItemRecord[];
+  refunds: RefundRecord[];
+  products: ProductRecord[];
+  customerCredits: CustomerCreditRecord[];
+  creditPayments: CreditPaymentRecord[];
+  supplierPurchases: SupplierPurchaseRecord[];
+  supplierPayments: SupplierPaymentRecord[];
+  manualEntries: JournalEntryRecord[];
+}
+
+function AccountingLoadedView({
+  data,
+  selectedDate,
+  todayKey,
+  onSelectDate,
+  activeSection,
+  onSelectSection,
+}: {
+  data: AccountingLoadedData;
+  selectedDate: string;
+  todayKey: string;
+  onSelectDate: (dateKey: string) => void;
+  activeSection: AccountingSection;
+  onSelectSection: (section: AccountingSection) => void;
+}) {
+  const { isAdmin } = useAuth();
+  const { showToast } = useToast();
+  const [preset, setPreset] = useState<AccountingPeriodPreset>('30');
+  const [journalModalOpen, setJournalModalOpen] = useState(false);
+
+  const reportModel = useAccountingReportModel({
+    transactions: data.transactions,
+    items: data.items,
+    refunds: data.refunds,
+    products: data.products,
+    customerCredits: data.customerCredits,
+    creditPayments: data.creditPayments,
+    supplierPurchases: data.supplierPurchases,
+    supplierPayments: data.supplierPayments,
+    manualEntries: data.manualEntries,
+    selectedDate,
+    preset,
+  });
+
+  const { journal, period, profitLoss, balanceSheet, ratios, cashFlow, periodComparison, diagnostics } =
+    reportModel;
+
+  const handleExportJournal = useCallback(() => {
+    downloadCsv(
+      `jurnal-akuntansi-${period.startDateKey}-${period.endDateKey}.csv`,
+      generateJournalCsv(journal.entries, period),
+    );
+    showToast('CSV jurnal berhasil diunduh.', 'success');
+  }, [journal.entries, period, showToast]);
+
+  const handleExportProfitLoss = useCallback(() => {
+    downloadCsv(
+      `laba-rugi-${period.startDateKey}-${period.endDateKey}.csv`,
+      generateProfitLossCsv(profitLoss, period),
+    );
+    showToast('CSV laba rugi berhasil diunduh.', 'success');
+  }, [period, profitLoss, showToast]);
+
+  const handleExportBalanceSheet = useCallback(() => {
+    downloadCsv(
+      `neraca-sederhana-${period.endDateKey}.csv`,
+      generateBalanceSheetCsv(balanceSheet, period.endDateKey),
+    );
+    showToast('CSV neraca sederhana berhasil diunduh.', 'success');
+  }, [balanceSheet, period.endDateKey, showToast]);
+
+  const handleExportAnalysis = useCallback(() => {
+    downloadCsv(
+      `analisa-keuangan-${period.startDateKey}-${period.endDateKey}.csv`,
+      generateAccountingAnalysisCsv({
+        period,
+        ratios,
+        cashFlow,
+        comparison: periodComparison,
+        diagnostics,
+      }),
+    );
+    showToast('CSV analisa keuangan berhasil diunduh.', 'success');
+  }, [cashFlow, diagnostics, period, periodComparison, ratios, showToast]);
+
+  return (
+    <div data-sx="space-y-5">
+      <PageHeader
+        title="Akuntansi"
+        description="Jurnal, buku besar, neraca saldo, laba rugi, dan neraca sederhana dari data lokal perangkat ini."
+        actions={
+          <>
+            <AccountingExportMenu
+              onExportJournal={handleExportJournal}
+              onExportProfitLoss={handleExportProfitLoss}
+              onExportBalanceSheet={handleExportBalanceSheet}
+              onExportAnalysis={handleExportAnalysis}
+            />
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="primary"
+                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                onClick={() => setJournalModalOpen(true)}
+              >
+                Tambah Jurnal
+              </Button>
+            )}
+          </>
+        }
+      />
+      <AccountingTab
+        reportModel={reportModel}
+        selectedDate={selectedDate}
+        todayKey={todayKey}
+        onSelectDate={onSelectDate}
+        preset={preset}
+        onSelectPreset={setPreset}
+        activeSection={activeSection}
+        onSelectSection={onSelectSection}
+        journalModalOpen={journalModalOpen}
+        onJournalModalOpenChange={setJournalModalOpen}
+      />
+    </div>
+  );
+}
 
 function AccountingPageContent() {
   const db = getPosDatabase();
@@ -95,28 +263,14 @@ function AccountingPageContent() {
   }
 
   return (
-    <div data-sx="space-y-5">
-      <PageHeader
-        title="Akuntansi"
-        description="Jurnal, buku besar, neraca saldo, laba rugi, dan neraca sederhana dari data lokal perangkat ini."
-      />
-      <AccountingTab
-        transactions={data.transactions}
-        items={data.items}
-        refunds={data.refunds}
-        products={data.products}
-        customerCredits={data.customerCredits}
-        creditPayments={data.creditPayments}
-        supplierPurchases={data.supplierPurchases}
-        supplierPayments={data.supplierPayments}
-        manualEntries={data.manualEntries}
-        selectedDate={selectedDate}
-        todayKey={todayKey}
-        onSelectDate={setSelectedDate}
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-      />
-    </div>
+    <AccountingLoadedView
+      data={data}
+      selectedDate={selectedDate}
+      todayKey={todayKey}
+      onSelectDate={setSelectedDate}
+      activeSection={activeSection}
+      onSelectSection={setActiveSection}
+    />
   );
 }
 

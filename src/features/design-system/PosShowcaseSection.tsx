@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
-import { Button, Card, Tabs, useToast } from '@/components/ui';
+import { Button, Card, useToast } from '@/components/ui';
 import { BundleCard } from '@/features/pos/BundleCard';
 import { CartItemRow } from '@/features/pos/CartItemRow';
 import { ProductCard } from '@/features/pos/ProductCard';
@@ -48,7 +48,6 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
 
   const [sampleCart, setSampleCart] = useState<CartDraftItem[]>(INITIAL_SAMPLE_CART);
   const [bundleQtyMap, setBundleQtyMap] = useState<Record<string, number>>({ 'ds-bun-1': 1 });
-  const [receiptWidth, setReceiptWidth] = useState<'58' | '80'>('58');
 
   const quantityByProductId = useMemo(() => {
     const map = new Map<string, number>();
@@ -114,14 +113,6 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
     setBundleQtyMap({ 'ds-bun-1': 1 });
     showToast('Sandbox keranjang POS direset ke contoh awal.', 'info');
   };
-
-  const receiptSettings = useMemo(
-    () => ({
-      ...SAMPLE_RECEIPT_SETTINGS,
-      receipt_width_mm: receiptWidth === '80' ? (80 as const) : (58 as const),
-    }),
-    [receiptWidth],
-  );
 
   return (
     <>
@@ -223,20 +214,8 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
       {visibleIds.has('pos-struk') && (
         <div id="pos-struk" {...stylex.props(styles.sectionAnchor)}>
           <Card
-            title="Pratinjau Struk Termal (58 mm / 80 mm)"
-            subtitle="Komponen ReceiptPreview dengan kertas termal monospasi dan pemformatan nominal Rupiah."
-            actions={
-              <Tabs
-                ariaLabel="Ukuran kertas struk"
-                size="sm"
-                value={receiptWidth}
-                onChange={(val) => setReceiptWidth(val === '80' ? '80' : '58')}
-                items={[
-                  { value: '58', label: '58 mm' },
-                  { value: '80', label: '80 mm' },
-                ]}
-              />
-            }
+            title="Pratinjau Struk Termal (58 mm)"
+            subtitle="Komponen ReceiptPreview dengan kertas termal monospasi 58 mm dan pemformatan nominal Rupiah."
           >
             <div
               {...stylex.props(
@@ -250,7 +229,7 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
             >
               <ReceiptPreview
                 detail={SAMPLE_RECEIPT_DETAIL}
-                settings={receiptSettings}
+                settings={SAMPLE_RECEIPT_SETTINGS}
                 cashierName="Kasir Contoh"
               />
             </div>

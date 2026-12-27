@@ -3,6 +3,7 @@ import {
   createStartHandler,
   defaultStreamHandler,
 } from '@tanstack/react-start/server';
+import { evaluateWorkerWaf } from './server/waf';
 
 /**
  * Header keamanan dokumen SSR.
@@ -43,6 +44,10 @@ const startFetch = createStartHandler(defaultStreamHandler);
 
 export default createServerEntry({
   fetch: async (request, opts) => {
+    const blocked = evaluateWorkerWaf(request);
+    if (blocked) {
+      return blocked;
+    }
     const response = await startFetch(request, opts);
     // Respons API sudah memasang headernya sendiri di Hono.
     if (new URL(request.url).pathname.startsWith('/api/')) {

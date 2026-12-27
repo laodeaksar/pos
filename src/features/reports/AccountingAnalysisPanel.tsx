@@ -1,6 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { Download } from 'lucide-react';
-import { Button, Card, MoneyText } from '@/components/ui';
+import { Card, MoneyText } from '@/components/ui';
 import type {
   AccountingCashFlow,
   AccountingDiagnosticItem,
@@ -197,7 +196,6 @@ export interface AccountingAnalysisPanelProps {
   cashFlow: AccountingCashFlow;
   comparison: AccountingPeriodComparison | null;
   diagnostics: AccountingDiagnosticItem[];
-  onExportCsv: () => void;
 }
 
 function formatPercent(value: number | null): string {
@@ -351,7 +349,6 @@ export function AccountingAnalysisPanel({
   cashFlow,
   comparison,
   diagnostics,
-  onExportCsv,
 }: AccountingAnalysisPanelProps) {
   const prevRangeLabel = comparison
     ? comparison.previousPeriod.startDateKey === comparison.previousPeriod.endDateKey
@@ -367,16 +364,6 @@ export function AccountingAnalysisPanel({
     <Card
       title="Analisa Keuangan"
       subtitle="Diagnosis pembukuan, perbandingan periode, rasio profitabilitas & likuiditas, serta ringkasan arus kas lokal."
-      actions={
-        <Button
-          size="sm"
-          variant="outline"
-          leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-          onClick={onExportCsv}
-        >
-          Ekspor CSV
-        </Button>
-      }
     >
       {/* 1. Diagnosis Kesehatan Pembukuan */}
       <div>

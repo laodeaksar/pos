@@ -1,10 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useMemo, useState } from 'react';
-import { BookOpenCheck, Download, Plus, Scale } from 'lucide-react';
+import { useCallback, useMemo } from 'react';
+import { BookOpenCheck, Scale } from 'lucide-react';
 import {
   Alert,
   Badge,
-  Button,
   Calendar,
   Card,
   DataTable,
@@ -25,10 +24,6 @@ import {
   buildBalanceSheet,
   buildProfitLoss,
   buildTrialBalance,
-  generateAccountingAnalysisCsv,
-  generateBalanceSheetCsv,
-  generateJournalCsv,
-  generateProfitLossCsv,
   resolvePreviousAccountingPeriod,
   type AccountingJournalEntry,
 } from '@/lib/accounting';
@@ -58,7 +53,7 @@ import { AccountingAnalysisPanel } from './AccountingAnalysisPanel';
 import { ManualJournalModal } from './ManualJournalModal';
 import { getLocalDateKey } from './reports.logic';
 
-type PeriodPreset = '1' | '7' | '30' | 'all';
+export type AccountingPeriodPreset = '1' | '7' | '30' | 'all';
 
 export type AccountingSection =
   | 'jurnal'
@@ -79,7 +74,7 @@ const toolbarStyles = stylex.create({
   },
 });
 
-export interface AccountingTabProps {
+export interface AccountingDatasetInput {
   transactions: TransactionRecord[];
   items: TransactionItemRecord[];
   refunds: RefundRecord[];
@@ -90,67 +85,10 @@ export interface AccountingTabProps {
   supplierPayments: SupplierPaymentRecord[];
   manualEntries: JournalEntryRecord[];
   selectedDate: string;
-  todayKey: string;
-  onSelectDate: (dateKey: string) => void;
-  activeSection?: AccountingSection;
-  onSelectSection?: (section: AccountingSection) => void;
+  preset: AccountingPeriodPreset;
 }
 
-function downloadCsv(filename: string, content: string): void {
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
-function SummaryRow({
-  label,
-  amount,
-  strong = false,
-}: {
-  label: string;
-  amount: number;
-  strong?: boolean;
-}) {
-  return (
-    <div
-      {...stylex.props(
-        u.list_item_py_2_5_flush,
-        u.flex,
-        u.items_center,
-        u.justify_between,
-        u.gap_3,
-      )}
-    >
-      <span
-        {...stylex.props(
-          u.text_sm,
-          strong ? u.font_bold : u.font_medium,
-          u.text_base_content,
-        )}
-      >
-        {label}
-      </span>
-      <MoneyText
-        amount={amount}
-        className={[u.text_sm, strong ? u.font_bold : u.font_semibold, u.shrink_0]}
-      />
-    </div>
-  );
-}
-
-/**
- * Tab Akuntansi (fitur `full_accounting`, status stabil). Hanya dirender saat
- * saklar aktif. Jurnal otomatis diturunkan dari data lokal; jurnal
- * manual Admin tersimpan append-only dan dibatalkan lewat entri
- * pembalik.
- */
-export function AccountingTab({
+export function useAccountingReportModel({
   transactions,
   items,
   refunds,
@@ -161,28 +99,8 @@ export function AccountingTab({
   supplierPayments,
   manualEntries,
   selectedDate,
-  todayKey,
-  onSelectDate,
-  activeSection: controlledSection,
-  onSelectSection,
-}: AccountingTabProps) {
-  const { user, isAdmin } = useAuth();
-  const { showToast } = useToast();
-  const confirm = useConfirm();
-  const db = getPosDatabase();
-  const [preset, setPreset] = useState<PeriodPreset>('30');
-  const [localSection, setLocalSection] = useState<AccountingSection>('jurnal');
-  const [journalModalOpen, setJournalModalOpen] = useState(false);
-
-  const activeSection = controlledSection ?? localSection;
-  const handleSelectSection = (next: AccountingSection) => {
-    if (onSelectSection) {
-      onSelectSection(next);
-    } else {
-      setLocalSection(next);
-    }
-  };
-
+  preset,
+}: AccountingDatasetInput) {
   const journal = useMemo(
     () =>
       buildAccountingJournal({
@@ -281,6 +199,111 @@ export function AccountingTab({
       ),
     [balances],
   );
+
+  return {
+    journal,
+    period,
+    balances,
+    trialBalance,
+    profitLoss,
+    balanceSheet,
+    ratios,
+    cashFlow,
+    periodComparison,
+    periodEntries,
+    diagnostics,
+    journalRows,
+    ledgerRows,
+  };
+}
+
+export type AccountingReportModel = ReturnType<typeof useAccountingReportModel>;
+
+export interface AccountingTabProps {
+  reportModel: AccountingReportModel;
+  selectedDate: string;
+  todayKey: string;
+  onSelectDate: (dateKey: string) => void;
+  preset: AccountingPeriodPreset;
+  onSelectPreset: (preset: AccountingPeriodPreset) => void;
+  activeSection: AccountingSection;
+  onSelectSection: (section: AccountingSection) => void;
+  journalModalOpen: boolean;
+  onJournalModalOpenChange: (open: boolean) => void;
+}
+
+function SummaryRow({
+  label,
+  amount,
+  strong = false,
+}: {
+  label: string;
+  amount: number;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      {...stylex.props(
+        u.list_item_py_2_5_flush,
+        u.flex,
+        u.items_center,
+        u.justify_between,
+        u.gap_3,
+      )}
+    >
+      <span
+        {...stylex.props(
+          u.text_sm,
+          strong ? u.font_bold : u.font_medium,
+          u.text_base_content,
+        )}
+      >
+        {label}
+      </span>
+      <MoneyText
+        amount={amount}
+        className={[u.text_sm, strong ? u.font_bold : u.font_semibold, u.shrink_0]}
+      />
+    </div>
+  );
+}
+
+/**
+ * Tab Akuntansi (fitur `full_accounting`, status stabil). Hanya dirender saat
+ * saklar aktif. Jurnal otomatis diturunkan dari data lokal; jurnal
+ * manual Admin tersimpan append-only dan dibatalkan lewat entri
+ * pembalik.
+ */
+export function AccountingTab({
+  reportModel,
+  selectedDate,
+  todayKey,
+  onSelectDate,
+  preset,
+  onSelectPreset,
+  activeSection,
+  onSelectSection,
+  journalModalOpen,
+  onJournalModalOpenChange,
+}: AccountingTabProps) {
+  const { user, isAdmin } = useAuth();
+  const { showToast } = useToast();
+  const confirm = useConfirm();
+  const db = getPosDatabase();
+
+  const {
+    journal,
+    period,
+    trialBalance,
+    profitLoss,
+    balanceSheet,
+    ratios,
+    cashFlow,
+    periodComparison,
+    diagnostics,
+    journalRows,
+    ledgerRows,
+  } = reportModel;
 
   const handleReverse = useCallback(
     async (entry: AccountingJournalEntry) => {
@@ -402,7 +425,7 @@ export function AccountingTab({
             ariaLabel="Panjang periode akuntansi"
             size="xs"
             value={preset}
-            onChange={setPreset}
+            onChange={onSelectPreset}
             items={[
               { value: '1', label: 'Tanggal terpilih' },
               { value: '7', label: '7 hari' },
@@ -516,7 +539,7 @@ export function AccountingTab({
       <Tabs
         ariaLabel="Bagian akuntansi"
         value={activeSection}
-        onChange={handleSelectSection}
+        onChange={onSelectSection}
         items={[
           { value: 'jurnal', label: 'Jurnal Umum', count: journalRows.length },
           { value: 'buku-besar', label: 'Buku Besar', count: ledgerRows.length },
@@ -532,34 +555,6 @@ export function AccountingTab({
           <Card
             title="Jurnal Umum"
             subtitle="Jurnal manual dan otomatis periode terpilih. Jurnal manual tidak dapat diedit; pembatalan memakai entri pembalik."
-            actions={
-              <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  onClick={() => {
-                    downloadCsv(
-                      `jurnal-akuntansi-${period.startDateKey}-${period.endDateKey}.csv`,
-                      generateJournalCsv(journal.entries, period),
-                    );
-                    showToast('CSV jurnal berhasil diunduh.', 'success');
-                  }}
-                >
-                  Ekspor<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Jurnal</span> CSV
-                </Button>
-                {isAdmin && (
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    onClick={() => setJournalModalOpen(true)}
-                  >
-                    Tambah Jurnal<span {...stylex.props(u.hidden, u.sm_inline, u.combo_hidden_sm_inline)}> Manual</span>
-                  </Button>
-                )}
-              </div>
-            }
           >
             <DataTable
               caption="Jurnal umum akuntansi periode terpilih"
@@ -625,22 +620,6 @@ export function AccountingTab({
           <Card
             title="Laba Rugi Periode"
             subtitle="Penjualan bersih dikurangi HPP menjadi laba kotor, dikurangi beban operasional menjadi laba usaha, lalu ditambah pos lain-lain."
-            actions={
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                onClick={() => {
-                  downloadCsv(
-                    `laba-rugi-${period.startDateKey}-${period.endDateKey}.csv`,
-                    generateProfitLossCsv(profitLoss, period),
-                  );
-                  showToast('CSV laba rugi berhasil diunduh.', 'success');
-                }}
-              >
-                Ekspor CSV
-              </Button>
-            }
           >
             <div data-sx="divide-y divide-base-300">
               <SummaryRow label="Penjualan" amount={profitLoss.sales} />
@@ -659,22 +638,6 @@ export function AccountingTab({
           <Card
             title="Neraca Sederhana"
             subtitle="Posisi per akhir periode. Laba ditahan adalah laba kumulatif sampai akhir periode, termasuk periode berjalan."
-            actions={
-              <Button
-                size="sm"
-                variant="outline"
-                leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                onClick={() => {
-                  downloadCsv(
-                    `neraca-sederhana-${period.endDateKey}.csv`,
-                    generateBalanceSheetCsv(balanceSheet, period.endDateKey),
-                  );
-                  showToast('CSV neraca sederhana berhasil diunduh.', 'success');
-                }}
-              >
-                Ekspor CSV
-              </Button>
-            }
           >
             <div
               {...stylex.props(
@@ -722,24 +685,11 @@ export function AccountingTab({
             cashFlow={cashFlow}
             comparison={periodComparison}
             diagnostics={diagnostics}
-            onExportCsv={() => {
-              downloadCsv(
-                `analisa-keuangan-${period.startDateKey}-${period.endDateKey}.csv`,
-                generateAccountingAnalysisCsv({
-                  period,
-                  ratios,
-                  cashFlow,
-                  comparison: periodComparison,
-                  diagnostics,
-                }),
-              );
-              showToast('CSV analisa keuangan berhasil diunduh.', 'success');
-            }}
           />
         )}
       </div>
 
-      <ManualJournalModal open={journalModalOpen} onClose={() => setJournalModalOpen(false)} />
+      <ManualJournalModal open={journalModalOpen} onClose={() => onJournalModalOpenChange(false)} />
     </div>
   );
 }

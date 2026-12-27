@@ -195,7 +195,7 @@ describe('Ringkasan Nilai Refund pada Struk 58 mm', () => {
     expect(modalSource).toContain('Direfund sebagian');
   });
 
-  it('memakai lebar struk 80 mm hanya saat saklar receipt_80mm aktif', () => {
+  it('selalu menormalisasi lebar struk ke 58 mm termasuk untuk data lama 80 mm', () => {
     expect(effectiveReceiptWidthMm(undefined)).toBe(58);
     expect(effectiveReceiptWidthMm({ receipt_width_mm: 80, feature_flags: {} })).toBe(58);
     expect(
@@ -203,6 +203,6 @@ describe('Ringkasan Nilai Refund pada Struk 58 mm', () => {
     ).toBe(58);
     expect(
       effectiveReceiptWidthMm({ receipt_width_mm: 80, feature_flags: { receipt_80mm: true } }),
-    ).toBe(80);
+    ).toBe(58);
   });
 });

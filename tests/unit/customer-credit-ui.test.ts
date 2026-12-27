@@ -152,6 +152,8 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
     expect(pageSrc).toContain('onManualModalOpenChange={setManualModalOpen}');
 
     const tabSrc = readProjectFile('src/features/reports/CustomerCreditTab.tsx');
+    expect(tabSrc).not.toContain('setManualModalOpen(true)');
+    expect(tabSrc).toContain('Reset Filter');
     expect(tabSrc).toContain('<DataTable');
     expect(tabSrc).toContain('<SearchInput');
     expect(tabSrc).toContain('<Tabs');

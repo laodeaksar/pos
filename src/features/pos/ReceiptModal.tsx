@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useEffect, useRef, useState } from 'react';
 import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
-import { Check, CheckCircle2, Copy, MessageCircle, Printer, RotateCcw } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Printer, RotateCcw, Share2 } from 'lucide-react';
 import { Badge, Button, Modal, useToast } from '@/components/ui';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
@@ -202,7 +202,7 @@ export function ReceiptModal({
 
   const handlePrint = () => {
     delete document.body.dataset.printMode;
-    document.body.dataset.receiptWidth = String(widthMm);
+    delete document.body.dataset.receiptWidth;
     window.print();
   };
 
@@ -221,7 +221,7 @@ export function ReceiptModal({
     }
   };
 
-  const handleShareWhatsAppImage = async () => {
+  const handleShareReceiptImage = async () => {
     if (isProcessingImage) return;
     if (resetTimerRef.current !== null) {
       window.clearTimeout(resetTimerRef.current);
@@ -242,19 +242,19 @@ export function ReceiptModal({
       });
 
       if (result.outcome === 'shared') {
-        showToast('Gambar struk siap dibagikan ke WhatsApp.', 'success');
+        showToast('Gambar struk siap dibagikan.', 'success');
       } else if (result.outcome === 'copied_and_downloaded') {
         showToast(
           isOnline
-            ? `Gambar struk disalin & diunduh (${result.filename}). Tempel atau lampirkan di WhatsApp.`
-            : `Offline: gambar struk disalin & diunduh (${result.filename}). Kirim lewat WhatsApp setelah online.`,
+            ? `Gambar struk disalin & diunduh (${result.filename}). Tempel atau lampirkan di aplikasi pesan.`
+            : `Offline: gambar struk disalin & diunduh (${result.filename}). Bagikan setelah perangkat online.`,
           'success',
         );
       } else {
         showToast(
           isOnline
-            ? `Gambar struk diunduh (${result.filename}). Lampirkan di WhatsApp.`
-            : `Offline: gambar struk diunduh (${result.filename}). Kirim lewat WhatsApp setelah online.`,
+            ? `Gambar struk diunduh (${result.filename}). Lampirkan file gambar untuk membagikan.`
+            : `Offline: gambar struk diunduh (${result.filename}). Bagikan setelah perangkat online.`,
           'success',
         );
       }
@@ -269,20 +269,20 @@ export function ReceiptModal({
     }
   };
 
-  const whatsappButtonLabel = isProcessingImage
+  const shareButtonLabel = isProcessingImage
     ? 'Memproses...'
     : isImageSuccess
       ? imageState.outcome === 'shared'
-        ? 'Terkirim'
+        ? 'Dibagikan'
         : 'Tersimpan'
-      : 'WhatsApp';
+      : 'Bagikan';
 
   const statusStripMessage =
     imageState.phase === 'processing'
       ? 'Menyiapkan gambar struk PNG...'
       : imageState.phase === 'success'
         ? imageState.outcome === 'shared'
-          ? 'Gambar struk siap dibagikan ke WhatsApp.'
+          ? 'Gambar struk siap dibagikan.'
           : imageState.outcome === 'copied_and_downloaded'
             ? `Disalin & diunduh: ${imageState.filename}`
             : `Berhasil diunduh: ${imageState.filename}`
@@ -387,19 +387,19 @@ export function ReceiptModal({
               fullWidth
               loading={isProcessingImage}
               className={[styles.shareBtnTransition, isImageSuccess && styles.shareBtnSuccess]}
-              title="Bagikan gambar struk PNG ke WhatsApp (atau salin & unduh otomatis)"
+              title="Bagikan gambar struk PNG (atau salin & unduh otomatis)"
               leftIcon={
                 isImageSuccess ? (
                   <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
                     <Check {...stylex.props(u.w_4, u.h_4)} />
                   </span>
                 ) : (
-                  <MessageCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  <Share2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
                 )
               }
-              onClick={() => void handleShareWhatsAppImage()}
+              onClick={() => void handleShareReceiptImage()}
             >
-              {whatsappButtonLabel}
+              {shareButtonLabel}
             </Button>
           </div>
 
@@ -436,7 +436,7 @@ export function ReceiptModal({
 
           {!isOnline && (
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-              Offline: gambar struk tetap dapat dibuat, disalin, dan diunduh di perangkat untuk dikirim lewat WhatsApp nanti.
+              Offline: gambar struk tetap dapat dibuat, disalin, dan diunduh di perangkat untuk dibagikan nanti.
             </p>
           )}
         </div>

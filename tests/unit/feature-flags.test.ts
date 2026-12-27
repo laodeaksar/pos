@@ -32,7 +32,7 @@ describe('saklar fitur masa depan', () => {
   });
 
   it('seluruh fitur Gelombang A berstatus stable dan bisa menyala hanya bila flag true', () => {
-    const waveA = ['camera_barcode', 'receipt_80mm', 'price_labels', 'wholesale_price', 'bundle_promo'];
+    const waveA = ['camera_barcode', 'price_labels', 'wholesale_price', 'bundle_promo'];
     for (const key of waveA) {
       const def = FEATURE_REGISTRY.find((f) => f.key === key);
       expect(def?.status).toBe('stable');
@@ -40,6 +40,8 @@ describe('saklar fitur masa depan', () => {
       expect(isFeatureEnabled({ feature_flags: { [key]: true } }, key)).toBe(true);
       expect(normalizeFeatureFlags({ [key]: true })).toEqual({ [key]: true });
     }
+    expect(FEATURE_REGISTRY.find((f) => f.key === 'receipt_80mm')).toBeUndefined();
+    expect(normalizeFeatureFlags({ receipt_80mm: true })).toEqual({});
   });
 
   it('loyalitas Gelombang B berstatus stable dan mati secara bawaan', () => {

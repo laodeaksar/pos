@@ -3,12 +3,11 @@ import { u } from '@/styles/utilities';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Save, Store } from 'lucide-react';
-import { Alert, Button, NumberInput, PhoneInput, Select, TextInput, ToggleField, useToast } from '@/components/ui';
+import { Alert, Button, NumberInput, PhoneInput, TextInput, ToggleField, useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateStoreSettings } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
-import { isFeatureEnabled } from '@/lib/feature-flags';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { storeSettingsFormSchema, type StoreSettingsFormValues } from './schemas';
 
@@ -23,7 +22,7 @@ export function buildStoreSettingsDefaults(
     store_phone: settings?.store_phone ?? '',
     receipt_footer: settings?.receipt_footer ?? '',
     tax_enabled: settings?.tax_enabled ?? false,
-    receipt_width_mm: settings?.receipt_width_mm === 80 ? 80 : 58,
+    receipt_width_mm: 58,
     tax_rate_percent: settings?.tax_rate_percent ?? 0,
     default_low_stock_threshold: settings?.default_low_stock_threshold ?? 5,
   };
@@ -61,7 +60,7 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
           store_phone: value.store_phone.trim(),
           receipt_footer: value.receipt_footer.trim(),
           tax_enabled: value.tax_enabled,
-          receipt_width_mm: value.receipt_width_mm,
+          receipt_width_mm: 58 as const,
           tax_rate_percent: numericTax,
           default_low_stock_threshold: numericLowStock,
         };
@@ -124,7 +123,7 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
         <Store {...stylex.props(u.w_5, u.h_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
         <div>
           <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            Identitas Toko & Struk {isFeatureEnabled(settings, 'receipt_80mm') ? '58/80 mm' : '58 mm'}
+            Identitas Toko & Struk 58 mm
           </h2>
           <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
             Informasi ini otomatis tampil di struk belanja dan lembar laporan harian.
@@ -216,24 +215,6 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
             />
           )}
         </storeForm.Field>
-
-        {isFeatureEnabled(settings, 'receipt_80mm') && (
-          <storeForm.Field name="receipt_width_mm">
-            {(field) => (
-              <Select
-                label="Lebar Struk"
-                value={String(field.state.value)}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value === '80' ? 80 : 58)}
-                error={getFieldError(field.state.meta.errors)}
-                options={[
-                  { value: '58', label: '58 mm (standar)' },
-                  { value: '80', label: '80 mm (printer besar)' },
-                ]}
-              />
-            )}
-          </storeForm.Field>
-        )}
 
         <div
           {...stylex.props(

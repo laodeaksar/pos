@@ -146,25 +146,18 @@ describe('Salin dan kirim teks struk ke WhatsApp', () => {
     expect(buildReceiptImageFilename('   ')).toBe('struk-transaksi.png');
   });
 
-  it('menyusun model gambar struk 58 mm dan 80 mm sesuai saklar receipt_80mm', () => {
+  it('menyusun model gambar struk standar 58 mm (320 px) termasuk untuk data lama 80 mm', () => {
     const model58 = buildReceiptImageModel(makeDetail(), sampleSettings, 'Siti');
     expect(model58.widthMm).toBe(58);
     expect(model58.widthPx).toBe(320);
 
-    const model80Disabled = buildReceiptImageModel(makeDetail(), {
-      ...sampleSettings,
-      receipt_width_mm: 80,
-      feature_flags: { receipt_80mm: false },
-    });
-    expect(model80Disabled.widthMm).toBe(58);
-
-    const model80 = buildReceiptImageModel(makeDetail(), {
+    const modelLegacy80 = buildReceiptImageModel(makeDetail(), {
       ...sampleSettings,
       receipt_width_mm: 80,
       feature_flags: { receipt_80mm: true },
     });
-    expect(model80.widthMm).toBe(80);
-    expect(model80.widthPx).toBe(420);
+    expect(modelLegacy80.widthMm).toBe(58);
+    expect(modelLegacy80.widthPx).toBe(320);
   });
 
   it('menyertakan grosir, member, poin, utang, dan ringkasan refund pada model gambar struk', () => {
@@ -254,14 +247,16 @@ describe('Salin dan kirim teks struk ke WhatsApp', () => {
     expect(serialized).toContain('Status: Tersinkron');
   });
 
-  it('memastikan ReceiptModal memakai gambar struk WhatsApp, aktif saat offline, dan tanpa window.open', () => {
+  it('memastikan ReceiptModal memakai ikon Share2 dengan label Bagikan, aktif saat offline, dan tanpa window.open', () => {
     const src = fs.readFileSync(
       path.join(ROOT_DIR, 'src/features/pos/ReceiptModal.tsx'),
       'utf-8',
     );
     expect(src).toContain('useOnlineStatus()');
     expect(src).toContain('Salin Struk');
-    expect(src).toContain('WhatsApp');
+    expect(src).toContain('Share2');
+    expect(src).toContain("'Bagikan'");
+    expect(src).not.toContain('MessageCircle');
     expect(src).toContain('shareOrDownloadReceiptImage');
     expect(src).toContain('stylex.keyframes');
     expect(src).toContain('prefers-reduced-motion: no-preference');

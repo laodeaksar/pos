@@ -28,13 +28,6 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     requiresOnline: false,
   },
   {
-    key: 'receipt_80mm',
-    label: 'Struk 80 mm',
-    description: 'Pilihan lebar struk 80 mm untuk printer yang lebih besar dari 58 mm.',
-    status: 'stable',
-    requiresOnline: false,
-  },
-  {
     key: 'price_labels',
     label: 'Label Harga Produk',
     description: 'Cetak label nama, harga, dan barcode produk dari halaman Produk.',

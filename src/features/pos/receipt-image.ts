@@ -25,7 +25,7 @@ export type ReceiptImageBlock =
   | { kind: 'spacer'; height: number };
 
 export interface ReceiptImageModel {
-  widthMm: 58 | 80;
+  widthMm: 58;
   widthPx: number;
   paddingX: number;
   filename: string;
@@ -71,8 +71,8 @@ export function buildReceiptImageFilename(receiptNumber: string): string {
 }
 
 /**
- * Menyusun struktur visual struk tema terang yang mengikuti lebar efektif (58 / 80 mm)
- * dan isi lengkap `ReceiptPreview`, siap dirender ke canvas atau diuji tanpa DOM.
+ * Menyusun struktur visual struk tema terang standar 58 mm
+ * sesuai isi lengkap `ReceiptPreview`, siap dirender ke canvas atau diuji tanpa DOM.
  */
 export function buildReceiptImageModel(
   detail: CompletedTransactionDetail,
@@ -82,8 +82,8 @@ export function buildReceiptImageModel(
   const { transaction, items } = detail;
   const refundSummary = computeReceiptRefundSummary(detail);
   const widthMm = effectiveReceiptWidthMm(settings);
-  const widthPx = widthMm === 80 ? 420 : 320;
-  const paddingX = widthMm === 80 ? 20 : 16;
+  const widthPx = 320;
+  const paddingX = 16;
 
   const storeName = settings?.store_name ?? 'Toko Sembako Berkah';
   const storeAddress = settings?.store_address?.trim() ?? '';

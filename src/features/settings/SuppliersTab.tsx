@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { History, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -11,7 +11,9 @@ import {
   Calendar,
   Card,
   EmptyState,
+  FormModal,
   IconButton,
+  Modal,
   MoneyText,
   NumberInput,
   PhoneInput,
@@ -60,7 +62,18 @@ import {
 } from '@/lib/phone';
 import { u } from '@/styles/utilities';
 
-type SupplierSection = 'suppliers' | 'purchases' | 'debt';
+export type SupplierSection = 'suppliers' | 'purchases' | 'debt';
+
+export interface SupplierHeaderActionRequest {
+  section: SupplierSection;
+  seq: number;
+}
+
+export interface SuppliersTabProps {
+  section?: SupplierSection;
+  onSectionChange?: (section: SupplierSection) => void;
+  actionRequest?: SupplierHeaderActionRequest | null;
+}
 
 const PAYMENT_METHOD_OPTIONS = [
   { value: 'cash', label: 'Tunai' },
@@ -148,6 +161,31 @@ interface PaymentFormValues {
   note: string;
 }
 
+const EMPTY_SUPPLIER_FORM: SupplierFormValues = {
+  name: '',
+  phone: '',
+  address: '',
+  is_active: true,
+};
+
+const EMPTY_PAYMENT_FORM: PaymentFormValues = {
+  purchaseId: '',
+  amount: 0,
+  paymentMethod: 'cash',
+  note: '',
+};
+
+function createEmptyPurchaseForm(): PurchaseFormValues {
+  return {
+    supplierId: '',
+    purchaseDate: getLocalTodayDateKey(),
+    items: [{ productId: '', quantity: 1, unitCost: 0 }],
+    paidAmount: 0,
+    paymentMethod: 'cash',
+    note: '',
+  };
+}
+
 function statusBadgeVariant(status: SupplierPurchaseRecord['status']) {
   return status === 'settled' ? 'success' : status === 'partially_paid' ? 'warning' : 'error';
 }
@@ -155,18 +193,36 @@ function statusBadgeVariant(status: SupplierPurchaseRecord['status']) {
 /**
  * Pembelian supplier khusus Admin (tab Pengaturan > Supplier &
  * Pembelian, hanya dirender saat fitur supplier_purchases aktif).
- * Pembelian tercatat menambah stok dan harga beli; sisa belum lunas
- * adalah utang supplier. Pembelian tidak dapat diubah/dihapus.
+ * Seluruh formulir (Supplier, Pembelian, Bayar Utang) dan Detail
+ * Pembelian ditampilkan sebagai modal dengan pemicu utama di PageHeader.
  */
-export function SuppliersTab() {
+export function SuppliersTab({
+  section: controlledSection,
+  onSectionChange,
+  actionRequest,
+}: SuppliersTabProps = {}) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const confirm = useConfirm();
   const db = getPosDatabase();
-  const [section, setSection] = useState<SupplierSection>('suppliers');
+
+  const [internalSection, setInternalSection] = useState<SupplierSection>('suppliers');
+  const section = controlledSection ?? internalSection;
+  const setSection = (next: SupplierSection) => {
+    setInternalSection(next);
+    onSectionChange?.(next);
+  };
+
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [supplierModalOpen, setSupplierModalOpen] = useState(false);
+  const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [detailPurchaseId, setDetailPurchaseId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [supplierModalError, setSupplierModalError] = useState<string | null>(null);
+  const [purchaseModalError, setPurchaseModalError] = useState<string | null>(null);
+  const [paymentModalError, setPaymentModalError] = useState<string | null>(null);
 
   const data = useLiveQuery(async () => {
     const [suppliers, purchases, items, payments, products] = await Promise.all([
@@ -187,18 +243,6 @@ export function SuppliersTab() {
     (purchase) => purchase.outstanding_amount > 0,
   );
 
-  const EMPTY_SUPPLIER_FORM: SupplierFormValues = {
-    name: '',
-    phone: '',
-    address: '',
-    is_active: true,
-  };
-  const EMPTY_PAYMENT_FORM: PaymentFormValues = {
-    purchaseId: '',
-    amount: 0,
-    paymentMethod: 'cash',
-    note: '',
-  };
   const [supplierDefaults, setSupplierDefaults] = useState<SupplierFormValues>(EMPTY_SUPPLIER_FORM);
   const [paymentDefaults, setPaymentDefaults] = useState<PaymentFormValues>(EMPTY_PAYMENT_FORM);
 
@@ -207,7 +251,7 @@ export function SuppliersTab() {
     validationLogic: revalidateLogic(),
     validators: { onDynamic: supplierFormSchema },
     onSubmit: async ({ value }) => {
-      setError(null);
+      setSupplierModalError(null);
       try {
         const input = {
           name: value.name.trim(),
@@ -227,26 +271,20 @@ export function SuppliersTab() {
         setEditingId(null);
         setSupplierDefaults(EMPTY_SUPPLIER_FORM);
         supplierForm.reset(EMPTY_SUPPLIER_FORM);
+        setSupplierModalOpen(false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal menyimpan supplier.');
+        setSupplierModalError(err instanceof Error ? err.message : 'Gagal menyimpan supplier.');
       }
     },
   });
   const supplierSubmitting = useSelector(supplierForm.store, (s) => s.isSubmitting);
 
   const purchaseForm = useForm({
-    defaultValues: {
-      supplierId: '',
-      purchaseDate: getLocalTodayDateKey(),
-      items: [{ productId: '', quantity: 1, unitCost: 0 }],
-      paidAmount: 0,
-      paymentMethod: 'cash',
-      note: '',
-    } as PurchaseFormValues,
+    defaultValues: createEmptyPurchaseForm(),
     validationLogic: revalidateLogic(),
     validators: { onDynamic: purchaseFormSchema },
     onSubmit: async ({ value }) => {
-      setError(null);
+      setPurchaseModalError(null);
       try {
         const result = await recordSupplierPurchase(
           {
@@ -271,16 +309,12 @@ export function SuppliersTab() {
             : `Pembelian ${result.purchase.supplier_name_snapshot} tercatat dan lunas.`,
           'success',
         );
-        purchaseForm.reset({
-          supplierId: '',
-          purchaseDate: getLocalTodayDateKey(),
-          items: [{ productId: '', quantity: 1, unitCost: 0 }],
-          paidAmount: 0,
-          paymentMethod: 'cash',
-          note: '',
-        });
+        purchaseForm.reset(createEmptyPurchaseForm());
+        setPurchaseModalOpen(false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal mencatat pembelian supplier.');
+        setPurchaseModalError(
+          err instanceof Error ? err.message : 'Gagal mencatat pembelian supplier.',
+        );
       }
     },
   });
@@ -299,7 +333,7 @@ export function SuppliersTab() {
     validationLogic: revalidateLogic(),
     validators: { onDynamic: paymentFormSchema },
     onSubmit: async ({ value }) => {
-      setError(null);
+      setPaymentModalError(null);
       try {
         await recordSupplierPayment(
           {
@@ -315,14 +349,25 @@ export function SuppliersTab() {
         showToast('Pembayaran utang supplier tercatat.', 'success');
         setPaymentDefaults(EMPTY_PAYMENT_FORM);
         paymentForm.reset(EMPTY_PAYMENT_FORM);
+        setPaymentModalOpen(false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Gagal mencatat pembayaran utang supplier.');
+        setPaymentModalError(
+          err instanceof Error ? err.message : 'Gagal mencatat pembayaran utang supplier.',
+        );
       }
     },
   });
   const paymentSubmitting = useSelector(paymentForm.store, (s) => s.isSubmitting);
   const paymentPurchaseId = useSelector(paymentForm.store, (s) => s.values.purchaseId);
   const selectedDebt = unsettledPurchases.find((purchase) => purchase.id === paymentPurchaseId);
+
+  const openNewSupplierModal = useCallback(() => {
+    setEditingId(null);
+    setSupplierDefaults(EMPTY_SUPPLIER_FORM);
+    setSupplierModalError(null);
+    supplierForm.reset(EMPTY_SUPPLIER_FORM);
+    setSupplierModalOpen(true);
+  }, [supplierForm]);
 
   const startEditSupplier = (supplier: SupplierRecord) => {
     const nextDefaults: SupplierFormValues = {
@@ -333,9 +378,67 @@ export function SuppliersTab() {
     };
     setEditingId(supplier.id);
     setSupplierDefaults(nextDefaults);
-    setError(null);
+    setSupplierModalError(null);
     supplierForm.reset(nextDefaults);
+    setSupplierModalOpen(true);
   };
+
+  const closeSupplierModal = () => {
+    setSupplierModalOpen(false);
+    setEditingId(null);
+    setSupplierModalError(null);
+    setSupplierDefaults(EMPTY_SUPPLIER_FORM);
+    supplierForm.reset(EMPTY_SUPPLIER_FORM);
+  };
+
+  const openNewPurchaseModal = useCallback(() => {
+    setPurchaseModalError(null);
+    purchaseForm.reset(createEmptyPurchaseForm());
+    setPurchaseModalOpen(true);
+  }, [purchaseForm]);
+
+  const closePurchaseModal = () => {
+    setPurchaseModalOpen(false);
+    setPurchaseModalError(null);
+  };
+
+  const openNewPaymentModal = useCallback(() => {
+    setPaymentDefaults(EMPTY_PAYMENT_FORM);
+    setPaymentModalError(null);
+    paymentForm.reset(EMPTY_PAYMENT_FORM);
+    setPaymentModalOpen(true);
+  }, [paymentForm]);
+
+  const startPayment = (purchase: SupplierPurchaseRecord) => {
+    const nextDefaults: PaymentFormValues = {
+      purchaseId: purchase.id,
+      amount: purchase.outstanding_amount,
+      paymentMethod: 'cash',
+      note: '',
+    };
+    setPaymentDefaults(nextDefaults);
+    setPaymentModalError(null);
+    paymentForm.reset(nextDefaults);
+    setPaymentModalOpen(true);
+  };
+
+  const closePaymentModal = () => {
+    setPaymentModalOpen(false);
+    setPaymentModalError(null);
+  };
+
+  const lastHandledSeqRef = useRef<number>(0);
+  useEffect(() => {
+    if (!actionRequest || actionRequest.seq === lastHandledSeqRef.current) return;
+    lastHandledSeqRef.current = actionRequest.seq;
+    if (actionRequest.section === 'suppliers') {
+      openNewSupplierModal();
+    } else if (actionRequest.section === 'purchases') {
+      openNewPurchaseModal();
+    } else {
+      openNewPaymentModal();
+    }
+  }, [actionRequest, openNewPaymentModal, openNewPurchaseModal, openNewSupplierModal]);
 
   const handleDeleteSupplier = async (supplier: SupplierRecord) => {
     const confirmed = await confirm({
@@ -346,33 +449,19 @@ export function SuppliersTab() {
       confirmVariant: 'error',
     });
     if (!confirmed) return;
+    setPageError(null);
     try {
       await softDeleteSupplier(supplier.id, db, user?.role);
       if (editingId === supplier.id) {
-        setEditingId(null);
-        setSupplierDefaults(EMPTY_SUPPLIER_FORM);
-        supplierForm.reset(EMPTY_SUPPLIER_FORM);
+        closeSupplierModal();
       }
       showToast(`Supplier "${supplier.name}" dihapus.`, 'success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal menghapus supplier.');
+      setPageError(err instanceof Error ? err.message : 'Gagal menghapus supplier.');
     }
   };
 
-  const startPayment = (purchase: SupplierPurchaseRecord) => {
-    const nextDefaults: PaymentFormValues = {
-      purchaseId: purchase.id,
-      amount: purchase.outstanding_amount,
-      paymentMethod: 'cash',
-      note: '',
-    };
-    setSection('debt');
-    setPaymentDefaults(nextDefaults);
-    setError(null);
-    paymentForm.reset(nextDefaults);
-  };
-
-  const detailPurchase = data?.purchases.find((purchase) => purchase.id === detailPurchaseId);
+  const detailPurchase = data?.purchases.find((purchase) => purchase.id === detailPurchaseId) ?? null;
   const detailItems = (data?.items ?? []).filter((item) => item.purchase_id === detailPurchaseId);
   const detailPayments = (data?.payments ?? []).filter(
     (payment) => payment.purchase_id === detailPurchaseId,
@@ -387,7 +476,7 @@ export function SuppliersTab() {
         dihapus; koreksi stok dilakukan lewat penyesuaian stok manual beralasan.
       </Alert>
 
-      {error && <Alert variant="error">{error}</Alert>}
+      {pageError && <Alert variant="error">{pageError}</Alert>}
 
       <Tabs
         ariaLabel="Bagian supplier dan pembelian"
@@ -402,437 +491,24 @@ export function SuppliersTab() {
       />
 
       {section === 'suppliers' && (
-        <>
-          <Card>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void supplierForm.handleSubmit();
-              }}
-              noValidate
-              data-sx="space-y-3"
-            >
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                {editingId ? 'Ubah Supplier' : 'Tambah Supplier'}
-              </h2>
-              <div
-                {...stylex.props(
-                  u.grid,
-                  u.grid_cols_1,
-                  u.sm_grid_cols_3,
-                  u.gap_3,
-                  u.combo_grid_cols_1_sm_grid_cols_3,
-                )}
-              >
-                <supplierForm.Field name="name">
-                  {(field) => (
-                    <TextInput
-                      label="Nama Supplier"
-                      required
-                      requiredMark
-                      placeholder="Contoh: CV Sembako Makmur"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </supplierForm.Field>
-                <supplierForm.Field name="phone">
-                  {(field) => (
-                    <PhoneInput
-                      label="Telepon (opsional)"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onValueChange={field.handleChange}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </supplierForm.Field>
-                <supplierForm.Field name="address">
-                  {(field) => (
-                    <TextInput
-                      label="Alamat (opsional)"
-                      placeholder="Contoh: Jl. Pasar Baru No. 1"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </supplierForm.Field>
-              </div>
-              <supplierForm.Field name="is_active">
-                {(field) => (
-                  <ToggleField
-                    label="Supplier Aktif"
-                    description="Supplier nonaktif tidak dapat dipilih untuk pembelian baru; utangnya tetap dapat dibayar."
-                    checked={field.state.value}
-                    onCheckedChange={field.handleChange}
-                    onBlur={field.handleBlur}
-                  />
-                )}
-              </supplierForm.Field>
-              <div {...stylex.props(u.flex, u.justify_end, u.gap_2)}>
-                {editingId && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditingId(null);
-                      setSupplierDefaults(EMPTY_SUPPLIER_FORM);
-                      supplierForm.reset(EMPTY_SUPPLIER_FORM);
-                    }}
-                  >
-                    Batal Ubah
-                  </Button>
-                )}
-                <Button type="submit" variant="primary" loading={supplierSubmitting}>
-                  {editingId ? 'Simpan Supplier' : 'Tambah Supplier'}
-                </Button>
-              </div>
-            </form>
-          </Card>
-
-          <Card>
-            <div data-sx="space-y-3">
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                Daftar Supplier ({data?.suppliers.length ?? 0})
-              </h2>
-              {!data || data.suppliers.length === 0 ? (
-                <EmptyState
-                  title="Belum ada supplier"
-                  description="Tambahkan supplier pertama melalui formulir di atas."
-                />
-              ) : (
-                data.suppliers.map((supplier) => {
-                  const debt = summary.perSupplier.find(
-                    (row) => row.supplierId === supplier.id,
-                  );
-                  return (
-                    <div
-                      key={supplier.id}
-                      {...stylex.props(
-                        u.flex,
-                        u.items_center,
-                        u.justify_between,
-                        u.gap_2,
-                        u.rounded_lg,
-                        u.border,
-                        u.border_base_300,
-                        u.px_3,
-                        u.py_2,
-                      )}
-                    >
-                      <div {...stylex.props(u.min_w_0)}>
-                        <p
-                          {...stylex.props(
-                            u.flex,
-                            u.items_center,
-                            u.gap_2,
-                            u.font_semibold,
-                            u.text_sm,
-                            u.text_base_content,
-                          )}
-                        >
-                          <span {...stylex.props(u.truncate)}>{supplier.name}</span>
-                          {!supplier.is_active && (
-                            <Badge variant="warning" size="xs">
-                              Nonaktif
-                            </Badge>
-                          )}
-                        </p>
-                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                          {formatPhoneDisplay(supplier.phone, 'Tanpa telepon')}
-                          {supplier.address ? ` · ${supplier.address}` : ''}
-                          {debt && debt.outstandingTotal > 0 ? (
-                            <>
-                              {' · Utang '}
-                              <MoneyText amount={debt.outstandingTotal} />
-                            </>
-                          ) : (
-                            ' · Tidak ada utang'
-                          )}
-                        </p>
-                      </div>
-                      <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
-                        <IconButton
-                          size="sm"
-                          label={`Ubah supplier ${supplier.name}`}
-                          onClick={() => startEditSupplier(supplier)}
-                          icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                        />
-                        <IconButton
-                          size="sm"
-                          variant="ghost"
-                          className={[u.text_error]}
-                          label={`Hapus supplier ${supplier.name}`}
-                          onClick={() => void handleDeleteSupplier(supplier)}
-                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                        />
-                      </span>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </Card>
-        </>
-      )}
-
-      {section === 'purchases' && (
-        <>
-          <Card>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void purchaseForm.handleSubmit();
-              }}
-              noValidate
-              data-sx="space-y-3"
-            >
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                Catat Pembelian Supplier
-              </h2>
-              <div
-                {...stylex.props(
-                  u.grid,
-                  u.grid_cols_1,
-                  u.sm_grid_cols_2,
-                  u.gap_3,
-                  u.combo_grid_cols_1_sm_grid_cols_2,
-                )}
-              >
-                <purchaseForm.Field name="supplierId">
-                  {(field) => (
-                    <Select
-                      label="Supplier"
-                      required
-                      requiredMark
-                      placeholder="Pilih supplier"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                      options={(data?.suppliers ?? [])
-                        .filter((supplier) => supplier.is_active)
-                        .map((supplier) => ({ value: supplier.id, label: supplier.name }))}
-                    />
-                  )}
-                </purchaseForm.Field>
-                <purchaseForm.Field name="purchaseDate">
-                  {(field) => (
-                    <div data-sx="space-y-1">
-                      <span
-                        {...stylex.props(
-                          u.block,
-                          u.text_sm,
-                          u.font_medium,
-                          u.text_base_content,
-                        )}
-                      >
-                        Tanggal Pembelian
-                      </span>
-                      <Calendar
-                        value={field.state.value}
-                        onChange={field.handleChange}
-                        ariaLabel="Pilih tanggal pembelian"
-                      />
-                      <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
-                        {formatDateOnlyId(field.state.value)}
-                      </span>
-                    </div>
-                  )}
-                </purchaseForm.Field>
-              </div>
-
-              <purchaseForm.Field name="items">
-                {(field) => (
-                  <div data-sx="space-y-2">
-                    <span
-                      {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}
-                    >
-                      Item Pembelian
-                    </span>
-                    {field.state.value.map((item, index) => (
-                      <div
-                        key={index}
-                        {...stylex.props(u.flex, u.flex_wrap, u.gap_2, u.items_end)}
-                      >
-                        <Select
-                          label={index === 0 ? 'Produk' : undefined}
-                          aria-label={`Produk item ${index + 1}`}
-                          placeholder="Pilih produk"
-                          value={item.productId}
-                          onChange={(e) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, productId: e.target.value };
-                            field.handleChange(next);
-                          }}
-                          options={(data?.products ?? []).map((product) => ({
-                            value: product.id,
-                            label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand}`,
-                          }))}
-                        />
-                        <NumberInput
-                          label={index === 0 ? 'Jumlah' : undefined}
-                          aria-label={`Jumlah item ${index + 1}`}
-                          value={item.quantity}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, quantity: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                        <NumberInput
-                          label={index === 0 ? 'Harga Beli / Satuan' : undefined}
-                          aria-label={`Harga beli item ${index + 1}`}
-                          prefixText="Rp"
-                          value={item.unitCost}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, unitCost: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                        <span {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-                          <MoneyText
-                            amount={
-                              toIntegerOrDefault(item.quantity, 0) *
-                              toIntegerOrDefault(item.unitCost, 0)
-                            }
-                            className={[u.font_semibold]}
-                          />
-                          {field.state.value.length > 1 && (
-                            <IconButton
-                              size="sm"
-                              variant="ghost"
-                              className={[u.text_error]}
-                              label={`Hapus item ${index + 1}`}
-                              onClick={() =>
-                                field.handleChange(
-                                  field.state.value.filter((_, i) => i !== index),
-                                )
-                              }
-                              icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                            />
-                          )}
-                        </span>
-                      </div>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                      onClick={() =>
-                        field.handleChange([
-                          ...field.state.value,
-                          { productId: '', quantity: 1, unitCost: 0 },
-                        ])
-                      }
-                    >
-                      Tambah Item
-                    </Button>
-                  </div>
-                )}
-              </purchaseForm.Field>
-
-              <div
-                {...stylex.props(
-                  u.grid,
-                  u.grid_cols_1,
-                  u.sm_grid_cols_3,
-                  u.gap_3,
-                  u.combo_grid_cols_1_sm_grid_cols_3,
-                )}
-              >
-                <purchaseForm.Field name="paidAmount">
-                  {(field) => (
-                    <NumberInput
-                      label="Dibayar Sekarang"
-                      helperText="Isi 0 bila utang penuh; sisa menjadi utang supplier."
-                      prefixText="Rp"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onValueChange={field.handleChange}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </purchaseForm.Field>
-                <purchaseForm.Field name="paymentMethod">
-                  {(field) => (
-                    <Select
-                      label="Metode Pembayaran Awal"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value as PaymentMethod)}
-                      options={PAYMENT_METHOD_OPTIONS}
-                    />
-                  )}
-                </purchaseForm.Field>
-                <purchaseForm.Field name="note">
-                  {(field) => (
-                    <TextInput
-                      label="Catatan (opsional)"
-                      placeholder="Contoh: Nota 123"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </purchaseForm.Field>
-              </div>
-
-              <div
-                {...stylex.props(
-                  u.flex,
-                  u.flex_wrap,
-                  u.items_center,
-                  u.justify_between,
-                  u.gap_2,
-                  u.text_sm,
-                  u.text_base_content,
-                )}
-              >
-                <span>
-                  Total <MoneyText amount={purchaseTotal} className={[u.font_bold]} />
-                  {' · Sisa utang '}
-                  <MoneyText
-                    amount={Math.max(0, purchaseOutstanding)}
-                    className={[u.font_bold]}
-                  />
-                  {purchaseOutstanding < 0 && (
-                    <span {...stylex.props(u.text_error)}>
-                      {' '}
-                      (dibayar melebihi total, akan ditolak)
-                    </span>
-                  )}
-                </span>
-                <Button type="submit" variant="primary" loading={purchaseSubmitting}>
-                  Catat Pembelian
-                </Button>
-              </div>
-            </form>
-          </Card>
-
-          <Card>
-            <div data-sx="space-y-3">
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                Riwayat Pembelian ({data?.purchases.length ?? 0})
-              </h2>
-              {!data || data.purchases.length === 0 ? (
-                <EmptyState
-                  title="Belum ada pembelian supplier"
-                  description="Catat pembelian pertama melalui formulir di atas; stok produk langsung bertambah."
-                />
-              ) : (
-                data.purchases.map((purchase) => (
+        <Card>
+          <div data-sx="space-y-3">
+            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
+              Daftar Supplier ({data?.suppliers.length ?? 0})
+            </h2>
+            {!data || data.suppliers.length === 0 ? (
+              <EmptyState
+                title="Belum ada supplier"
+                description="Tekan tombol Tambah Supplier di bagian atas untuk menambahkan supplier pertama."
+              />
+            ) : (
+              data.suppliers.map((supplier) => {
+                const debt = summary.perSupplier.find(
+                  (row) => row.supplierId === supplier.id,
+                );
+                return (
                   <div
-                    key={purchase.id}
+                    key={supplier.id}
                     {...stylex.props(
                       u.flex,
                       u.items_center,
@@ -856,114 +532,126 @@ export function SuppliersTab() {
                           u.text_base_content,
                         )}
                       >
-                        <span {...stylex.props(u.truncate)}>
-                          {purchase.supplier_name_snapshot}
-                        </span>
-                        <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
-                          {formatSupplierPurchaseStatusLabel(purchase.status)}
-                        </Badge>
-                        {purchase.sync_status !== 'synced' && (
-                          <Badge variant="info" size="xs">
-                            Menunggu Sinkronisasi
+                        <span {...stylex.props(u.truncate)}>{supplier.name}</span>
+                        {!supplier.is_active && (
+                          <Badge variant="warning" size="xs">
+                            Nonaktif
                           </Badge>
                         )}
                       </p>
                       <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                        {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
-                        <MoneyText amount={purchase.total_amount} /> · Dibayar{' '}
-                        <MoneyText amount={purchase.paid_amount} /> · Sisa{' '}
-                        <MoneyText amount={purchase.outstanding_amount} />
+                        {formatPhoneDisplay(supplier.phone, 'Tanpa telepon')}
+                        {supplier.address ? ` · ${supplier.address}` : ''}
+                        {debt && debt.outstandingTotal > 0 ? (
+                          <>
+                            {' · Utang '}
+                            <MoneyText amount={debt.outstandingTotal} />
+                          </>
+                        ) : (
+                          ' · Tidak ada utang'
+                        )}
                       </p>
                     </div>
                     <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
                       <IconButton
                         size="sm"
-                        variant="ghost"
-                        label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
-                        onClick={() =>
-                          setDetailPurchaseId(
-                            detailPurchaseId === purchase.id ? null : purchase.id,
-                          )
-                        }
-                        icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        label={`Ubah supplier ${supplier.name}`}
+                        onClick={() => startEditSupplier(supplier)}
+                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                       />
-                      {purchase.outstanding_amount > 0 && (
-                        <Button size="sm" variant="outline" onClick={() => startPayment(purchase)}>
-                          Bayar
-                        </Button>
-                      )}
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        className={[u.text_error]}
+                        label={`Hapus supplier ${supplier.name}`}
+                        onClick={() => void handleDeleteSupplier(supplier)}
+                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                      />
                     </span>
                   </div>
-                ))
-              )}
-            </div>
-          </Card>
+                );
+              })
+            )}
+          </div>
+        </Card>
+      )}
 
-          {detailPurchase && (
-            <Card>
-              <div data-sx="space-y-2">
-                <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                  Detail Pembelian {detailPurchase.supplier_name_snapshot}
-                </h2>
-                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                  {formatDateOnlyId(detailPurchase.purchase_date)}
-                  {detailPurchase.note ? ` · ${detailPurchase.note}` : ''}
-                </p>
-                {detailItems.map((item) => (
-                  <div
-                    key={item.id}
-                    {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
-                      u.gap_2,
-                      u.text_sm,
-                      u.text_base_content,
-                    )}
-                  >
-                    <span {...stylex.props(u.min_w_0, u.truncate)}>
-                      {item.product_name_snapshot} ({item.sku_snapshot}) · {item.quantity} ×{' '}
-                      <MoneyText amount={item.unit_cost} />
-                    </span>
-                    <MoneyText amount={item.line_total} className={[u.font_semibold]} />
+      {section === 'purchases' && (
+        <Card>
+          <div data-sx="space-y-3">
+            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
+              Riwayat Pembelian ({data?.purchases.length ?? 0})
+            </h2>
+            {!data || data.purchases.length === 0 ? (
+              <EmptyState
+                title="Belum ada pembelian supplier"
+                description="Tekan tombol Catat Pembelian di bagian atas untuk mencatat pembelian pertama; stok produk langsung bertambah."
+              />
+            ) : (
+              data.purchases.map((purchase) => (
+                <div
+                  key={purchase.id}
+                  {...stylex.props(
+                    u.flex,
+                    u.items_center,
+                    u.justify_between,
+                    u.gap_2,
+                    u.rounded_lg,
+                    u.border,
+                    u.border_base_300,
+                    u.px_3,
+                    u.py_2,
+                  )}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p
+                      {...stylex.props(
+                        u.flex,
+                        u.items_center,
+                        u.gap_2,
+                        u.font_semibold,
+                        u.text_sm,
+                        u.text_base_content,
+                      )}
+                    >
+                      <span {...stylex.props(u.truncate)}>
+                        {purchase.supplier_name_snapshot}
+                      </span>
+                      <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
+                        {formatSupplierPurchaseStatusLabel(purchase.status)}
+                      </Badge>
+                      {purchase.sync_status !== 'synced' && (
+                        <Badge variant="info" size="xs">
+                          Menunggu Sinkronisasi
+                        </Badge>
+                      )}
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
+                      <MoneyText amount={purchase.total_amount} /> · Dibayar{' '}
+                      <MoneyText amount={purchase.paid_amount} /> · Sisa{' '}
+                      <MoneyText amount={purchase.outstanding_amount} />
+                    </p>
                   </div>
-                ))}
-                {detailPayments.length > 0 && (
-                  <>
-                    <h3 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
-                      Riwayat Pembayaran
-                    </h3>
-                    {detailPayments.map((payment) => (
-                      <div
-                        key={payment.id}
-                        {...stylex.props(
-                          u.flex,
-                          u.items_center,
-                          u.justify_between,
-                          u.gap_2,
-                          u.text_sm,
-                          u.text_base_content,
-                        )}
-                      >
-                        <span {...stylex.props(u.min_w_0, u.truncate)}>
-                          {payment.kind === 'initial' ? 'Pembayaran awal' : 'Cicilan'} ·{' '}
-                          {formatPaymentMethodLabel(payment.payment_method)} ·{' '}
-                          {formatDateTimeId(payment.created_at)}
-                        </span>
-                        <span {...stylex.props(u.text_right, u.shrink_0)}>
-                          <MoneyText amount={payment.amount} className={[u.font_semibold]} />
-                          <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
-                            Sisa <MoneyText amount={payment.outstanding_after} />
-                          </span>
-                        </span>
-                      </div>
-                    ))}
-                  </>
-                )}
-              </div>
-            </Card>
-          )}
-        </>
+                  <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                    <IconButton
+                      size="sm"
+                      variant="ghost"
+                      label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
+                      onClick={() => setDetailPurchaseId(purchase.id)}
+                      icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    />
+                    {purchase.outstanding_amount > 0 && (
+                      <Button size="sm" variant="outline" onClick={() => startPayment(purchase)}>
+                        Bayar
+                      </Button>
+                    )}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </Card>
       )}
 
       {section === 'debt' && (
@@ -1005,95 +693,6 @@ export function SuppliersTab() {
                 />
               )}
             </div>
-          </Card>
-
-          <Card>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                void paymentForm.handleSubmit();
-              }}
-              noValidate
-              data-sx="space-y-3"
-            >
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                Bayar Utang Supplier
-              </h2>
-              <div
-                {...stylex.props(
-                  u.grid,
-                  u.grid_cols_1,
-                  u.sm_grid_cols_2,
-                  u.gap_3,
-                  u.combo_grid_cols_1_sm_grid_cols_2,
-                )}
-              >
-                <paymentForm.Field name="purchaseId">
-                  {(field) => (
-                    <Select
-                      label="Pembelian Belum Lunas"
-                      required
-                      requiredMark
-                      placeholder="Pilih pembelian"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                      options={unsettledPurchases.map((purchase) => ({
-                        value: purchase.id,
-                        label: `${purchase.supplier_name_snapshot} · ${purchase.purchase_date} · sisa Rp${purchase.outstanding_amount.toLocaleString('id-ID')}`,
-                      }))}
-                    />
-                  )}
-                </paymentForm.Field>
-                <paymentForm.Field name="amount">
-                  {(field) => (
-                    <NumberInput
-                      label="Nominal Pembayaran"
-                      helperText={
-                        selectedDebt
-                          ? `Sisa utang pembelian ini Rp${selectedDebt.outstanding_amount.toLocaleString('id-ID')}; pembayaran melebihi sisa ditolak.`
-                          : 'Pembayaran melebihi sisa utang ditolak.'
-                      }
-                      prefixText="Rp"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onValueChange={field.handleChange}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </paymentForm.Field>
-                <paymentForm.Field name="paymentMethod">
-                  {(field) => (
-                    <Select
-                      label="Metode Pembayaran"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value as PaymentMethod)}
-                      options={PAYMENT_METHOD_OPTIONS}
-                    />
-                  )}
-                </paymentForm.Field>
-                <paymentForm.Field name="note">
-                  {(field) => (
-                    <TextInput
-                      label="Catatan (opsional)"
-                      placeholder="Contoh: Transfer BCA"
-                      value={field.state.value}
-                      onBlur={field.handleBlur}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </paymentForm.Field>
-              </div>
-              <div {...stylex.props(u.flex, u.justify_end, u.gap_2)}>
-                <Button type="submit" variant="primary" loading={paymentSubmitting}>
-                  Catat Pembayaran
-                </Button>
-              </div>
-            </form>
           </Card>
 
           <Card>
@@ -1156,6 +755,510 @@ export function SuppliersTab() {
           </Card>
         </>
       )}
+
+      {/* Modal 1: Tambah / Ubah Supplier */}
+      <FormModal
+        open={supplierModalOpen}
+        onClose={closeSupplierModal}
+        onSubmit={() => {
+          void supplierForm.handleSubmit();
+        }}
+        title={editingId ? 'Ubah Supplier' : 'Tambah Supplier'}
+        description="Simpan nama, kontak, alamat, dan status aktif supplier."
+        size="md"
+        submitLabel={editingId ? 'Simpan Supplier' : 'Tambah Supplier'}
+        submitting={supplierSubmitting}
+      >
+        <div data-sx="space-y-3">
+          {supplierModalError && <Alert variant="error">{supplierModalError}</Alert>}
+          <supplierForm.Field name="name">
+            {(field) => (
+              <TextInput
+                label="Nama Supplier"
+                required
+                requiredMark
+                placeholder="Contoh: CV Sembako Makmur"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </supplierForm.Field>
+          <supplierForm.Field name="phone">
+            {(field) => (
+              <PhoneInput
+                label="Telepon (opsional)"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </supplierForm.Field>
+          <supplierForm.Field name="address">
+            {(field) => (
+              <TextInput
+                label="Alamat (opsional)"
+                placeholder="Contoh: Jl. Pasar Baru No. 1"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </supplierForm.Field>
+          <supplierForm.Field name="is_active">
+            {(field) => (
+              <ToggleField
+                label="Supplier Aktif"
+                description="Supplier nonaktif tidak dapat dipilih untuk pembelian baru; utangnya tetap dapat dibayar."
+                checked={field.state.value}
+                onCheckedChange={field.handleChange}
+                onBlur={field.handleBlur}
+              />
+            )}
+          </supplierForm.Field>
+        </div>
+      </FormModal>
+
+      {/* Modal 2: Catat Pembelian Supplier */}
+      <FormModal
+        open={purchaseModalOpen}
+        onClose={closePurchaseModal}
+        onSubmit={() => {
+          void purchaseForm.handleSubmit();
+        }}
+        title="Catat Pembelian Supplier"
+        description="Stok produk dan harga beli terakhir langsung diperbarui; sisa belum dibayar dicatat sebagai utang supplier."
+        size="lg"
+        submitLabel="Catat Pembelian"
+        submitting={purchaseSubmitting}
+      >
+        <div data-sx="space-y-3">
+          {purchaseModalError && <Alert variant="error">{purchaseModalError}</Alert>}
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_1,
+              u.sm_grid_cols_2,
+              u.gap_3,
+              u.combo_grid_cols_1_sm_grid_cols_2,
+            )}
+          >
+            <purchaseForm.Field name="supplierId">
+              {(field) => (
+                <Select
+                  label="Supplier"
+                  required
+                  requiredMark
+                  placeholder="Pilih supplier"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  error={getFieldError(field.state.meta.errors)}
+                  options={(data?.suppliers ?? [])
+                    .filter((supplier) => supplier.is_active)
+                    .map((supplier) => ({ value: supplier.id, label: supplier.name }))}
+                />
+              )}
+            </purchaseForm.Field>
+            <purchaseForm.Field name="purchaseDate">
+              {(field) => (
+                <div data-sx="space-y-1">
+                  <span
+                    {...stylex.props(
+                      u.block,
+                      u.text_sm,
+                      u.font_medium,
+                      u.text_base_content,
+                    )}
+                  >
+                    Tanggal Pembelian
+                  </span>
+                  <Calendar
+                    value={field.state.value}
+                    onChange={field.handleChange}
+                    ariaLabel="Pilih tanggal pembelian"
+                  />
+                  <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
+                    {formatDateOnlyId(field.state.value)}
+                  </span>
+                </div>
+              )}
+            </purchaseForm.Field>
+          </div>
+
+          <purchaseForm.Field name="items">
+            {(field) => (
+              <div data-sx="space-y-2">
+                <span
+                  {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}
+                >
+                  Item Pembelian
+                </span>
+                {field.state.value.map((item, index) => (
+                  <div
+                    key={index}
+                    {...stylex.props(u.flex, u.flex_wrap, u.gap_2, u.items_end)}
+                  >
+                    <Select
+                      label={index === 0 ? 'Produk' : undefined}
+                      aria-label={`Produk item ${index + 1}`}
+                      placeholder="Pilih produk"
+                      value={item.productId}
+                      onChange={(e) => {
+                        const next = [...field.state.value];
+                        next[index] = { ...item, productId: e.target.value };
+                        field.handleChange(next);
+                      }}
+                      options={(data?.products ?? []).map((product) => ({
+                        value: product.id,
+                        label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand}`,
+                      }))}
+                    />
+                    <NumberInput
+                      label={index === 0 ? 'Jumlah' : undefined}
+                      aria-label={`Jumlah item ${index + 1}`}
+                      value={item.quantity}
+                      onValueChange={(value) => {
+                        const next = [...field.state.value];
+                        next[index] = { ...item, quantity: value };
+                        field.handleChange(next);
+                      }}
+                    />
+                    <NumberInput
+                      label={index === 0 ? 'Harga Beli / Satuan' : undefined}
+                      aria-label={`Harga beli item ${index + 1}`}
+                      prefixText="Rp"
+                      value={item.unitCost}
+                      onValueChange={(value) => {
+                        const next = [...field.state.value];
+                        next[index] = { ...item, unitCost: value };
+                        field.handleChange(next);
+                      }}
+                    />
+                    <span {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                      <MoneyText
+                        amount={
+                          toIntegerOrDefault(item.quantity, 0) *
+                          toIntegerOrDefault(item.unitCost, 0)
+                        }
+                        className={[u.font_semibold]}
+                      />
+                      {field.state.value.length > 1 && (
+                        <IconButton
+                          size="sm"
+                          variant="ghost"
+                          className={[u.text_error]}
+                          label={`Hapus item ${index + 1}`}
+                          onClick={() =>
+                            field.handleChange(
+                              field.state.value.filter((_, i) => i !== index),
+                            )
+                          }
+                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        />
+                      )}
+                    </span>
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  onClick={() =>
+                    field.handleChange([
+                      ...field.state.value,
+                      { productId: '', quantity: 1, unitCost: 0 },
+                    ])
+                  }
+                >
+                  Tambah Item
+                </Button>
+              </div>
+            )}
+          </purchaseForm.Field>
+
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_1,
+              u.sm_grid_cols_2,
+              u.gap_3,
+              u.combo_grid_cols_1_sm_grid_cols_2,
+            )}
+          >
+            <purchaseForm.Field name="paidAmount">
+              {(field) => (
+                <NumberInput
+                  label="Dibayar Sekarang"
+                  helperText="Isi 0 bila utang penuh; sisa menjadi utang supplier."
+                  prefixText="Rp"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                  error={getFieldError(field.state.meta.errors)}
+                />
+              )}
+            </purchaseForm.Field>
+            <purchaseForm.Field name="paymentMethod">
+              {(field) => (
+                <Select
+                  label="Metode Pembayaran Awal"
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value as PaymentMethod)}
+                  options={PAYMENT_METHOD_OPTIONS}
+                />
+              )}
+            </purchaseForm.Field>
+          </div>
+
+          <purchaseForm.Field name="note">
+            {(field) => (
+              <TextInput
+                label="Catatan (opsional)"
+                placeholder="Contoh: Nota 123"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </purchaseForm.Field>
+
+          <div
+            {...stylex.props(
+              u.rounded_lg,
+              u.border,
+              u.border_base_300,
+              u.bg_base_200_40,
+              u.p_3,
+              u.text_sm,
+              u.text_base_content,
+            )}
+          >
+            Total <MoneyText amount={purchaseTotal} className={[u.font_bold]} />
+            {' · Sisa utang '}
+            <MoneyText
+              amount={Math.max(0, purchaseOutstanding)}
+              className={[u.font_bold]}
+            />
+            {purchaseOutstanding < 0 && (
+              <span {...stylex.props(u.text_error)}>
+                {' '}
+                (dibayar melebihi total, akan ditolak)
+              </span>
+            )}
+          </div>
+        </div>
+      </FormModal>
+
+      {/* Modal 3: Bayar Utang Supplier */}
+      <FormModal
+        open={paymentModalOpen}
+        onClose={closePaymentModal}
+        onSubmit={() => {
+          void paymentForm.handleSubmit();
+        }}
+        title="Bayar Utang Supplier"
+        description="Catat cicilan atau pelunasan pembelian supplier."
+        size="md"
+        submitLabel="Catat Pembayaran"
+        submitting={paymentSubmitting}
+      >
+        <div data-sx="space-y-3">
+          {paymentModalError && <Alert variant="error">{paymentModalError}</Alert>}
+          <paymentForm.Field name="purchaseId">
+            {(field) => (
+              <Select
+                label="Pembelian Belum Lunas"
+                required
+                requiredMark
+                placeholder="Pilih pembelian"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+                options={unsettledPurchases.map((purchase) => ({
+                  value: purchase.id,
+                  label: `${purchase.supplier_name_snapshot} · ${purchase.purchase_date} · sisa Rp${purchase.outstanding_amount.toLocaleString('id-ID')}`,
+                }))}
+              />
+            )}
+          </paymentForm.Field>
+          <paymentForm.Field name="amount">
+            {(field) => (
+              <NumberInput
+                label="Nominal Pembayaran"
+                helperText={
+                  selectedDebt
+                    ? `Sisa utang pembelian ini Rp${selectedDebt.outstanding_amount.toLocaleString('id-ID')}; pembayaran melebihi sisa ditolak.`
+                    : 'Pembayaran melebihi sisa utang ditolak.'
+                }
+                prefixText="Rp"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onValueChange={field.handleChange}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </paymentForm.Field>
+          <paymentForm.Field name="paymentMethod">
+            {(field) => (
+              <Select
+                label="Metode Pembayaran"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value as PaymentMethod)}
+                options={PAYMENT_METHOD_OPTIONS}
+              />
+            )}
+          </paymentForm.Field>
+          <paymentForm.Field name="note">
+            {(field) => (
+              <TextInput
+                label="Catatan (opsional)"
+                placeholder="Contoh: Transfer BCA"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+              />
+            )}
+          </paymentForm.Field>
+        </div>
+      </FormModal>
+
+      {/* Modal 4: Detail Pembelian & Riwayat Pembayaran */}
+      <Modal
+        open={detailPurchase !== null}
+        onClose={() => setDetailPurchaseId(null)}
+        title={
+          detailPurchase
+            ? `Detail Pembelian ${detailPurchase.supplier_name_snapshot}`
+            : 'Detail Pembelian'
+        }
+        description={
+          detailPurchase
+            ? `${formatDateOnlyId(detailPurchase.purchase_date)}${detailPurchase.note ? ` · ${detailPurchase.note}` : ''}`
+            : undefined
+        }
+        size="md"
+        footer={
+          <>
+            {detailPurchase && detailPurchase.outstanding_amount > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const target = detailPurchase;
+                  setDetailPurchaseId(null);
+                  startPayment(target);
+                }}
+              >
+                Bayar Utang
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => setDetailPurchaseId(null)}>
+              Tutup
+            </Button>
+          </>
+        }
+      >
+        {detailPurchase && (
+          <div data-sx="space-y-3">
+            <div
+              {...stylex.props(
+                u.rounded_lg,
+                u.border,
+                u.border_base_300,
+                u.bg_base_200_40,
+                u.p_3,
+                u.flex,
+                u.flex_wrap,
+                u.items_center,
+                u.justify_between,
+                u.gap_2,
+                u.text_xs,
+              )}
+            >
+              <span>
+                Total <MoneyText amount={detailPurchase.total_amount} className={[u.font_bold]} /> ·
+                Dibayar{' '}
+                <MoneyText amount={detailPurchase.paid_amount} className={[u.font_semibold]} /> ·
+                Sisa{' '}
+                <MoneyText
+                  amount={detailPurchase.outstanding_amount}
+                  className={[u.font_bold]}
+                />
+              </span>
+              <Badge variant={statusBadgeVariant(detailPurchase.status)} size="xs">
+                {formatSupplierPurchaseStatusLabel(detailPurchase.status)}
+              </Badge>
+            </div>
+
+            <div data-sx="space-y-2">
+              <h3 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
+                Daftar Item ({detailItems.length})
+              </h3>
+              {detailItems.map((item) => (
+                <div
+                  key={item.id}
+                  {...stylex.props(
+                    u.flex,
+                    u.items_center,
+                    u.justify_between,
+                    u.gap_2,
+                    u.text_sm,
+                    u.text_base_content,
+                  )}
+                >
+                  <span {...stylex.props(u.min_w_0, u.truncate)}>
+                    {item.product_name_snapshot} ({item.sku_snapshot}) · {item.quantity} ×{' '}
+                    <MoneyText amount={item.unit_cost} />
+                  </span>
+                  <MoneyText amount={item.line_total} className={[u.font_semibold, u.shrink_0]} />
+                </div>
+              ))}
+            </div>
+
+            {detailPayments.length > 0 && (
+              <div data-sx="space-y-2">
+                <h3 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
+                  Riwayat Pembayaran ({detailPayments.length})
+                </h3>
+                {detailPayments.map((payment) => (
+                  <div
+                    key={payment.id}
+                    {...stylex.props(
+                      u.flex,
+                      u.items_center,
+                      u.justify_between,
+                      u.gap_2,
+                      u.text_sm,
+                      u.text_base_content,
+                    )}
+                  >
+                    <span {...stylex.props(u.min_w_0, u.truncate)}>
+                      {payment.kind === 'initial' ? 'Pembayaran awal' : 'Cicilan'} ·{' '}
+                      {formatPaymentMethodLabel(payment.payment_method)} ·{' '}
+                      {formatDateTimeId(payment.created_at)}
+                    </span>
+                    <span {...stylex.props(u.text_right, u.shrink_0)}>
+                      <MoneyText amount={payment.amount} className={[u.font_semibold]} />
+                      <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
+                        Sisa <MoneyText amount={payment.outstanding_after} />
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

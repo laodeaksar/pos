@@ -364,7 +364,7 @@ const settingsBackupSchema = z.object({
   receipt_footer: z.string().max(300),
   tax_enabled: z.boolean(),
   tax_rate_percent: z.number().min(0).max(100),
-  receipt_width_mm: z.union([z.literal(58), z.literal(80)]),
+  receipt_width_mm: z.union([z.literal(58), z.literal(80)]).transform(() => 58 as const),
   default_low_stock_threshold: z.number().int().min(0),
   feature_flags: z.record(z.string(), z.boolean()).optional().default({}),
   version: z.number().int().min(1),

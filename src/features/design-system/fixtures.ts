@@ -115,11 +115,11 @@ export const DESIGN_SYSTEM_SECTIONS: DesignSystemSectionMeta[] = [
   },
   {
     id: 'pos-struk',
-    title: 'Pratinjau Struk Termal (58 mm / 80 mm)',
+    title: 'Pratinjau Struk Termal (58 mm)',
     group: 'komponen-pos',
     groupLabel: 'Komponen POS',
-    summary: 'Komponen ReceiptPreview siap cetak dengan pengalih lebar kertas 58 mm dan 80 mm.',
-    keywords: ['receipt', 'receiptpreview', 'struk', 'thermal', '58mm', '80mm', 'cetak'],
+    summary: 'Komponen ReceiptPreview siap cetak dengan lebar kertas standar 58 mm.',
+    keywords: ['receipt', 'receiptpreview', 'struk', 'thermal', '58mm', 'cetak'],
   },
 ];
 

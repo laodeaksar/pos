@@ -1,4 +1,3 @@
-import { isFeatureEnabled } from '@/lib/feature-flags';
 import {
   formatPaymentMethodLabel,
   formatReceiptDateTimeId,
@@ -8,13 +7,11 @@ import { formatPhoneDisplay, toWhatsAppNumberId } from '@/lib/phone';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
 
-/** Lebar struk efektif: 80 mm hanya bila saklar receipt_80mm aktif. */
+/** Lebar struk standar aplikasi (selalu 58 mm, termasuk untuk data lama 80 mm). */
 export function effectiveReceiptWidthMm(
-  settings?: Pick<StoreSettingsRecord, 'receipt_width_mm' | 'feature_flags'> | null,
-): 58 | 80 {
-  return settings?.receipt_width_mm === 80 && isFeatureEnabled(settings, 'receipt_80mm')
-    ? 80
-    : 58;
+  _settings?: Pick<StoreSettingsRecord, 'receipt_width_mm' | 'feature_flags'> | null,
+): 58 {
+  return 58;
 }
 
 export interface ReceiptItemRefundSummary {

@@ -9,7 +9,7 @@ export interface StoreSettingsFormValues {
   store_phone: string;
   receipt_footer: string;
   tax_enabled: boolean;
-  receipt_width_mm: 58 | 80;
+  receipt_width_mm: 58;
   tax_rate_percent: NumberFieldValue;
   default_low_stock_threshold: NumberFieldValue;
 }
@@ -31,7 +31,7 @@ export const storeSettingsFormSchema = z
       }),
     receipt_footer: z.string().trim().max(160, 'Pesan footer struk maksimal 160 karakter.'),
     tax_enabled: z.boolean(),
-    receipt_width_mm: z.union([z.literal(58), z.literal(80)]),
+    receipt_width_mm: z.literal(58),
     tax_rate_percent: z.union([z.number(), z.literal('')]),
     default_low_stock_threshold: integerFieldSchema({
       requiredMessage: 'Batas stok menipis bawaan wajib diisi.',

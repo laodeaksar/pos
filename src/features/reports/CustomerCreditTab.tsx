@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { HandCoins, History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { HandCoins, History, Pencil, Trash2 } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -360,15 +360,6 @@ export function CustomerCreditTab({
                     >
                       Reset Filter
                     </Button>
-                  ) : isAdmin ? (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                      onClick={() => setManualModalOpen(true)}
-                    >
-                      Catat Utang Manual
-                    </Button>
                   ) : undefined
                 }
               />
@@ -403,15 +394,6 @@ export function CustomerCreditTab({
                     }}
                   >
                     Reset Filter
-                  </Button>
-                ) : isAdmin ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    onClick={() => setManualModalOpen(true)}
-                  >
-                    Catat Utang Manual
                   </Button>
                 ) : undefined
               }

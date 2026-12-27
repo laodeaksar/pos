@@ -160,5 +160,14 @@ describe('restock list logic', () => {
     expect(modalSource).not.toContain('window.open');
     expect(modalSource).not.toContain('window.alert');
     expect(modalSource).toContain('canAdjustStock && onAdjustStock');
+    expect(modalSource).toContain('repeat(3, minmax(0, 1fr))');
+    expect(modalSource).toContain("copied ? 'Disalin' : 'Salin'");
+    expect(modalSource).toContain('<Check');
+    expect(modalSource).toContain('clearTimeout');
+    expect(modalSource).toContain('prefers-reduced-motion: no-preference');
+    expect(modalSource).toContain('CSV');
+    expect(modalSource).toContain('Tutup');
+    expect(modalSource).not.toContain('Salin Daftar');
+    expect(modalSource).not.toContain('Unduh CSV');
   });
 });

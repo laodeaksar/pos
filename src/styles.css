@@ -605,11 +605,6 @@ dialog::backdrop {
     border-radius: 0 !important;
   }
 
-  body[data-receipt-width="80"]:not([data-print-mode="report"]):not([data-print-mode="labels"]),
-  body[data-receipt-width="80"]:not([data-print-mode="report"]):not([data-print-mode="labels"]) #thermal-receipt-print-area {
-    width: 80mm !important;
-  }
-
   /* Mode Label Harga Produk */
   body[data-print-mode="labels"] {
     background: #ffffff !important;
@@ -689,6 +684,9 @@ dialog::backdrop {
   [data-anchor-menu="match-width"] {
     width: max(anchor-size(width), 5.5rem);
     max-height: min(16rem, calc(100dvh - 1.5rem));
+  }
+  [data-anchor-menu="align-end"] {
+    position-area: bottom span-left;
   }
 }
 

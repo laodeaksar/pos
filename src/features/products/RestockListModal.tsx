@@ -1,6 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
+import { useEffect, useRef, useState } from 'react';
+import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
-import { ClipboardCheck, Copy, Download, SlidersHorizontal } from 'lucide-react';
+import { Check, ClipboardCheck, Copy, Download, SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, EmptyState, Modal, useToast } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatNumberId } from '@/lib/format';
@@ -21,6 +23,12 @@ export interface RestockListModalProps {
   onAdjustStock?: (product: ProductRecord) => void;
 }
 
+const checkPop = stylex.keyframes({
+  '0%': { opacity: 0, transform: 'scale(0.65)' },
+  '65%': { opacity: 1, transform: 'scale(1.12)' },
+  '100%': { opacity: 1, transform: 'scale(1)' },
+});
+
 const styles = stylex.create({
   listContainer: {
     display: 'flex',
@@ -28,11 +36,40 @@ const styles = stylex.create({
     gap: '0.5rem',
   },
   footerRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
+    display: 'grid',
+    gridTemplateColumns: {
+      default: 'repeat(3, minmax(0, 1fr))',
+      '@media (min-width: 640px)': 'repeat(3, auto)',
+    },
+    justifyContent: {
+      default: 'stretch',
+      '@media (min-width: 640px)': 'end',
+    },
+    alignItems: 'center',
     gap: '0.5rem',
     width: '100%',
+  },
+  copyBtnTransition: {
+    transitionProperty: {
+      default: 'none',
+      '@media (prefers-reduced-motion: no-preference)': 'background-color, border-color, color',
+    },
+    transitionDuration: '200ms',
+    transitionTimingFunction: 'ease-out',
+  },
+  copyBtnSuccess: {
+    borderColor: colors.success,
+    color: colors.success,
+  },
+  checkIconAnim: {
+    display: 'inline-flex',
+    animationName: {
+      default: 'none',
+      '@media (prefers-reduced-motion: no-preference)': checkPop,
+    },
+    animationDuration: '320ms',
+    animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
+    animationFillMode: 'both',
   },
 });
 
@@ -102,6 +139,25 @@ export function RestockListModal({
 }: RestockListModalProps) {
   const { showToast } = useToast();
   const summary = summarizeRestockList(items);
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<number | null>(null);
+
+  const clearCopiedTimer = () => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!open) {
+      clearCopiedTimer();
+      setCopied(false);
+    }
+    return () => {
+      clearCopiedTimer();
+    };
+  }, [open]);
 
   const handleCopy = async () => {
     const text = formatRestockShareText(items, {
@@ -111,7 +167,13 @@ export function RestockListModal({
     });
     const ok = await copyTextSafely(text);
     if (ok) {
+      setCopied(true);
       showToast('Daftar restok berhasil disalin.', 'success');
+      clearCopiedTimer();
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopied(false);
+      }, 2000);
     } else {
       showToast('Gagal menyalin daftar restok. Periksa izin clipboard browser.', 'error');
     }
@@ -141,22 +203,33 @@ export function RestockListModal({
       footer={
         <div {...stylex.props(styles.footerRow)}>
           <Button
+            size="sm"
             variant="outline"
             disabled={items.length === 0}
-            leftIcon={<Copy {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            className={[styles.copyBtnTransition, copied && styles.copyBtnSuccess]}
+            leftIcon={
+              copied ? (
+                <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
+                  <Check {...stylex.props(u.w_4, u.h_4)} />
+                </span>
+              ) : (
+                <Copy {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+              )
+            }
             onClick={() => void handleCopy()}
           >
-            Salin Daftar
+            {copied ? 'Disalin' : 'Salin'}
           </Button>
           <Button
+            size="sm"
             variant="outline"
             disabled={items.length === 0}
             leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
             onClick={handleDownloadCsv}
           >
-            Unduh CSV
+            CSV
           </Button>
-          <Button variant="primary" onClick={onClose}>
+          <Button size="sm" variant="primary" onClick={onClose}>
             Tutup
           </Button>
         </div>
