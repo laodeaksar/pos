@@ -1,6 +1,7 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { assertNonNegativeRupiah } from '@/lib/money';
+import { hasPackUnit } from '@/lib/pack';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import type { ProductRecord, StockMovementRecord, UserRole } from './schema';
 
@@ -143,7 +144,9 @@ export async function createProduct(
   const id = generateId();
   const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
 
-  const normalizedDiscountPercent = normalizeProductDiscountPercent(input.discount_percent);
+  const normalizedDiscountPercent = hasPackUnit(normalizedPackSize)
+    ? normalizeProductDiscountPercent(input.discount_percent)
+    : null;
 
   const product: ProductRecord = {
     id,
@@ -288,6 +291,11 @@ export async function updateProduct(
         input.pack_price === undefined ? (current.pack_price ?? null) : input.pack_price;
       const nextPackPrice =
         nextPackSize != null && nextPackSize > 1 ? rawNextPackPrice : null;
+      const rawNextDiscountPercent =
+        input.discount_percent === undefined
+          ? (current.discount_percent ?? null)
+          : normalizeProductDiscountPercent(input.discount_percent);
+      const nextDiscountPercent = hasPackUnit(nextPackSize) ? rawNextDiscountPercent : null;
 
       updated = {
         ...current,
@@ -302,10 +310,7 @@ export async function updateProduct(
             : input.wholesale_price,
         pack_size: nextPackSize,
         pack_price: nextPackPrice,
-        discount_percent:
-          input.discount_percent === undefined
-            ? (current.discount_percent ?? null)
-            : normalizeProductDiscountPercent(input.discount_percent),
+        discount_percent: nextDiscountPercent,
         low_stock_threshold: input.low_stock_threshold,
         is_active: input.is_active,
         version: current.version + 1,
@@ -517,6 +522,10 @@ export async function updateProductDiscount(
         throw new Error('Produk tidak ditemukan.');
       }
 
+      if (nextDiscountPercent !== null && !hasPackUnit(current.pack_size)) {
+        throw new Error('Diskon hanya berlaku untuk produk yang memiliki Isi per Pack lebih dari 1.');
+      }
+
       const previousDiscountPercent = normalizeProductDiscountPercent(current.discount_percent);
       if (previousDiscountPercent === nextDiscountPercent) {
         updated = current;
@@ -534,8 +543,8 @@ export async function updateProductDiscount(
 
       const reason =
         nextDiscountPercent === null
-          ? `Diskon produk "${current.name}" dihapus (sebelumnya ${previousDiscountPercent ?? 0}%)`
-          : `Diskon produk "${current.name}" diatur dari ${previousDiscountPercent ?? 0}% menjadi ${nextDiscountPercent}%`;
+          ? `Diskon pack "${current.name}" dihapus (sebelumnya ${previousDiscountPercent ?? 0}%)`
+          : `Diskon pack "${current.name}" diatur dari ${previousDiscountPercent ?? 0}% menjadi ${nextDiscountPercent}%`;
 
       await database.audit_logs.add({
         id: generateId(),

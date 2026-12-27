@@ -4,9 +4,12 @@ import { u } from '@/styles/utilities';
 import { Plus } from 'lucide-react';
 import { MoneyText, StockBadge } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
-import { hasPackUnit } from '@/lib/pack';
+import { resolvePackDiscountedPricing } from '@/lib/pack';
 
 const styles = stylex.create({
+  originalPriceStrike: {
+    textDecoration: 'line-through',
+  },
   cardSelected: {
     borderTopColor: colors.primary,
     borderRightColor: colors.primary,
@@ -49,6 +52,7 @@ export function ProductCard({
   onAdd,
 }: ProductCardProps) {
   const isOutOfStock = product.stock_on_hand <= 0;
+  const packPricing = resolvePackDiscountedPricing(product);
 
   return (
     <button
@@ -98,15 +102,32 @@ export function ProductCard({
             amount={product.price}
             className={[u.block, u.text_sm, u.sm_text_base, u.font_bold, u.text_base_content]}
           />
-          {hasPackUnit(product.pack_size) && (
+          {packPricing.hasPack && (
             <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
-              {product.pack_price != null ? (
+              {packPricing.discountPercent > 0 &&
+              packPricing.originalPackPrice != null &&
+              packPricing.finalPackPrice != null ? (
                 <>
-                  Pack ({product.pack_size} pcs) ·{' '}
+                  Pack ({packPricing.packSize} pcs) ·{' '}
+                  <MoneyText
+                    amount={packPricing.originalPackPrice}
+                    className={[u.text_base_content_50, styles.originalPriceStrike]}
+                  />{' '}
+                  <MoneyText
+                    amount={packPricing.finalPackPrice}
+                    className={[u.font_semibold, u.text_primary]}
+                  />{' '}
+                  <span {...stylex.props(u.text_primary, u.font_medium)}>
+                    (-{packPricing.discountPercent}%)
+                  </span>
+                </>
+              ) : product.pack_price != null ? (
+                <>
+                  Pack ({packPricing.packSize} pcs) ·{' '}
                   <MoneyText amount={product.pack_price} className={[u.font_medium]} />
                 </>
               ) : (
-                `1 pack = ${product.pack_size} pcs`
+                `1 pack = ${packPricing.packSize} pcs`
               )}
             </p>
           )}

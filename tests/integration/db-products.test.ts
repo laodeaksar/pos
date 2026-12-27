@@ -154,10 +154,9 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
     expect(lockedAttempt.message).toMatch(/coba lagi/i);
   });
 
-  it('mengatur & menghapus diskon produk secara atomik (audit log + outbox) dan menolak akun Kasir', async () => {
+  it('mengatur & menghapus diskon pack secara atomik (audit log + outbox), menolak akun Kasir, dan menolak produk tanpa isi per pack > 1', async () => {
     const products = await listProducts({ includeInactive: true }, db);
     const target = products.find((p) => p.sku === 'SMB-001')!;
-    const initialVersion = target.version;
 
     // Kasir ditolak
     await expect(
@@ -166,6 +165,33 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
         db,
       ),
     ).rejects.toThrow(/hanya Admin/i);
+
+    // Produk tanpa Isi per Pack > 1 ditolak
+    await expect(
+      updateProductDiscount(
+        { product_id: target.id, discount_percent: 10, actor_role: 'admin' },
+        db,
+      ),
+    ).rejects.toThrow(/Isi per Pack lebih dari 1/i);
+
+    // Aktifkan isi per pack (12 pcs)
+    const packedTarget = await updateProduct(
+      target.id,
+      {
+        sku: target.sku,
+        barcode: target.barcode,
+        name: target.name,
+        category_id: target.category_id,
+        price: target.price,
+        pack_size: 12,
+        pack_price: 40000,
+        low_stock_threshold: target.low_stock_threshold,
+        is_active: target.is_active,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    const initialVersion = packedTarget.version;
 
     // Persentase di luar rentang 0-100 atau desimal ditolak
     await expect(
@@ -181,7 +207,7 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
       ),
     ).rejects.toThrow(/0 sampai 100/i);
 
-    // Admin mengatur diskon 15%
+    // Admin mengatur diskon pack 15%
     const discounted = await updateProductDiscount(
       { product_id: target.id, discount_percent: 15, actor_role: 'admin' },
       db,
@@ -213,5 +239,28 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
     );
     expect(cleared.discount_percent).toBeNull();
     expect(cleared.version).toBe(initialVersion + 2);
+
+    // Menghapus pack_size saat diskon aktif otomatis mengosongkan discount_percent
+    await updateProductDiscount(
+      { product_id: target.id, discount_percent: 10, actor_role: 'admin' },
+      db,
+    );
+    const unpacked = await updateProduct(
+      target.id,
+      {
+        sku: target.sku,
+        barcode: target.barcode,
+        name: target.name,
+        category_id: target.category_id,
+        price: target.price,
+        pack_size: null,
+        pack_price: null,
+        low_stock_threshold: target.low_stock_threshold,
+        is_active: target.is_active,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    expect(unpacked.discount_percent).toBeNull();
   });
 });

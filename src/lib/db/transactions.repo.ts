@@ -102,24 +102,12 @@ export async function completeOfflineTransaction(
     throw new Error('Keranjang masih kosong. Tambahkan produk terlebih dahulu.');
   }
 
-  const hasAnyDiscount =
-    (input.transactionDiscountType &&
-      input.transactionDiscountType !== 'none' &&
-      (input.transactionDiscountValue ?? 0) > 0) ||
-    input.items.some(
-      (i) => i.discountType && i.discountType !== 'none' && (i.discountValue ?? 0) > 0,
-    );
-
   const pointsRedeemedInput = input.pointsRedeemed ?? 0;
   if (!Number.isSafeInteger(pointsRedeemedInput) || pointsRedeemedInput < 0) {
     throw new Error('Poin yang ditukar harus bilangan bulat minimal 0.');
   }
   if (pointsRedeemedInput > 0 && !input.memberId) {
     throw new Error('Pilih member terlebih dahulu untuk menukar poin.');
-  }
-
-  if (hasAnyDiscount && !input.discountAuthorizedByAdmin) {
-    throw new Error('Diskon hanya dapat diberikan oleh Admin atau dengan PIN Admin.');
   }
 
   if (input.paymentMethod === 'bank_transfer_manual' || input.paymentMethod === 'qris_manual') {
@@ -361,6 +349,39 @@ export async function completeOfflineTransaction(
         };
 
         const resolvedPackPricings = effectiveItems.map((item) => packPricingFor(item));
+
+        const hasTxDiscount = Boolean(
+          input.transactionDiscountType &&
+            input.transactionDiscountType !== 'none' &&
+            (input.transactionDiscountValue ?? 0) > 0,
+        );
+        let hasManualItemDiscount = false;
+        let hasOfficialPackDiscount = false;
+        for (let idx = 0; idx < effectiveItems.length; idx++) {
+          const item = effectiveItems[idx]!;
+          if (item.bundleId) continue;
+          const hasItemDiscount = Boolean(
+            item.discountType && item.discountType !== 'none' && (item.discountValue ?? 0) > 0,
+          );
+          if (!hasItemDiscount) continue;
+          const prod = loadedProducts.get(item.productId)!;
+          const pack = resolvedPackPricings[idx]!;
+          const isOfficialPackDiscount =
+            pack.saleUnit === 'pack' &&
+            hasPackUnit(prod.pack_size) &&
+            (prod.discount_percent ?? 0) > 0 &&
+            item.discountType === 'percent' &&
+            item.discountValue === prod.discount_percent;
+          if (isOfficialPackDiscount) {
+            hasOfficialPackDiscount = true;
+          } else {
+            hasManualItemDiscount = true;
+          }
+        }
+        const requiresAdminDiscountAuth = hasTxDiscount || hasManualItemDiscount;
+        if (requiresAdminDiscountAuth && !input.discountAuthorizedByAdmin) {
+          throw new Error('Diskon hanya dapat diberikan oleh Admin atau dengan PIN Admin.');
+        }
 
         const totals = calculateCartTotals({
           items: effectiveItems.map((item, idx) => {
@@ -641,7 +662,7 @@ export async function completeOfflineTransaction(
           });
         }
 
-        if (hasAnyDiscount) {
+        if (requiresAdminDiscountAuth) {
           await database.audit_logs.add({
             id: generateId(),
             action: 'discount_applied',
@@ -649,6 +670,20 @@ export async function completeOfflineTransaction(
             entity_type: 'transaction',
             entity_id: transactionId,
             reason: input.discountReason?.trim() || 'Diskon disetujui Admin',
+            metadata: {
+              discount_total: totals.discountTotal,
+              receipt_number: receiptNumber,
+            },
+            created_at: now,
+          });
+        } else if (hasOfficialPackDiscount) {
+          await database.audit_logs.add({
+            id: generateId(),
+            action: 'discount_applied',
+            actor_id: cashierId,
+            entity_type: 'transaction',
+            entity_id: transactionId,
+            reason: 'Diskon pack resmi produk',
             metadata: {
               discount_total: totals.discountTotal,
               receipt_number: receiptNumber,

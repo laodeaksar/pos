@@ -104,8 +104,8 @@ export function addProductToCart(
         product_id: product.id,
         quantity: 1,
         sale_unit: 'pcs',
-        discount_type: product.discount_percent ? ('percent' as const) : ('none' as const),
-        discount_value: product.discount_percent ?? 0,
+        discount_type: 'none' as const,
+        discount_value: 0,
       },
     ],
     exceededStock: false,
@@ -148,10 +148,25 @@ export function toggleCartItemSaleUnit(
   }
 
   if (nextUnit === 'pcs') {
+    const productDiscountPercent =
+      product.discount_percent != null && product.discount_percent > 0
+        ? product.discount_percent
+        : 0;
     return {
-      items: currentItems.map((item) =>
-        item.product_id === product.id ? { ...item, sale_unit: 'pcs' } : item,
-      ),
+      items: currentItems.map((item) => {
+        if (item.product_id !== product.id) return item;
+        const isProductPackDiscount =
+          productDiscountPercent > 0 &&
+          item.discount_type === 'percent' &&
+          item.discount_value === productDiscountPercent;
+        return {
+          ...item,
+          sale_unit: 'pcs',
+          ...(isProductPackDiscount
+            ? { discount_type: 'none' as const, discount_value: 0 }
+            : {}),
+        };
+      }),
       exceededStock: false,
       availableStock: product.stock_on_hand,
     };
@@ -176,10 +191,22 @@ export function toggleCartItemSaleUnit(
     };
   }
 
+  const packDiscountPercent =
+    product.discount_percent != null && product.discount_percent > 0
+      ? product.discount_percent
+      : 0;
+
   return {
     items: currentItems.map((item) =>
       item.product_id === product.id
-        ? { ...item, sale_unit: 'pack', quantity: targetQty }
+        ? {
+            ...item,
+            sale_unit: 'pack',
+            quantity: targetQty,
+            ...(packDiscountPercent > 0 && item.discount_type === 'none'
+              ? { discount_type: 'percent' as const, discount_value: packDiscountPercent }
+              : {}),
+          }
         : item,
     ),
     exceededStock: false,

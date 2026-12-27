@@ -181,4 +181,69 @@ describe('cart & stock limit rules', () => {
     );
     expect(totals.grandTotal).toBe(42000); // 12 × 3500
   });
+
+  it('menerapkan diskon produk hanya saat mode Pack dan menghapus diskon otomatis saat kembali ke Pcs', () => {
+    const discountedPackProduct: ProductRecord = {
+      ...packProduct,
+      discount_percent: 10,
+    };
+
+    // Tambah ke keranjang (bawaan Pcs) -> TIDAK ada diskon
+    const addedPcs = addProductToCart([], discountedPackProduct, false);
+    expect(addedPcs.items[0]?.sale_unit).toBe('pcs');
+    expect(addedPcs.items[0]?.discount_type).toBe('none');
+    expect(addedPcs.items[0]?.discount_value).toBe(0);
+
+    const pcsTotals = computeLiveCartTotals(
+      addedPcs.items,
+      new Map([[discountedPackProduct.id, discountedPackProduct]]),
+      {
+        transactionDiscountType: 'none',
+        transactionDiscountValue: 0,
+        taxEnabled: false,
+        taxRatePercent: 0,
+      },
+    );
+    expect(pcsTotals.discountTotal).toBe(0);
+    expect(pcsTotals.grandTotal).toBe(3500);
+
+    // Alihkan ke Pack -> otomatis menerapkan diskon pack 10% (Rp40.000 - Rp4.000 = Rp36.000)
+    const switchedPack = toggleCartItemSaleUnit(addedPcs.items, discountedPackProduct, 'pack', false);
+    expect(switchedPack.items[0]?.sale_unit).toBe('pack');
+    expect(switchedPack.items[0]?.discount_type).toBe('percent');
+    expect(switchedPack.items[0]?.discount_value).toBe(10);
+
+    const packTotals = computeLiveCartTotals(
+      switchedPack.items,
+      new Map([[discountedPackProduct.id, discountedPackProduct]]),
+      {
+        transactionDiscountType: 'none',
+        transactionDiscountValue: 0,
+        taxEnabled: false,
+        taxRatePercent: 0,
+      },
+    );
+    expect(packTotals.grossSubtotal).toBe(40000);
+    expect(packTotals.discountTotal).toBe(4000);
+    expect(packTotals.grandTotal).toBe(36000);
+
+    // Alihkan kembali ke Pcs -> diskon otomatis dicabut (12 × Rp3.500 = Rp42.000 tanpa diskon)
+    const backToPcs = toggleCartItemSaleUnit(switchedPack.items, discountedPackProduct, 'pcs', false);
+    expect(backToPcs.items[0]?.sale_unit).toBe('pcs');
+    expect(backToPcs.items[0]?.discount_type).toBe('none');
+    expect(backToPcs.items[0]?.discount_value).toBe(0);
+
+    const backPcsTotals = computeLiveCartTotals(
+      backToPcs.items,
+      new Map([[discountedPackProduct.id, discountedPackProduct]]),
+      {
+        transactionDiscountType: 'none',
+        transactionDiscountValue: 0,
+        taxEnabled: false,
+        taxRatePercent: 0,
+      },
+    );
+    expect(backPcsTotals.discountTotal).toBe(0);
+    expect(backPcsTotals.grandTotal).toBe(42000);
+  });
 });

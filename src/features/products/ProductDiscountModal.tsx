@@ -8,7 +8,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { updateProductDiscount } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
-import { calculateProductDiscountedPrice } from '@/lib/money';
+import { hasPackUnit, resolvePackDiscountedPricing } from '@/lib/pack';
 import { productDiscountSchema, type ProductDiscountFormValues } from './schemas';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -30,7 +30,10 @@ export interface ProductDiscountModalProps {
 
 function buildDefaults(product: ProductRecord | null): ProductDiscountFormValues {
   const activePercent =
-    product?.discount_percent != null && product.discount_percent > 0
+    product &&
+    hasPackUnit(product.pack_size) &&
+    product.discount_percent != null &&
+    product.discount_percent > 0
       ? product.discount_percent
       : '';
   return { discount_percent: activePercent };
@@ -67,7 +70,7 @@ export function ProductDiscountModal({
         onSaved(updated);
         onClose();
       } catch (err) {
-        setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan diskon produk.');
+        setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan diskon pack.');
       }
     },
   });
@@ -86,89 +89,111 @@ export function ProductDiscountModal({
   const rawPercent = values.discount_percent === '' ? 0 : values.discount_percent;
   const validPreviewPercent =
     Number.isSafeInteger(rawPercent) && rawPercent >= 0 && rawPercent <= 100 ? rawPercent : 0;
-  const pricePreview = calculateProductDiscountedPrice(product.price, validPreviewPercent);
-  const hasCurrentDiscount = (product.discount_percent ?? 0) > 0 || validPreviewPercent > 0;
+  const packPricing = resolvePackDiscountedPricing({
+    price: product.price,
+    pack_size: product.pack_size,
+    pack_price: product.pack_price,
+    discount_percent: validPreviewPercent,
+  });
+  const hasCurrentDiscount =
+    (packPricing.hasPack && (product.discount_percent ?? 0) > 0) || validPreviewPercent > 0;
 
   return (
     <FormModal
       open={open}
       onClose={onClose}
       onSubmit={() => form.handleSubmit()}
-      title="Atur Diskon Produk"
-      description={`${product.name} (${product.sku})`}
+      title="Atur Diskon Pack"
+      description={
+        packPricing.hasPack
+          ? `${product.name} (${product.sku}) · 1 pack = ${packPricing.packSize} pcs`
+          : `${product.name} (${product.sku})`
+      }
       size="sm"
       submitLabel="Simpan"
       submitting={submitting}
+      submitDisabled={!packPricing.hasPack}
     >
       <div data-sx="space-y-4">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
-        <div
-          {...stylex.props(
-            u.grid,
-            u.grid_cols_2,
-            u.gap_3,
-            u.rounded_box,
-            u.border,
-            u.border_base_300,
-            u.bg_base_200_60,
-            u.p_3,
-            u.text_center,
-          )}
-        >
-          <div>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Harga Normal</p>
-            <p
-              {...stylex.props(
-                u.mt_0_5,
-                u.text_base,
-                u.font_bold,
-                u.text_base_content,
-                pricePreview.discountPercent > 0 && u.text_base_content_55,
-                pricePreview.discountPercent > 0 && styles.originalPriceStrike,
-              )}
-            >
-              <MoneyText amount={pricePreview.originalPrice} />
-            </p>
-          </div>
-          <div>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-              {pricePreview.discountPercent > 0
-                ? `Setelah Diskon (${pricePreview.discountPercent}%)`
-                : 'Harga Jual'}
-            </p>
-            <p
-              {...stylex.props(
-                u.mt_0_5,
-                u.text_base,
-                u.font_bold,
-                pricePreview.discountPercent > 0 ? u.text_primary : u.text_base_content,
-              )}
-            >
-              <MoneyText amount={pricePreview.finalPrice} />
-            </p>
-            {pricePreview.discountAmount > 0 && (
-              <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_success)}>
-                Hemat <MoneyText amount={pricePreview.discountAmount} />
-              </p>
+        {!packPricing.hasPack ? (
+          <Alert variant="warning">
+            Diskon hanya berlaku untuk penjualan per pack (tidak berlaku per pcs). Atur Isi per Pack
+            lebih dari 1 pada menu Ubah Produk terlebih dahulu.
+          </Alert>
+        ) : (
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_2,
+              u.gap_3,
+              u.rounded_box,
+              u.border,
+              u.border_base_300,
+              u.bg_base_200_60,
+              u.p_3,
+              u.text_center,
             )}
+          >
+            <div>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Harga Pack Normal</p>
+              <p
+                {...stylex.props(
+                  u.mt_0_5,
+                  u.text_base,
+                  u.font_bold,
+                  u.text_base_content,
+                  packPricing.discountPercent > 0 && u.text_base_content_55,
+                  packPricing.discountPercent > 0 && styles.originalPriceStrike,
+                )}
+              >
+                <MoneyText amount={packPricing.originalPackPrice ?? 0} />
+              </p>
+              <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_55)}>
+                Satuan: <MoneyText amount={product.price} />/pcs
+              </p>
+            </div>
+            <div>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                {packPricing.discountPercent > 0
+                  ? `Pack Setelah Diskon (${packPricing.discountPercent}%)`
+                  : 'Harga Jual Pack'}
+              </p>
+              <p
+                {...stylex.props(
+                  u.mt_0_5,
+                  u.text_base,
+                  u.font_bold,
+                  packPricing.discountPercent > 0 ? u.text_primary : u.text_base_content,
+                )}
+              >
+                <MoneyText amount={packPricing.finalPackPrice ?? 0} />
+              </p>
+              {packPricing.discountAmount > 0 && (
+                <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_success)}>
+                  Hemat <MoneyText amount={packPricing.discountAmount} />/pack
+                </p>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         <form.Field name="discount_percent">
           {(field) => (
             <div data-sx="space-y-2.5">
               <NumberInput
-                label="Persentase Diskon"
+                label="Persentase Diskon Pack"
                 suffixText="%"
                 placeholder="0 (tanpa diskon)"
-                value={field.state.value}
+                disabled={!packPricing.hasPack}
+                value={packPricing.hasPack ? field.state.value : ''}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
                 data-autofocus
                 validatorHint="Masukkan angka bulat antara 0 sampai 100 persen."
-                helperText="Otomatis diterapkan saat produk dimasukkan ke keranjang kasir. Kosongkan atau isi 0 untuk menghapus diskon."
-                error={getFieldError(field.state.meta.errors)}
+                helperText="Hanya berlaku otomatis saat dijual dalam satuan Pack di kasir (tidak berlaku untuk Pcs). Kosongkan atau isi 0 untuk menghapus diskon."
+                error={packPricing.hasPack ? getFieldError(field.state.meta.errors) : undefined}
               />
 
               <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
@@ -177,12 +202,13 @@ export function ProductDiscountModal({
                     key={preset}
                     size="xs"
                     variant={field.state.value === preset ? 'primary' : 'outline'}
+                    disabled={!packPricing.hasPack}
                     onClick={() => field.handleChange(preset)}
                   >
                     {preset}%
                   </Button>
                 ))}
-                {hasCurrentDiscount && (
+                {hasCurrentDiscount && packPricing.hasPack && (
                   <Button
                     size="xs"
                     variant="ghost"

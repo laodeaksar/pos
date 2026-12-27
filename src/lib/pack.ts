@@ -1,4 +1,5 @@
 import type { SaleUnit } from '@/lib/db/schema';
+import { calculateProductDiscountedPrice } from '@/lib/money';
 
 /** Konversi pack <-> pcs. Stok dan transaksi selalu dalam pcs. */
 export interface PackPurchaseInput {
@@ -59,6 +60,51 @@ export function resolvePackSalePrice(
     return customPackPrice;
   }
   return unitPrice * packSize;
+}
+
+export interface PackDiscountedPricing {
+  hasPack: boolean;
+  packSize: number | null;
+  originalPackPrice: number | null;
+  discountPercent: number;
+  discountAmount: number;
+  finalPackPrice: number | null;
+}
+
+/**
+ * Menghitung harga jual pack beserta diskon persen produk.
+ * Diskon produk hanya berlaku saat dijual per pack (tidak berlaku untuk satuan pcs).
+ */
+export function resolvePackDiscountedPricing(product: {
+  price: number;
+  pack_size?: number | null;
+  pack_price?: number | null;
+  discount_percent?: number | null;
+}): PackDiscountedPricing {
+  if (!hasPackUnit(product.pack_size)) {
+    return {
+      hasPack: false,
+      packSize: null,
+      originalPackPrice: null,
+      discountPercent: 0,
+      discountAmount: 0,
+      finalPackPrice: null,
+    };
+  }
+  const originalPackPrice = resolvePackSalePrice(
+    product.price,
+    product.pack_size,
+    product.pack_price,
+  );
+  const pricing = calculateProductDiscountedPrice(originalPackPrice, product.discount_percent);
+  return {
+    hasPack: true,
+    packSize: product.pack_size,
+    originalPackPrice,
+    discountPercent: pricing.discountPercent,
+    discountAmount: pricing.discountAmount,
+    finalPackPrice: pricing.finalPrice,
+  };
 }
 
 export interface PackItemDisplayInfo {

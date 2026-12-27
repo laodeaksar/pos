@@ -1,12 +1,32 @@
 import * as stylex from '@stylexjs/stylex';
-import { History, Pencil, Percent, Trash2 } from 'lucide-react';
+import { Pencil, Percent, Trash2 } from 'lucide-react';
 import { Badge, Button, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
-import { calculateProductDiscountedPrice } from '@/lib/money';
+import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 
 const styles = stylex.create({
+  titleButton: {
+    appearance: 'none',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    margin: 0,
+    font: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+    maxWidth: '100%',
+    color: {
+      default: colors.baseContent,
+      ':hover': colors.primary,
+    },
+    textDecoration: {
+      default: 'none',
+      ':hover': 'underline',
+    },
+    textUnderlineOffset: '2px',
+  },
   originalPriceStrike: {
     textDecoration: 'line-through',
   },
@@ -49,9 +69,15 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         return (
           <div {...stylex.props(u.min_w_0)}>
             <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.gap_2, u.min_w_0)}>
-              <span title={p.name} {...stylex.props(u.font_semibold, u.text_base_content, u.truncate)}>
+              <button
+                type="button"
+                onClick={() => deps.onShowHistory(p)}
+                aria-label={`Riwayat stok ${p.name}`}
+                title={`${p.name} — klik untuk lihat riwayat stok`}
+                {...stylex.props(styles.titleButton, u.font_semibold, u.truncate)}
+              >
                 {p.name}
-              </span>
+              </button>
               {!p.is_active && (
                 <Badge variant="ghost" size="xs">
                   Nonaktif
@@ -86,15 +112,27 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       meta: { align: 'right' },
       cell: ({ row }) => {
         const p = row.original;
-        const pricing = calculateProductDiscountedPrice(p.price, p.discount_percent);
-        if (pricing.discountPercent > 0) {
+        const packPricing = resolvePackDiscountedPricing(p);
+        if (
+          packPricing.hasPack &&
+          packPricing.discountPercent > 0 &&
+          packPricing.originalPackPrice != null &&
+          packPricing.finalPackPrice != null
+        ) {
           return (
-            <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1_5)}>
-              <MoneyText
-                amount={pricing.originalPrice}
-                className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
-              />
-              <MoneyText amount={pricing.finalPrice} className={[u.font_semibold, u.text_base_content]} />
+            <div {...stylex.props(u.flex, u.flex_col, u.items_end)}>
+              <MoneyText amount={p.price} className={[u.font_semibold, u.text_base_content]} />
+              <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1)}>
+                <span {...stylex.props(u.text_xs, u.text_base_content_60)}>Pack</span>
+                <MoneyText
+                  amount={packPricing.originalPackPrice}
+                  className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+                />
+                <MoneyText
+                  amount={packPricing.finalPackPrice}
+                  className={[u.text_xs, u.font_semibold, u.text_primary]}
+                />
+              </div>
             </div>
           );
         }
@@ -124,29 +162,35 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       meta: { align: 'right' },
       cell: ({ row }) => {
         const p = row.original;
-        const activeDiscount =
-          p.discount_percent != null && p.discount_percent > 0 ? p.discount_percent : 0;
+        const packPricing = resolvePackDiscountedPricing(p);
         return (
           <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_1)}>
             {deps.canManageProducts && (
-              <Button
-                size="xs"
-                variant="outline"
-                leftIcon={<Percent {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                className={activeDiscount > 0 ? [styles.activeDiscountBtn] : undefined}
-                onClick={() => deps.onEditDiscount(p)}
-              >
-                {activeDiscount > 0 ? `Diskon ${activeDiscount}%` : 'Tambah Diskon'}
-              </Button>
-            )}
-            <IconButton
-              size="sm"
-              label={`Riwayat stok ${p.name}`}
-              onClick={() => deps.onShowHistory(p)}
-              icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-            />
-            {deps.canManageProducts && (
               <>
+                {packPricing.discountPercent > 0 ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    className={[styles.activeDiscountBtn]}
+                    onClick={() => deps.onEditDiscount(p)}
+                    aria-label={`Ubah diskon pack ${p.name} (${packPricing.discountPercent}%)`}
+                    title={`Diskon pack ${packPricing.discountPercent}% — klik untuk ubah`}
+                  >
+                    {packPricing.discountPercent}%
+                  </Button>
+                ) : (
+                  <IconButton
+                    size="sm"
+                    label={
+                      packPricing.hasPack
+                        ? `Atur diskon pack ${p.name}`
+                        : `Atur Isi per Pack (> 1) untuk memberi diskon pack pada ${p.name}`
+                    }
+                    disabled={!packPricing.hasPack}
+                    onClick={() => deps.onEditDiscount(p)}
+                    icon={<Percent {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  />
+                )}
                 <IconButton
                   size="sm"
                   label={`Ubah produk ${p.name}`}

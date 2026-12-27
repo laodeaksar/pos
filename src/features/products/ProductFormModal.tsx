@@ -49,7 +49,9 @@ export function buildProductFormDefaults(
       wholesale_price: editingProduct.wholesale_price ?? '',
       pack_size: editingProduct.pack_size ?? '',
       pack_price: editingProduct.pack_price ?? '',
-      discount_percent: editingProduct.discount_percent ?? '',
+      discount_percent: hasPackUnit(editingProduct.pack_size)
+        ? (editingProduct.discount_percent ?? '')
+        : '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
       is_active: editingProduct.is_active,
@@ -111,6 +113,10 @@ export function ProductFormModal({
           hasPackUnit(packSize) && value.pack_price !== ''
             ? toIntegerOrDefault(value.pack_price, 0)
             : null;
+        const discountPercent =
+          hasPackUnit(packSize) && value.discount_percent !== ''
+            ? toIntegerOrDefault(value.discount_percent, 0)
+            : null;
         const initialStock = toIntegerOrDefault(value.initial_stock, 0);
         const lowStockThreshold = toIntegerOrDefault(
           value.low_stock_threshold,
@@ -127,10 +133,7 @@ export function ProductFormModal({
               wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
               pack_size: packSize,
               pack_price: packPrice,
-              discount_percent:
-                value.discount_percent === ''
-                  ? null
-                  : toIntegerOrDefault(value.discount_percent, 0),
+              discount_percent: discountPercent,
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
               actor_id: user?.id,
@@ -145,10 +148,7 @@ export function ProductFormModal({
               wholesale_price: wholesaleEnabled ? wholesalePrice : null,
               pack_size: packSize,
               pack_price: packPrice,
-              discount_percent:
-                value.discount_percent === ''
-                  ? null
-                  : toIntegerOrDefault(value.discount_percent, 0),
+              discount_percent: discountPercent,
               initial_stock: initialStock,
               low_stock_threshold: lowStockThreshold,
               is_active: value.is_active,
@@ -412,15 +412,20 @@ export function ProductFormModal({
         <form.Field name="discount_percent">
           {(field) => (
             <NumberInput
-              label="Diskon Produk % (Opsional)"
+              label="Diskon Pack % (Opsional)"
               suffixText="%"
-              placeholder="Contoh: 10"
-              value={field.state.value}
+              placeholder={packEnabled ? 'Contoh: 10' : 'Isi pack > 1 dulu'}
+              disabled={!packEnabled}
+              value={packEnabled ? field.state.value : ''}
               onBlur={field.handleBlur}
               onValueChange={field.handleChange}
-              error={getFieldError(field.state.meta.errors)}
-              validatorHint="Diskon produk harus 0-100 persen, atau kosongkan."
-              helperText="Otomatis tampil di keranjang; kasir tidak mengatur diskon."
+              error={packEnabled ? getFieldError(field.state.meta.errors) : undefined}
+              validatorHint="Diskon pack harus 0-100 persen, atau kosongkan."
+              helperText={
+                packEnabled
+                  ? 'Hanya berlaku otomatis saat dijual dalam satuan Pack di kasir (tidak berlaku untuk Pcs).'
+                  : 'Aktif setelah Isi per Pack diisi lebih dari 1.'
+              }
             />
           )}
         </form.Field>

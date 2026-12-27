@@ -529,20 +529,23 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        // Diskon tetap produk resmi diverifikasi terhadap discount_percent
-        // produk di server, seperti bundle/poin.
+        // Diskon tetap produk resmi hanya berlaku untuk penjualan per pack
+        // dan diverifikasi terhadap discount_percent produk di server.
         let productDiscountTotal = 0;
         for (const row of parsed.data.items) {
           if (row.bundle_id) continue;
+          if (
+            row.sale_unit !== 'pack' ||
+            !hasPackUnit(row.pack_size_snapshot) ||
+            row.pack_price_snapshot == null
+          ) {
+            continue;
+          }
           const serverProduct = serverProducts.get(row.product_id);
+          if (!hasPackUnit(serverProduct?.pack_size)) continue;
           const percent = serverProduct?.discount_percent ?? 0;
           if (percent > 0) {
-            const grossLine =
-              row.sale_unit === 'pack' &&
-              hasPackUnit(row.pack_size_snapshot) &&
-              row.pack_price_snapshot != null
-                ? row.pack_price_snapshot * (row.quantity / row.pack_size_snapshot)
-                : row.unit_price_snapshot * row.quantity;
+            const grossLine = row.pack_price_snapshot * (row.quantity / row.pack_size_snapshot);
             productDiscountTotal += Math.round((grossLine * percent) / 100);
           }
         }
@@ -734,7 +737,9 @@ export async function processSyncPushBatch(
           wholesale_price: parsed.data.wholesale_price ?? null,
           pack_size: normalizedPackSize,
           pack_price: hasPackUnit(normalizedPackSize) ? (parsed.data.pack_price ?? null) : null,
-          discount_percent: parsed.data.discount_percent ?? null,
+          discount_percent: hasPackUnit(normalizedPackSize)
+            ? (parsed.data.discount_percent ?? null)
+            : null,
           // Harga beli terakhir hanya berubah lewat pembelian supplier
           // tercatat; edit produk dari perangkat lama tidak menimpanya.
           last_purchase_cost:

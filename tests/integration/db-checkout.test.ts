@@ -278,4 +278,71 @@ describe('IndexedDB atomic offline checkout & browser reopen persistence', () =>
       ),
     ).rejects.toThrow(/kelipatan isi per pack/i);
   });
+
+  it('mengizinkan diskon pack resmi produk tanpa PIN Admin saat mode pack, tetapi menolak diskon pada mode pcs tanpa otorisasi Admin', async () => {
+    const products = await listProducts({ includeInactive: false }, db);
+    const mie = products.find((p) => p.sku === 'MKN-001')!; // Rp3.500, stok 48
+
+    await updateProduct(
+      mie.id,
+      {
+        sku: mie.sku,
+        barcode: mie.barcode,
+        name: mie.name,
+        category_id: mie.category_id,
+        price: 3500,
+        pack_size: 12,
+        pack_price: 40000,
+        discount_percent: 10,
+        low_stock_threshold: mie.low_stock_threshold,
+        is_active: true,
+      },
+      db,
+    );
+
+    // Diskon pada mode pcs tetap ditolak tanpa otorisasi Admin
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [
+            {
+              productId: mie.id,
+              quantity: 2,
+              saleUnit: 'pcs',
+              discountType: 'percent',
+              discountValue: 10,
+            },
+          ],
+          paymentMethod: 'cash',
+          amountReceived: 10000,
+          discountAuthorizedByAdmin: false,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/hanya dapat diberikan oleh Admin/i);
+
+    // Diskon pack resmi 10% pada mode pack berhasil tanpa PIN Admin (Rp40.000 - Rp4.000 = Rp36.000)
+    const completed = await completeOfflineTransaction(
+      {
+        items: [
+          {
+            productId: mie.id,
+            quantity: 12,
+            saleUnit: 'pack',
+            discountType: 'percent',
+            discountValue: 10,
+          },
+        ],
+        paymentMethod: 'cash',
+        amountReceived: 50000,
+        discountAuthorizedByAdmin: false,
+      },
+      db,
+    );
+
+    expect(completed.transaction.subtotal).toBe(40000);
+    expect(completed.transaction.discount_total).toBe(4000);
+    expect(completed.transaction.grand_total).toBe(36000);
+    expect(completed.transaction.change_amount).toBe(14000);
+  });
 });

@@ -5,7 +5,6 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   ClipboardList,
   FolderCog,
-  History,
   Package,
   PackageOpen,
   Pencil,
@@ -38,7 +37,7 @@ import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatNumberId } from '@/lib/format';
-import { calculateProductDiscountedPrice } from '@/lib/money';
+import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { colors } from '../../styles/tokens.stylex';
 import { CategoryManagerModal } from './CategoryManagerModal';
 import { isFeatureEnabled } from '@/lib/feature-flags';
@@ -53,6 +52,26 @@ import { createProductColumns } from './products.columns';
 import { buildRestockList } from './restock.logic';
 
 const styles = stylex.create({
+  titleButton: {
+    appearance: 'none',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    padding: 0,
+    margin: 0,
+    font: 'inherit',
+    textAlign: 'left',
+    cursor: 'pointer',
+    maxWidth: '100%',
+    color: {
+      default: colors.baseContent,
+      ':hover': colors.primary,
+    },
+    textDecoration: {
+      default: 'none',
+      ':hover': 'underline',
+    },
+    textUnderlineOffset: '2px',
+  },
   originalPriceStrike: {
     textDecoration: 'line-through',
   },
@@ -464,7 +483,7 @@ export function ProductsPage() {
           />
         ) : (
           filteredProducts.map((p) => {
-            const pricing = calculateProductDiscountedPrice(p.price, p.discount_percent);
+            const packPricing = resolvePackDiscountedPricing(p);
             return (
               <div
                 key={p.id}
@@ -472,7 +491,14 @@ export function ProductsPage() {
               >
                 <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.font_semibold, u.text_base_content, u.leading_snug)}>{p.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryProduct(p)}
+                      aria-label={`Riwayat stok ${p.name}`}
+                      {...stylex.props(styles.titleButton, u.font_semibold, u.leading_snug)}
+                    >
+                      {p.name}
+                    </button>
                     <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
                       {p.sku} · {p.category_id ? categoryNameById.get(p.category_id) ?? 'Umum' : 'Umum'}
                     </p>
@@ -486,47 +512,57 @@ export function ProductsPage() {
                 </div>
 
                 <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.pt_1, u.border_t, u.border_base_300_70)}>
-                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_baseline, u.gap_1_5, u.min_w_0)}>
-                    {pricing.discountPercent > 0 ? (
-                      <>
-                        <MoneyText
-                          amount={pricing.finalPrice}
-                          className={[u.text_base, u.font_bold, u.text_base_content]}
-                        />
-                        <MoneyText
-                          amount={pricing.originalPrice}
-                          className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
-                        />
-                      </>
-                    ) : (
-                      <MoneyText
-                        amount={p.price}
-                        className={[u.text_base, u.font_bold, u.text_base_content]}
-                      />
-                    )}
+                  <div {...stylex.props(u.flex, u.flex_col, u.min_w_0)}>
+                    <MoneyText
+                      amount={p.price}
+                      className={[u.text_base, u.font_bold, u.text_base_content]}
+                    />
+                    {packPricing.hasPack &&
+                      packPricing.discountPercent > 0 &&
+                      packPricing.originalPackPrice != null &&
+                      packPricing.finalPackPrice != null && (
+                        <div {...stylex.props(u.inline_flex, u.flex_wrap, u.items_baseline, u.gap_1)}>
+                          <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
+                            Pack ({packPricing.packSize} pcs)
+                          </span>
+                          <MoneyText
+                            amount={packPricing.originalPackPrice}
+                            className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+                          />
+                          <MoneyText
+                            amount={packPricing.finalPackPrice}
+                            className={[u.text_xs, u.font_semibold, u.text_primary]}
+                          />
+                        </div>
+                      )}
                   </div>
                   <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
                     {canManageProducts && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        leftIcon={<Percent {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
-                        className={pricing.discountPercent > 0 ? [styles.activeDiscountBtn] : undefined}
-                        onClick={() => setDiscountingProduct(p)}
-                      >
-                        {pricing.discountPercent > 0
-                          ? `Diskon ${pricing.discountPercent}%`
-                          : 'Tambah Diskon'}
-                      </Button>
-                    )}
-                    <IconButton
-                      size="sm"
-                      label={`Riwayat stok ${p.name}`}
-                      onClick={() => setHistoryProduct(p)}
-                      icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    />
-                    {canManageProducts && (
                       <>
+                        {packPricing.discountPercent > 0 ? (
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            className={[styles.activeDiscountBtn]}
+                            onClick={() => setDiscountingProduct(p)}
+                            aria-label={`Ubah diskon pack ${p.name} (${packPricing.discountPercent}%)`}
+                            title={`Diskon pack ${packPricing.discountPercent}% — klik untuk ubah`}
+                          >
+                            {packPricing.discountPercent}%
+                          </Button>
+                        ) : (
+                          <IconButton
+                            size="sm"
+                            label={
+                              packPricing.hasPack
+                                ? `Atur diskon pack ${p.name}`
+                                : `Atur Isi per Pack (> 1) untuk memberi diskon pack pada ${p.name}`
+                            }
+                            disabled={!packPricing.hasPack}
+                            onClick={() => setDiscountingProduct(p)}
+                            icon={<Percent {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                          />
+                        )}
                         <IconButton
                           size="sm"
                           label={`Ubah ${p.name}`}
@@ -598,8 +634,8 @@ export function ProductsPage() {
         onSaved={(updated) => {
           showToast(
             updated.discount_percent && updated.discount_percent > 0
-              ? `Diskon "${updated.name}" diatur menjadi ${updated.discount_percent}%.`
-              : `Diskon "${updated.name}" dihapus.`,
+              ? `Diskon pack "${updated.name}" diatur menjadi ${updated.discount_percent}%.`
+              : `Diskon pack "${updated.name}" dihapus.`,
             'success',
           );
         }}
