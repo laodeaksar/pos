@@ -83,7 +83,7 @@ export function CashierCatalogSection({
             value={search}
             onChange={onSearchChange}
             onSubmitEnter={onSearchSubmitEnter}
-            placeholder="Cari produk, SKU, atau pindai barcode lalu Enter..."
+            placeholder="Cari produk atau SKU"
             suggestions={searchSuggestions}
           />
         </div>

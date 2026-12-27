@@ -97,7 +97,7 @@ export function Tabs<T extends string = string>({
             >
               <span {...stylex.props(u.whitespace_nowrap)}>{item.label}</span>
               {item.count !== undefined && (
-                <span {...stylex.props(u.text_11px, u.font_money, u.tabular_nums, u.opacity_70, u.whitespace_nowrap)}>
+                <span {...stylex.props(u.text_xs, u.font_money, u.tabular_nums, u.opacity_70, u.whitespace_nowrap)}>
                   {formatNumberId(item.count)}
                 </span>
               )}

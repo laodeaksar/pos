@@ -44,7 +44,8 @@ export const alertStyles = stylex.create({
     "--alert-color": `${colors.info}`,
   },
   alert_soft: {
-    color: `var(--alert-color,${colors.baseContent})`,
+    // Teks alert warna utama; warna semantik hanya pada ikon dan latar lembut.
+    color: `${colors.baseContent}`,
     backgroundColor: `color-mix(in oklab, var(--alert-color,${colors.baseContent}) 8%, ${colors.base100})`,
     "--alert-border-color": `color-mix(in oklab, var(--alert-color,${colors.baseContent}) 10%, ${colors.base100})`,
     boxShadow: "none",

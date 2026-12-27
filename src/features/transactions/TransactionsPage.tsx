@@ -361,7 +361,7 @@ export function TransactionsPage() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Cari nomor struk, produk, atau referensi..."
+            placeholder="Cari nomor struk atau produk"
             suggestions={searchSuggestions}
           />
         </div>
@@ -483,7 +483,7 @@ export function TransactionsPage() {
                 <div {...stylex.props(u.text_right, u.shrink_0)}>
                   <MoneyText amount={row.netTotal} className={[u.text_base, u.font_bold, u.text_base_content]} />
                   {row.refundTotal > 0 && (
-                    <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
+                    <p {...stylex.props(u.text_xs, u.text_error, u.font_money)}>
                       -<MoneyText amount={row.refundTotal} />
                     </p>
                   )}

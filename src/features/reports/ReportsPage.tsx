@@ -59,11 +59,11 @@ import {
 function getPaymentIcon(method: PaymentMethod) {
   switch (method) {
     case 'cash':
-      return <Banknote {...stylex.props(u.w_4, u.h_4, u.text_success, u.shrink_0)} aria-hidden="true" />;
+      return <Banknote {...stylex.props(u.w_4, u.h_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
     case 'bank_transfer_manual':
-      return <Landmark {...stylex.props(u.w_4, u.h_4, u.text_info, u.shrink_0)} aria-hidden="true" />;
+      return <Landmark {...stylex.props(u.w_4, u.h_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
     case 'qris_manual':
-      return <QrCode {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />;
+      return <QrCode {...stylex.props(u.w_4, u.h_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
   }
 }
 
@@ -327,13 +327,13 @@ export function ReportsPage() {
         </div>
 
         <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.text_xs)}>
-          <Badge variant={summary.syncSummary.pending > 0 ? 'warning' : 'success'} size="sm">
+          <Badge variant={summary.syncSummary.pending > 0 ? 'warning' : 'ghost'} size="sm">
             {summary.syncSummary.pending > 0
               ? `${summary.syncSummary.pending} Menunggu Sinkronisasi`
               : 'Semua Transaksi Hari Ini Siap'}
           </Badge>
           {summary.syncSummary.synced > 0 && (
-            <Badge variant="success" size="sm">
+            <Badge variant="ghost" size="sm">
               {summary.syncSummary.synced} Tersinkron
             </Badge>
           )}
@@ -344,40 +344,40 @@ export function ReportsPage() {
       <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_primary, u.truncate, u.combo_text_xl_sm_text_2xl)}>
-            <MoneyText amount={summary.netSales} />
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_base_content, u.truncate, u.combo_text_2xl_sm_text_3xl)}>
+            <MoneyText variant="large" amount={summary.netSales} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Kotor: <MoneyText amount={summary.grossSales} />
           </p>
         </div>
 
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Jumlah Transaksi</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(summary.transactionCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             {formatNumberId(summary.totalItemsSold)} item bersih terjual
           </p>
         </div>
 
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Diskon</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_warning, u.truncate, u.combo_text_xl_sm_text_2xl)}>
-            <MoneyText amount={summary.discountTotal} />
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, summary.discountTotal > 0 ? u.text_warning : u.text_base_content, u.truncate, u.combo_text_xl_sm_text_2xl)}>
+            <MoneyText variant="large" amount={summary.discountTotal} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Pajak: <MoneyText amount={summary.taxTotal} />
           </p>
         </div>
 
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Refund</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_error, u.truncate, u.combo_text_xl_sm_text_2xl)}>
-            <MoneyText amount={summary.refundTotal} />
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, summary.refundTotal > 0 ? u.text_error : u.text_base_content, u.truncate, u.combo_text_xl_sm_text_2xl)}>
+            <MoneyText variant="large" amount={summary.refundTotal} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             {summary.partiallyRefundedCount + summary.refundedCount} transaksi terdampak
           </p>
         </div>
@@ -417,7 +417,7 @@ export function ReportsPage() {
                     <div {...stylex.props(u.text_right, u.shrink_0)}>
                       <MoneyText amount={pm.netTotal} className={[u.text_base, u.font_bold, u.text_base_content]} />
                       {pm.refundTotal > 0 && (
-                        <p {...stylex.props(u.text_11px, u.text_error, u.font_money)}>
+                        <p {...stylex.props(u.text_xs, u.text_error, u.font_money)}>
                           Refund -<MoneyText amount={pm.refundTotal} />
                         </p>
                       )}

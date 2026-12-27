@@ -44,6 +44,8 @@ export interface ThemeToggleProps {
   fullWidth?: boolean;
   /** Ukuran tombol pengalih tema (default: xs, opsi sm menggunakan gaya btn-sm) */
   size?: 'xs' | 'sm';
+  /** Satu tombol ikon yang berputar Terang -> Gelap -> Sistem (halaman login). */
+  singleButton?: boolean;
 }
 
 const OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
@@ -59,7 +61,33 @@ export function ThemeToggle({
   showLabels = false,
   fullWidth = false,
   size = 'xs',
+  singleButton = false,
 }: ThemeToggleProps) {
+  if (singleButton) {
+    const current = OPTIONS.find((opt) => opt.value === value) ?? OPTIONS[2]!;
+    const next = OPTIONS[(OPTIONS.indexOf(current) + 1) % OPTIONS.length]!;
+    const Icon = current.icon;
+    return (
+      <button
+        type="button"
+        aria-label={`Tema ${current.label}. Ketuk untuk tema ${next.label}.`}
+        title={`Tema ${current.label}`}
+        onClick={() => onChange(next.value)}
+        {...stylex.props(
+          u.btn,
+          u.btn_sm,
+          u.btn_circle,
+          u.border,
+          u.border_base_300,
+          u.bg_base_100,
+          u.text_base_content_70,
+          u.shadow_xs,
+        )}
+      >
+        <Icon {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+      </button>
+    );
+  }
   const sizeClass = size === 'sm' ? u.btn_sm : u.btn_xs;
   const iconClass = size === 'sm' ? [u.w_4, u.h_4] : [u.w_3_5, u.h_3_5];
 

@@ -17,7 +17,7 @@ function LoginRouteComponent() {
   return (
     <div {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content)}>
       <div {...stylex.props(u.fixed, u.top_3, u.right_3, u.z_20)}>
-        <ThemeToggle value={theme} onChange={setTheme} />
+        <ThemeToggle value={theme} onChange={setTheme} singleButton />
       </div>
       {dbError ? (
         <div {...stylex.props(u.max_w_md, u.mx_auto, u.pt_12, u.px_4)}>

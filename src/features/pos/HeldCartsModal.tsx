@@ -200,7 +200,7 @@ export function HeldCartsModal({
                         size="xs"
                         variant="ghost"
                         label={`Hapus ${displayLabel}`}
-                        className={[u.text_error, u.hover_bg_error_10]}
+                        className={[u.text_base_content_50, u.hover_text_error, u.hover_bg_error_10]}
                         icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                         onClick={() => onDeleteCart(entry.id)}
                       />

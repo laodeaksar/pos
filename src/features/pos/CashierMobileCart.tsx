@@ -92,7 +92,7 @@ export function CashierMobileCart({
             ]}
           >
             <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.whitespace_nowrap)}>
-              <MoneyText amount={finalGrandTotal} className={[u.text_base, u.font_bold]} />
+              <MoneyText variant="large" amount={finalGrandTotal} className={[u.text_base, u.font_bold]} />
               <span
                 {...stylex.props(u.text_xs, u.font_semibold, u.underline, u.underline_offset_2)}
               >

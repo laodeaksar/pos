@@ -200,37 +200,37 @@ export function BackupRestoreSection() {
 
             <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.gap_2, u.pt_1, u.combo_grid_cols_2_sm_grid_cols_3)}>
               <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Produk</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Produk</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.productsCount ?? 0}
                 </p>
               </div>
               <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Kategori</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Kategori</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.categoriesCount ?? 0}
                 </p>
               </div>
               <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Transaksi</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Transaksi</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.transactionsCount ?? 0}
                 </p>
               </div>
               <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Riwayat Stok</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Riwayat Stok</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.stockMovementsCount ?? 0}
                 </p>
               </div>
               <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Refund</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Refund</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.refundsCount ?? 0}
                 </p>
               </div>
               <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
-                <p {...stylex.props(u.text_11px, u.text_base_content_65)}>Menunggu Sinkron</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Menunggu Sinkron</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.unsyncedOutboxCount ?? 0}
                 </p>
@@ -460,7 +460,7 @@ export function BackupRestoreSection() {
           <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Versi Aplikasi</p>
             <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.font_mono, u.text_base_content)}>v{APP_VERSION}</p>
-            <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
               Cache offline: {SW_CACHE_VERSION}
             </p>
           </div>
@@ -471,7 +471,7 @@ export function BackupRestoreSection() {
               Database Lokal
             </p>
             <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.text_base_content)}>IndexedDB (Dexie v3)</p>
-            <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
               {storageInfo?.isPersistent
                 ? 'Penyimpanan persisten aktif'
                 : 'Penyimpanan standar browser'}
@@ -490,7 +490,7 @@ export function BackupRestoreSection() {
                 ? `${formatStorageBytes(storageInfo.usageBytes)} / ${formatStorageBytes(storageInfo.quotaBytes)}`
                 : 'Memeriksa...'}
             </p>
-            <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
               {storageInfo?.isCritical
                 ? 'Hampir penuh — segera unduh cadangan'
                 : 'Kapasitas aman untuk transaksi offline'}

@@ -465,7 +465,7 @@ export function AccountingTab({
           >
             <MoneyText amount={profitLoss.netProfit} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Penjualan bersih <MoneyText amount={profitLoss.netSales} /> · HPP{' '}
             <MoneyText amount={profitLoss.cogs} />
           </p>
@@ -487,7 +487,7 @@ export function AccountingTab({
           >
             <MoneyText amount={balanceSheet.totalAssets} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Kas + Bank + Piutang + Persediaan
           </p>
         </div>
@@ -508,7 +508,7 @@ export function AccountingTab({
           >
             <MoneyText amount={balanceSheet.totalLiabilitiesAndEquity} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Utang supplier + modal + laba ditahan
           </p>
         </div>
@@ -521,7 +521,7 @@ export function AccountingTab({
               {trialBalance.balanced ? 'Seimbang' : 'Tidak seimbang'}
             </Badge>
           </p>
-          <p {...stylex.props(u.mt_1, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
             Debit <MoneyText amount={trialBalance.totalDebit} /> · Kredit{' '}
             <MoneyText amount={trialBalance.totalCredit} />
           </p>

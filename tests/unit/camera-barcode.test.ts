@@ -96,7 +96,7 @@ describe('Barcode Kamera Stabil & Offline-First', () => {
       path.join(ROOT_DIR, 'src/features/settings/FeaturesTab.tsx'),
       'utf-8',
     );
-    expect(featuresTabSrc).toContain("feature.status === 'stable'");
-    expect(featuresTabSrc).toContain("'success'");
+    // Polish unslop: fitur stabil tidak lagi memakai pill "Stabil".
+    expect(featuresTabSrc).toContain("feature.status !== 'stable'");
   });
 });

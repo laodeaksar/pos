@@ -24,8 +24,9 @@ describe('Halaman Design System publik (/design-system)', () => {
     expect(routeSrc).not.toContain('WorkspaceShell');
     expect(routeSrc).not.toContain('PinLockScreen');
 
+    // Polish unslop: tautan Design System dihapus dari login, rute tetap publik.
     const loginSrc = readProjectFile('src/features/auth/LoginPage.tsx');
-    expect(loginSrc).toContain('to="/design-system"');
+    expect(loginSrc).not.toContain('to="/design-system"');
   });
 
   it('mencakup seluruh kategori fondasi, aksi/status, formulir, data/overlay, dan komponen POS', () => {

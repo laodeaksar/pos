@@ -141,11 +141,11 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
             const totalPulled = countTotalPulledRecords(summary);
             if (totalSent > 0 || totalPulled > 0) {
               showToast(
-                `Sinkronisasi selesai: ${totalSent} data terkirim, ${totalPulled} pembaruan diunduh.`,
+                'Sinkronisasi selesai.',
                 'success',
               );
             } else {
-              showToast('Semua data lokal sudah tersinkron dengan server.', 'success');
+              showToast('Semua data sudah tersinkron.', 'success');
             }
           }
         }

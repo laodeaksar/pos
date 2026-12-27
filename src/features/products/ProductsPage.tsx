@@ -361,25 +361,25 @@ export function ProductsPage() {
       <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Produk Aktif</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.font_money_large, u.tabular_nums, u.text_base_content, u.combo_text_2xl_sm_text_3xl)}>
             {formatNumberId(metrics.totalActive)}
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Menipis</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_warning)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, metrics.lowCount > 0 ? u.text_warning : u.text_base_content)}>
             {formatNumberId(metrics.lowCount)}
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Habis</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_error)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, metrics.outCount > 0 ? u.text_error : u.text_base_content)}>
             {formatNumberId(metrics.outCount)}
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Kategori</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(metrics.categoryCount)}
           </p>
         </div>
@@ -392,7 +392,7 @@ export function ProductsPage() {
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder="Cari nama produk, SKU, atau barcode..."
+              placeholder="Cari produk atau SKU"
               suggestions={searchSuggestions}
             />
           </div>
@@ -491,7 +491,7 @@ export function ProductsPage() {
                       <>
                         <MoneyText
                           amount={pricing.finalPrice}
-                          className={[u.text_base, u.font_bold, u.text_primary]}
+                          className={[u.text_base, u.font_bold, u.text_base_content]}
                         />
                         <MoneyText
                           amount={pricing.originalPrice}
@@ -539,7 +539,7 @@ export function ProductsPage() {
                         <IconButton
                           size="sm"
                           label={`Hapus ${p.name}`}
-                          className={[u.text_error]}
+                          className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDeleteProduct(p)}
                           icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
                         />

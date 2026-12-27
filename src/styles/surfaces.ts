@@ -251,6 +251,12 @@ export const surfaces = stylex.create({
       ":hover": `${colors.baseContent}`,
     },
   },
+  hover_text_error: {
+    color: {
+      default: null,
+      ":hover": `${colors.error}`,
+    },
+  },
   hover_text_primary: {
     color: {
       default: null,
@@ -387,6 +393,10 @@ export const surfaces = stylex.create({
     transitionProperty: "transform,translate,scale,rotate",
     transitionTimingFunction: "var(--tw-ease,cubic-bezier(.4,0,.2,1))",
     transitionDuration: "var(--tw-duration,150ms)",
+  },
+  border_t_dashed: {
+    borderTopWidth: "1px",
+    borderTopStyle: "dashed",
   },
   border_b_dashed: {
     borderBottomWidth: "1px",

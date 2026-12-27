@@ -814,7 +814,7 @@ export function CameraBarcodeModal({
             className={u.font_money}
             validator={false}
             autoComplete="off"
-            placeholder="Masukkan nomor barcode / SKU..."
+            placeholder="Nomor barcode / SKU"
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
             trailingAction={

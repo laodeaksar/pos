@@ -163,7 +163,7 @@ export function SettingsPage() {
           </div>
           <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
             Mode:{' '}
-            {session?.auth_mode === 'supabase' ? 'Login Online (Supabase)' : 'PIN Lokal Perangkat'}
+            {session?.auth_mode === 'supabase' ? 'Masuk online' : 'PIN lokal perangkat'}
           </p>
         </div>
 
@@ -209,7 +209,7 @@ export function SettingsPage() {
             {liveData.users.length} total
           </p>
           <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
-            PIN disimpan dalam hash aman + salt per pengguna
+            PIN tersimpan aman di perangkat
           </p>
         </div>
       </div>

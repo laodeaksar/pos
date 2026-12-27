@@ -74,7 +74,7 @@ export function createAdvancedProductColumns() {
             {formatNumberId(row.original.quantitySold)}
           </span>
           {row.original.refundedQuantity > 0 && (
-            <p {...stylex.props(u.text_11px, u.text_error, u.font_money, u.whitespace_nowrap)}>
+            <p {...stylex.props(u.text_xs, u.text_error, u.font_money, u.whitespace_nowrap)}>
               refund {formatNumberId(row.original.refundedQuantity)}
             </p>
           )}
@@ -122,7 +122,7 @@ export function createAdvancedProductColumns() {
               className={[u.font_semibold, margin < 0 ? u.text_error : u.text_success]}
             />
             {marginPercent !== null && (
-              <p {...stylex.props(u.text_11px, u.text_base_content_60, u.font_money, u.whitespace_nowrap)}>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.whitespace_nowrap)}>
                 {formatDecimalId(marginPercent)}% dari omzet
               </p>
             )}

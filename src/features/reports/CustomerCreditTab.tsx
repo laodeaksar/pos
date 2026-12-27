@@ -189,7 +189,7 @@ export function CustomerCreditTab({
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.text_warning, u.truncate)}>
             <MoneyText amount={summary.totalOutstanding} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             dari pokok <MoneyText amount={summary.totalPrincipal} />
           </p>
         </div>
@@ -198,7 +198,7 @@ export function CustomerCreditTab({
           <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
             {formatNumberId(summary.unsettledCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>catatan utang</p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Sudah Lunas</p>
@@ -214,7 +214,7 @@ export function CustomerCreditTab({
           >
             {formatNumberId(summary.settledCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>catatan utang</p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
@@ -223,7 +223,7 @@ export function CustomerCreditTab({
           <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
             {formatNumberId(summary.perCustomer.filter((row) => row.outstandingTotal > 0).length)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>masih punya sisa</p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>masih punya sisa</p>
         </div>
       </div>
 
@@ -307,7 +307,7 @@ export function CustomerCreditTab({
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder="Cari nama pelanggan atau catatan..."
+              placeholder="Cari pelanggan"
               ariaLabel="Cari utang pelanggan"
               suggestions={customerSuggestions}
             />
@@ -446,14 +446,14 @@ export function CustomerCreditTab({
                   )}
                 >
                   <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Pokok Utang</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
                     <MoneyText
                       amount={credit.principal_amount}
                       className={[u.text_sm, u.font_semibold, u.text_base_content]}
                     />
                   </div>
                   <div {...stylex.props(u.min_w_0, u.text_right)}>
-                    <p {...stylex.props(u.text_11px, u.text_base_content_60)}>Sisa Utang</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
                     <MoneyText
                       amount={credit.outstanding_amount}
                       className={[

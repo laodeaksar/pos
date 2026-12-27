@@ -62,9 +62,8 @@ export function ProductCard({
         u.text_left,
         u.rounded_box,
         u.border,
-        u.p_3_5,
-        u.min_h_126px,
-        u.transition_all,
+        u.p_3,
+        u.transition_colors,
         u.cursor_pointer,
         u.active_scale_0_99,
         u.focus_visible_outline_2,
@@ -77,7 +76,7 @@ export function ProductCard({
     >
       <div data-sx="space-y-1.5">
         <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.h_6)}>
-          <span {...stylex.props(u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_60, u.font_money, u.truncate)}>
+          <span {...stylex.props(u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_50, u.font_money, u.truncate)}>
             {product.sku}
             {categoryName ? ` · ${categoryName}` : ''}
           </span>
@@ -93,7 +92,7 @@ export function ProductCard({
         </h3>
       </div>
 
-      <div {...stylex.props(u.mt_3, u.pt_2_5, u.border_t, u.border_base_300_70, u.flex, u.items_end, u.justify_between, u.gap_2)}>
+      <div {...stylex.props(u.mt_2, u.pt_2, u.border_t, u.border_base_300_70, u.flex, u.items_end, u.justify_between, u.gap_2)}>
         <div {...stylex.props(u.min_w_0)} data-sx="space-y-1">
           <MoneyText
             amount={product.price}

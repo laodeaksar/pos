@@ -60,7 +60,7 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
       <div data-sx="space-y-4">
         <div>
           <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            Fitur Masa Depan
+            Fitur Tambahan
           </h2>
           <p {...stylex.props(u.mt_1, u.text_sm, u.text_base_content_70)}>
             Fitur tambahan yang mati secara bawaan. Hanya Admin yang dapat
@@ -69,7 +69,7 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
           </p>
         </div>
 
-        <ul data-sx="space-y-3">
+        <ul data-sx="divide-y divide-base-300">
           {FEATURE_REGISTRY.map((feature) => {
             const enabled = isFeatureEnabled(settings, feature.key);
             const unavailable = feature.status === 'planned';
@@ -81,10 +81,7 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
                   u.items_start,
                   u.justify_between,
                   u.gap_3,
-                  u.rounded_lg,
-                  u.border,
-                  u.border_base_300,
-                  u.px_3,
+                  u.px_1,
                   u.py_3,
                 )}
               >
@@ -93,18 +90,11 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
                     <span {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content)}>
                       {feature.label}
                     </span>
-                    <Badge
-                      variant={
-                        unavailable
-                          ? 'ghost'
-                          : feature.status === 'stable'
-                            ? 'success'
-                            : 'info'
-                      }
-                      size="xs"
-                    >
-                      {STATUS_LABEL[feature.status]}
-                    </Badge>
+                    {feature.status !== 'stable' && (
+                      <Badge variant={unavailable ? 'ghost' : 'info'} size="xs">
+                        {STATUS_LABEL[feature.status]}
+                      </Badge>
+                    )}
                     {feature.requiresOnline && (
                       <Badge variant="warning" size="xs">
                         Butuh internet

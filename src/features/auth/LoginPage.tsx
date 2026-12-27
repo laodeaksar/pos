@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { Cloud, KeyRound, Palette, ShieldCheck, Store, WifiOff } from 'lucide-react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Cloud, KeyRound, ShieldCheck, Store, WifiOff } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -272,21 +272,19 @@ export function LoginPage() {
           </Alert>
         )}
 
-        {/* Pilihan Mode Masuk */}
-        <Tabs
-          ariaLabel="Metode masuk"
-          size="sm"
-          value={activeTab}
-          onChange={setActiveTab}
-          items={
-            activeUsers.length > 0
-              ? [
-                  { value: 'local', label: 'Masuk PIN Lokal' },
-                  { value: 'online', label: 'Login Online' },
-                ]
-              : [{ value: 'online', label: 'Login Online' }]
-          }
-        />
+        {/* Pilihan mode masuk hanya bila ada akun lokal di perangkat */}
+        {activeUsers.length > 0 && (
+          <Tabs
+            ariaLabel="Metode masuk"
+            size="sm"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { value: 'local', label: 'Masuk PIN Lokal' },
+              { value: 'online', label: 'Login Online' },
+            ]}
+          />
+        )}
 
         {activeTab === 'online' ? (
           <form
@@ -300,8 +298,8 @@ export function LoginPage() {
           >
             {supabaseConfigured === false && (
               <Alert variant="info" title="Login Online Belum Dikonfigurasi">
-                Lingkungan ini belum terhubung ke server Supabase Auth, sehingga penyiapan pertama
-                belum dapat dilakukan. Lengkapi konfigurasi Supabase terlebih dahulu.
+                Server login belum terhubung, sehingga penyiapan pertama belum dapat
+                dilakukan. Hubungi pengelola aplikasi.
               </Alert>
             )}
 
@@ -505,27 +503,10 @@ export function LoginPage() {
           <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
             <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
             <span>
-              Kata sandi tidak pernah disimpan di browser. PIN hanya disimpan dalam bentuk hash aman.
+              Kata sandi tidak disimpan di perangkat. PIN tersimpan aman di perangkat ini.
             </span>
           </div>
 
-          <div {...stylex.props(u.flex, u.justify_center, u.pt_1)}>
-            <Link
-              to="/design-system"
-              {...stylex.props(
-                u.inline_flex,
-                u.items_center,
-                u.gap_1_5,
-                u.text_xs,
-                u.font_medium,
-                u.text_primary,
-                u.hover_underline,
-              )}
-            >
-              <Palette {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
-              <span>Lihat Design System (tanpa login)</span>
-            </Link>
-          </div>
         </div>
       </div>
     </div>

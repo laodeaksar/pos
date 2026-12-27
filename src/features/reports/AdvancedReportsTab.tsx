@@ -187,7 +187,7 @@ export function AdvancedReportsTab({
           >
             <MoneyText amount={report.netSales} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Kotor: <MoneyText amount={report.grossSales} /> · Refund:{' '}
             <MoneyText amount={report.refundTotal} />
           </p>
@@ -208,7 +208,7 @@ export function AdvancedReportsTab({
           >
             {formatNumberId(report.transactionCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             {formatNumberId(report.products.length)} produk terjual bersih
           </p>
         </div>
@@ -228,7 +228,7 @@ export function AdvancedReportsTab({
           >
             {formatNumberId(report.runsOutSoonCount)} produk
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Dari rata-rata penjualan harian periode ini
           </p>
         </div>
@@ -251,7 +251,7 @@ export function AdvancedReportsTab({
             )}{' '}
             produk
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_11px, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Tidak terjual bersih pada periode ini
           </p>
         </div>
