@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { createFileRoute } from '@tanstack/react-router';
 import { useAppRuntime } from '@/components/layout/AppRuntimeProvider';
-import { Alert, LoadingState, ThemeToggle } from '@/components/ui';
+import { Alert, AppSplashScreen, ThemeToggle } from '@/components/ui';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { validateLoginSearch } from '@/lib/route-search';
 
@@ -14,6 +14,10 @@ export const Route = createFileRoute('/login')({
 function LoginRouteComponent() {
   const { dbReady, dbError, theme, setTheme } = useAppRuntime();
 
+  if (!dbError && !dbReady) {
+    return <AppSplashScreen statusLabel="Membuka database lokal perangkat..." />;
+  }
+
   return (
     <div {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content)}>
       <div {...stylex.props(u.fixed, u.top_3, u.right_3, u.z_20)}>
@@ -24,10 +28,6 @@ function LoginRouteComponent() {
           <Alert variant="error" title="Penyimpanan Lokal Bermasalah">
             {dbError}
           </Alert>
-        </div>
-      ) : !dbReady ? (
-        <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center)}>
-          <LoadingState label="Membuka database lokal perangkat..." />
         </div>
       ) : (
         <LoginPage />

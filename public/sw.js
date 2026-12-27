@@ -25,6 +25,8 @@ const PRECACHE_URLS = [
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/icon-maskable-512.png',
+  '/icons/splash-light.png',
+  '/icons/splash-dark.png',
 ];
 
 function isCacheableFontOrigin(url) {
@@ -211,7 +213,7 @@ self.addEventListener('fetch', (event) => {
             (await caches.match('/login'));
           if (cached) return cached;
           return new Response(
-            '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>POS Kasir Offline</title></head><body style="font-family:system-ui;padding:24px;line-height:1.5"><h1>Mode Offline</h1><p>Halaman ini belum tersimpan di perangkat. Sambungkan internet sekali lalu buka layar Kasir agar aplikasi siap digunakan tanpa internet.</p></body></html>',
+            '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><title>POS Kasir Offline</title></head><body style="font-family:system-ui;padding:24px;line-height:1.5"><h1>Mode Offline</h1><p>Halaman ini belum tersimpan di perangkat. Sambungkan internet sekali lalu buka layar Kasir agar aplikasi siap digunakan tanpa internet.</p></body></html>',
             { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
           );
         }),

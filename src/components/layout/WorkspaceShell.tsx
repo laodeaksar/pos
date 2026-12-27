@@ -19,7 +19,7 @@ import {
 import { AppShell, type AppNavItem } from '@/components/layout/AppShell';
 import { useAppRuntime } from '@/components/layout/AppRuntimeProvider';
 import { PWAInstallButton } from '@/components/layout/PWAInstallButton';
-import { Alert, Badge, Button, LoadingState } from '@/components/ui';
+import { Alert, AppSplashScreen, Badge, Button } from '@/components/ui';
 import { formatUserRoleLabel } from '@/features/auth/auth.logic';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { PinLockScreen } from '@/features/auth/PinLockScreen';
@@ -367,19 +367,11 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </div>
       );
     }
-    return (
-      <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
-        <LoadingState label="Membuka database lokal perangkat..." />
-      </div>
-    );
+    return <AppSplashScreen statusLabel="Membuka database lokal perangkat..." />;
   }
 
   if (!isAuthenticated) {
-    return (
-      <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
-        <LoadingState label="Mengarahkan ke halaman masuk..." />
-      </div>
-    );
+    return <AppSplashScreen statusLabel="Mengarahkan ke halaman masuk..." />;
   }
 
   if (isLocked) {

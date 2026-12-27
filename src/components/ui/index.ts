@@ -1,4 +1,5 @@
 export { Alert, type AlertProps, type AlertVariant } from './Alert';
+export { AppSplashScreen, type AppSplashScreenProps } from './AppSplashScreen';
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge';
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
 export {

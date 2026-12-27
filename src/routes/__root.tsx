@@ -1,5 +1,3 @@
-import * as stylex from '@stylexjs/stylex';
-import { u } from '@/styles/utilities';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   HeadContent,
@@ -10,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { AppRuntimeProvider, useAppRuntime } from '@/components/layout/AppRuntimeProvider';
 import { RootError, RootNotFound } from '@/components/layout/RootFallbacks';
-import { ConfirmProvider, LoadingState, ToastProvider } from '@/components/ui';
+import { AppSplashScreen, ConfirmProvider, ToastProvider } from '@/components/ui';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import { useKeyboardFocusScroll } from '@/lib/keyboard-focus-scroll';
 import type { RouterContext } from '@/lib/router-context';
@@ -39,17 +37,28 @@ export const Route = createRootRouteWithContext<RouterContext>()({
           'Aplikasi kasir PWA offline-first untuk toko retail kecil dan sembako dengan IndexedDB, stok otomatis, dan struk 58 mm.',
       },
       { property: 'og:type', content: 'website' },
+      { name: 'color-scheme', content: 'light dark' },
       { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f9fafb' },
       { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#0f131a' },
       { name: 'mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
-      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
       { name: 'apple-mobile-web-app-title', content: 'POS Kasir' },
     ],
     links: [
       { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' },
       { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      {
+        rel: 'apple-touch-startup-image',
+        href: '/icons/splash-light.png',
+        media: '(prefers-color-scheme: light)',
+      },
+      {
+        rel: 'apple-touch-startup-image',
+        href: '/icons/splash-dark.png',
+        media: '(prefers-color-scheme: dark)',
+      },
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
       {
@@ -162,9 +171,7 @@ function RootRouteComponent() {
             <RuntimeAuthOutlet />
           </AppRuntimeProvider>
         ) : (
-          <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.text_base_content)}>
-            <LoadingState label="Memuat POS Kasir Offline..." />
-          </div>
+          <AppSplashScreen statusLabel="Memuat POS Kasir Offline..." />
         )}
       </ConfirmProvider>
     </ToastProvider>
