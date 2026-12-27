@@ -139,6 +139,7 @@ const txItemPayloadSchema = z.object({
   sku_snapshot: z.string().min(1),
   unit_price_snapshot: z.number().int().min(0),
   sale_unit: z.enum(['pcs', 'pack']).optional(),
+  base_unit_snapshot: z.enum(['pcs', 'kg', 'butir', 'liter']).optional(),
   pack_size_snapshot: z.number().int().min(2).max(10000).nullable().optional(),
   pack_price_snapshot: z.number().int().min(0).nullable().optional(),
   price_type: z.enum(['retail', 'wholesale']).optional(),

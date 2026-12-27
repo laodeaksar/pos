@@ -133,10 +133,10 @@ describe('restock list logic', () => {
     const csv = buildRestockCsv(list);
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toContain(
-      'SKU,Nama Produk,Kategori,Status,Stok Saat Ini,Batas Menipis,Saran Restok (pcs),Harga Beli Terakhir (Rp)',
+      'SKU,Nama Produk,Kategori,Status,Stok Saat Ini,Batas Menipis,Saran Restok,Satuan,Harga Beli Terakhir (Rp)',
     );
     expect(csv).toContain("NORMAL-2,'+Teh Hijau,Umum,Habis,0,5,10,");
-    expect(csv).toContain('\'=SKU1,"Kopi ""Robusta"", 250g","Promo, Khusus",Menipis,1,4,7,22000');
+    expect(csv).toContain('\'=SKU1,"Kopi ""Robusta"", 250g","Promo, Khusus",Menipis,1,4,7,pcs,22000');
   });
 
   it('wires Daftar Restok in ProductsPage for both Admin and Kasir using filteredProducts and safe offline export', () => {

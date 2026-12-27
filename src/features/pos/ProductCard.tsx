@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { MoneyText, StockBadge } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
+import { productBaseUnit } from '@/lib/unit';
 
 const styles = stylex.create({
   originalPriceStrike: {
@@ -108,7 +109,7 @@ export function ProductCard({
               packPricing.originalPackPrice != null &&
               packPricing.finalPackPrice != null ? (
                 <>
-                  Pack ({packPricing.packSize} pcs) ·{' '}
+                  Pack ({packPricing.packSize} {productBaseUnit(product)}) ·{' '}
                   <MoneyText
                     amount={packPricing.originalPackPrice}
                     className={[u.text_base_content_50, styles.originalPriceStrike]}
@@ -123,16 +124,17 @@ export function ProductCard({
                 </>
               ) : product.pack_price != null ? (
                 <>
-                  Pack ({packPricing.packSize} pcs) ·{' '}
+                  Pack ({packPricing.packSize} {productBaseUnit(product)}) ·{' '}
                   <MoneyText amount={product.pack_price} className={[u.font_medium]} />
                 </>
               ) : (
-                `1 pack = ${packPricing.packSize} pcs`
+                `1 pack = ${packPricing.packSize} ${productBaseUnit(product)}`
               )}
             </p>
           )}
           <StockBadge
             stock={product.stock_on_hand}
+            unit={productBaseUnit(product)}
             lowStockThreshold={product.low_stock_threshold}
           />
         </div>

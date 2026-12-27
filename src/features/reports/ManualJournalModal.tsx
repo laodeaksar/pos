@@ -151,7 +151,6 @@ export function ManualJournalModal({ open, onClose }: ManualJournalModalProps) {
             <Select
               label="Akun Debit"
               required
-              requiredMark
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
               options={accountOptions}
@@ -165,7 +164,6 @@ export function ManualJournalModal({ open, onClose }: ManualJournalModalProps) {
             <Select
               label="Akun Kredit"
               required
-              requiredMark
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
               options={accountOptions}
@@ -179,7 +177,6 @@ export function ManualJournalModal({ open, onClose }: ManualJournalModalProps) {
             <NumberInput
               label="Nominal"
               required
-              requiredMark
               prefixText="Rp"
               min={1}
               value={field.state.value}
@@ -195,7 +192,6 @@ export function ManualJournalModal({ open, onClose }: ManualJournalModalProps) {
             <TextInput
               label="Keterangan"
               required
-              requiredMark
               placeholder="Contoh: Bayar listrik bulan ini"
               value={field.state.value}
               onBlur={field.handleBlur}

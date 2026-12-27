@@ -47,6 +47,7 @@ const productBackupSchema = z.object({
   category_id: z.string().min(1).nullable(),
   price: z.number().int().min(0),
   wholesale_price: z.number().int().min(0).nullable().optional().default(null),
+  base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']).optional().default('pcs'),
   last_purchase_cost: z.number().int().min(0).nullable().optional().default(null),
   stock_on_hand: z.number().int(),
   low_stock_threshold: z.number().int().min(0),

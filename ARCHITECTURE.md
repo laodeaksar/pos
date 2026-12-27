@@ -204,6 +204,7 @@ Semua ID adalah UUID yang dibuat di perangkat. Semua waktu disimpan sebagai ISO 
 
 - `id`, `sku` (unik), `barcode` (unik bila terisi), `name`, `category_id`
 - `price` (Rupiah bulat, tidak boleh negatif)
+- `base_unit` (satuan dasar `pcs`/`kg`/`butir`/`liter`, bawaan `pcs`; dipilih lewat popover satuan pada input Isi per Pack di form produk, tersinkron, migrasi `0018`, Dexie v14; item transaksi menyimpan `base_unit_snapshot` agar label struk riwayat tidak berubah)
 - `stock_on_hand` (hasil akhir untuk tampilan cepat)
 - `low_stock_threshold` (bawaan 5)
 - `is_active`, `version`, `created_at`, `updated_at`, `deleted_at`

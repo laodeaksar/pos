@@ -13,6 +13,8 @@ export type StockMovementReason =
   | 'purchase';
 export type UserRole = 'admin' | 'cashier';
 export type SaleUnit = 'pcs' | 'pack';
+/** Satuan dasar produk; stok/transaksi tercatat dalam satuan ini. */
+export type BaseUnit = 'pcs' | 'kg' | 'butir' | 'liter';
 
 export interface CategoryRecord {
   id: string;
@@ -33,7 +35,9 @@ export interface ProductRecord {
   price: number;
   /** Harga grosir opsional (fitur wholesale_price, status stabil); null = tidak ada. */
   wholesale_price?: number | null;
-  /** Isi pcs per pack; null/1 = dijual per pcs saja. Stok selalu pcs. */
+  /** Satuan dasar (pcs/kg/butir/liter); absen pada data lama = pcs. */
+  base_unit?: BaseUnit;
+  /** Isi satuan dasar per pack; null/1 = dijual per satuan saja. Stok selalu satuan dasar. */
   pack_size?: number | null;
   /** Harga khusus per pack opsional (integer Rupiah); null = harga satuan × pack_size. */
   pack_price?: number | null;
@@ -385,6 +389,8 @@ export interface TransactionItemRecord {
   unit_price_snapshot: number;
   price_type?: 'retail' | 'wholesale';
   sale_unit?: SaleUnit;
+  /** Snapshot satuan dasar produk saat transaksi; absen pada data lama = pcs. */
+  base_unit_snapshot?: BaseUnit;
   pack_size_snapshot?: number | null;
   pack_price_snapshot?: number | null;
   bundle_id?: string | null;

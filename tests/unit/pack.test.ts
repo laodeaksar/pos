@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateLineTotal } from '@/lib/money';
+import { formatQuantityWithUnit, normalizeBaseUnit, productBaseUnit } from '@/lib/unit';
 import {
   convertPackPurchase,
   formatPcsAsPack,
@@ -86,7 +87,40 @@ describe('konversi pack/pcs', () => {
       packCount: 0,
       packSize: null,
       displayPrice: 3500,
-      qtySummary: '3',
+      qtySummary: '3 pcs',
     });
+  });
+
+  it('label satuan dasar mengikuti pilihan produk (beras kg, telur butir, minyak liter)', () => {
+    expect(normalizeBaseUnit('kg')).toBe('kg');
+    expect(normalizeBaseUnit(undefined)).toBe('pcs');
+    expect(normalizeBaseUnit('dus')).toBe('pcs');
+    expect(productBaseUnit({})).toBe('pcs');
+    expect(productBaseUnit({ base_unit: 'kg' })).toBe('kg');
+    expect(formatQuantityWithUnit(25, 'kg')).toBe('25 kg');
+
+    expect(formatPcsAsPack(25, 25, 'kg')).toBe('1 pack');
+    expect(formatPcsAsPack(30, 25, 'kg')).toBe('1 pack + 5 kg');
+    expect(formatPcsAsPack(5, null, 'butir')).toBe('5 butir');
+
+    expect(
+      resolveTransactionItemPackDisplay({
+        quantity: 25,
+        unit_price_snapshot: 15000,
+        sale_unit: 'pack',
+        base_unit_snapshot: 'kg',
+        pack_size_snapshot: 25,
+        pack_price_snapshot: 350000,
+      }).qtySummary,
+    ).toBe('1 pack (25 kg)');
+
+    expect(
+      resolveTransactionItemPackDisplay({
+        quantity: 3,
+        unit_price_snapshot: 15000,
+        sale_unit: 'pcs',
+        base_unit_snapshot: 'kg',
+      }).qtySummary,
+    ).toBe('3 kg');
   });
 });

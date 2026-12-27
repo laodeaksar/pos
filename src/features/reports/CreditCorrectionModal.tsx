@@ -134,7 +134,6 @@ export function CreditCorrectionModal({
               <NumberInput
                 label="Pokok Utang Hasil Koreksi"
                 required
-                requiredMark
                 prefixText="Rp"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -150,7 +149,6 @@ export function CreditCorrectionModal({
               <TextInput
                 label="Alasan Koreksi"
                 required
-                requiredMark
                 placeholder="Contoh: Salah input nominal awal"
                 value={field.state.value}
                 onBlur={field.handleBlur}

@@ -17,6 +17,7 @@ import {
   type DiscountType,
 } from '@/lib/money';
 import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import { productBaseUnit } from '@/lib/unit';
 import {
   DEFAULT_LOCAL_ADMIN_ID,
   DEFAULT_LOCAL_CASHIER_ID,
@@ -336,7 +337,7 @@ export async function completeOfflineTransaction(
           }
           if (item.quantity % prod.pack_size !== 0) {
             throw new Error(
-              `Jumlah ${prod.name} (${item.quantity} pcs) harus kelipatan isi per pack (${prod.pack_size} pcs).`,
+              `Jumlah ${prod.name} (${item.quantity} ${productBaseUnit(prod)}) harus kelipatan isi per pack (${prod.pack_size} ${productBaseUnit(prod)}).`,
             );
           }
           const unitPrice = unitPriceFor(item);
@@ -494,6 +495,7 @@ export async function completeOfflineTransaction(
             sku_snapshot: prod.sku,
             unit_price_snapshot: unitPriceFor(item),
             sale_unit: pack.saleUnit,
+            base_unit_snapshot: productBaseUnit(prod),
             pack_size_snapshot: pack.packSize,
             pack_price_snapshot: pack.packPrice,
             price_type: item.priceType === 'wholesale' ? 'wholesale' : 'retail',

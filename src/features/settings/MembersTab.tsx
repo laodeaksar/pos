@@ -352,7 +352,6 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
               <TextInput
                 label="Nama Member"
                 required
-                requiredMark
                 placeholder="Contoh: Ibu Sari"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -364,7 +363,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
           <form.Field name="phone">
             {(field) => (
               <PhoneInput
-                label="Telepon (opsional)"
+                label="Telepon"
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
@@ -396,7 +395,6 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
               <TextInput
                 label="Alasan Penyesuaian Poin"
                 required
-                requiredMark
                 placeholder="Contoh: Koreksi selisih poin transaksi"
                 helperText={`Perubahan saldo dari ${editingOriginalPoints?.toLocaleString('id-ID')} ke ${toIntegerOrDefault(currentPointsValue, editingOriginalPoints ?? 0).toLocaleString('id-ID')} poin tercatat di riwayat dan log audit.`}
                 value={field.state.value}

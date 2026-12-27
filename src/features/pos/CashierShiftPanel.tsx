@@ -359,7 +359,7 @@ export function CashierShiftPanel() {
           <closeForm.Field name="note">
             {(field) => (
               <TextInput
-                label="Catatan (opsional)"
+                label="Catatan"
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.target.value)}
                 onBlur={field.handleBlur}

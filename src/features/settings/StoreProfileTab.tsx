@@ -146,7 +146,6 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
             <TextInput
               label="Nama Toko"
               required
-              requiredMark
               minLength={2}
               validatorHint="Nama toko wajib diisi minimal 2 karakter."
               placeholder="Contoh: Toko Sembako Berkah"
@@ -233,7 +232,6 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
               <NumberInput
                 label="Batas Stok Menipis Bawaan"
                 required
-                requiredMark
                 suffixText="pcs"
                 value={field.state.value}
                 onBlur={field.handleBlur}

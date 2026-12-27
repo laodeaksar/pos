@@ -4,6 +4,7 @@ import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 import { Check, ClipboardCheck, Copy, Download, SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, EmptyState, Modal, useToast } from '@/components/ui';
+import { productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatNumberId } from '@/lib/format';
 import {
@@ -253,7 +254,7 @@ export function RestockListModal({
           <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>
             <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Saran</p>
             <p {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
-              {formatNumberId(summary.totalSuggestedUnits)} pcs
+              {formatNumberId(summary.totalSuggestedUnits)} satuan
             </p>
           </div>
         </div>
@@ -307,7 +308,7 @@ export function RestockListModal({
                     <strong {...stylex.props(u.tabular_nums, u.text_base_content)}>
                       {formatNumberId(item.product.stock_on_hand)}
                     </strong>{' '}
-                    / batas {formatNumberId(item.product.low_stock_threshold)}
+                    / batas {formatNumberId(item.product.low_stock_threshold)} {productBaseUnit(item.product)}
                   </p>
                 </div>
 
@@ -315,7 +316,7 @@ export function RestockListModal({
                   <div {...stylex.props(u.text_right)}>
                     <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Saran Restok</p>
                     <p {...stylex.props(u.text_sm, u.font_bold, u.tabular_nums, u.text_primary)}>
-                      +{formatNumberId(item.suggestedQty)} pcs
+                      +{formatNumberId(item.suggestedQty)} {productBaseUnit(item.product)}
                     </p>
                   </div>
                   {canAdjustStock && onAdjustStock && (

@@ -1,5 +1,6 @@
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatNumberId } from '@/lib/format';
+import { productBaseUnit } from '@/lib/unit';
 import { escapeCsvCell } from '@/features/reports/reports.logic';
 
 export type RestockStatus = 'out' | 'low';
@@ -120,7 +121,7 @@ export function formatRestockShareText(
   }
 
   lines.push(
-    `Ringkasan: ${formatNumberId(summary.totalItems)} produk (${formatNumberId(summary.outCount)} habis, ${formatNumberId(summary.lowCount)} menipis) · Saran total ${formatNumberId(summary.totalSuggestedUnits)} pcs`,
+    `Ringkasan: ${formatNumberId(summary.totalItems)} produk (${formatNumberId(summary.outCount)} habis, ${formatNumberId(summary.lowCount)} menipis) · Saran total ${formatNumberId(summary.totalSuggestedUnits)} satuan`,
   );
   lines.push('');
 
@@ -132,7 +133,7 @@ export function formatRestockShareText(
   items.forEach((item, index) => {
     const statusLabel = item.status === 'out' ? 'Habis' : 'Menipis';
     lines.push(
-      `${index + 1}. [${statusLabel}] ${item.product.name} (${item.product.sku}) — Stok ${formatNumberId(item.product.stock_on_hand)}/${formatNumberId(item.product.low_stock_threshold)} · Saran restok: ${formatNumberId(item.suggestedQty)} pcs`,
+      `${index + 1}. [${statusLabel}] ${item.product.name} (${item.product.sku}) — Stok ${formatNumberId(item.product.stock_on_hand)}/${formatNumberId(item.product.low_stock_threshold)} · Saran restok: ${formatNumberId(item.suggestedQty)} ${productBaseUnit(item.product)}`,
     );
   });
 
@@ -155,7 +156,8 @@ export function buildRestockCsv(items: readonly RestockItem[]): string {
     'Status',
     'Stok Saat Ini',
     'Batas Menipis',
-    'Saran Restok (pcs)',
+    'Saran Restok',
+    'Satuan',
     'Harga Beli Terakhir (Rp)',
   ]);
 
@@ -168,6 +170,7 @@ export function buildRestockCsv(items: readonly RestockItem[]): string {
       item.product.stock_on_hand,
       item.product.low_stock_threshold,
       item.suggestedQty,
+      productBaseUnit(item.product),
       item.product.last_purchase_cost ?? '',
     ]);
   }

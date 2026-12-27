@@ -249,7 +249,6 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
               <TextInput
                 label={mode.kind === 'stock_override' ? 'Alasan Override Stok' : 'Alasan Diskon'}
                 required={mode.kind === 'stock_override' || discountType !== 'none'}
-                requiredMark={mode.kind === 'stock_override' || discountType !== 'none'}
                 minLength={3}
                 validatorHint="Alasan wajib diisi minimal 3 karakter."
                 placeholder={

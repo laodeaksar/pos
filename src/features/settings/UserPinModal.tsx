@@ -137,7 +137,6 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
               label="PIN Baru (6 digit angka)"
               pin
               required
-              requiredMark
               monospace
               inputMode="numeric"
               autoComplete="off"
@@ -161,7 +160,6 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
               label="Ulangi PIN Baru"
               pin
               required
-              requiredMark
               monospace
               inputMode="numeric"
               autoComplete="off"

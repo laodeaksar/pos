@@ -119,7 +119,6 @@ export function DeleteCreditModal({
               <TextInput
                 label="Alasan Menghapus Utang"
                 required
-                requiredMark
                 placeholder="Contoh: Pencatatan ganda / salah pelanggan"
                 value={field.state.value}
                 onBlur={field.handleBlur}

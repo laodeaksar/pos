@@ -263,7 +263,6 @@ export function CustomerCreditDetailModal({
                   <NumberInput
                     label="Nominal Cicilan"
                     required
-                    requiredMark
                     prefixText="Rp"
                     value={field.state.value}
                     onBlur={field.handleBlur}
@@ -295,7 +294,7 @@ export function CustomerCreditDetailModal({
               <form.Field name="note">
                 {(field) => (
                   <TextInput
-                    label="Catatan (Opsional)"
+                    label="Catatan"
                     placeholder="Mis. titip bayar di kasir pagi"
                     value={field.state.value}
                     onBlur={field.handleBlur}

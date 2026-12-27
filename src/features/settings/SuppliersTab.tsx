@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { convertPackPurchase } from '@/lib/pack';
+import { productBaseUnit } from '@/lib/unit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -806,7 +807,6 @@ export function SuppliersTab({
               <TextInput
                 label="Nama Supplier"
                 required
-                requiredMark
                 placeholder="Contoh: CV Sembako Makmur"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -818,7 +818,7 @@ export function SuppliersTab({
           <supplierForm.Field name="phone">
             {(field) => (
               <PhoneInput
-                label="Telepon (opsional)"
+                label="Telepon"
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
@@ -829,7 +829,7 @@ export function SuppliersTab({
           <supplierForm.Field name="address">
             {(field) => (
               <TextInput
-                label="Alamat (opsional)"
+                label="Alamat"
                 placeholder="Contoh: Jl. Pasar Baru No. 1"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -881,7 +881,6 @@ export function SuppliersTab({
                 <Select
                   label="Supplier"
                   required
-                  requiredMark
                   placeholder="Pilih supplier"
                   value={field.state.value}
                   onBlur={field.handleBlur}
@@ -927,7 +926,12 @@ export function SuppliersTab({
                 >
                   Item Pembelian
                 </span>
-                {field.state.value.map((item, index) => (
+                {field.state.value.map((item, index) => {
+                  const itemProduct = (data?.products ?? []).find(
+                    (candidate) => candidate.id === item.productId,
+                  );
+                  const itemUnit = itemProduct ? productBaseUnit(itemProduct) : 'pcs';
+                  return (
                   <div
                     key={index}
                     {...stylex.props(u.flex, u.flex_wrap, u.gap_2, u.items_end)}
@@ -944,7 +948,7 @@ export function SuppliersTab({
                       }}
                       options={(data?.products ?? []).map((product) => ({
                         value: product.id,
-                        label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand}`,
+                        label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand} ${productBaseUnit(product)}`,
                       }))}
                     />
                     <Select
@@ -964,7 +968,7 @@ export function SuppliersTab({
                         field.handleChange(next);
                       }}
                       options={[
-                        { value: 'pcs', label: 'Pcs' },
+                        { value: 'pcs', label: itemUnit === 'pcs' ? 'Pcs' : itemUnit },
                         { value: 'pack', label: 'Pack' },
                       ]}
                     />
@@ -992,8 +996,8 @@ export function SuppliersTab({
                           }}
                         />
                         <NumberInput
-                          label={index === 0 ? 'Pcs / Pack' : undefined}
-                          aria-label={`Pcs per pack item ${index + 1}`}
+                          label={index === 0 ? `${itemUnit} / Pack` : undefined}
+                          aria-label={`${itemUnit} per pack item ${index + 1}`}
                           value={item.pcsPerPack}
                           onValueChange={(value) => {
                             const next = [...field.state.value];
@@ -1010,7 +1014,7 @@ export function SuppliersTab({
                               pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
                             }).quantityPcs
                           }{' '}
-                          pcs @{' '}
+                          {itemUnit} @{' '}
                           <MoneyText
                             amount={
                               convertPackPurchase({
@@ -1077,7 +1081,8 @@ export function SuppliersTab({
                       )}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
                 <Button
                   type="button"
                   variant="outline"
@@ -1134,7 +1139,7 @@ export function SuppliersTab({
           <purchaseForm.Field name="note">
             {(field) => (
               <TextInput
-                label="Catatan (opsional)"
+                label="Catatan"
                 placeholder="Contoh: Nota 123"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -1191,7 +1196,6 @@ export function SuppliersTab({
               <Select
                 label="Pembelian Belum Lunas"
                 required
-                requiredMark
                 placeholder="Pilih pembelian"
                 value={field.state.value}
                 onBlur={field.handleBlur}
@@ -1235,7 +1239,7 @@ export function SuppliersTab({
           <paymentForm.Field name="note">
             {(field) => (
               <TextInput
-                label="Catatan (opsional)"
+                label="Catatan"
                 placeholder="Contoh: Transfer BCA"
                 value={field.state.value}
                 onBlur={field.handleBlur}

@@ -29,6 +29,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { productBaseUnit } from '@/lib/unit';
 import { listBundles } from '@/lib/db/bundles.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -505,6 +506,7 @@ export function ProductsPage() {
                   </div>
                   <StockBadge
                     stock={p.stock_on_hand}
+            unit={productBaseUnit(p)}
                     lowStockThreshold={p.low_stock_threshold}
                     onClick={canAdjustStock ? () => setAdjustingProduct(p) : undefined}
                     ariaLabel={`Sesuaikan stok ${p.name}`}
@@ -523,7 +525,7 @@ export function ProductsPage() {
                       packPricing.finalPackPrice != null && (
                         <div {...stylex.props(u.inline_flex, u.flex_wrap, u.items_baseline, u.gap_1)}>
                           <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
-                            Pack ({packPricing.packSize} pcs)
+                            Pack ({packPricing.packSize} {productBaseUnit(p)})
                           </span>
                           <MoneyText
                             amount={packPricing.originalPackPrice}
@@ -602,7 +604,7 @@ export function ProductsPage() {
           showToast(
             isEdit
               ? `Produk "${saved.name}" diperbarui.`
-              : `Produk "${saved.name}" berhasil ditambahkan (stok awal: ${formatNumberId(saved.stock_on_hand)} pcs).`,
+              : `Produk "${saved.name}" berhasil ditambahkan (stok awal: ${formatNumberId(saved.stock_on_hand)} ${productBaseUnit(saved)}).`,
             'success',
           );
         }}

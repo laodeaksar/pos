@@ -361,7 +361,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
           >
             <TextInput
               label="Catatan Demo"
-              requiredMark
+              required
               placeholder="Mis. Stok masuk dari supplier pagi ini"
               value={draftNote}
               onChange={(e) => {

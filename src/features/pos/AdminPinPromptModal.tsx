@@ -155,7 +155,6 @@ export function AdminPinPromptModal({
           label="PIN Admin (6 digit)"
           pin
           required
-          requiredMark
           monospace
           inputMode="numeric"
           autoComplete="off"

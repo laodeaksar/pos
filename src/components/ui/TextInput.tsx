@@ -9,7 +9,6 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   helperText?: string;
   validatorHint?: string;
   error?: string;
-  requiredMark?: boolean;
   validator?: boolean;
   /** Aksi kecil di dalam input sebelah kanan, mis. tombol pindai barcode. */
   trailingAction?: ReactNode;
@@ -39,7 +38,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
     helperText,
     validatorHint,
     error,
-    requiredMark,
+    required,
     validator = true,
     trailingAction,
     id,
@@ -58,7 +57,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
         <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
           <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
-            {requiredMark && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
+            {required && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
         </label>
       )}
@@ -68,6 +67,8 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
             ref={ref}
             id={inputId}
             aria-invalid={error ? true : undefined}
+            required={required}
+            aria-required={required ? true : undefined}
             {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, styles.trailingInput, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
             {...rest}
           />
@@ -78,6 +79,8 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
           ref={ref}
           id={inputId}
           aria-invalid={error ? true : undefined}
+          required={required}
+          aria-required={required ? true : undefined}
           {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
           {...rest}
         />

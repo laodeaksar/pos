@@ -311,7 +311,6 @@ export function LoginPage() {
                   label="Email Akun"
                   type="email"
                   required
-                  requiredMark
                   autoComplete="email"
                   placeholder="contoh@toko.id"
                   validatorHint="Masukkan alamat email yang valid."
@@ -332,7 +331,6 @@ export function LoginPage() {
                 <PasswordInput
                   label="Kata Sandi"
                   required
-                  requiredMark
                   minLength={6}
                   autoComplete="current-password"
                   placeholder="Masukkan kata sandi akun"
@@ -458,7 +456,6 @@ export function LoginPage() {
                   label="PIN Pengguna (6 digit)"
                   pin
                   required
-                  requiredMark
                   monospace
                   inputMode="numeric"
                   autoComplete="off"

@@ -533,7 +533,6 @@ export function RefundModal({
             <TextInput
               label="Alasan Refund"
               required
-              requiredMark
               minLength={3}
               validatorHint="Alasan refund wajib diisi minimal 3 karakter."
               placeholder="Contoh: Pembeli salah beli barang / kemasan rusak"

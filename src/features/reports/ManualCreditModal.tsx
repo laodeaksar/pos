@@ -106,7 +106,6 @@ export function ManualCreditModal({
             <Select
               label="Pelanggan"
               required
-              requiredMark
               value={field.state.value}
               onChange={(e) => field.handleChange(e.target.value)}
               options={[
@@ -131,7 +130,6 @@ export function ManualCreditModal({
                 <TextInput
                   label="Nama Pelanggan Baru"
                   required
-                  requiredMark
                   placeholder="Contoh: Ibu Sari"
                   value={field.state.value}
                   onBlur={field.handleBlur}
@@ -143,7 +141,7 @@ export function ManualCreditModal({
             <form.Field name="newPhone">
               {(field) => (
                 <PhoneInput
-                  label="Telepon (Opsional)"
+                  label="Telepon"
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onValueChange={field.handleChange}
@@ -159,7 +157,6 @@ export function ManualCreditModal({
             <NumberInput
               label="Nominal Utang"
               required
-              requiredMark
               prefixText="Rp"
               value={field.state.value}
               onBlur={field.handleBlur}
@@ -172,7 +169,7 @@ export function ManualCreditModal({
         <form.Field name="note">
           {(field) => (
             <TextInput
-              label="Catatan (Opsional)"
+              label="Catatan"
               placeholder="Mis. saldo utang lama sebelum pakai aplikasi"
               value={field.state.value}
               onBlur={field.handleBlur}
