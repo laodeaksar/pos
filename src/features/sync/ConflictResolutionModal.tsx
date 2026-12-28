@@ -7,7 +7,7 @@ import { Alert, Badge, Button, EmptyState, Modal, useToast } from '@/components/
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getPosDatabase } from '@/lib/db/database';
 import type { SyncConflictRecord, SyncConflictResolution } from '@/lib/db/schema';
-import { resolveSyncConflict } from '@/lib/db/sync.repo';
+import { listOpenSyncConflicts, resolveSyncConflict } from '@/lib/db/sync.repo';
 import { formatDateTimeId, formatRupiah } from '@/lib/format';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { normalizeBaseUnit } from '@/lib/unit';
@@ -156,7 +156,7 @@ function renderVersionDetails(
     },
     {
       label: 'Batas Stok Bawaan',
-      value: `${String(data.default_low_stock_threshold ?? 5)} pcs`,
+      value: `${String(data.default_low_stock_threshold ?? 5)} satuan`,
     },
   ];
 }
@@ -173,8 +173,7 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
   const openConflicts = useLiveQuery(
     async () => {
       if (!open) return [];
-      const rows = await db.sync_conflicts.where('status').equals('open').toArray();
-      return rows.sort((a, b) => b.detected_at.localeCompare(a.detected_at));
+      return listOpenSyncConflicts(db);
     },
     [open],
   );

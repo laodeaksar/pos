@@ -25,7 +25,9 @@ import {
   useToast,
 } from '@/components/ui';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
+import { listCachedUsers } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
+import { listProducts } from '@/lib/db/products.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type {
   PaymentMethod,
@@ -112,8 +114,8 @@ export function ReportsPage() {
     let cashiers: UserCacheRecord[] = [];
     if (isFeatureEnabled(settings, 'advanced_reports')) {
       [products, cashiers] = await Promise.all([
-        db.products.toArray(),
-        db.users_cache.toArray(),
+        listProducts({ includeInactive: true, includeDeleted: true }, db),
+        listCachedUsers(db),
       ]);
     }
     return {

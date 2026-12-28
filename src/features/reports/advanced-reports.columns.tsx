@@ -65,7 +65,7 @@ export function createAdvancedProductColumns() {
       cell: ({ row }) => nameCell(row.original.productName, row.original.sku),
     }),
     productHelper.accessor('quantitySold', {
-      header: 'Qty Bersih',
+      header: 'Jumlah Bersih',
       sortFn: 'basic',
       meta: { align: 'right' },
       cell: ({ row }) => (

@@ -81,12 +81,16 @@ async function resolveActorRole(
 }
 
 export async function listProducts(
-  options?: { includeInactive?: boolean },
+  options?: { includeInactive?: boolean; includeDeleted?: boolean },
   database: PosDatabase = getPosDatabase(),
 ): Promise<ProductRecord[]> {
   const all = await database.products.toArray();
   return all
-    .filter((p) => p.deleted_at === null && (options?.includeInactive ? true : p.is_active))
+    .filter(
+      (p) =>
+        (options?.includeDeleted ? true : p.deleted_at === null) &&
+        (options?.includeInactive ? true : p.is_active),
+    )
     .sort((a, b) => a.name.localeCompare(b.name, 'id'));
 }
 

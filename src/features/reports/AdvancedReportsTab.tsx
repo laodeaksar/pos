@@ -124,7 +124,7 @@ export function AdvancedReportsTab({
   return (
     <div data-sx="space-y-4">
       <Alert variant="info" title="Laporan lanjutan">
-        Dihitung dari data lokal perangkat ini untuk periode terpilih. Qty, omzet, dan total
+        Dihitung dari data lokal perangkat ini untuk periode terpilih. Jumlah, omzet, dan total
         sudah bersih setelah refund atas transaksi periode tersebut. Margin memakai harga beli
         terakhir dari pembelian supplier; bila belum tercatat tampil “tidak tersedia”.
       </Alert>
@@ -273,7 +273,7 @@ export function AdvancedReportsTab({
         {activeSection === 'produk' ? (
           <Card
             title="Produk Terlaris & Margin"
-            subtitle="Qty dan omzet bersih setelah refund. Margin = omzet bersih − qty bersih × harga beli terakhir; perkiraan karena harga beli terakhir, bukan harga beli historis. Diskon per transaksi dan pajak tidak dialokasikan ke produk."
+            subtitle="Jumlah dan omzet bersih setelah refund. Margin = omzet bersih − jumlah bersih × harga beli terakhir; perkiraan karena harga beli terakhir, bukan harga beli historis. Diskon per transaksi dan pajak tidak dialokasikan ke produk."
           >
             <DataTable
               caption="Produk terlaris dan margin periode terpilih"

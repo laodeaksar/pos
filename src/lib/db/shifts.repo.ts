@@ -280,6 +280,18 @@ export async function listCashierShifts(
     .sort((a, b) => b.opened_at.localeCompare(a.opened_at));
 }
 
+export async function listCashierShiftWorkspace(
+  input: ShiftActorInput = {},
+  database: PosDatabase = getPosDatabase(),
+) {
+  const [shifts, transactions, refunds] = await Promise.all([
+    listCashierShifts(input, database),
+    database.transactions.toArray(),
+    database.refunds.toArray(),
+  ]);
+  return { shifts, transactions, refunds };
+}
+
 /** Shift terbuka milik aktor saat ini, bila ada. */
 export async function getOpenCashierShift(
   input: ShiftActorInput = {},

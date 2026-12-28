@@ -1,9 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import { useCallback, useState } from 'react';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Plus, ShieldAlert, Wallet } from 'lucide-react';
+import { Plus, Wallet } from 'lucide-react';
 import { Button, PageHeader } from '@/components/ui';
+import { AdminOnlyNotice } from '@/features/auth/AdminOnlyNotice';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { FeatureRouteGuard } from '@/features/reports/FeatureRouteGuard';
 import { getPosDatabase } from '@/lib/db/database';
@@ -49,47 +50,10 @@ function SuppliersPageContent() {
 
   if (!isAdmin) {
     return (
-      <div {...stylex.props(u.max_w_lg, u.mx_auto, u.py_10)}>
-        <div
-          {...stylex.props(
-            u.rounded_2xl,
-            u.border,
-            u.border_base_300,
-            u.bg_base_100,
-            u.p_6,
-            u.text_center,
-          )}
-          data-sx="space-y-4"
-        >
-          <div
-            {...stylex.props(
-              u.mx_auto,
-              u.h_12,
-              u.w_12,
-              u.rounded_xl,
-              u.bg_error_10,
-              u.text_error,
-              u.flex,
-              u.items_center,
-              u.justify_center,
-            )}
-          >
-            <ShieldAlert {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
-          </div>
-          <div data-sx="space-y-1">
-            <h1 {...stylex.props(u.text_lg, u.font_bold, u.text_base_content)}>
-              Halaman Supplier &amp; Pembelian Khusus Admin
-            </h1>
-            <p {...stylex.props(u.text_sm, u.text_base_content_70)}>
-              Akun Kasir tidak memiliki izin untuk mengelola supplier, pembelian stok, atau utang
-              supplier. Hubungi Admin toko jika diperlukan perubahan.
-            </p>
-          </div>
-          <Link to="/kasir" {...stylex.props(u.btn, u.btn_primary, u.min_h_11)}>
-            Kembali ke Layar Kasir
-          </Link>
-        </div>
-      </div>
+      <AdminOnlyNotice
+        title="Halaman Supplier & Pembelian Khusus Admin"
+        description="Akun Kasir tidak memiliki izin untuk mengelola supplier, pembelian stok, atau utang supplier. Hubungi Admin toko jika diperlukan perubahan."
+      />
     );
   }
 

@@ -99,8 +99,9 @@ describe('konversi pack/pcs', () => {
     expect(productBaseUnit({ base_unit: 'kg' })).toBe('kg');
     expect(formatQuantityWithUnit(25, 'kg')).toBe('25 kg');
 
-    expect(formatPcsAsPack(25, 25, 'kg')).toBe('1 pack');
-    expect(formatPcsAsPack(30, 25, 'kg')).toBe('1 pack + 5 kg');
+    expect(formatPcsAsPack(25, 25, 'kg')).toBe('1 karung');
+    expect(formatPcsAsPack(30, 25, 'kg')).toBe('1 karung + 5 kg');
+    expect(formatPcsAsPack(30, 30, 'butir')).toBe('1 rak');
     expect(formatPcsAsPack(5, null, 'butir')).toBe('5 butir');
 
     expect(
@@ -112,7 +113,29 @@ describe('konversi pack/pcs', () => {
         pack_size_snapshot: 25,
         pack_price_snapshot: 350000,
       }).qtySummary,
-    ).toBe('1 pack (25 kg)');
+    ).toBe('1 karung (25 kg)');
+
+    expect(
+      resolveTransactionItemPackDisplay({
+        quantity: 60,
+        unit_price_snapshot: 2000,
+        sale_unit: 'pack',
+        base_unit_snapshot: 'butir',
+        pack_size_snapshot: 30,
+        pack_price_snapshot: 58000,
+      }).qtySummary,
+    ).toBe('2 rak (60 butir)');
+
+    expect(
+      resolveTransactionItemPackDisplay({
+        quantity: 5,
+        unit_price_snapshot: 18000,
+        sale_unit: 'pack',
+        base_unit_snapshot: 'liter',
+        pack_size_snapshot: 5,
+        pack_price_snapshot: 85000,
+      }).qtySummary,
+    ).toBe('1 jerigen (5 liter)');
 
     expect(
       resolveTransactionItemPackDisplay({

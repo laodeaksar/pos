@@ -73,6 +73,13 @@ export async function getOutboxOverview(
   };
 }
 
+export async function listOpenSyncConflicts(
+  database: PosDatabase = getPosDatabase(),
+): Promise<SyncConflictRecord[]> {
+  const rows = await database.sync_conflicts.where('status').equals('open').toArray();
+  return rows.sort((a, b) => b.detected_at.localeCompare(a.detected_at));
+}
+
 /**
  * Mengambil batch outbox tertua yang siap dikirim (`pending`, atau `failed` yang jeda retry-nya sudah tiba).
  */

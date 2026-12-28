@@ -25,6 +25,7 @@ import { formatBundleComponents } from '@/lib/bundle-components';
 import { getPosDatabase } from '@/lib/db/database';
 import type { BundleItemRecord, BundleRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
+import { normalizeBaseUnit } from '@/lib/unit';
 import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 
@@ -88,6 +89,9 @@ export function BundleManagerModal({
   const activeProducts = useMemo(
     () => products.filter((p) => p.is_active && p.deleted_at === null),
     [products],
+  );
+  const pickerBaseUnit = normalizeBaseUnit(
+    pickerProductId ? productMap.get(pickerProductId)?.base_unit : undefined,
   );
 
   const form = useForm({
@@ -274,6 +278,7 @@ export function BundleManagerModal({
               u.sm_grid_cols_3,
               u.gap_3,
               u.items_end,
+              u.combo_grid_cols_1_sm_grid_cols_3,
             )}
           >
             <Select
@@ -283,12 +288,12 @@ export function BundleManagerModal({
               placeholder="Pilih produk"
               options={activeProducts.map((p) => ({
                 value: p.id,
-                label: `${p.name} (${p.sku}) — Rp${p.price.toLocaleString('id-ID')}`,
+                label: `${p.name} (${p.sku}) — Rp${p.price.toLocaleString('id-ID')}/${normalizeBaseUnit(p.base_unit)}`,
               }))}
             />
             <NumberInput
               label="Jumlah"
-              suffixText="pcs"
+              suffixText={pickerBaseUnit}
               value={pickerQty}
               onValueChange={setPickerQty}
             />
@@ -306,6 +311,7 @@ export function BundleManagerModal({
             <ul data-sx="space-y-1">
               {components.map((item) => {
                 const product = productMap.get(item.product_id);
+                const unit = normalizeBaseUnit(product?.base_unit);
                 return (
                   <li
                     key={item.product_id}
@@ -319,7 +325,8 @@ export function BundleManagerModal({
                     )}
                   >
                     <span {...stylex.props(u.min_w_0, u.truncate)}>
-                      {product?.name ?? item.product_id} × {item.quantity}{product ? ` @ Rp${product.price.toLocaleString('id-ID')}` : ''}
+                      {product?.name ?? item.product_id} × {item.quantity} {unit}
+                      {product ? ` @ Rp${product.price.toLocaleString('id-ID')}` : ''}
                     </span>
                     <span {...stylex.props(u.flex, u.items_center, u.gap_2)}>
                       {product && <MoneyText amount={product.price * item.quantity} />}

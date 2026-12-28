@@ -139,7 +139,7 @@ export function BackupRestoreSection() {
 
     const accepted = await confirm({
       title: 'Pulihkan Data dari File Cadangan?',
-      message: `Data lokal saat ini (produk, kategori, stok, transaksi, pengaturan, dan antrean sinkronisasi) akan diganti dengan cadangan "${candidate.summary.storeName}" (${candidate.summary.productsCount} produk, ${candidate.summary.transactionsCount} transaksi, dibuat ${formatDateTimeId(candidate.summary.exportedAt)}). Akun dan PIN perangkat tetap aman.`,
+      message: `Data lokal saat ini (produk, kategori, stok, transaksi, pengaturan, dan data menunggu sinkronisasi) akan diganti dengan cadangan "${candidate.summary.storeName}" (${candidate.summary.productsCount} produk, ${candidate.summary.transactionsCount} transaksi, dibuat ${formatDateTimeId(candidate.summary.exportedAt)}). Akun dan PIN perangkat tetap aman.`,
       confirmLabel: 'Pulihkan',
       cancelLabel: 'Batal',
       confirmVariant: 'error',
@@ -313,7 +313,7 @@ export function BackupRestoreSection() {
                     </strong>
                   </div>
                   <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
-                    <span {...stylex.props(u.text_base_content_60, u.block)}>Antrean</span>
+                    <span {...stylex.props(u.text_base_content_60, u.block)}>Menunggu Sinkron</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.unsyncedOutboxCount}
                     </strong>
@@ -470,7 +470,9 @@ export function BackupRestoreSection() {
               <Database {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
               Database Lokal
             </p>
-            <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.text_base_content)}>IndexedDB (Dexie v3)</p>
+            <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.text_base_content)}>
+              IndexedDB (Dexie v{db.verno})
+            </p>
             <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
               {storageInfo?.isPersistent
                 ? 'Penyimpanan persisten aktif'

@@ -1,16 +1,17 @@
 import * as stylex from '@stylexjs/stylex';
-import { Card, MoneyText } from '@/components/ui';
+import { useMemo } from 'react';
+import { Card, DataTable, MoneyText } from '@/components/ui';
 import type {
   AccountingCashFlow,
   AccountingDiagnosticItem,
   AccountingDiagnosticSeverity,
   AccountingPeriod,
   AccountingPeriodComparison,
-  AccountingPeriodMetricDelta,
   AccountingRatios,
 } from '@/lib/accounting';
 import { formatShortDateId } from '@/lib/format';
 import { u } from '@/styles/utilities';
+import { createAccountingComparisonColumns } from './accounting.columns';
 
 const analysisStyles = stylex.create({
   section: {
@@ -69,62 +70,7 @@ const analysisStyles = stylex.create({
     flexShrink: 0,
   },
   tableWrap: {
-    width: '100%',
-    overflowX: 'auto',
     marginTop: '0.75rem',
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-    fontSize: '0.8125rem',
-  },
-  thLeft: {
-    textAlign: 'left',
-    fontWeight: 600,
-    fontSize: '0.75rem',
-    color: 'color-mix(in oklab, var(--color-base-content) 65%, transparent)',
-    paddingTop: '0.5rem',
-    paddingBottom: '0.5rem',
-    paddingRight: '0.75rem',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: 'var(--color-base-300)',
-    whiteSpace: 'nowrap',
-  },
-  thRight: {
-    textAlign: 'right',
-    fontWeight: 600,
-    fontSize: '0.75rem',
-    color: 'color-mix(in oklab, var(--color-base-content) 65%, transparent)',
-    paddingTop: '0.5rem',
-    paddingBottom: '0.5rem',
-    paddingLeft: '0.75rem',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: 'var(--color-base-300)',
-    whiteSpace: 'nowrap',
-  },
-  tdLeft: {
-    textAlign: 'left',
-    paddingTop: '0.625rem',
-    paddingBottom: '0.625rem',
-    paddingRight: '0.75rem',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: 'color-mix(in oklab, var(--color-base-300) 70%, transparent)',
-    color: 'var(--color-base-content)',
-    whiteSpace: 'nowrap',
-  },
-  tdRight: {
-    textAlign: 'right',
-    paddingTop: '0.625rem',
-    paddingBottom: '0.625rem',
-    paddingLeft: '0.75rem',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: 'color-mix(in oklab, var(--color-base-300) 70%, transparent)',
-    fontVariantNumeric: 'tabular-nums',
-    whiteSpace: 'nowrap',
   },
   diagList: {
     marginTop: '0.75rem',
@@ -176,18 +122,6 @@ const analysisStyles = stylex.create({
     marginTop: '0.2rem',
     lineHeight: 1.45,
   },
-  deltaPositive: {
-    color: 'var(--color-success)',
-    fontWeight: 600,
-  },
-  deltaNegative: {
-    color: 'var(--color-error)',
-    fontWeight: 600,
-  },
-  deltaNeutral: {
-    color: 'color-mix(in oklab, var(--color-base-content) 64%, transparent)',
-    fontWeight: 500,
-  },
 });
 
 export interface AccountingAnalysisPanelProps {
@@ -232,30 +166,6 @@ function severityStyle(severity: AccountingDiagnosticSeverity) {
     case 'error':
       return analysisStyles.diagStatusError;
   }
-}
-
-function formatDeltaSummary(row: AccountingPeriodMetricDelta): {
-  text: string;
-  tone: 'positive' | 'negative' | 'neutral';
-} {
-  if (row.delta === 0) {
-    return { text: 'Tetap (0%)', tone: 'neutral' };
-  }
-  const directionLabel = row.delta > 0 ? 'Naik' : 'Turun';
-  const pctPart =
-    row.deltaPct === null
-      ? ''
-      : ` (${row.deltaPct > 0 ? '+' : ''}${row.deltaPct.toLocaleString('id-ID', {
-          minimumFractionDigits: 1,
-          maximumFractionDigits: 1,
-        })}%)`;
-  const isFavorable =
-    (row.favorableDirection === 'up' && row.delta > 0) ||
-    (row.favorableDirection === 'down' && row.delta < 0);
-  return {
-    text: `${directionLabel}${pctPart}`,
-    tone: isFavorable ? 'positive' : 'negative',
-  };
 }
 
 function RatioRow({
@@ -350,6 +260,7 @@ export function AccountingAnalysisPanel({
   comparison,
   diagnostics,
 }: AccountingAnalysisPanelProps) {
+  const comparisonColumns = useMemo(() => createAccountingComparisonColumns(), []);
   const prevRangeLabel = comparison
     ? comparison.previousPeriod.startDateKey === comparison.previousPeriod.endDateKey
       ? formatShortDateId(comparison.previousPeriod.endDateKey)
@@ -405,63 +316,12 @@ export function AccountingAnalysisPanel({
               Periode pembanding: {prevRangeLabel} (durasi hari setara)
             </p>
             <div {...stylex.props(analysisStyles.tableWrap)}>
-              <table {...stylex.props(analysisStyles.table)}>
-                <thead>
-                  <tr>
-                    <th {...stylex.props(analysisStyles.thLeft)}>Pos Laba Rugi</th>
-                    <th {...stylex.props(analysisStyles.thRight)}>Periode Berjalan</th>
-                    <th {...stylex.props(analysisStyles.thRight)}>Periode Sebelumnya</th>
-                    <th {...stylex.props(analysisStyles.thRight)}>Selisih</th>
-                    <th {...stylex.props(analysisStyles.thRight)}>Arah & Perubahan</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparison.metrics.map((row) => {
-                    const summary = formatDeltaSummary(row);
-                    const toneStyle =
-                      summary.tone === 'positive'
-                        ? analysisStyles.deltaPositive
-                        : summary.tone === 'negative'
-                          ? analysisStyles.deltaNegative
-                          : analysisStyles.deltaNeutral;
-                    const isBold =
-                      row.key === 'netSales' ||
-                      row.key === 'grossProfit' ||
-                      row.key === 'operatingProfit' ||
-                      row.key === 'netProfit';
-                    return (
-                      <tr key={row.key}>
-                        <td
-                          {...stylex.props(
-                            analysisStyles.tdLeft,
-                            isBold ? u.font_semibold : u.font_medium,
-                          )}
-                        >
-                          {row.label}
-                        </td>
-                        <td
-                          {...stylex.props(
-                            analysisStyles.tdRight,
-                            isBold ? u.font_semibold : u.font_medium,
-                          )}
-                        >
-                          <MoneyText amount={row.current} />
-                        </td>
-                        <td {...stylex.props(analysisStyles.tdRight, u.text_base_content_65)}>
-                          <MoneyText amount={row.previous} />
-                        </td>
-                        <td {...stylex.props(analysisStyles.tdRight, toneStyle)}>
-                          {row.delta > 0 ? '+' : ''}
-                          <MoneyText amount={row.delta} />
-                        </td>
-                        <td {...stylex.props(analysisStyles.tdRight, toneStyle)}>
-                          {summary.text}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <DataTable
+                caption="Perbandingan laba rugi periode berjalan terhadap periode sebelumnya"
+                rows={comparison.metrics}
+                rowKey={(row) => row.key}
+                columns={comparisonColumns}
+              />
             </div>
           </>
         ) : (

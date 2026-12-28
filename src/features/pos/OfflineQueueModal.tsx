@@ -211,7 +211,7 @@ export function OfflineQueueModal({
       open={open}
       onClose={onClose}
       title="Status Offline, Sinkronisasi & PWA"
-      description="Pantau koneksi, antrean data menunggu, konflik versi, kesiapan offline, dan transaksi lokal."
+      description="Pantau koneksi, data menunggu sinkronisasi, konflik versi, kesiapan offline, dan transaksi lokal."
       size="md"
       footer={
         <>
@@ -307,7 +307,7 @@ export function OfflineQueueModal({
           </Alert>
         )}
 
-        {/* Ringkasan Koneksi & Antrean */}
+        {/* Ringkasan Koneksi & Status Sinkronisasi */}
         <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_2_sm_grid_cols_3)}>
           <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Koneksi</p>
@@ -347,8 +347,8 @@ export function OfflineQueueModal({
         ) : !hasOnlineToken ? (
           <Alert variant="info" title="Perlu Login Online untuk Sinkron">
             Saat ini Anda masuk menggunakan PIN lokal. Masuk melalui tab{' '}
-            <strong>Login Online</strong> saat terhubung internet agar antrean tersinkron otomatis
-            ke server.
+            <strong>Login Online</strong> saat terhubung internet agar data menunggu sinkronisasi
+            terkirim otomatis ke server.
           </Alert>
         ) : null}
 

@@ -3,7 +3,19 @@ import { getAccount, validateManualJournalInput } from '@/lib/accounting';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
-import type { JournalEntryRecord, UserRole } from './schema';
+import type {
+  CreditPaymentRecord,
+  CustomerCreditRecord,
+  JournalEntryRecord,
+  ProductRecord,
+  RefundRecord,
+  SupplierPaymentRecord,
+  SupplierPurchaseRecord,
+  TransactionItemRecord,
+  TransactionRecord,
+  UserRole,
+} from './schema';
+import { listLocalHistorySnapshot } from './transactions.repo';
 
 export interface JournalActorInput {
   actor_role?: UserRole;
@@ -210,4 +222,47 @@ export async function reverseJournalEntry(
     },
   );
   return reversal;
+}
+
+export interface LocalAccountingSnapshot {
+  transactions: TransactionRecord[];
+  items: TransactionItemRecord[];
+  refunds: RefundRecord[];
+  products: ProductRecord[];
+  customerCredits: CustomerCreditRecord[];
+  creditPayments: CreditPaymentRecord[];
+  supplierPurchases: SupplierPurchaseRecord[];
+  supplierPayments: SupplierPaymentRecord[];
+  manualEntries: JournalEntryRecord[];
+}
+
+export async function loadLocalAccountingSnapshot(
+  database: PosDatabase = getPosDatabase(),
+): Promise<LocalAccountingSnapshot> {
+  const [
+    snapshot,
+    products,
+    customerCredits,
+    creditPayments,
+    supplierPurchases,
+    supplierPayments,
+    manualEntries,
+  ] = await Promise.all([
+    listLocalHistorySnapshot(database),
+    database.products.toArray(),
+    database.customer_credits.toArray(),
+    database.credit_payments.toArray(),
+    database.supplier_purchases.toArray(),
+    database.supplier_payments.toArray(),
+    database.journal_entries.toArray(),
+  ]);
+  return {
+    ...snapshot,
+    products,
+    customerCredits,
+    creditPayments,
+    supplierPurchases,
+    supplierPayments,
+    manualEntries,
+  };
 }

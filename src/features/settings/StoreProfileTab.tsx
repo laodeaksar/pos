@@ -232,7 +232,7 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
               <NumberInput
                 label="Batas Stok Menipis Bawaan"
                 required
-                suffixText="pcs"
+                suffixText="satuan"
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}

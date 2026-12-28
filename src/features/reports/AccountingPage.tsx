@@ -11,8 +11,8 @@ import {
   generateProfitLossCsv,
 } from '@/lib/accounting';
 import { getPosDatabase } from '@/lib/db/database';
+import { loadLocalAccountingSnapshot } from '@/lib/db/journal.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
-import { listLocalHistorySnapshot } from '@/lib/db/transactions.repo';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
@@ -220,27 +220,10 @@ function AccountingPageContent() {
     [navigate, selectedDate, todayKey],
   );
 
-  const { data, error: dataError } = usePosLiveQueryState(async () => {
-    const [snapshot, products, customerCredits, creditPayments, supplierPurchases, supplierPayments, manualEntries] =
-      await Promise.all([
-        listLocalHistorySnapshot(db),
-        db.products.toArray(),
-        db.customer_credits.toArray(),
-        db.credit_payments.toArray(),
-        db.supplier_purchases.toArray(),
-        db.supplier_payments.toArray(),
-        db.journal_entries.toArray(),
-      ]);
-    return {
-      ...snapshot,
-      products,
-      customerCredits,
-      creditPayments,
-      supplierPurchases,
-      supplierPayments,
-      manualEntries,
-    };
-  }, []);
+  const { data, error: dataError } = usePosLiveQueryState(
+    () => loadLocalAccountingSnapshot(db),
+    [],
+  );
 
   if (dataError && !data) {
     return (

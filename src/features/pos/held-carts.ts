@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import type { DiscountType } from '@/lib/money';
 import type { CartBundleItem, CartDraftItem } from '@/lib/db/schema';
@@ -5,6 +6,18 @@ import type { CartBundleItem, CartDraftItem } from '@/lib/db/schema';
 export const HELD_CARTS_STORAGE_KEY = 'pos-kasir-held-carts-v1';
 export const MAX_HELD_CARTS = 20;
 export const MAX_HELD_CART_LABEL_LENGTH = 60;
+
+export const holdCartFormSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .max(
+      MAX_HELD_CART_LABEL_LENGTH,
+      `Catatan maksimal ${MAX_HELD_CART_LABEL_LENGTH} karakter.`,
+    ),
+});
+
+export type HoldCartFormValues = z.infer<typeof holdCartFormSchema>;
 
 export interface HeldCartEntry {
   id: string;
@@ -123,7 +136,7 @@ export function addHeldCart(
   if (existing.length >= MAX_HELD_CARTS) {
     return {
       ok: false,
-      message: `Maksimal ${MAX_HELD_CARTS} keranjang tertunda. Lanjutkan atau hapus salah satu antrean terlebih dahulu.`,
+      message: `Maksimal ${MAX_HELD_CARTS} keranjang tertunda. Lanjutkan atau hapus salah satu keranjang tertunda terlebih dahulu.`,
     };
   }
   return { ok: true, next: [entry, ...existing] };
@@ -134,5 +147,5 @@ export function removeHeldCart(existing: HeldCartEntry[], id: string): HeldCartE
 }
 
 export function getHeldCartDisplayLabel(entry: HeldCartEntry, index: number): string {
-  return entry.label.trim() ? entry.label.trim() : `Antrean #${index + 1}`;
+  return entry.label.trim() ? entry.label.trim() : `Tertunda #${index + 1}`;
 }

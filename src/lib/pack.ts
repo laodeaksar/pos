@@ -37,11 +37,7 @@ export function formatPcsAsPack(
   pcsPerPack: number | null | undefined,
   baseUnit?: BaseUnit | null,
 ): string {
-  const unit = normalizeBaseUnit(baseUnit);
-  if (!pcsPerPack || pcsPerPack <= 1) return `${quantityPcs} ${unit}`;
-  const { packs, remainderPcs } = pcsToPack(quantityPcs, pcsPerPack);
-  if (packs === 0) return `${remainderPcs} ${unit}`;
-  return remainderPcs > 0 ? `${packs} pack + ${remainderPcs} ${unit}` : `${packs} pack`;
+  return formatQuantityAsContainer(quantityPcs, pcsPerPack, baseUnit);
 }
 
 /**
@@ -66,9 +62,9 @@ export function hasPackUnit(packSize: number | null | undefined): packSize is nu
 }
 
 /**
- * Harga jual 1 pack (bilangan bulat Rupiah).
- * Jika Admin mengisi harga khusus per pack, pakai nilai tersebut;
- * selain itu otomatis memakai harga satuan × isi per pack.
+ * Harga jual 1 kemasan (bilangan bulat Rupiah).
+ * Jika Admin mengisi harga khusus per kemasan, pakai nilai tersebut;
+ * selain itu otomatis memakai harga satuan × isi per kemasan.
  */
 export function resolvePackSalePrice(
   unitPrice: number,
@@ -95,8 +91,8 @@ export interface PackDiscountedPricing {
 }
 
 /**
- * Menghitung harga jual pack beserta diskon persen produk.
- * Diskon produk hanya berlaku saat dijual per pack (tidak berlaku untuk satuan pcs).
+ * Menghitung harga jual kemasan beserta diskon persen produk.
+ * Diskon produk hanya berlaku saat dijual per kemasan (tidak berlaku untuk satuan eceran).
  */
 export function resolvePackDiscountedPricing(product: {
   price: number;
@@ -139,8 +135,9 @@ export interface PackItemDisplayInfo {
 }
 
 /**
- * Format tampilan baris item transaksi untuk struk 58 mm dan teks bagikan struk.
- * Item mode pack tampil sebagai `2 pack (24 pcs)` / `1 pack (25 kg)` dengan harga per pack.
+ * Format tampilan baris item transaksi untuk struk 58 mm, teks bagikan struk, dan detail transaksi.
+ * Item mode kemasan tampil sebagai `2 pack (24 pcs)` / `1 karung (25 kg)` / `1 rak (30 butir)` /
+ * `1 jerigen (5 liter)` dengan harga per kemasan.
  * Item satuan tampil dengan label satuan dasarnya, mis. `3 kg`.
  */
 export function resolveTransactionItemPackDisplay(item: {
@@ -151,6 +148,7 @@ export function resolveTransactionItemPackDisplay(item: {
   pack_size_snapshot?: number | null;
   pack_price_snapshot?: number | null;
 }): PackItemDisplayInfo {
+  const baseUnit = normalizeBaseUnit(item.base_unit_snapshot);
   if (
     item.sale_unit === 'pack' &&
     hasPackUnit(item.pack_size_snapshot) &&
@@ -163,12 +161,13 @@ export function resolveTransactionItemPackDisplay(item: {
       item.pack_size_snapshot,
       item.pack_price_snapshot,
     );
+    const container = packContainerLabel(baseUnit).toLowerCase();
     return {
       isPackSale: true,
       packCount,
       packSize: item.pack_size_snapshot,
       displayPrice,
-      qtySummary: `${packCount} pack (${item.quantity} ${normalizeBaseUnit(item.base_unit_snapshot)})`,
+      qtySummary: `${packCount} ${container} (${item.quantity} ${baseUnit})`,
     };
   }
 
@@ -177,6 +176,6 @@ export function resolveTransactionItemPackDisplay(item: {
     packCount: 0,
     packSize: null,
     displayPrice: item.unit_price_snapshot,
-    qtySummary: `${item.quantity} ${normalizeBaseUnit(item.base_unit_snapshot)}`,
+    qtySummary: `${item.quantity} ${baseUnit}`,
   };
 }

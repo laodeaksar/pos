@@ -9,6 +9,7 @@ import {
   addHeldCart,
   createHeldCartEntry,
   getHeldCartDisplayLabel,
+  holdCartFormSchema,
   loadHeldCarts,
   parseHeldCartsJson,
   persistHeldCarts,
@@ -109,7 +110,7 @@ describe('Keranjang tertunda (Hold Cart)', () => {
     };
 
     const unnamed = makeSampleCart('   ', 2);
-    expect(getHeldCartDisplayLabel(unnamed, 0)).toBe('Antrean #1');
+    expect(getHeldCartDisplayLabel(unnamed, 0)).toBe('Tertunda #1');
 
     persistHeldCarts([unnamed], mockStorage);
     expect(store.has(HELD_CARTS_STORAGE_KEY)).toBe(true);
@@ -117,6 +118,15 @@ describe('Keranjang tertunda (Hold Cart)', () => {
     const loaded = loadHeldCarts(mockStorage);
     expect(loaded.length).toBe(1);
     expect(loaded[0]?.id).toBe(unnamed.id);
+  });
+
+  it('memvalidasi form catatan keranjang tertunda lewat skema Zod', () => {
+    expect(holdCartFormSchema.safeParse({ label: '' }).success).toBe(true);
+    expect(holdCartFormSchema.safeParse({ label: '  Ibu Ani  ' }).success).toBe(true);
+    const tooLong = holdCartFormSchema.safeParse({
+      label: 'X'.repeat(MAX_HELD_CART_LABEL_LENGTH + 1),
+    });
+    expect(tooLong.success).toBe(false);
   });
 
   it('menghubungkan tombol Tahan, Tertunda, dan HeldCartsModal ke seluruh komponen Kasir', () => {

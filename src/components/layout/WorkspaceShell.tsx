@@ -27,6 +27,7 @@ import { OfflineQueueModal } from '@/features/pos/OfflineQueueModal';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { ConflictResolutionModal } from '@/features/sync/ConflictResolutionModal';
 import { useSync } from '@/features/sync/SyncProvider';
+import { loadCartDraft } from '@/lib/db/cart.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import {
@@ -160,12 +161,14 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     const [syncState, settings, activeCart] = await Promise.all([
       getSyncStateSummary(db),
       getStoreSettings(db),
-      db.cart_draft.get('active'),
+      loadCartDraft(db),
     ]);
     return {
       syncState,
       settings,
-      hasActiveCart: Boolean(activeCart && activeCart.items.length > 0),
+      hasActiveCart: Boolean(
+        activeCart && (activeCart.items.length > 0 || (activeCart.bundles?.length ?? 0) > 0),
+      ),
     };
   }, [canLoadWorkspace]);
 

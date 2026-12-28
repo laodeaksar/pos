@@ -16,6 +16,7 @@ import {
   listCachedUsers,
   logoutSession,
   touchOnlineLogin,
+  touchSessionUnlockedAt,
   verifyUserPinAndUnlock,
   type PinUnlockResult,
 } from '@/lib/db/auth.repo';
@@ -172,9 +173,7 @@ export function AuthProvider({ dbReady, children }: { dbReady: boolean; children
     writeTabUnlockedFlag(false);
     setLockState('locked');
     if (session?.is_authenticated !== false) {
-      void db.session_meta.update('current', {
-        last_unlocked_at: new Date().toISOString(),
-      });
+      void touchSessionUnlockedAt(db);
     }
   }, [db, session?.is_authenticated]);
 

@@ -648,8 +648,8 @@ export function useCashierController({
     const ok = await confirm({
       title: 'Hapus keranjang tertunda?',
       description: entry.label
-        ? `Antrean "${entry.label}" akan dihapus dari perangkat ini.`
-        : 'Antrean keranjang tertunda ini akan dihapus dari perangkat ini.',
+        ? `Keranjang tertunda "${entry.label}" akan dihapus dari perangkat ini.`
+        : 'Keranjang tertunda ini akan dihapus dari perangkat ini.',
       confirmLabel: 'Hapus',
       cancelLabel: 'Batal',
       confirmVariant: 'error',

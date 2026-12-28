@@ -13,6 +13,8 @@ import {
   formatSyncStatusLabel,
   formatTransactionStatusLabel,
 } from '@/lib/format';
+import { resolveTransactionItemPackDisplay } from '@/lib/pack';
+import { normalizeBaseUnit } from '@/lib/unit';
 
 export interface TransactionDetailModalProps {
   open: boolean;
@@ -61,6 +63,9 @@ export function TransactionDetailModal({
       );
     }
   }
+  const unitByItemId = new Map(
+    items.map((item) => [item.id, normalizeBaseUnit(item.base_unit_snapshot)]),
+  );
 
   return (
     <Modal
@@ -127,21 +132,30 @@ export function TransactionDetailModal({
         {/* Daftar Item Transaksi (Snapshot saat dijual) */}
         <div data-sx="space-y-2">
           <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
-            Daftar Barang ({items.reduce((sum, i) => sum + i.quantity, 0)} item)
+            Daftar Barang ({items.length} jenis)
           </h4>
           <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
             {items.map((item) => {
               const refundedQty = refundedQtyByItemId.get(item.id) ?? 0;
+              const packDisplay = resolveTransactionItemPackDisplay(item);
+              const baseUnit = normalizeBaseUnit(item.base_unit_snapshot);
               return (
                 <div
                   key={item.id}
                   {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_3, u.px_3_5, u.py_2_5, u.text_sm)}
                 >
                   <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.font_medium, u.text_base_content)}>{item.product_name_snapshot}</p>
+                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                      <p {...stylex.props(u.font_medium, u.text_base_content)}>{item.product_name_snapshot}</p>
+                      {item.price_type === 'wholesale' && (
+                        <Badge variant="info" size="xs">
+                          Grosir
+                        </Badge>
+                      )}
+                    </div>
                     <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
-                      {item.sku_snapshot} · {item.quantity} ×{' '}
-                      <MoneyText amount={item.unit_price_snapshot} />
+                      {item.sku_snapshot} · {packDisplay.qtySummary} ×{' '}
+                      <MoneyText amount={packDisplay.displayPrice} />
                       {item.discount_amount > 0 ? (
                         <>
                           {' '}
@@ -151,7 +165,7 @@ export function TransactionDetailModal({
                     </p>
                     {refundedQty > 0 && (
                       <p {...stylex.props(u.mt_0_5, u.text_xs, u.font_medium, u.text_error)}>
-                        Direfund: {refundedQty} dari {item.quantity}
+                        Direfund: {refundedQty} {baseUnit} dari {item.quantity} {baseUnit}
                       </p>
                     )}
                   </div>
@@ -274,8 +288,13 @@ export function TransactionDetailModal({
                   </p>
                   {r.items && r.items.length > 0 && (
                     <p {...stylex.props(u.text_base_content_70)}>
-                      Item dikembalikan:{' '}
-                      {r.items.map((ri) => `${ri.product_name_snapshot} (${ri.quantity})`).join(', ')}
+                      Barang dikembalikan:{' '}
+                      {r.items
+                        .map(
+                          (ri) =>
+                            `${ri.product_name_snapshot} (${ri.quantity} ${unitByItemId.get(ri.transaction_item_id) ?? 'pcs'})`,
+                        )
+                        .join(', ')}
                     </p>
                   )}
                 </div>

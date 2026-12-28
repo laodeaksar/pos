@@ -4,6 +4,7 @@ import {
   getAccount,
   type AccountBalanceRow,
   type AccountingJournalEntry,
+  type AccountingPeriodMetricDelta,
   type TrialBalanceRow,
 } from '@/lib/accounting';
 import { formatShortDateId } from '@/lib/format';
@@ -214,6 +215,144 @@ export function createTrialBalanceColumns() {
       sortFn: 'basic',
       meta: { align: 'right' },
       cell: ({ row }) => moneyCell(row.original.credit),
+    }),
+  ]);
+}
+
+const comparisonHelper = columnHelperFor<AccountingPeriodMetricDelta>();
+
+const BOLD_COMPARISON_KEYS = new Set<AccountingPeriodMetricDelta['key']>([
+  'netSales',
+  'grossProfit',
+  'operatingProfit',
+  'netProfit',
+]);
+
+export function formatAccountingDeltaSummary(row: AccountingPeriodMetricDelta): {
+  text: string;
+  tone: 'positive' | 'negative' | 'neutral';
+} {
+  if (row.delta === 0) {
+    return { text: 'Tetap (0%)', tone: 'neutral' };
+  }
+  const directionLabel = row.delta > 0 ? 'Naik' : 'Turun';
+  const pctPart =
+    row.deltaPct === null
+      ? ''
+      : ` (${row.deltaPct > 0 ? '+' : ''}${row.deltaPct.toLocaleString('id-ID', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })}%)`;
+  const isFavorable =
+    (row.favorableDirection === 'up' && row.delta > 0) ||
+    (row.favorableDirection === 'down' && row.delta < 0);
+  return {
+    text: `${directionLabel}${pctPart}`,
+    tone: isFavorable ? 'positive' : 'negative',
+  };
+}
+
+export function createAccountingComparisonColumns() {
+  return comparisonHelper.columns([
+    comparisonHelper.accessor('label', {
+      header: 'Pos Laba Rugi',
+      enableSorting: false,
+      meta: { maxWidth: 260 },
+      cell: ({ row }) => {
+        const isBold = BOLD_COMPARISON_KEYS.has(row.original.key);
+        return (
+          <span
+            title={row.original.label}
+            {...stylex.props(u.block, u.truncate, isBold ? u.font_semibold : u.font_medium)}
+          >
+            {row.original.label}
+          </span>
+        );
+      },
+    }),
+    comparisonHelper.accessor('current', {
+      header: 'Periode Berjalan',
+      enableSorting: false,
+      meta: { align: 'right' },
+      cell: ({ row }) => {
+        const isBold = BOLD_COMPARISON_KEYS.has(row.original.key);
+        return (
+          <div {...stylex.props(u.text_right, u.whitespace_nowrap)}>
+            <MoneyText
+              amount={row.original.current}
+              className={[isBold ? u.font_semibold : u.font_medium]}
+            />
+          </div>
+        );
+      },
+    }),
+    comparisonHelper.accessor('previous', {
+      header: 'Periode Sebelumnya',
+      enableSorting: false,
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div {...stylex.props(u.text_right, u.whitespace_nowrap, u.text_base_content_65)}>
+          <MoneyText amount={row.original.previous} />
+        </div>
+      ),
+    }),
+    comparisonHelper.accessor('delta', {
+      header: 'Selisih',
+      enableSorting: false,
+      meta: { align: 'right' },
+      cell: ({ row }) => {
+        const summary = formatAccountingDeltaSummary(row.original);
+        const toneClass =
+          summary.tone === 'positive'
+            ? u.text_success
+            : summary.tone === 'negative'
+              ? u.text_error
+              : u.text_base_content_65;
+        return (
+          <div
+            {...stylex.props(
+              u.text_right,
+              u.whitespace_nowrap,
+              u.font_money,
+              u.tabular_nums,
+              summary.tone === 'neutral' ? u.font_medium : u.font_semibold,
+              toneClass,
+            )}
+          >
+            {row.original.delta > 0 ? '+' : ''}
+            <MoneyText amount={row.original.delta} />
+          </div>
+        );
+      },
+    }),
+    comparisonHelper.display({
+      id: 'direction',
+      header: 'Arah & Perubahan',
+      enableSorting: false,
+      meta: { align: 'right' },
+      cell: ({ row }) => {
+        const summary = formatAccountingDeltaSummary(row.original);
+        const toneClass =
+          summary.tone === 'positive'
+            ? u.text_success
+            : summary.tone === 'negative'
+              ? u.text_error
+              : u.text_base_content_65;
+        return (
+          <span
+            title={summary.text}
+            {...stylex.props(
+              u.block,
+              u.text_right,
+              u.whitespace_nowrap,
+              summary.tone === 'neutral' ? u.font_medium : u.font_semibold,
+              toneClass,
+            )}
+          >
+            {summary.text}
+          </span>
+        );
+      },
     }),
   ]);
 }

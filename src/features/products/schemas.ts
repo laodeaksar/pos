@@ -71,13 +71,13 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
         .union([z.number(), z.literal('')])
         .refine(
           (v) => v === '' || (Number.isSafeInteger(v) && v >= 1 && v <= 10000),
-          'Isi per pack harus bilangan bulat 1 atau lebih, atau kosongkan.',
+          'Isi per kemasan harus bilangan bulat 1 atau lebih, atau kosongkan.',
         ),
       pack_price: z
         .union([z.number(), z.literal('')])
         .refine(
           (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
-          'Harga per pack harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
+          'Harga per kemasan harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
         ),
       discount_percent: z
         .union([z.number(), z.literal('')])

@@ -25,7 +25,7 @@ import { getPosDatabase } from '@/lib/db/database';
 import type { CashierShiftRecord } from '@/lib/db/schema';
 import {
   closeCashierShift,
-  listCashierShifts,
+  listCashierShiftWorkspace,
   openCashierShift,
 } from '@/lib/db/shifts.repo';
 import { formatDateTimeId, formatRupiah } from '@/lib/format';
@@ -98,12 +98,7 @@ export function CashierShiftPanel() {
 
   const data = useLiveQuery(async () => {
     try {
-      const [shifts, transactions, refunds] = await Promise.all([
-        listCashierShifts(actor, db),
-        db.transactions.toArray(),
-        db.refunds.toArray(),
-      ]);
-      return { shifts, transactions, refunds };
+      return await listCashierShiftWorkspace(actor, db);
     } catch {
       return { shifts: [], transactions: [], refunds: [] };
     }

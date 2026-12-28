@@ -5,6 +5,7 @@ import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Minus, Plus, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import {
   Alert,
+  Badge,
   Button,
   FormModal,
   IconButton,
@@ -16,6 +17,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AdminPinPromptModal } from '@/features/pos/AdminPinPromptModal';
 import { computeRefundCreditAdjustment } from '@/lib/customer-credit';
+import { getActiveCreditByTransactionId } from '@/lib/db/credits.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import {
   computeRefundPreview,
@@ -31,6 +33,8 @@ import type {
 import { formatRupiah } from '@/lib/format';
 import { computeRefundPointAdjustment } from '@/lib/loyalty';
 import { getFieldError } from '@/lib/form';
+import { resolveTransactionItemPackDisplay } from '@/lib/pack';
+import { normalizeBaseUnit } from '@/lib/unit';
 import { refundFormSchema, type RefundFormValues } from './schemas';
 
 export interface RefundModalProps {
@@ -118,7 +122,7 @@ export function RefundModal({
               <strong {...stylex.props(u.font_money, u.text_error)}>
                 {formatRupiah(currentPreview.refundTotal)}
               </strong>{' '}
-              ({currentPreview.requestedTotalQty} item).
+              ({currentPreview.requestedTotalQty} satuan).
             </p>
             <p>
               Stok barang yang dikembalikan otomatis bertambah kembali dan riwayat transaksi asli
@@ -167,10 +171,10 @@ export function RefundModal({
     }
   }, [open, transaction?.id, form]);
 
-  const unitPriceByItemId = useMemo(() => {
-    const map = new Map<string, number>();
+  const itemById = useMemo(() => {
+    const map = new Map<string, TransactionItemRecord>();
     for (const item of items) {
-      map.set(item.id, item.unit_price_snapshot);
+      map.set(item.id, item);
     }
     return map;
   }, [items]);
@@ -182,11 +186,7 @@ export function RefundModal({
 
   const linkedCredit = useLiveQuery(async () => {
     if (!open || !transaction?.credit_customer_id) return null;
-    const rows = await getPosDatabase()
-      .customer_credits.where('transaction_id')
-      .equals(transaction.id)
-      .toArray();
-    return rows.find((row) => row.deleted_at === null) ?? null;
+    return getActiveCreditByTransactionId(transaction.id, getPosDatabase());
   }, [open, transaction?.id, transaction?.credit_customer_id]);
 
   const pointAdjustmentPreview =
@@ -329,7 +329,10 @@ export function RefundModal({
                 >
                   {preview.items.map((item) => {
                     const disabledRow = item.remainingQty <= 0 || submitting;
-                    const unitPrice = unitPriceByItemId.get(item.transactionItemId) ?? 0;
+                    const txItem = itemById.get(item.transactionItemId);
+                    const unitPrice = txItem?.unit_price_snapshot ?? 0;
+                    const baseUnit = normalizeBaseUnit(txItem?.base_unit_snapshot);
+                    const packDisplay = txItem ? resolveTransactionItemPackDisplay(txItem) : null;
                     return (
                       <div
                         key={item.transactionItemId}
@@ -338,24 +341,37 @@ export function RefundModal({
                       >
                         <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                           <div {...stylex.props(u.min_w_0)}>
-                            <p
-                              {...stylex.props(
-                                u.text_sm,
-                                u.font_semibold,
-                                u.text_base_content,
-                                u.leading_snug,
+                            <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                              <p
+                                {...stylex.props(
+                                  u.text_sm,
+                                  u.font_semibold,
+                                  u.text_base_content,
+                                  u.leading_snug,
+                                )}
+                              >
+                                {item.productName}
+                              </p>
+                              {txItem?.price_type === 'wholesale' && (
+                                <Badge variant="info" size="xs">
+                                  Grosir
+                                </Badge>
                               )}
-                            >
-                              {item.productName}
-                            </p>
+                              {packDisplay?.isPackSale && (
+                                <Badge variant="neutral" size="xs">
+                                  {packDisplay.qtySummary}
+                                </Badge>
+                              )}
+                            </div>
                             <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-                              <MoneyText amount={unitPrice} /> × {item.requestedQty}
+                              <MoneyText amount={unitPrice} />/{baseUnit} × {item.requestedQty}{' '}
+                              {baseUnit}
                               {' · '}
-                              Terjual {item.soldQty}
+                              Terjual {item.soldQty} {baseUnit}
                               {item.alreadyRefundedQty > 0
-                                ? ` · Sudah direfund ${item.alreadyRefundedQty}`
+                                ? ` · Sudah direfund ${item.alreadyRefundedQty} ${baseUnit}`
                                 : ''}
-                              {` · Sisa ${item.remainingQty}`}
+                              {` · Sisa ${item.remainingQty} ${baseUnit}`}
                             </p>
                           </div>
 
@@ -452,10 +468,10 @@ export function RefundModal({
           <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_base_content_75)}>
             <span>
               {preview.willBeFullRefund ? 'Refund Penuh' : 'Refund Sebagian'} (
-              {preview.requestedTotalQty} barang)
+              {preview.requestedTotalQty} satuan)
             </span>
             <span {...stylex.props(u.text_xs, u.text_base_content_65, u.shrink_0)}>
-              {preview.requestedTotalQty} kembali ke stok
+              {preview.requestedTotalQty} satuan kembali ke stok
             </span>
           </div>
 
@@ -564,7 +580,7 @@ export function RefundModal({
               <span {...stylex.props(u.font_money, u.text_error)}>
                 {formatRupiah(pendingRefund.preview.refundTotal)}
               </span>{' '}
-              ({pendingRefund.preview.requestedTotalQty} item)
+              ({pendingRefund.preview.requestedTotalQty} satuan)
             </p>
             <p>Alasan: {pendingRefund.reason}</p>
           </div>

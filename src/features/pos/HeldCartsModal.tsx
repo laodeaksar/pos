@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect } from 'react';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { Clock, PauseCircle, Play, Trash2 } from 'lucide-react';
 import {
   Badge,
@@ -10,13 +11,15 @@ import {
   MoneyText,
   TextInput,
 } from '@/components/ui';
+import { getFieldError } from '@/lib/form';
 import { formatDateTimeId } from '@/lib/format';
-import { colors } from '../../styles/tokens.stylex';
+import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 import {
   MAX_HELD_CART_LABEL_LENGTH,
   MAX_HELD_CARTS,
   getHeldCartDisplayLabel,
+  holdCartFormSchema,
   type HeldCartEntry,
 } from './held-carts';
 
@@ -83,20 +86,25 @@ export function HeldCartsModal({
   onResumeCart,
   onDeleteCart,
 }: HeldCartsModalProps) {
-  const [label, setLabel] = useState('');
+  const form = useForm({
+    defaultValues: { label: '' },
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: holdCartFormSchema,
+    },
+    onSubmit: ({ value }) => {
+      if (!hasActiveCart) return;
+      onHoldCurrentCart(value.label.trim());
+      form.reset({ label: '' });
+    },
+  });
+  const submitting = useSelector(form.store, (s) => s.isSubmitting);
 
   useEffect(() => {
     if (open) {
-      setLabel('');
+      form.reset({ label: '' });
     }
-  }, [open]);
-
-  const handleSubmitHold = (e: FormEvent) => {
-    e.preventDefault();
-    if (!hasActiveCart) return;
-    onHoldCurrentCart(label);
-    setLabel('');
-  };
+  }, [open, form]);
 
   return (
     <Modal
@@ -113,7 +121,16 @@ export function HeldCartsModal({
     >
       <div data-sx="space-y-4">
         {hasActiveCart && (
-          <form onSubmit={handleSubmitHold} {...stylex.props(styles.holdCard)} data-sx="space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void form.handleSubmit();
+            }}
+            noValidate
+            {...stylex.props(styles.holdCard)}
+            data-sx="space-y-3"
+          >
             <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
               <div {...stylex.props(u.min_w_0)}>
                 <p {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
@@ -129,20 +146,28 @@ export function HeldCartsModal({
               </Badge>
             </div>
 
-            <TextInput
-              label="Nama Pelanggan / Catatan"
-              placeholder="Contoh: Ibu Ani, Meja 2"
-              maxLength={MAX_HELD_CART_LABEL_LENGTH}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-            />
+            <form.Field name="label">
+              {(field) => (
+                <TextInput
+                  label="Nama Pelanggan / Catatan"
+                  placeholder="Contoh: Ibu Ani, Meja 2"
+                  maxLength={MAX_HELD_CART_LABEL_LENGTH}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                  error={getFieldError(field.state.meta.errors)}
+                  disabled={submitting}
+                />
+              )}
+            </form.Field>
 
             <div {...stylex.props(u.flex, u.justify_end)}>
               <Button
                 type="submit"
                 size="sm"
                 variant="primary"
-                disabled={heldCarts.length >= MAX_HELD_CARTS}
+                loading={submitting}
+                disabled={submitting || heldCarts.length >= MAX_HELD_CARTS}
                 leftIcon={<PauseCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
               >
                 Simpan Keranjang
@@ -154,7 +179,7 @@ export function HeldCartsModal({
         <div data-sx="space-y-2.5">
           <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
             <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
-              Daftar Antrean ({heldCarts.length})
+              Daftar Keranjang Tertunda ({heldCarts.length})
             </h4>
           </div>
 
@@ -162,7 +187,7 @@ export function HeldCartsModal({
             <EmptyState
               icon={<Clock {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
               title="Belum ada keranjang tertunda"
-              description="Saat ada pembeli yang menunggu atau mengambil barang tambahan, simpan keranjangnya di sini agar antrean kasir tetap lancar."
+              description="Saat ada pembeli yang menunggu atau mengambil barang tambahan, simpan keranjangnya di sini agar pelayanan kasir tetap lancar."
             />
           ) : (
             <div data-sx="space-y-2">

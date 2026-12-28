@@ -745,3 +745,11 @@ export async function touchOnlineLogin(
   await database.session_meta.update('current', { last_online_login_at: nowUtcIso() });
   return true;
 }
+
+export async function touchSessionUnlockedAt(
+  database: PosDatabase = getPosDatabase(),
+): Promise<void> {
+  await database.session_meta.update('current', {
+    last_unlocked_at: nowUtcIso(),
+  });
+}

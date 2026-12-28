@@ -113,6 +113,17 @@ export async function listCustomerCredits(
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
+export async function getActiveCreditByTransactionId(
+  transactionId: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<CustomerCreditRecord | null> {
+  const rows = await database.customer_credits
+    .where('transaction_id')
+    .equals(transactionId)
+    .toArray();
+  return rows.find((row) => row.deleted_at === null) ?? null;
+}
+
 export async function listCreditPaymentsForCredit(
   creditId: string,
   database: PosDatabase = getPosDatabase(),

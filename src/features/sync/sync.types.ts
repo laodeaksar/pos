@@ -398,17 +398,17 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
         !Number.isSafeInteger(item.pack_size_snapshot) ||
         item.pack_size_snapshot <= 1
       ) {
-        return { ok: false, message: 'Isi per pack pada item transaksi tidak valid.' };
+        return { ok: false, message: 'Isi per kemasan pada item transaksi tidak valid.' };
       }
       if (item.quantity % item.pack_size_snapshot !== 0) {
-        return { ok: false, message: 'Jumlah item mode pack harus kelipatan isi per pack.' };
+        return { ok: false, message: 'Jumlah item mode kemasan harus kelipatan isi per kemasan.' };
       }
       if (
         item.pack_price_snapshot == null ||
         !Number.isSafeInteger(item.pack_price_snapshot) ||
         item.pack_price_snapshot < 0
       ) {
-        return { ok: false, message: 'Harga per pack pada item transaksi tidak valid.' };
+        return { ok: false, message: 'Harga per kemasan pada item transaksi tidak valid.' };
       }
       grossLine = item.pack_price_snapshot * (item.quantity / item.pack_size_snapshot);
     } else {
