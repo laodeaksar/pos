@@ -3,8 +3,8 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateLineTotal } from '@/lib/money';
-import { formatPcsAsPack, hasPackUnit } from '@/lib/pack';
-import { productBaseUnit } from '@/lib/unit';
+import { formatQuantityAsContainer, hasPackUnit } from '@/lib/pack';
+import { baseUnitButtonLabel, packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { u } from '@/styles/utilities';
 import { cartItemEffectivePackPricing, cartItemUnitPrice } from './cart.logic';
 
@@ -37,6 +37,9 @@ export function CartItemRow({
   const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
   const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
   const baseUnit = productBaseUnit(product);
+  const baseUnitLabel = baseUnitButtonLabel(baseUnit);
+  const containerLabel = packContainerLabel(baseUnit);
+  const containerLabelLower = containerLabel.toLowerCase();
 
   const calc = calculateLineTotal({
     unitPrice,
@@ -59,16 +62,16 @@ export function CartItemRow({
           <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
             {packPricing.isPackSale && packPricing.packPrice != null ? (
               <>
-                <MoneyText amount={packPricing.packPrice} /> × {packPricing.packCount} pack (
-                {item.quantity} {baseUnit})
-                {packPricing.isCustomPackPrice ? ' (Harga Pack)' : ''}
+                <MoneyText amount={packPricing.packPrice} /> × {packPricing.packCount}{' '}
+                {containerLabelLower} ({item.quantity} {baseUnit})
+                {packPricing.isCustomPackPrice ? ` (Harga ${containerLabel})` : ''}
                 {isWholesale ? ' (Grosir)' : ''}
               </>
             ) : (
               <>
                 <MoneyText amount={unitPrice} /> × {item.quantity} {baseUnit}
                 {packSize !== null && item.quantity >= packSize
-                  ?  ` (${formatPcsAsPack(item.quantity, packSize, baseUnit)})`
+                  ? ` (${formatQuantityAsContainer(item.quantity, packSize, baseUnit)})`
                   : ''}
                 {isWholesale ? ' (Grosir)' : ''}
               </>
@@ -102,7 +105,7 @@ export function CartItemRow({
             className={[u.border_base_300]}
             label={
               packPricing.isPackSale
-                ? `Kurangi 1 pack ${product.name}`
+                ? `Kurangi 1 ${containerLabelLower} ${product.name}`
                 : `Kurangi jumlah ${product.name}`
             }
             onClick={onDecrement}
@@ -119,7 +122,7 @@ export function CartItemRow({
               u.tabular_nums,
             )}
           >
-            {packPricing.isPackSale ? `${packPricing.packCount} pack` : item.quantity}
+            {packPricing.isPackSale ? `${packPricing.packCount} ${containerLabelLower}` : item.quantity}
           </span>
           <IconButton
             size="sm"
@@ -127,7 +130,7 @@ export function CartItemRow({
             className={[u.border_base_300]}
             label={
               packPricing.isPackSale
-                ? `Tambah 1 pack ${product.name}`
+                ? `Tambah 1 ${containerLabelLower} ${product.name}`
                 : `Tambah jumlah ${product.name}`
             }
             onClick={onIncrement}
@@ -137,36 +140,25 @@ export function CartItemRow({
 
         <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
           {packSize !== null && onToggleSaleUnit && (
-            <div
-              role="group"
-              aria-label={`Pilih satuan jual ${product.name}`}
-              {...stylex.props(u.inline_flex, u.items_center, u.gap_1)}
+            <Button
+              variant={packPricing.isPackSale ? 'primary' : 'outline'}
+              size="xs"
+              aria-pressed={packPricing.isPackSale}
+              aria-label={
+                packPricing.isPackSale
+                  ? `Ubah ${product.name} ke satuan ${baseUnit}`
+                  : `Ubah ${product.name} ke ${containerLabelLower}`
+              }
+              onClick={() => onToggleSaleUnit(packPricing.isPackSale ? 'pcs' : 'pack')}
+              className={[u.min_h_9]}
+              title={
+                packPricing.isPackSale
+                  ? `Ubah ke jual per ${baseUnit} (satuan)`
+                  : `Ubah ke jual per ${containerLabelLower} (1 ${containerLabelLower} = ${packSize} ${baseUnit})`
+              }
             >
-              <Button
-                variant={!packPricing.isPackSale ? 'primary' : 'outline'}
-                size="xs"
-                aria-pressed={!packPricing.isPackSale}
-                onClick={() => {
-                  if (packPricing.isPackSale) onToggleSaleUnit('pcs');
-                }}
-                className={[u.min_h_9]}
-                title={`Jual per ${baseUnit} (satuan)`}
-              >
-                {baseUnit === 'pcs' ? 'Pcs' : baseUnit}
-              </Button>
-              <Button
-                variant={packPricing.isPackSale ? 'primary' : 'outline'}
-                size="xs"
-                aria-pressed={packPricing.isPackSale}
-                onClick={() => {
-                  if (!packPricing.isPackSale) onToggleSaleUnit('pack');
-                }}
-                className={[u.min_h_9]}
-                title={`Jual per pack (1 pack = ${packSize} ${baseUnit})`}
-              >
-                Pack
-              </Button>
-            </div>
+              {packPricing.isPackSale ? containerLabel : baseUnitLabel}
+            </Button>
           )}
           {wholesaleEnabled && product.wholesale_price != null && onTogglePriceType && (
             <Button

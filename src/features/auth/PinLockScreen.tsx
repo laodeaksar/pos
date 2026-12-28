@@ -92,6 +92,8 @@ export function PinLockScreen({ onSwitchAccount }: PinLockScreenProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="pin-lock-title"
+      data-overlay-lock="true"
+      data-floating-backdrop=""
       {...stylex.props(u.fixed, u.inset_0, u.z_50, u.flex, u.flex_col, u.items_center, u.overflow_y_auto, u.overscroll_contain, u.bg_base_200, u.text_base_content, u.p_4)}
     >
       <div {...stylex.props(u.my_auto, u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.shadow_xl, u.shrink_0)} data-sx="space-y-5">

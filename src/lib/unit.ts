@@ -43,6 +43,18 @@ const PACK_SIZE_EXAMPLE_COUNTS: Record<BaseUnit, number> = {
   liter: 5,
 };
 
+const BASE_UNIT_BUTTON_LABELS: Record<BaseUnit, string> = {
+  pcs: 'Pcs',
+  kg: 'Kg',
+  butir: 'Butir',
+  liter: 'Liter',
+};
+
+/** Label tombol satuan dasar berformat huruf kapital awal (Pcs, Kg, Butir, Liter). */
+export function baseUnitButtonLabel(unit: BaseUnit | null | undefined): string {
+  return BASE_UNIT_BUTTON_LABELS[normalizeBaseUnit(unit)];
+}
+
 /** Nama kemasan besar yang selaras dengan satuan dasar (pcs->Pack, kg->Karung, butir->Rak, liter->Jerigen). */
 export function packContainerLabel(unit: BaseUnit | null | undefined): string {
   return PACK_CONTAINER_LABELS[normalizeBaseUnit(unit)];

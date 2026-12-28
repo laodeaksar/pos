@@ -29,11 +29,6 @@ const styles = stylex.create({
     margin: 0,
     width: '100%',
   },
-  clearHidden: {
-    visibility: 'hidden',
-    opacity: 0,
-    pointerEvents: 'none',
-  },
   suggestionMenu: {
     position: 'absolute',
     top: 'calc(100% + 0.375rem)',
@@ -77,11 +72,6 @@ const styles = stylex.create({
   suggestionHighlighted: {
     backgroundColor: colors.base200,
   },
-  clearVisible: {
-    visibility: 'visible',
-    opacity: 1,
-    pointerEvents: 'auto',
-  },
 });
 
 function normalizeSearchForSync(raw: string): string {
@@ -120,7 +110,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
   // pengguna mengetik/menghapus agar React tidak pernah menimpa `input.value`
   // di tengah komposisi IME keyboard virtual Android (Gboard/Samsung Keyboard),
   // yang pada Chrome Android dapat memicu crash proses renderer.
-  const [hasValue, setHasValue] = useState(() => safeValue.length > 0);
   const [currentText, setCurrentText] = useState(safeValue);
   const [listOpen, setListOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
@@ -161,7 +150,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     if (node && node.value !== safeValue) {
       node.value = safeValue;
     }
-    setHasValue(safeValue.length > 0);
     setCurrentText(safeValue);
   }, [safeValue]);
 
@@ -223,7 +211,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     const node = internalInputRef.current;
     if (node) node.value = text;
     setCurrentText(text);
-    setHasValue(true);
     setListOpen(false);
     setHighlighted(-1);
     emitChange(text, true);
@@ -246,7 +233,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
     if (node) {
       node.value = '';
     }
-    setHasValue(false);
     setCurrentText('');
     setListOpen(false);
     setHighlighted(-1);
@@ -266,6 +252,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           {ariaLabel}
         </label>
         <div
+          data-search-box=""
           onClick={(e) => {
             if (e.target instanceof Element && e.target.closest('button')) return;
             internalInputRef.current?.focus();
@@ -298,7 +285,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             enterKeyHint="search"
             defaultValue={safeValue}
             autoFocus={autoFocus}
-            placeholder={placeholder}
+            placeholder={placeholder || ' '}
             role="combobox"
             aria-expanded={listOpen && visibleSuggestions.length > 0}
             aria-controls={listId}
@@ -346,8 +333,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
               isComposingRef.current = false;
               const next = e.currentTarget.value;
               currentValueRef.current = next;
-              const nextHasValue = next.length > 0;
-              setHasValue((prev) => (prev === nextHasValue ? prev : nextHasValue));
               setCurrentText(next);
               setListOpen(true);
               setHighlighted(-1);
@@ -356,8 +341,6 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             onChange={(e) => {
               const next = e.currentTarget.value;
               currentValueRef.current = next;
-              const nextHasValue = next.length > 0;
-              setHasValue((prev) => (prev === nextHasValue ? prev : nextHasValue));
               setCurrentText(next);
               setListOpen(true);
               setHighlighted(-1);
@@ -372,17 +355,19 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             variant="ghost"
             size="xs"
             label="Hapus pencarian"
-            disabled={!hasValue}
-            tabIndex={hasValue ? 0 : -1}
-            aria-hidden={!hasValue}
+            data-search-clear=""
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}
-            className={hasValue ? styles.clearVisible : styles.clearHidden}
             icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
           />
         </div>
         {listOpen && visibleSuggestions.length > 0 && (
-          <ul id={listId} role="listbox" {...stylex.props(styles.suggestionMenu)}>
+          <ul
+            id={listId}
+            role="listbox"
+            data-floating-panel="down"
+            {...stylex.props(styles.suggestionMenu)}
+          >
             {visibleSuggestions.map((text, index) => (
               <li
                 key={text}

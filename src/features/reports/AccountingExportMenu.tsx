@@ -329,11 +329,12 @@ export function AccountingExportMenu({
   );
 
   return (
-    <div {...stylex.props(styles.wrapper)}>
+    <div data-popover-host="" {...stylex.props(styles.wrapper)}>
       <button
         ref={triggerRef}
         type="button"
         popoverTarget={popoverMode ? popoverId : undefined}
+        data-popover-trigger="button"
         data-anchor-trigger={cssAnchor ? '' : undefined}
         style={triggerStyle}
         aria-haspopup="menu"
@@ -345,7 +346,8 @@ export function AccountingExportMenu({
         <Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
         <span>Ekspor CSV</span>
         <ChevronDown
-          {...stylex.props(styles.chevron, open && styles.chevronOpen)}
+          data-popover-chevron=""
+          {...stylex.props(styles.chevron, !popoverMode && open && styles.chevronOpen)}
           aria-hidden="true"
         />
       </button>

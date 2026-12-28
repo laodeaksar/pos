@@ -211,6 +211,7 @@ export function AppShell({
       {desktopMenuOpen && (
         <div
           aria-hidden="true"
+          data-floating-backdrop=""
           onClick={closeDesktopMenu}
           {...stylex.props(u.combo_hidden_sm_block, u.fixed, u.inset_0, u.z_30, u.bg_base_content_15, u.backdrop_blur_1px, u.touch_none)}
         />
@@ -253,6 +254,8 @@ export function AppShell({
             id="desktop-floating-menu-list"
             role="menu"
             aria-label="Navigasi utama"
+            data-overlay-lock="true"
+            data-floating-panel="down"
             {...stylex.props(u.mt_2, u.w_80, u.max_h_calc_100dvh_5rem, u.overflow_y_auto, u.overscroll_contain, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
             data-sx="space-y-2.5"
           >
@@ -339,6 +342,7 @@ export function AppShell({
       {mobileMenuOpen && (
         <div
           aria-hidden="true"
+          data-floating-backdrop=""
           onClick={closeMobileMenu}
           {...stylex.props(u.sm_hidden, u.fixed, u.inset_0, u.z_30, u.bg_base_content_20, u.backdrop_blur_1px, u.touch_none)}
         />
@@ -357,6 +361,8 @@ export function AppShell({
               id="mobile-floating-menu-list"
               role="menu"
               aria-label="Daftar menu aplikasi"
+              data-overlay-lock="true"
+              data-floating-panel="up"
               {...stylex.props(u.absolute, u.bottom_calc_100_0_625rem, u.w_min_calc_100vw_1_5rem_20rem, u.max_h_calc_100dvh_9rem, u.overflow_y_auto, u.overscroll_contain, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100_95, u.backdrop_blur_md, u.shadow_xl, u.p_2_5)}
               data-sx="space-y-2.5"
             >

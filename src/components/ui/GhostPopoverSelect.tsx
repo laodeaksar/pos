@@ -540,7 +540,7 @@ export function GhostPopoverSelect({
     u.whitespace_nowrap,
     u.shrink_0,
     styles.trigger,
-    open && styles.triggerOpen,
+    !popoverMode && open && styles.triggerOpen,
     className as StyleXStyles,
   );
   const triggerInlineStyle: React.CSSProperties | undefined = cssAnchor
@@ -628,13 +628,14 @@ export function GhostPopoverSelect({
   );
 
   return (
-    <span {...stylex.props(styles.wrapper)}>
+    <span data-popover-host="" {...stylex.props(styles.wrapper)}>
       <button
         ref={triggerRef}
         type="button"
         disabled={disabled}
         popoverTarget={canInvokePopover ? popoverId : undefined}
         popoverTargetAction={canInvokePopover ? 'toggle' : undefined}
+        data-popover-trigger="ghost"
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open || popoverMode ? popoverId : undefined}

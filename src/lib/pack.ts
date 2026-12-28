@@ -1,5 +1,5 @@
 import type { BaseUnit, SaleUnit } from '@/lib/db/schema';
-import { normalizeBaseUnit } from '@/lib/unit';
+import { normalizeBaseUnit, packContainerLabel } from '@/lib/unit';
 import { calculateProductDiscountedPrice } from '@/lib/money';
 
 /** Konversi pack <-> satuan dasar. Stok dan transaksi selalu dalam satuan dasar. */
@@ -42,6 +42,23 @@ export function formatPcsAsPack(
   const { packs, remainderPcs } = pcsToPack(quantityPcs, pcsPerPack);
   if (packs === 0) return `${remainderPcs} ${unit}`;
   return remainderPcs > 0 ? `${packs} pack + ${remainderPcs} ${unit}` : `${packs} pack`;
+}
+
+/**
+ * Format jumlah satuan dasar ke nama kemasan dinamis (pack/karung/rak/jerigen).
+ * Contoh: (30, 25, 'kg') -> "1 karung + 5 kg", (30, 30, 'butir') -> "1 rak".
+ */
+export function formatQuantityAsContainer(
+  quantity: number,
+  packSize: number | null | undefined,
+  baseUnit?: BaseUnit | null,
+): string {
+  const unit = normalizeBaseUnit(baseUnit);
+  if (!packSize || packSize <= 1) return `${quantity} ${unit}`;
+  const { packs, remainderPcs } = pcsToPack(quantity, packSize);
+  if (packs === 0) return `${remainderPcs} ${unit}`;
+  const container = packContainerLabel(unit).toLowerCase();
+  return remainderPcs > 0 ? `${packs} ${container} + ${remainderPcs} ${unit}` : `${packs} ${container}`;
 }
 
 export function hasPackUnit(packSize: number | null | undefined): packSize is number {

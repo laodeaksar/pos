@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { computeGhostPopoverPosition } from '@/components/ui/GhostPopoverSelect';
-import { packContainerLabel, packSizeExamplePlaceholder } from '@/lib/unit';
+import { formatQuantityAsContainer } from '@/lib/pack';
+import {
+  baseUnitButtonLabel,
+  packContainerLabel,
+  packSizeExamplePlaceholder,
+} from '@/lib/unit';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -11,7 +16,7 @@ function readFile(relativePath: string): string {
 }
 
 describe('GhostPopoverSelect & label kemasan dinamis Produk & Stok', () => {
-  it('memetakan satuan dasar ke nama kemasan dan contoh isi yang sesuai', () => {
+  it('memetakan satuan dasar ke nama kemasan, label tombol kapital awal, dan contoh isi', () => {
     expect(packContainerLabel('pcs')).toBe('Pack');
     expect(packContainerLabel('kg')).toBe('Karung');
     expect(packContainerLabel('butir')).toBe('Rak');
@@ -19,10 +24,23 @@ describe('GhostPopoverSelect & label kemasan dinamis Produk & Stok', () => {
     expect(packContainerLabel(undefined)).toBe('Pack');
     expect(packContainerLabel(null)).toBe('Pack');
 
+    expect(baseUnitButtonLabel('pcs')).toBe('Pcs');
+    expect(baseUnitButtonLabel('kg')).toBe('Kg');
+    expect(baseUnitButtonLabel('butir')).toBe('Butir');
+    expect(baseUnitButtonLabel('liter')).toBe('Liter');
+    expect(baseUnitButtonLabel(undefined)).toBe('Pcs');
+
     expect(packSizeExamplePlaceholder('pcs')).toBe('Contoh: 12');
     expect(packSizeExamplePlaceholder('kg')).toBe('Contoh: 25');
     expect(packSizeExamplePlaceholder('butir')).toBe('Contoh: 30');
     expect(packSizeExamplePlaceholder('liter')).toBe('Contoh: 5');
+
+    expect(formatQuantityAsContainer(25, 25, 'kg')).toBe('1 karung');
+    expect(formatQuantityAsContainer(30, 25, 'kg')).toBe('1 karung + 5 kg');
+    expect(formatQuantityAsContainer(60, 30, 'butir')).toBe('2 rak');
+    expect(formatQuantityAsContainer(7, 5, 'liter')).toBe('1 jerigen + 2 liter');
+    expect(formatQuantityAsContainer(24, 12, 'pcs')).toBe('2 pack');
+    expect(formatQuantityAsContainer(5, null, 'butir')).toBe('5 butir');
   });
 
   it('menghitung posisi popover rata kanan terhadap pemicu dan membalik ke atas bila ruang bawah sempit', () => {
@@ -84,5 +102,22 @@ describe('GhostPopoverSelect & label kemasan dinamis Produk & Stok', () => {
 
     const columnsCode = readFile('src/features/products/products.columns.tsx');
     expect(columnsCode).toContain('packContainerLabel(productBaseUnit(p))');
+  });
+
+  it('CartItemRow memakai satu tombol pengalih satuan tunggal dan label kemasan dinamis pada baris keranjang', () => {
+    const cartRowCode = readFile('src/features/pos/CartItemRow.tsx');
+
+    expect(cartRowCode).toContain('baseUnitButtonLabel(baseUnit)');
+    expect(cartRowCode).toContain('packContainerLabel(baseUnit)');
+    expect(cartRowCode).toContain('formatQuantityAsContainer(item.quantity, packSize, baseUnit)');
+    expect(cartRowCode).toContain("variant={packPricing.isPackSale ? 'primary' : 'outline'}");
+    expect(cartRowCode).toContain(
+      "onClick={() => onToggleSaleUnit(packPricing.isPackSale ? 'pcs' : 'pack')}",
+    );
+    expect(cartRowCode).toContain('{packPricing.isPackSale ? containerLabel : baseUnitLabel}');
+    expect(cartRowCode).toContain('`${packPricing.packCount} ${containerLabelLower}`');
+    expect(cartRowCode).toContain('(Harga ${containerLabel})');
+    expect(cartRowCode).not.toContain('role="group"');
+    expect(cartRowCode).not.toContain('<button');
   });
 });

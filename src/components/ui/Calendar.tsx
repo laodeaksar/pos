@@ -571,6 +571,7 @@ export function Calendar({
   return (
     <div
       ref={barRef}
+      data-popover-host=""
       data-anchor-trigger={cssAnchor ? true : undefined}
       style={cssAnchor ? ({ '--anchor-name': anchorName } as React.CSSProperties) : undefined}
       {...stylex.props(u.calendar_bar, className as StyleXStyles)}
@@ -597,6 +598,7 @@ export function Calendar({
         disabled={disabled}
         popoverTarget={popoverMode ? popoverId : undefined}
         popoverTargetAction={popoverMode ? 'toggle' : undefined}
+        data-popover-trigger="field"
         aria-label={ariaLabel}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -614,7 +616,7 @@ export function Calendar({
         }
         {...stylex.props(
           u.calendar_trigger,
-          open && u.calendar_trigger_open,
+          !popoverMode && open && u.calendar_trigger_open,
           disabled && u.calendar_trigger_disabled,
         )}
       >

@@ -467,7 +467,7 @@ html[data-theme-switching="true"] *::after {
   clip-path: polygon(20% 100%, 20% 80%, 50% 80%, 50% 0%, 70% 0%, 70% 100%);
 }
 
-/* Validator form: warna border/focus input + hint saat tidak valid */
+/* Validator form & input error berbasis :has() (validasi HTML native + error Zod aria-invalid) */
 [data-sx~="validator"]:user-valid:not(:placeholder-shown),
 [data-sx~="validator"]:has(:user-valid:not(:placeholder-shown)):not(:has([aria-invalid="true"])) {
   --input-color: light-dark(oklch(64% 0.17 155), oklch(72% 0.16 155));
@@ -475,27 +475,47 @@ html[data-theme-switching="true"] *::after {
 [data-sx~="validator"]:user-invalid,
 [data-sx~="validator"]:has(:user-invalid),
 [data-sx~="validator"][aria-invalid]:not([aria-invalid="false"]),
-[data-sx~="validator"]:has([aria-invalid="true"]) {
+[data-sx~="validator"]:has([aria-invalid="true"]),
+[data-field-control]:has(:user-invalid, [aria-invalid="true"]) [data-field-input] {
   --input-color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
+  border-color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
+}
+[data-field-control]:has(:user-invalid, [aria-invalid="true"]) [data-field-label] {
+  color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
 [data-sx~="validator-hint"] {
   visibility: hidden;
 }
 [data-sx~="validator"]:user-invalid ~ [data-sx~="validator-hint"],
-[data-sx~="validator"]:has(:user-invalid) ~ [data-sx~="validator-hint"] {
+[data-sx~="validator"]:has(:user-invalid) ~ [data-sx~="validator-hint"],
+[data-field-control]:has([data-sx~="validator"]:user-invalid, [data-sx~="validator"] :user-invalid) [data-sx~="validator-hint"] {
   visibility: visible;
   display: block;
   color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
 }
 
-/* Kunci scroll dokumen utama saat overlay (PinLockScreen, Menu, Modal, Select, Calendar) aktif */
+/* SearchInput: tombol hapus dikendalikan murni oleh :has(input:placeholder-shown) tanpa state JS */
+[data-search-box] [data-search-clear] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-search-box]:has(input:placeholder-shown) [data-search-clear] {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Kunci scroll dokumen utama secara deklaratif lewat :has() + fallback atribut JS */
 html[data-scroll-locked="true"],
-body[data-scroll-locked="true"] {
+body[data-scroll-locked="true"],
+html:has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"]),
+body:has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"]) {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }
 
-/* Modal <dialog>: geometri layar penuh terkunci & transisi pudar 150ms serentak */
+/* Modal <dialog>: geometri layar penuh terkunci & transisi @starting-style 150ms */
 dialog {
   margin: 0 !important;
   inset: 0;
@@ -519,8 +539,9 @@ dialog:not([open]) {
   visibility: hidden;
   opacity: 0;
 }
-dialog:not([open]) > div {
+dialog:not([open]) > [data-modal-box] {
   opacity: 0;
+  transform: translateY(10px);
 }
 dialog[open] {
   display: grid;
@@ -528,15 +549,48 @@ dialog[open] {
   visibility: visible;
   opacity: 1;
 }
-dialog[open] > div {
+dialog[open] > [data-modal-box] {
   opacity: 1;
+  transform: translateY(0) scale(1);
 }
-@starting-style {
-  dialog[open] {
-    opacity: 0;
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transition:
+      opacity 150ms ease-out,
+      overlay 150ms ease-out allow-discrete,
+      display 150ms ease-out allow-discrete;
   }
-  dialog[open] > div {
-    opacity: 0;
+  dialog > [data-modal-box] {
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out;
+  }
+  dialog:not([open]) > [data-modal-box="center"] {
+    transform: translateY(6px) scale(0.985);
+  }
+  @media (min-width: 40rem) {
+    dialog:not([open]) > [data-modal-box] {
+      transform: translateY(6px) scale(0.985);
+    }
+  }
+  @starting-style {
+    dialog[open] {
+      opacity: 0;
+    }
+    dialog[open] > [data-modal-box] {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    dialog[open] > [data-modal-box="center"] {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+    @media (min-width: 40rem) {
+      dialog[open] > [data-modal-box] {
+        opacity: 0;
+        transform: translateY(6px) scale(0.985);
+      }
+    }
   }
 }
 dialog::backdrop {
@@ -659,12 +713,92 @@ dialog::backdrop {
   }
 }
 
-/* Native Popover API (Select & Calendar): reset inset/margin bawaan UA agar
-   tidak menengahkan diri di layar, baik saat diposisikan CSS Anchor maupun
-   fallback JS. */
+/* Native Popover API (Select, Calendar, GhostPopoverSelect, AccountingExportMenu):
+   reset inset/margin bawaan UA, sorotan pemicu via :has(:popover-open), dan
+   transisi @starting-style 150ms + allow-discrete tanpa timer JS. */
 [popover][data-popover-menu] {
   inset: auto;
   margin: 0;
+}
+
+[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="field"] {
+  border-color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
+}
+[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="ghost"] {
+  background-color: light-dark(oklch(97% 0.004 250), oklch(22% 0.018 257));
+  color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
+}
+[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="button"] {
+  border-color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
+}
+[data-popover-host]:has([popover]:popover-open) [data-popover-chevron] {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [popover][data-popover-menu] {
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out,
+      overlay 150ms ease-out allow-discrete,
+      display 150ms ease-out allow-discrete;
+  }
+  [popover][data-popover-menu][data-placement="top"] {
+    transform: translateY(4px);
+  }
+  [popover][data-popover-menu]:popover-open {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  @starting-style {
+    [popover][data-popover-menu]:popover-open {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    [popover][data-popover-menu][data-placement="top"]:popover-open {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  /* Transisi halus 150ms @starting-style untuk toast, menu melayang, saran pencarian, & pesan error */
+  [data-search-box] [data-search-clear] {
+    transition: opacity 150ms ease-out, visibility 150ms ease-out;
+  }
+  [data-field-error],
+  [data-field-control]:has([data-sx~="validator"]:user-invalid, [data-sx~="validator"] :user-invalid) [data-sx~="validator-hint"],
+  [data-toast-item="true"],
+  [data-floating-panel="down"],
+  [data-floating-panel="up"] {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 150ms ease-out, transform 150ms ease-out;
+  }
+  [data-floating-backdrop] {
+    opacity: 1;
+    transition: opacity 150ms ease-out;
+  }
+  @starting-style {
+    [data-field-error],
+    [data-field-control]:has([data-sx~="validator"]:user-invalid, [data-sx~="validator"] :user-invalid) [data-sx~="validator-hint"] {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    [data-toast-item="true"],
+    [data-floating-panel="down"] {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+    [data-floating-panel="up"] {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    [data-floating-backdrop] {
+      opacity: 0;
+    }
+  }
 }
 
 /* CSS Anchor Positioning: menu Select/Calendar menempel deklaratif ke pemicu

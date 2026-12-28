@@ -471,6 +471,7 @@ export function Modal({
     >
       <div
         ref={boxRef}
+        data-modal-box={isCentered ? 'center' : 'responsive'}
         {...boxStylex}
         style={{
           ...boxStylex.style,

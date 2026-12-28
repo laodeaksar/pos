@@ -609,10 +609,14 @@ export function Select({
   );
 
   return (
-    <div {...stylex.props(u.form_control, fullWidth ? u.w_full : u.select_wrapper_auto)}>
+    <div
+      data-field-control=""
+      data-popover-host=""
+      {...stylex.props(u.form_control, fullWidth ? u.w_full : u.select_wrapper_auto)}
+    >
       {label && (
         <label id={labelId} htmlFor={selectId} {...stylex.props(u.label, u.py_1)}>
-          <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
+          <span data-field-label="" {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
             {required && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
@@ -640,6 +644,8 @@ export function Select({
         aria-describedby={ariaDescribedBy}
         aria-required={required ? true : undefined}
         aria-invalid={error ? true : undefined}
+        data-field-input=""
+        data-popover-trigger="field"
         data-sx={validator ? 'validator' : undefined}
         data-anchor-trigger={cssAnchor ? true : undefined}
         style={cssAnchor ? ({ '--anchor-name': anchorName } as React.CSSProperties) : undefined}
@@ -661,8 +667,7 @@ export function Select({
           !fullWidth && u.select_trigger_auto,
           size === 'xs' && u.select_trigger_xs,
           size === 'sm' && u.select_trigger_sm,
-          open && u.select_trigger_open,
-          !!error && u.select_trigger_error,
+          !popoverMode && open && u.select_trigger_open,
           disabled && u.select_trigger_disabled,
           className as StyleXStyles,
         )}
@@ -678,10 +683,11 @@ export function Select({
           {displayLabel}
         </span>
         <ChevronDown
+          data-popover-chevron=""
           {...stylex.props(
             u.select_chevron,
             size === 'xs' && u.select_chevron_xs,
-            open && u.select_chevron_open,
+            !popoverMode && open && u.select_chevron_open,
           )}
           aria-hidden="true"
         />
@@ -692,7 +698,7 @@ export function Select({
         : open && (cssAnchor || menuPos) && portalTarget && createPortal(menuElement, portalTarget)}
 
       {error ? (
-        <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
+        <p data-field-error="" {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
           {error}
         </p>
       ) : validator ? (

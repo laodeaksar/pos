@@ -52,10 +52,10 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
   const hintMessage = error ?? validatorHint ?? 'Periksa kembali isian ini.';
 
   return (
-    <div {...stylex.props(u.form_control, u.w_full)}>
+    <div data-field-control="" {...stylex.props(u.form_control, u.w_full)}>
       {label && (
         <label htmlFor={inputId} {...stylex.props(u.label, u.py_1)}>
-          <span {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
+          <span data-field-label="" {...stylex.props(u.label_text, u.font_medium, u.text_base_content)}>
             {label}
             {required && <span {...stylex.props(u.text_error, u.ml_0_5)}>*</span>}
           </span>
@@ -69,7 +69,9 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
             aria-invalid={error ? true : undefined}
             required={required}
             aria-required={required ? true : undefined}
-            {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, styles.trailingInput, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
+            data-field-input=""
+            data-sx={validator ? 'validator' : undefined}
+            {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, styles.trailingInput, className as StyleXStyles)}
             {...rest}
           />
           <div {...stylex.props(styles.trailingAction)}>{trailingAction}</div>
@@ -81,12 +83,14 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
           aria-invalid={error ? true : undefined}
           required={required}
           aria-required={required ? true : undefined}
-          {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, (!!error) && u.input_error, className as StyleXStyles)} data-sx={validator ? 'validator' : undefined}
+          data-field-input=""
+          data-sx={validator ? 'validator' : undefined}
+          {...stylex.props(u.input, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
           {...rest}
         />
       )}
       {error ? (
-        <p {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
+        <p data-field-error="" {...stylex.props(u.mt_1, u.text_xs, u.text_error)} role="alert">
           {error}
         </p>
       ) : validator ? (
