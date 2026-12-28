@@ -6,6 +6,7 @@ import os from 'os';
 import path from 'path';
 import { defineConfig, type UserConfig } from 'vite';
 
+const rootDir = import.meta.dirname;
 const isGvisorKernel = os.release().toLowerCase().includes('gvisor');
 
 export default defineConfig(async ({ command }): Promise<UserConfig> => {
@@ -13,7 +14,13 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
     command === 'build' || (!isGvisorKernel && process.env.DISABLE_CLOUDFLARE_DEV !== 'true');
 
   const cloudflarePlugins = enableCloudflarePlugin
-    ? [(await import('@cloudflare/vite-plugin')).cloudflare({ viteEnvironment: { name: 'ssr' } })]
+    ? [
+        (await import('@cloudflare/vite-plugin')).cloudflare({
+          viteEnvironment: { name: 'ssr' },
+          // workerd crashes with SIGILL on gVisor kernels; skip runtime-types workerd probe there.
+          ...(isGvisorKernel ? { types: { includeRuntime: false } } : {}),
+        }),
+      ]
     : [];
 
   return {
@@ -23,7 +30,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
       stylex.vite({
         useCSSLayers: true,
         aliases: {
-          '@/*': [path.resolve(__dirname, 'src/*')],
+          '@/*': [path.resolve(rootDir, 'src/*')],
         },
       }),
       react(),
@@ -31,7 +38,10 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
         name: 'precache-manifest',
         apply: 'build',
         closeBundle(): void {
-          const clientDir = path.resolve(__dirname, 'dist/client');
+          if (this.environment && this.environment.name !== 'client') return;
+          const clientDir = this.environment
+            ? path.resolve(this.environment.config.root, this.environment.config.build.outDir)
+            : path.resolve(rootDir, 'dist/client');
           const assetsDir = path.join(clientDir, 'assets');
           if (!fs.existsSync(assetsDir)) return;
           const urls = fs
@@ -51,8 +61,8 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(rootDir, 'dist');
+          const srcAssets = path.resolve(rootDir, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
@@ -95,7 +105,7 @@ export default defineConfig(async ({ command }): Promise<UserConfig> => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, 'src'),
+        '@': path.resolve(rootDir, 'src'),
       },
     },
     server: {

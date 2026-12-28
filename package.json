@@ -7,7 +7,7 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
+    "clean": "rm -rf dist .cloudflare server.js",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit && oxlint && ! grep -rn 'useStore' src --include='*.ts' --include='*.tsx'",
     "lint:oxc": "oxlint",
@@ -15,8 +15,8 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
-    "deploy": "pnpm run build && wrangler deploy",
-    "preview:cf": "pnpm run build && wrangler dev",
+    "deploy": "pnpm run build && cf deploy",
+    "preview:cf": "cf dev",
     "test:e2e": "playwright test",
     "test:db": "node tests/db/validate-migrations.mjs"
   },
@@ -40,7 +40,7 @@
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^1.72.2",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@stylexjs/unplugin": "0.19.2",
@@ -49,14 +49,14 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.4.21",
+    "cf": "^1.4.0",
     "fake-indexeddb": "^6.2.9",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.3.0",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.177.0"
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@10.34.10",
   "engines": {
