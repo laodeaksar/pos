@@ -50,6 +50,9 @@ export interface ProductRecord {
    * null = belum pernah dibeli dari supplier. Hanya berubah lewat
    * pembelian supplier tercatat (atau pemulihan cadangan awal), bukan
    * edit produk biasa, agar kelak dapat dipakai menghitung margin.
+   * Satu pengecualian: Admin dapat mengisi nilai yang masih kosong dari
+   * daftar Kelengkapan HPP Akuntansi Lengkap (`fillMissingPurchaseCost`);
+   * nilai yang sudah tercatat tidak dapat diubah lewat jalan itu.
    * Riwayat harga beli per pembelian tetap ada di item pembelian.
    */
   last_purchase_cost?: number | null;

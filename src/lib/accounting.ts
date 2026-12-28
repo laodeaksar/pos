@@ -441,6 +441,103 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
   return { entries, warnings };
 }
 
+export interface CogsCompletenessProduct {
+  product: ProductRecord;
+  /** Qty terjual pada periode laporan (produk ini belum punya harga beli). */
+  soldQuantityInPeriod: number;
+  /** Qty direfund pada periode laporan. */
+  refundedQuantityInPeriod: number;
+}
+
+export interface CogsCompleteness {
+  /** Produk belum terhapus yang harga beli terakhirnya kosong. */
+  productsWithoutCost: CogsCompletenessProduct[];
+  /** Ada penjualan/refund item tanpa HPP pada periode laporan. */
+  periodIncomplete: boolean;
+  /** Total qty terjual + direfund tanpa HPP pada periode laporan. */
+  periodUnavailableQuantity: number;
+  /** Jumlah produk berbeda yang menyumbang qty tanpa HPP pada periode. */
+  periodProductCount: number;
+}
+
+/**
+ * Kelengkapan HPP: produk mana yang belum punya harga beli, dan apakah
+ * laba kotor periode ini belum lengkap karena ada item terjual/direfund
+ * tanpa HPP pada periode itu. Penjualan di luar periode tidak menandai
+ * periode ini. Harga beli 0 dianggap tercatat (barang gratis), sama
+ * seperti perlakuan jurnal HPP di atas.
+ */
+export function buildCogsCompleteness(input: {
+  products: ProductRecord[];
+  transactions: TransactionRecord[];
+  items: TransactionItemRecord[];
+  refunds: RefundRecord[];
+  period: AccountingPeriod;
+}): CogsCompleteness {
+  const { period } = input;
+  const inPeriod = (iso: string) => {
+    const key = localDateKey(iso);
+    return key >= period.startDateKey && key <= period.endDateKey;
+  };
+  const productById = new Map(input.products.map((product) => [product.id, product]));
+  const missingCost = (productId: string) => {
+    const cost = productById.get(productId)?.last_purchase_cost;
+    return cost === null || cost === undefined;
+  };
+
+  const soldByProduct = new Map<string, number>();
+  const refundedByProduct = new Map<string, number>();
+  const txDateById = new Map(input.transactions.map((tx) => [tx.id, tx.created_at]));
+  let periodUnavailableQuantity = 0;
+  const periodProductIds = new Set<string>();
+
+  for (const item of input.items) {
+    const txDate = txDateById.get(item.transaction_id);
+    if (!txDate || !inPeriod(txDate) || !missingCost(item.product_id)) continue;
+    soldByProduct.set(item.product_id, (soldByProduct.get(item.product_id) ?? 0) + item.quantity);
+    periodUnavailableQuantity += item.quantity;
+    periodProductIds.add(item.product_id);
+  }
+  for (const refund of input.refunds) {
+    if (!inPeriod(refund.created_at)) continue;
+    for (const item of refund.items ?? []) {
+      if (!missingCost(item.product_id)) continue;
+      refundedByProduct.set(
+        item.product_id,
+        (refundedByProduct.get(item.product_id) ?? 0) + item.quantity,
+      );
+      periodUnavailableQuantity += item.quantity;
+      periodProductIds.add(item.product_id);
+    }
+  }
+
+  const productsWithoutCost = input.products
+    .filter(
+      (product) =>
+        product.deleted_at === null &&
+        (product.last_purchase_cost === null || product.last_purchase_cost === undefined),
+    )
+    .map((product) => ({
+      product,
+      soldQuantityInPeriod: soldByProduct.get(product.id) ?? 0,
+      refundedQuantityInPeriod: refundedByProduct.get(product.id) ?? 0,
+    }))
+    .sort(
+      (a, b) =>
+        b.soldQuantityInPeriod +
+          b.refundedQuantityInPeriod -
+          (a.soldQuantityInPeriod + a.refundedQuantityInPeriod) ||
+        a.product.name.localeCompare(b.product.name, 'id-ID'),
+    );
+
+  return {
+    productsWithoutCost,
+    periodIncomplete: periodUnavailableQuantity > 0,
+    periodUnavailableQuantity,
+    periodProductCount: periodProductIds.size,
+  };
+}
+
 export interface AccountBalanceRow {
   account: AccountDefinition;
   openingDebit: number;

@@ -21,6 +21,7 @@ import {
   buildAccountingJournal,
   buildAccountingPeriodComparison,
   buildAccountingRatios,
+  buildCogsCompleteness,
   buildBalanceSheet,
   buildProfitLoss,
   buildTrialBalance,
@@ -50,6 +51,7 @@ import {
   flattenJournalLines,
 } from './accounting.columns';
 import { AccountingAnalysisPanel } from './AccountingAnalysisPanel';
+import { CogsCompletenessCard } from './CogsCompletenessCard';
 import { ManualJournalModal } from './ManualJournalModal';
 import { getLocalDateKey } from './reports.logic';
 
@@ -190,6 +192,10 @@ export function useAccountingReportModel({
       periodEntries.length,
     ],
   );
+  const cogsCompleteness = useMemo(
+    () => buildCogsCompleteness({ products, transactions, items, refunds, period }),
+    [products, transactions, items, refunds, period],
+  );
   const journalRows = useMemo(() => flattenJournalLines(periodEntries), [periodEntries]);
   const ledgerRows = useMemo(
     () =>
@@ -212,6 +218,7 @@ export function useAccountingReportModel({
     periodComparison,
     periodEntries,
     diagnostics,
+    cogsCompleteness,
     journalRows,
     ledgerRows,
   };
@@ -236,10 +243,12 @@ function SummaryRow({
   label,
   amount,
   strong = false,
+  badge,
 }: {
   label: string;
   amount: number;
   strong?: boolean;
+  badge?: string;
 }) {
   return (
     <div
@@ -256,9 +265,18 @@ function SummaryRow({
           u.text_sm,
           strong ? u.font_bold : u.font_medium,
           u.text_base_content,
+          u.flex,
+          u.items_center,
+          u.gap_2,
+          u.min_w_0,
         )}
       >
         {label}
+        {badge && (
+          <Badge variant="warning" size="xs">
+            {badge}
+          </Badge>
+        )}
       </span>
       <MoneyText
         amount={amount}
@@ -301,6 +319,7 @@ export function AccountingTab({
     cashFlow,
     periodComparison,
     diagnostics,
+    cogsCompleteness,
     journalRows,
     ledgerRows,
   } = reportModel;
@@ -386,14 +405,16 @@ export function AccountingTab({
         dijurnal terpisah. Ini alat bantu pencatatan, bukan pengganti akuntan.
       </Alert>
 
-      {warnings.cogsIncomplete && (
-        <Alert variant="warning" title="HPP belum lengkap">
-          {formatNumberId(warnings.cogsUnavailableQuantity)} item terjual/direfund belum punya
-          harga beli terakhir, jadi HPP dan pengurangan persediaannya tidak dijurnal. Laba dan
-          persediaan dapat terlihat lebih besar dari sebenarnya sampai harga beli tercatat dari
-          pembelian supplier.
+      {cogsCompleteness.periodIncomplete && (
+        <Alert variant="warning" title="HPP periode ini belum lengkap">
+          {formatNumberId(cogsCompleteness.periodUnavailableQuantity)} item dari{' '}
+          {formatNumberId(cogsCompleteness.periodProductCount)} produk terjual/direfund pada
+          periode ini belum punya harga beli, jadi HPP-nya tidak terhitung dan laba kotor
+          periode ini ditandai belum lengkap. Isi harga belinya dari daftar Kelengkapan HPP di
+          bawah.
         </Alert>
       )}
+      <CogsCompletenessCard completeness={cogsCompleteness} />
       {(warnings.excludedManualCreditCount > 0 ||
         warnings.excludedManualCreditPaymentCount > 0) && (
         <Alert variant="warning" title="Utang manual tidak dijurnal otomatis">
@@ -626,7 +647,12 @@ export function AccountingTab({
               <SummaryRow label="Potongan Penjualan" amount={-profitLoss.salesDiscount} />
               <SummaryRow label="Penjualan Bersih" amount={profitLoss.netSales} strong />
               <SummaryRow label="Harga Pokok Penjualan" amount={-profitLoss.cogs} />
-              <SummaryRow label="Laba Kotor" amount={profitLoss.grossProfit} strong />
+              <SummaryRow
+                label="Laba Kotor"
+                amount={profitLoss.grossProfit}
+                strong
+                badge={cogsCompleteness.periodIncomplete ? 'Belum lengkap' : undefined}
+              />
               <SummaryRow label="Beban Operasional" amount={-profitLoss.operatingExpense} />
               <SummaryRow label="Laba Usaha" amount={profitLoss.operatingProfit} strong />
               <SummaryRow label="Pendapatan Lain" amount={profitLoss.otherIncome} />
