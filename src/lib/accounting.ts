@@ -768,6 +768,106 @@ export function buildBalanceSheet(balances: AccountBalanceRow[]): BalanceSheet {
   };
 }
 
+export interface YearEndClosingRow {
+  account: AccountDefinition;
+  /** Saldo akhir 31 Desember (bertanda mengikuti sisi normal akun). */
+  closingBalance: number;
+  /** Saldo awal 1 Januari tahun berikutnya; akun laba rugi mulai dari 0. */
+  openingBalance: number;
+  /** Jumlah jurnal s.d. 31 Desember yang menyentuh akun ini. */
+  sourceEntryCount: number;
+  /** ID jurnal sumber (dibatasi 50 pertama) untuk penelusuran. */
+  sourceEntryIds: string[];
+}
+
+export interface YearEndClosingPreview {
+  year: number;
+  /** Tanggal snapshot, mis. 2026-12-31. */
+  closingDateKey: string;
+  /** Tanggal saldo awal, mis. 2027-01-01. */
+  openingDateKey: string;
+  rows: YearEndClosingRow[];
+  balanceSheet: BalanceSheet;
+  /** Laba/rugi bersih kumulatif yang berpindah ke laba ditahan. */
+  retainedEarnings: number;
+  totalOpeningDebit: number;
+  totalOpeningCredit: number;
+  balanced: boolean;
+}
+
+/**
+ * Pratinjau tutup buku tahunan: snapshot Neraca per 31 Desember dan
+ * saldo awal 1 Januari berikutnya. Akun aset, kewajiban, dan modal
+ * diteruskan apa adanya; akun pendapatan dan beban mulai lagi dari 0
+ * dan laba/rugi kumulatifnya menjadi laba ditahan. Saldo awal tidak
+ * dijurnal ulang (saldo kumulatif jurnal lama sudah membawanya),
+ * sehingga tidak ada hitung dobel dan jurnal lama tidak diubah.
+ */
+export function buildYearEndClosingPreview(
+  entries: AccountingJournalEntry[],
+  year: number,
+): YearEndClosingPreview {
+  const closingDateKey = `${year}-12-31`;
+  const openingDateKey = `${year + 1}-01-01`;
+  const period = { startDateKey: `${year}-01-01`, endDateKey: closingDateKey };
+  const balances = buildAccountBalances(entries, period);
+  const balanceSheet = buildBalanceSheet(balances);
+
+  const sourceIdsByAccount = new Map<AccountCode, string[]>();
+  for (const entry of entries) {
+    if (entry.dateKey > closingDateKey) continue;
+    for (const accountCode of new Set(entry.lines.map((row) => row.account))) {
+      const ids = sourceIdsByAccount.get(accountCode) ?? [];
+      ids.push(entry.id);
+      sourceIdsByAccount.set(accountCode, ids);
+    }
+  }
+
+  const carryForward: AccountType[] = ['asset', 'liability', 'equity'];
+  const rows = balances.map((row) => {
+    const ids = sourceIdsByAccount.get(row.account.code) ?? [];
+    return {
+      account: row.account,
+      closingBalance: row.closingBalance,
+      openingBalance: carryForward.includes(row.account.type)
+        ? row.closingBalance
+        : 0,
+      sourceEntryCount: ids.length,
+      sourceEntryIds: ids.slice(0, 50),
+    };
+  });
+
+  let totalOpeningDebit = 0;
+  let totalOpeningCredit = 0;
+  for (const row of rows) {
+    if (row.openingBalance === 0) continue;
+    const debitSide =
+      row.account.normalBalance === 'debit'
+        ? row.openingBalance > 0
+        : row.openingBalance < 0;
+    if (debitSide) totalOpeningDebit += Math.abs(row.openingBalance);
+    else totalOpeningCredit += Math.abs(row.openingBalance);
+  }
+  // Laba ditahan adalah sisi kredit ekuitas (debit bila rugi).
+  if (balanceSheet.retainedEarnings >= 0) {
+    totalOpeningCredit += balanceSheet.retainedEarnings;
+  } else {
+    totalOpeningDebit += Math.abs(balanceSheet.retainedEarnings);
+  }
+
+  return {
+    year,
+    closingDateKey,
+    openingDateKey,
+    rows,
+    balanceSheet,
+    retainedEarnings: balanceSheet.retainedEarnings,
+    totalOpeningDebit,
+    totalOpeningCredit,
+    balanced: balanceSheet.balanced && totalOpeningDebit === totalOpeningCredit,
+  };
+}
+
 export interface AccountingRatios {
   /** Margin laba kotor = Laba Kotor / Penjualan Bersih (%). */
   grossMarginPct: number | null;

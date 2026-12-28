@@ -590,6 +590,7 @@ export async function updateStoreSettings(
         receipt_width_mm: 58,
         default_low_stock_threshold: lowStock,
         feature_flags: normalizeFeatureFlags(current?.feature_flags),
+        accounting_locked_through: current?.accounting_locked_through ?? null,
         version: nextVersion,
         updated_at: now,
       };

@@ -716,11 +716,12 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         receipt_width_mm: number;
         default_low_stock_threshold: number;
         feature_flags: Record<string, boolean> | null;
+        accounting_locked_through: string | null;
         version: number;
         updated_at: string;
       }>
     >(
-      `stores?id=eq.${encodeURIComponent(storeId)}&select=name,address,phone,receipt_footer,tax_enabled,tax_rate_percent,receipt_width_mm,default_low_stock_threshold,feature_flags,version,updated_at&limit=1`,
+      `stores?id=eq.${encodeURIComponent(storeId)}&select=name,address,phone,receipt_footer,tax_enabled,tax_rate_percent,receipt_width_mm,default_low_stock_threshold,feature_flags,accounting_locked_through,version,updated_at&limit=1`,
     );
     const row = rows[0];
     if (!row) return null;
@@ -735,6 +736,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       receipt_width_mm: 58,
       default_low_stock_threshold: row.default_low_stock_threshold,
       feature_flags: row.feature_flags ?? {},
+      accounting_locked_through: row.accounting_locked_through ?? null,
       version: row.version,
       updated_at: row.updated_at,
     };
@@ -751,6 +753,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       receipt_width_mm: 58,
       default_low_stock_threshold: settings.default_low_stock_threshold,
       feature_flags: settings.feature_flags ?? {},
+      accounting_locked_through: settings.accounting_locked_through ?? null,
       version: settings.version,
       updated_at: settings.updated_at,
     });
