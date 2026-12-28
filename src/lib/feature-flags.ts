@@ -37,7 +37,8 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
   {
     key: 'wholesale_price',
     label: 'Harga Grosir',
-    description: 'Harga kedua per produk untuk pembelian dalam jumlah tertentu.',
+    description:
+      'Harga grosir otomatis per kemasan (karung/pack) saat jumlah kemasan mencapai batas minimum produk.',
     status: 'stable',
     requiresOnline: false,
   },

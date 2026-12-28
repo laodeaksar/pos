@@ -4,8 +4,10 @@ import { u } from '@/styles/utilities';
 import { Plus } from 'lucide-react';
 import { MoneyText, StockBadge } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
+import { formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
-import { productBaseUnit } from '@/lib/unit';
+import { packContainerLabel, productBaseUnit } from '@/lib/unit';
+import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
 
 const styles = stylex.create({
   originalPriceStrike: {
@@ -43,6 +45,7 @@ export interface ProductCardProps {
   product: ProductRecord;
   categoryName?: string;
   quantityInCart: number;
+  wholesaleEnabled?: boolean;
   onAdd: (product: ProductRecord) => void;
 }
 
@@ -50,10 +53,15 @@ export function ProductCard({
   product,
   categoryName,
   quantityInCart,
+  wholesaleEnabled = false,
   onAdd,
 }: ProductCardProps) {
   const isOutOfStock = product.stock_on_hand <= 0;
   const packPricing = resolvePackDiscountedPricing(product);
+  const baseUnit = productBaseUnit(product);
+  const containerLabel = packContainerLabel(baseUnit);
+  const containerLower = containerLabel.toLowerCase();
+  const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(product) : null;
 
   return (
     <button
@@ -109,7 +117,7 @@ export function ProductCard({
               packPricing.originalPackPrice != null &&
               packPricing.finalPackPrice != null ? (
                 <>
-                  Pack ({packPricing.packSize} {productBaseUnit(product)}) ·{' '}
+                  {containerLabel} ({packPricing.packSize} {baseUnit}) ·{' '}
                   <MoneyText
                     amount={packPricing.originalPackPrice}
                     className={[u.text_base_content_50, styles.originalPriceStrike]}
@@ -124,17 +132,36 @@ export function ProductCard({
                 </>
               ) : product.pack_price != null ? (
                 <>
-                  Pack ({packPricing.packSize} {productBaseUnit(product)}) ·{' '}
+                  {containerLabel} ({packPricing.packSize} {baseUnit}) ·{' '}
                   <MoneyText amount={product.pack_price} className={[u.font_medium]} />
                 </>
               ) : (
-                `1 pack = ${packPricing.packSize} ${productBaseUnit(product)}`
+                `1 ${containerLower} = ${packPricing.packSize} ${baseUnit}`
               )}
+            </p>
+          )}
+          {wholesaleEval?.isActive &&
+            wholesaleEval.wholesaleMinQty !== null &&
+            wholesaleEval.wholesalePrice !== null && (
+              <p
+                {...stylex.props(u.text_xs, u.text_primary, u.font_medium, u.truncate)}
+                title={`Harga grosir otomatis mulai ${wholesaleEval.wholesaleMinQty} ${containerLower}: ${formatRupiah(wholesaleEval.wholesalePrice)}/${containerLower}`}
+              >
+                Grosir ≥ {wholesaleEval.wholesaleMinQty} {containerLower} ·{' '}
+                {formatRupiah(wholesaleEval.wholesalePrice)}
+              </p>
+            )}
+          {wholesaleEval?.blockedByPurchaseCost && (
+            <p
+              {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.truncate)}
+              title="Harga grosir tidak aktif karena kurang atau sama dengan harga beli kemasan"
+            >
+              Grosir nonaktif (≤ modal)
             </p>
           )}
           <StockBadge
             stock={product.stock_on_hand}
-            unit={productBaseUnit(product)}
+            unit={baseUnit}
             lowStockThreshold={product.low_stock_threshold}
           />
         </div>

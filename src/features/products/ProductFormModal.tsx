@@ -26,6 +26,7 @@ import {
   packContainerLabel,
   packSizeExamplePlaceholder,
 } from '@/lib/unit';
+import { resolvePackPurchaseCost } from '@/lib/wholesale';
 import { createProductFormSchema, type ProductFormValues } from './schemas';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -53,7 +54,12 @@ export function buildProductFormDefaults(
       barcode: editingProduct.barcode ?? '',
       category_id: editingProduct.category_id ?? '',
       price: editingProduct.price,
-      wholesale_price: editingProduct.wholesale_price ?? '',
+      wholesale_price: hasPackUnit(editingProduct.pack_size)
+        ? (editingProduct.wholesale_price ?? '')
+        : '',
+      wholesale_min_qty: hasPackUnit(editingProduct.pack_size)
+        ? (editingProduct.wholesale_min_qty ?? '')
+        : '',
       base_unit: normalizeBaseUnit(editingProduct.base_unit),
       pack_size: editingProduct.pack_size ?? '',
       pack_price: editingProduct.pack_price ?? '',
@@ -72,6 +78,7 @@ export function buildProductFormDefaults(
     category_id: categories[0]?.id ?? '',
     price: '',
     wholesale_price: '',
+    wholesale_min_qty: '',
     base_unit: 'pcs',
     pack_size: '',
     pack_price: '',
@@ -97,7 +104,11 @@ export function ProductFormModal({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
 
-  const schema = useMemo(() => createProductFormSchema(isEdit), [isEdit]);
+  const lastPurchaseCost = editingProduct?.last_purchase_cost ?? null;
+  const schema = useMemo(
+    () => createProductFormSchema(isEdit, lastPurchaseCost),
+    [isEdit, lastPurchaseCost],
+  );
 
   const defaultValues = useMemo<ProductFormValues>(
     () => buildProductFormDefaults(editingProduct, categories, defaultLowStockThreshold),
@@ -114,13 +125,19 @@ export function ProductFormModal({
       setSubmitError(null);
       try {
         const price = toIntegerOrDefault(value.price, 0);
-        const wholesalePrice =
-          value.wholesale_price === '' ? null : toIntegerOrDefault(value.wholesale_price, 0);
         const packSize =
           value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1);
         const packPrice =
           hasPackUnit(packSize) && value.pack_price !== ''
             ? toIntegerOrDefault(value.pack_price, 0)
+            : null;
+        const wholesalePrice =
+          hasPackUnit(packSize) && value.wholesale_price !== ''
+            ? toIntegerOrDefault(value.wholesale_price, 0)
+            : null;
+        const wholesaleMinQty =
+          wholesalePrice !== null && value.wholesale_min_qty !== ''
+            ? toIntegerOrDefault(value.wholesale_min_qty, 1)
             : null;
         const discountPercent =
           hasPackUnit(packSize) && value.discount_percent !== ''
@@ -140,6 +157,7 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : undefined,
+              wholesale_min_qty: wholesaleEnabled ? wholesaleMinQty : undefined,
               base_unit: value.base_unit,
               pack_size: packSize,
               pack_price: packPrice,
@@ -156,6 +174,7 @@ export function ProductFormModal({
               category_id: value.category_id || null,
               price,
               wholesale_price: wholesaleEnabled ? wholesalePrice : null,
+              wholesale_min_qty: wholesaleEnabled ? wholesaleMinQty : null,
               base_unit: value.base_unit,
               pack_size: packSize,
               pack_price: packPrice,
@@ -181,9 +200,15 @@ export function ProductFormModal({
   const currentPackSize = useSelector(form.store, (s) => s.values.pack_size);
   const currentBaseUnit = useSelector(form.store, (s) => s.values.base_unit);
   const currentPrice = useSelector(form.store, (s) => s.values.price);
+  const currentWholesalePrice = useSelector(form.store, (s) => s.values.wholesale_price);
   const containerLabel = packContainerLabel(currentBaseUnit);
   const containerLabelLower = containerLabel.toLowerCase();
   const packEnabled = typeof currentPackSize === 'number' && hasPackUnit(currentPackSize);
+  const wholesalePriceFilled = packEnabled && currentWholesalePrice !== '';
+  const packPurchaseCost = resolvePackPurchaseCost(
+    lastPurchaseCost,
+    typeof currentPackSize === 'number' ? currentPackSize : null,
+  );
   const autoPackPriceHint =
     packEnabled && typeof currentPrice === 'number' && currentPrice >= 0
       ? `Kosongkan untuk otomatis ${formatRupiah(currentPrice * currentPackSize)} (${currentPackSize} × harga satuan).`
@@ -361,24 +386,6 @@ export function ProductFormModal({
           )}
         </div>
 
-        {wholesaleEnabled && (
-          <form.Field name="wholesale_price">
-            {(field) => (
-              <NumberInput
-                label="Harga Grosir"
-                prefixText="Rp"
-                placeholder="Kosongkan bila tidak ada"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onValueChange={field.handleChange}
-                error={getFieldError(field.state.meta.errors)}
-                validatorHint="Harga grosir harus bilangan bulat Rupiah atau kosong."
-                helperText="Kasir dapat memilih harga grosir per item di keranjang."
-              />
-            )}
-          </form.Field>
-        )}
-
         <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
           <form.Field name="pack_size">
             {(field) => (
@@ -431,6 +438,55 @@ export function ProductFormModal({
             )}
           </form.Field>
         </div>
+
+        {wholesaleEnabled && (
+          <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
+            <form.Field name="wholesale_price">
+              {(field) => (
+                <NumberInput
+                  label={`Harga Grosir per ${containerLabel}`}
+                  prefixText="Rp"
+                  placeholder={packEnabled ? 'Kosongkan bila tidak ada' : `Isi ${containerLabelLower} > 1 dulu`}
+                  disabled={!packEnabled}
+                  value={packEnabled ? field.state.value : ''}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                  error={packEnabled ? getFieldError(field.state.meta.errors) : undefined}
+                  validatorHint={`Harga grosir per ${containerLabelLower} harus bilangan bulat Rupiah di atas harga beli kemasan.`}
+                  helperText={
+                    !packEnabled
+                      ? `Aktif setelah Isi per ${containerLabel} diisi lebih dari 1.`
+                      : packPurchaseCost !== null
+                        ? `Modal per ${containerLabelLower}: ${formatRupiah(packPurchaseCost)} (${currentPackSize} × ${formatRupiah(lastPurchaseCost!)}). Wajib lebih besar dari modal.`
+                        : `Otomatis aktif saat jual per ${containerLabelLower} mencapai batas minimum. Tidak digabung diskon ${containerLabelLower}.`
+                  }
+                />
+              )}
+            </form.Field>
+
+            <form.Field name="wholesale_min_qty">
+              {(field) => (
+                <NumberInput
+                  label={`Min. Grosir (${containerLabel})`}
+                  required={wholesalePriceFilled}
+                  suffixText={containerLabelLower}
+                  placeholder={wholesalePriceFilled ? 'Contoh: 3' : `Isi harga grosir dulu`}
+                  disabled={!wholesalePriceFilled}
+                  value={wholesalePriceFilled ? field.state.value : ''}
+                  onBlur={field.handleBlur}
+                  onValueChange={field.handleChange}
+                  error={wholesalePriceFilled ? getFieldError(field.state.meta.errors) : undefined}
+                  validatorHint={`Batas minimum grosir minimal 1 ${containerLabelLower}.`}
+                  helperText={
+                    wholesalePriceFilled
+                      ? `Pembelian minimal sejumlah ${containerLabelLower} ini otomatis memakai harga grosir.`
+                      : `Aktif setelah Harga Grosir per ${containerLabel} diisi.`
+                  }
+                />
+              )}
+            </form.Field>
+          </div>
+        )}
 
         <form.Field name="discount_percent">
           {(field) => (

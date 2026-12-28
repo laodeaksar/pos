@@ -29,7 +29,7 @@ import {
   useToast,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { productBaseUnit } from '@/lib/unit';
+import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { listBundles } from '@/lib/db/bundles.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -37,8 +37,9 @@ import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
-import { formatNumberId } from '@/lib/format';
+import { formatNumberId, formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
+import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
 import { colors } from '../../styles/tokens.stylex';
 import { CategoryManagerModal } from './CategoryManagerModal';
 import { isFeatureEnabled } from '@/lib/feature-flags';
@@ -161,6 +162,7 @@ export function ProductsPage() {
   const products = useMemo(() => data?.products ?? [], [data?.products]);
   const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
   const defaultLowStockThreshold = data?.settings?.default_low_stock_threshold ?? 5;
+  const wholesaleEnabled = isFeatureEnabled(data?.settings, 'wholesale_price');
 
   const searchSuggestions = useMemo(
     () => products.flatMap((p) => [p.name, p.sku]),
@@ -272,6 +274,7 @@ export function ProductsPage() {
         categoryNameById,
         canManageProducts,
         canAdjustStock,
+        wholesaleEnabled,
         onAdjustStock: setAdjustingProduct,
         onEditDiscount: setDiscountingProduct,
         onShowHistory: setHistoryProduct,
@@ -284,7 +287,7 @@ export function ProductsPage() {
     // handleDeleteProduct membaca state terbaru lewat closure; kolom dibuat
     // ulang saat dependensi tampilannya berubah.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [categoryNameById, canManageProducts, canAdjustStock],
+    [categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled],
   );
 
   if (dataError && !data) {
@@ -485,6 +488,9 @@ export function ProductsPage() {
         ) : (
           filteredProducts.map((p) => {
             const packPricing = resolvePackDiscountedPricing(p);
+            const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
+            const containerLabel = packContainerLabel(productBaseUnit(p));
+            const containerLower = containerLabel.toLowerCase();
             return (
               <div
                 key={p.id}
@@ -525,7 +531,7 @@ export function ProductsPage() {
                       packPricing.finalPackPrice != null && (
                         <div {...stylex.props(u.inline_flex, u.flex_wrap, u.items_baseline, u.gap_1)}>
                           <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
-                            Pack ({packPricing.packSize} {productBaseUnit(p)})
+                            {containerLabel} ({packPricing.packSize} {productBaseUnit(p)})
                           </span>
                           <MoneyText
                             amount={packPricing.originalPackPrice}
@@ -536,6 +542,22 @@ export function ProductsPage() {
                             className={[u.text_xs, u.font_semibold, u.text_primary]}
                           />
                         </div>
+                      )}
+                    {wholesaleEval?.configured && wholesaleEval.blockedByPurchaseCost && (
+                      <p
+                        title={`Harga grosir ${formatRupiah(wholesaleEval.wholesalePrice!)} ≤ harga beli per ${containerLower} ${formatRupiah(wholesaleEval.packPurchaseCost!)}`}
+                        {...stylex.props(u.text_xs, u.font_medium, u.text_warning)}
+                      >
+                        Grosir nonaktif (≤ modal)
+                      </p>
+                    )}
+                    {wholesaleEval?.isActive &&
+                      wholesaleEval.wholesaleMinQty != null &&
+                      wholesaleEval.wholesalePrice != null && (
+                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                          Grosir ≥ {wholesaleEval.wholesaleMinQty} {containerLower} ·{' '}
+                          <MoneyText amount={wholesaleEval.wholesalePrice} className={[u.font_medium]} />
+                        </p>
                       )}
                   </div>
                   <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>

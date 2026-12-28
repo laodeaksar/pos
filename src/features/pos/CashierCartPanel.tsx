@@ -27,7 +27,6 @@ export interface CashierCartPanelProps {
   onDecrementItem: (product: ProductRecord) => void;
   onRemoveItem: (productId: string) => void;
   onRequestItemDiscount: (item: CartDraftItem, product: ProductRecord) => void;
-  onTogglePriceType: (productId: string) => void;
   onToggleSaleUnit: (product: ProductRecord, nextUnit: SaleUnit) => void;
   onAddBundle: (bundleId: string) => void;
   onDecrementBundle: (bundleId: string) => void;
@@ -49,7 +48,6 @@ export function CashierCartPanel({
   onDecrementItem,
   onRemoveItem,
   onRequestItemDiscount: _onRequestItemDiscount,
-  onTogglePriceType,
   onToggleSaleUnit,
   onAddBundle,
   onDecrementBundle,
@@ -111,7 +109,6 @@ export function CashierCartPanel({
                   onRemove={() => onRemoveItem(product.id)}
                   onRequestItemDiscount={() => _onRequestItemDiscount(item, product)}
                   wholesaleEnabled={wholesaleEnabled}
-                  onTogglePriceType={() => onTogglePriceType(item.product_id)}
                   onToggleSaleUnit={(nextUnit) => onToggleSaleUnit(product, nextUnit)}
                 />
               );

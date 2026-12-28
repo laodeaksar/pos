@@ -1,9 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
 import { Pencil, Percent, Trash2 } from 'lucide-react';
 import { Badge, Button, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
+import { formatRupiah } from '@/lib/format';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
+import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
 import { colors } from '../../styles/tokens.stylex';
 import { u } from '@/styles/utilities';
 
@@ -48,6 +50,7 @@ export interface ProductColumnsDeps {
   categoryNameById: Map<string, string>;
   canManageProducts: boolean;
   canAdjustStock: boolean;
+  wholesaleEnabled?: boolean;
   onAdjustStock: (product: ProductRecord) => void;
   onEditDiscount: (product: ProductRecord) => void;
   onShowHistory: (product: ProductRecord) => void;
@@ -114,27 +117,53 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       cell: ({ row }) => {
         const p = row.original;
         const packPricing = resolvePackDiscountedPricing(p);
+        const wholesaleEval = deps.wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
         const containerLabel = packContainerLabel(productBaseUnit(p));
-        if (
+        const containerLower = containerLabel.toLowerCase();
+        const hasDiscountLine =
           packPricing.hasPack &&
           packPricing.discountPercent > 0 &&
           packPricing.originalPackPrice != null &&
-          packPricing.finalPackPrice != null
-        ) {
+          packPricing.finalPackPrice != null;
+        const hasWholesaleLine = Boolean(wholesaleEval?.configured);
+        if (hasDiscountLine || hasWholesaleLine) {
           return (
             <div {...stylex.props(u.flex, u.flex_col, u.items_end)}>
               <MoneyText amount={p.price} className={[u.font_semibold, u.text_base_content]} />
-              <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1)}>
-                <span {...stylex.props(u.text_xs, u.text_base_content_60)}>{containerLabel}</span>
-                <MoneyText
-                  amount={packPricing.originalPackPrice}
-                  className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
-                />
-                <MoneyText
-                  amount={packPricing.finalPackPrice}
-                  className={[u.text_xs, u.font_semibold, u.text_primary]}
-                />
-              </div>
+              {hasDiscountLine &&
+                packPricing.originalPackPrice != null &&
+                packPricing.finalPackPrice != null && (
+                  <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1)}>
+                    <span {...stylex.props(u.text_xs, u.text_base_content_60)}>{containerLabel}</span>
+                    <MoneyText
+                      amount={packPricing.originalPackPrice}
+                      className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+                    />
+                    <MoneyText
+                      amount={packPricing.finalPackPrice}
+                      className={[u.text_xs, u.font_semibold, u.text_primary]}
+                    />
+                  </div>
+                )}
+              {wholesaleEval?.configured && wholesaleEval.blockedByPurchaseCost && (
+                <span
+                  title={`Harga grosir ${formatRupiah(wholesaleEval.wholesalePrice!)} ≤ harga beli per ${containerLower} ${formatRupiah(wholesaleEval.packPurchaseCost!)}`}
+                  {...stylex.props(u.text_xs, u.font_medium, u.text_warning, u.whitespace_nowrap)}
+                >
+                  Grosir nonaktif (≤ modal)
+                </span>
+              )}
+              {wholesaleEval?.isActive &&
+                wholesaleEval.wholesaleMinQty != null &&
+                wholesaleEval.wholesalePrice != null && (
+                  <span
+                    title={`Grosir otomatis mulai ${wholesaleEval.wholesaleMinQty} ${containerLower}: ${formatRupiah(wholesaleEval.wholesalePrice)}/${containerLower}`}
+                    {...stylex.props(u.text_xs, u.text_base_content_65, u.whitespace_nowrap)}
+                  >
+                    Grosir ≥ {wholesaleEval.wholesaleMinQty} {containerLower} ·{' '}
+                    <MoneyText amount={wholesaleEval.wholesalePrice} className={[u.font_medium]} />
+                  </span>
+                )}
             </div>
           );
         }

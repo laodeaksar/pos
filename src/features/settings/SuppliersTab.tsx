@@ -1,6 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
-import { convertPackPurchase } from '@/lib/pack';
-import { productBaseUnit } from '@/lib/unit';
+import {
+  baseUnitButtonLabel,
+  packContainerLabel,
+  packSizeExamplePlaceholder,
+  productBaseUnit,
+} from '@/lib/unit';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -30,6 +34,7 @@ import { getLocalTodayDateKey } from '@/components/ui/Calendar';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts } from '@/lib/db/products.repo';
+import { getStoreSettings } from '@/lib/db/transactions.repo';
 import type {
   PaymentMethod,
   SupplierPurchaseRecord,
@@ -46,6 +51,7 @@ import {
   softDeleteSupplier,
   updateSupplier,
 } from '@/lib/db/suppliers.repo';
+import { isFeatureEnabled } from '@/lib/feature-flags';
 import { formatDateOnlyId, formatDateTimeId, formatPaymentMethodLabel } from '@/lib/format';
 import {
   getFieldError,
@@ -62,7 +68,20 @@ import {
   formatPhoneDisplay,
   isValidIndonesianPhone,
 } from '@/lib/phone';
+import { colors } from '@/styles/tokens.stylex';
 import { u } from '@/styles/utilities';
+import {
+  applyModeChangeToPurchaseItem,
+  applyProductSelectionToPurchaseItem,
+  computePurchaseItemTotals,
+  computePurchaseTotal,
+  createEmptyPurchaseForm,
+  createEmptyPurchaseItem,
+  evaluatePurchaseItemPriceWarnings,
+  findWholesaleAffectedProductNames,
+  purchaseFormSchema,
+  toSupplierPurchaseItemInput,
+} from './supplier-purchase-form.logic';
 
 export type SupplierSection = 'suppliers' | 'purchases' | 'debt';
 
@@ -103,56 +122,6 @@ interface SupplierFormValues {
   is_active: boolean;
 }
 
-const purchaseItemSchema = z.object({
-  productId: z.string().min(1, 'Pilih produk.'),
-  quantity: integerFieldSchema({
-    requiredMessage: 'Jumlah wajib diisi.',
-    min: 1,
-    minMessage: 'Jumlah minimal 1.',
-  }),
-  unitCost: integerFieldSchema({
-    requiredMessage: 'Harga beli wajib diisi.',
-    min: 0,
-    minMessage: 'Harga beli tidak boleh negatif.',
-  }),
-  mode: z.enum(['pcs', 'pack']),
-  packCount: integerFieldSchema({ requiredMessage: 'Jumlah pack wajib diisi.', min: 0 }),
-  packPrice: integerFieldSchema({ requiredMessage: 'Harga pack wajib diisi.', min: 0 }),
-  pcsPerPack: integerFieldSchema({ requiredMessage: 'Pcs per pack wajib diisi.', min: 1 }),
-});
-
-const purchaseFormSchema = z.object({
-  supplierId: z.string().min(1, 'Pilih supplier.'),
-  purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal pembelian tidak valid.'),
-  items: z.array(purchaseItemSchema).min(1, 'Pembelian wajib memiliki minimal satu item.'),
-  paidAmount: integerFieldSchema({
-    requiredMessage: 'Nominal dibayar wajib diisi (0 bila utang penuh).',
-    min: 0,
-    minMessage: 'Nominal dibayar tidak boleh negatif.',
-  }),
-  paymentMethod: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
-  note: z.string().trim().max(400),
-});
-
-interface PurchaseItemFormValues {
-  productId: string;
-  quantity: NumberFieldValue;
-  unitCost: NumberFieldValue;
-  mode: 'pcs' | 'pack';
-  packCount: NumberFieldValue;
-  packPrice: NumberFieldValue;
-  pcsPerPack: NumberFieldValue;
-}
-
-interface PurchaseFormValues {
-  supplierId: string;
-  purchaseDate: string;
-  items: PurchaseItemFormValues[];
-  paidAmount: NumberFieldValue;
-  paymentMethod: PaymentMethod;
-  note: string;
-}
-
 const paymentFormSchema = z.object({
   purchaseId: z.string().min(1, 'Pilih pembelian yang belum lunas.'),
   amount: integerFieldSchema({
@@ -185,16 +154,45 @@ const EMPTY_PAYMENT_FORM: PaymentFormValues = {
   note: '',
 };
 
-function createEmptyPurchaseForm(): PurchaseFormValues {
-  return {
-    supplierId: '',
-    purchaseDate: getLocalTodayDateKey(),
-    items: [{ productId: '', quantity: 1, unitCost: 0, mode: 'pcs', packCount: 1, packPrice: 0, pcsPerPack: 12 }],
-    paidAmount: 0,
-    paymentMethod: 'cash',
-    note: '',
-  };
-}
+const purchaseFormStyles = stylex.create({
+  itemCard: {
+    borderRadius: '0.75rem',
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: colors.base300,
+    backgroundColor: colors.base100,
+    padding: '0.75rem',
+  },
+  itemHeader: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '0.5rem',
+    paddingBottom: '0.5rem',
+    marginBottom: '0.625rem',
+    borderBottomWidth: '1px',
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.base200,
+  },
+  productModeGrid: {
+    display: 'grid',
+    gap: '0.625rem',
+    alignItems: 'start',
+    gridTemplateColumns: {
+      default: 'minmax(0, 1fr)',
+      '@media (min-width: 40rem)': 'minmax(0, 1fr) 150px',
+    },
+  },
+  compactAlert: {
+    paddingTop: '0.5rem',
+    paddingBottom: '0.5rem',
+    paddingLeft: '0.75rem',
+    paddingRight: '0.75rem',
+    fontSize: '0.75rem',
+    lineHeight: '1.125rem',
+  },
+});
 
 function statusBadgeVariant(status: SupplierPurchaseRecord['status']) {
   return status === 'settled' ? 'success' : status === 'partially_paid' ? 'warning' : 'error';
@@ -235,16 +233,18 @@ export function SuppliersTab({
   const [paymentModalError, setPaymentModalError] = useState<string | null>(null);
 
   const data = useLiveQuery(async () => {
-    const [suppliers, purchases, items, payments, products] = await Promise.all([
+    const [suppliers, purchases, items, payments, products, settings] = await Promise.all([
       listSuppliers({ includeInactive: true }, db),
       listSupplierPurchases(db),
       listAllSupplierPurchaseItems(db),
       listAllSupplierPayments(db),
       listProducts({ includeInactive: true }, db),
+      getStoreSettings(db),
     ]);
-    return { suppliers, purchases, items, payments, products };
+    return { suppliers, purchases, items, payments, products, settings };
   }, []);
 
+  const wholesaleEnabled = isFeatureEnabled(data?.settings, 'wholesale_price');
   const summary = useMemo(
     () => buildSupplierPurchaseSummary(data?.purchases ?? []),
     [data?.purchases],
@@ -290,35 +290,22 @@ export function SuppliersTab({
   const supplierSubmitting = useSelector(supplierForm.store, (s) => s.isSubmitting);
 
   const purchaseForm = useForm({
-    defaultValues: createEmptyPurchaseForm(),
+    defaultValues: createEmptyPurchaseForm(getLocalTodayDateKey()),
     validationLogic: revalidateLogic(),
     validators: { onDynamic: purchaseFormSchema },
     onSubmit: async ({ value }) => {
       setPurchaseModalError(null);
       try {
+        const affectedWholesaleNames = findWholesaleAffectedProductNames({
+          items: value.items,
+          products: data?.products ?? [],
+          wholesaleEnabled,
+        });
         const result = await recordSupplierPurchase(
           {
             supplierId: value.supplierId,
             purchaseDate: value.purchaseDate,
-            items: value.items.map((item) => {
-              if (item.mode === 'pack') {
-                const converted = convertPackPurchase({
-                  packCount: toIntegerOrDefault(item.packCount, 0),
-                  packPrice: toIntegerOrDefault(item.packPrice, 0),
-                  pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
-                });
-                return {
-                  productId: item.productId,
-                  quantity: converted.quantityPcs,
-                  unitCost: converted.unitCostPcs,
-                };
-              }
-              return {
-                productId: item.productId,
-                quantity: toIntegerOrDefault(item.quantity, 0),
-                unitCost: toIntegerOrDefault(item.unitCost, 0),
-              };
-            }),
+            items: value.items.map(toSupplierPurchaseItemInput),
             paidAmount: toIntegerOrDefault(value.paidAmount, 0),
             paymentMethod: value.paymentMethod,
             note: value.note.trim() || null,
@@ -327,13 +314,20 @@ export function SuppliersTab({
           },
           db,
         );
-        showToast(
-          result.purchase.outstanding_amount > 0
-            ? `Pembelian ${result.purchase.supplier_name_snapshot} tercatat; sisa utang supplier belum lunas.`
-            : `Pembelian ${result.purchase.supplier_name_snapshot} tercatat dan lunas.`,
-          'success',
-        );
-        purchaseForm.reset(createEmptyPurchaseForm());
+        if (affectedWholesaleNames.length > 0) {
+          showToast(
+            `Pembelian ${result.purchase.supplier_name_snapshot} tercatat. Harga grosir ${affectedWholesaleNames.join(', ')} otomatis nonaktif di kasir karena harga beli naik — perbarui di menu Produk.`,
+            'warning',
+          );
+        } else {
+          showToast(
+            result.purchase.outstanding_amount > 0
+              ? `Pembelian ${result.purchase.supplier_name_snapshot} tercatat; sisa utang supplier belum lunas.`
+              : `Pembelian ${result.purchase.supplier_name_snapshot} tercatat dan lunas.`,
+            'success',
+          );
+        }
+        purchaseForm.reset(createEmptyPurchaseForm(getLocalTodayDateKey()));
         setPurchaseModalOpen(false);
       } catch (err) {
         setPurchaseModalError(
@@ -344,20 +338,10 @@ export function SuppliersTab({
   });
   const purchaseSubmitting = useSelector(purchaseForm.store, (s) => s.isSubmitting);
   const purchaseValues = useSelector(purchaseForm.store, (s) => s.values);
-  const purchaseTotal = purchaseValues.items.reduce(
-    (sum, item) =>
-      sum +
-      (item.mode === 'pack'
-        ? convertPackPurchase({
-            packCount: toIntegerOrDefault(item.packCount, 0),
-            packPrice: toIntegerOrDefault(item.packPrice, 0),
-            pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
-          }).total
-        : toIntegerOrDefault(item.quantity, 0) * toIntegerOrDefault(item.unitCost, 0)),
-    0,
-  );
-  const purchaseOutstanding =
-    purchaseTotal - toIntegerOrDefault(purchaseValues.paidAmount, 0);
+  const purchaseTotal = computePurchaseTotal(purchaseValues.items);
+  const purchasePaidAmount = toIntegerOrDefault(purchaseValues.paidAmount, 0);
+  const purchaseOutstanding = purchaseTotal - purchasePaidAmount;
+  const isPurchasePaidZero = purchasePaidAmount <= 0;
 
   const paymentForm = useForm({
     defaultValues: paymentDefaults,
@@ -424,7 +408,7 @@ export function SuppliersTab({
 
   const openNewPurchaseModal = useCallback(() => {
     setPurchaseModalError(null);
-    purchaseForm.reset(createEmptyPurchaseForm());
+    purchaseForm.reset(createEmptyPurchaseForm(getLocalTodayDateKey()));
     setPurchaseModalOpen(true);
   }, [purchaseForm]);
 
@@ -865,7 +849,7 @@ export function SuppliersTab({
         submitLabel="Catat Pembelian"
         submitting={purchaseSubmitting}
       >
-        <div data-sx="space-y-3">
+        <div data-sx="space-y-4">
           {purchaseModalError && <Alert variant="error">{purchaseModalError}</Alert>}
           <div
             {...stylex.props(
@@ -893,212 +877,354 @@ export function SuppliersTab({
               )}
             </purchaseForm.Field>
             <purchaseForm.Field name="purchaseDate">
-              {(field) => (
-                <div data-sx="space-y-1">
-                  <span
-                    {...stylex.props(
-                      u.block,
-                      u.text_sm,
-                      u.font_medium,
-                      u.text_base_content,
+              {(field) => {
+                const dateError = getFieldError(field.state.meta.errors);
+                return (
+                  <div data-sx="space-y-1">
+                    <span
+                      {...stylex.props(
+                        u.block,
+                        u.text_sm,
+                        u.font_medium,
+                        u.text_base_content,
+                      )}
+                    >
+                      Tanggal Pembelian
+                    </span>
+                    <Calendar
+                      value={field.state.value}
+                      onChange={field.handleChange}
+                      ariaLabel="Pilih tanggal pembelian"
+                    />
+                    {dateError ? (
+                      <p
+                        data-field-error=""
+                        {...stylex.props(u.text_xs, u.text_error)}
+                        role="alert"
+                      >
+                        {dateError}
+                      </p>
+                    ) : (
+                      <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
+                        {formatDateOnlyId(field.state.value)}
+                      </span>
                     )}
-                  >
-                    Tanggal Pembelian
-                  </span>
-                  <Calendar
-                    value={field.state.value}
-                    onChange={field.handleChange}
-                    ariaLabel="Pilih tanggal pembelian"
-                  />
-                  <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
-                    {formatDateOnlyId(field.state.value)}
-                  </span>
-                </div>
-              )}
+                  </div>
+                );
+              }}
             </purchaseForm.Field>
           </div>
 
-          <purchaseForm.Field name="items">
-            {(field) => (
-              <div data-sx="space-y-2">
-                <span
-                  {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}
-                >
-                  Item Pembelian
-                </span>
-                {field.state.value.map((item, index) => {
-                  const itemProduct = (data?.products ?? []).find(
-                    (candidate) => candidate.id === item.productId,
-                  );
-                  const itemUnit = itemProduct ? productBaseUnit(itemProduct) : 'pcs';
-                  return (
+          <purchaseForm.Field name="items" mode="array">
+            {(itemsField) => {
+              const itemsError = getFieldError(itemsField.state.meta.errors);
+              const products = data?.products ?? [];
+              const productOptions = products.map((product) => ({
+                value: product.id,
+                label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand} ${productBaseUnit(product)}`,
+              }));
+              return (
+                <div data-sx="space-y-3">
                   <div
-                    key={index}
-                    {...stylex.props(u.flex, u.flex_wrap, u.gap_2, u.items_end)}
-                  >
-                    <Select
-                      label={index === 0 ? 'Produk' : undefined}
-                      aria-label={`Produk item ${index + 1}`}
-                      placeholder="Pilih produk"
-                      value={item.productId}
-                      onChange={(e) => {
-                        const next = [...field.state.value];
-                        next[index] = { ...item, productId: e.target.value };
-                        field.handleChange(next);
-                      }}
-                      options={(data?.products ?? []).map((product) => ({
-                        value: product.id,
-                        label: `${product.name} (${product.sku}) · stok ${product.stock_on_hand} ${productBaseUnit(product)}`,
-                      }))}
-                    />
-                    <Select
-                      label={index === 0 ? 'Satuan' : undefined}
-                      aria-label={`Satuan item ${index + 1}`}
-                      value={item.mode}
-                      onChange={(e) => {
-                        const next = [...field.state.value];
-                        const product = (data?.products ?? []).find(
-                          (candidate) => candidate.id === item.productId,
-                        );
-                        next[index] = {
-                          ...item,
-                          mode: e.target.value as 'pcs' | 'pack',
-                          pcsPerPack: product?.pack_size ?? item.pcsPerPack,
-                        };
-                        field.handleChange(next);
-                      }}
-                      options={[
-                        { value: 'pcs', label: itemUnit === 'pcs' ? 'Pcs' : itemUnit },
-                        { value: 'pack', label: 'Pack' },
-                      ]}
-                    />
-                    {item.mode === 'pack' ? (
-                      <>
-                        <NumberInput
-                          label={index === 0 ? 'Jumlah Pack' : undefined}
-                          aria-label={`Jumlah pack item ${index + 1}`}
-                          value={item.packCount}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, packCount: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                        <NumberInput
-                          label={index === 0 ? 'Harga / Pack' : undefined}
-                          aria-label={`Harga pack item ${index + 1}`}
-                          prefixText="Rp"
-                          value={item.packPrice}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, packPrice: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                        <NumberInput
-                          label={index === 0 ? `${itemUnit} / Pack` : undefined}
-                          aria-label={`${itemUnit} per pack item ${index + 1}`}
-                          value={item.pcsPerPack}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, pcsPerPack: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                        <span {...stylex.props(u.text_sm, u.text_base_content_60)}>
-                          ={' '}
-                          {
-                            convertPackPurchase({
-                              packCount: toIntegerOrDefault(item.packCount, 0),
-                              packPrice: toIntegerOrDefault(item.packPrice, 0),
-                              pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
-                            }).quantityPcs
-                          }{' '}
-                          {itemUnit} @{' '}
-                          <MoneyText
-                            amount={
-                              convertPackPurchase({
-                                packCount: toIntegerOrDefault(item.packCount, 0),
-                                packPrice: toIntegerOrDefault(item.packPrice, 0),
-                                pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
-                              }).unitCostPcs
-                            }
-                          />
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <NumberInput
-                          label={index === 0 ? 'Jumlah' : undefined}
-                          aria-label={`Jumlah item ${index + 1}`}
-                          value={item.quantity}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, quantity: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                        <NumberInput
-                          label={index === 0 ? 'Harga Beli / Satuan' : undefined}
-                          aria-label={`Harga beli item ${index + 1}`}
-                          prefixText="Rp"
-                          value={item.unitCost}
-                          onValueChange={(value) => {
-                            const next = [...field.state.value];
-                            next[index] = { ...item, unitCost: value };
-                            field.handleChange(next);
-                          }}
-                        />
-                      </>
+                    {...stylex.props(
+                      u.flex,
+                      u.items_center,
+                      u.justify_between,
+                      u.gap_2,
                     )}
-                    <span {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-                      <MoneyText
-                        amount={
-                          item.mode === 'pack'
-                            ? convertPackPurchase({
-                                packCount: toIntegerOrDefault(item.packCount, 0),
-                                packPrice: toIntegerOrDefault(item.packPrice, 0),
-                                pcsPerPack: toIntegerOrDefault(item.pcsPerPack, 1),
-                              }).total
-                            : toIntegerOrDefault(item.quantity, 0) *
-                              toIntegerOrDefault(item.unitCost, 0)
-                        }
-                        className={[u.font_semibold]}
-                      />
-                      {field.state.value.length > 1 && (
-                        <IconButton
-                          size="sm"
-                          variant="ghost"
-                          className={[u.text_error]}
-                          label={`Hapus item ${index + 1}`}
-                          onClick={() =>
-                            field.handleChange(
-                              field.state.value.filter((_, i) => i !== index),
-                            )
-                          }
-                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                        />
-                      )}
+                  >
+                    <span
+                      {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}
+                    >
+                      Item Pembelian ({itemsField.state.value.length})
                     </span>
                   </div>
-                  );
-                })}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  onClick={() =>
-                    field.handleChange([
-                      ...field.state.value,
-                      { productId: '', quantity: 1, unitCost: 0, mode: 'pcs' as const, packCount: 1, packPrice: 0, pcsPerPack: 12 },
-                    ])
-                  }
-                >
-                  Tambah Item
-                </Button>
-              </div>
-            )}
+                  {itemsError && <Alert variant="error">{itemsError}</Alert>}
+                  {itemsField.state.value.map((item, index) => {
+                    const itemProduct = products.find(
+                      (candidate) => candidate.id === item.productId,
+                    );
+                    const itemUnit = itemProduct ? productBaseUnit(itemProduct) : 'pcs';
+                    const baseLabel = baseUnitButtonLabel(itemUnit);
+                    const containerLabel = packContainerLabel(itemUnit);
+                    const totals = computePurchaseItemTotals(item);
+                    const priceWarnings = evaluatePurchaseItemPriceWarnings({
+                      item,
+                      product: itemProduct,
+                      wholesaleEnabled,
+                    });
+
+                    return (
+                      <div
+                        key={index}
+                        {...stylex.props(purchaseFormStyles.itemCard)}
+                      >
+                        <div {...stylex.props(purchaseFormStyles.itemHeader)}>
+                          <div
+                            {...stylex.props(
+                              u.flex,
+                              u.flex_wrap,
+                              u.items_center,
+                              u.gap_2,
+                              u.min_w_0,
+                            )}
+                          >
+                            <span
+                              {...stylex.props(
+                                u.text_xs,
+                                u.font_bold,
+                                u.text_base_content,
+                              )}
+                            >
+                              Item {index + 1}
+                            </span>
+                            {itemProduct && (
+                              <Badge variant="neutral" size="xs">
+                                Stok {itemProduct.stock_on_hand} {itemUnit}
+                              </Badge>
+                            )}
+                          </div>
+                          <div
+                            {...stylex.props(
+                              u.flex,
+                              u.items_center,
+                              u.gap_2,
+                              u.shrink_0,
+                            )}
+                          >
+                            <MoneyText
+                              amount={totals.effectiveTotal}
+                              className={[u.text_sm, u.font_bold, u.text_base_content]}
+                            />
+                            {itemsField.state.value.length > 1 && (
+                              <IconButton
+                                size="sm"
+                                variant="ghost"
+                                className={[u.text_error]}
+                                label={`Hapus item ${index + 1}`}
+                                onClick={() => itemsField.removeValue(index)}
+                                icon={
+                                  <Trash2
+                                    {...stylex.props(u.w_4, u.h_4)}
+                                    aria-hidden="true"
+                                  />
+                                }
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        <div data-sx="space-y-3">
+                          <div {...stylex.props(purchaseFormStyles.productModeGrid)}>
+                            <purchaseForm.Field name={`items[${index}].productId`}>
+                              {(field) => (
+                                <Select
+                                  label="Produk"
+                                  required
+                                  aria-label={`Produk item ${index + 1}`}
+                                  placeholder="Pilih produk"
+                                  value={field.state.value}
+                                  onBlur={field.handleBlur}
+                                  onChange={(e) => {
+                                    const nextProduct = products.find(
+                                      (candidate) => candidate.id === e.target.value,
+                                    );
+                                    itemsField.replaceValue(
+                                      index,
+                                      applyProductSelectionToPurchaseItem(item, nextProduct),
+                                    );
+                                  }}
+                                  error={getFieldError(field.state.meta.errors)}
+                                  options={productOptions}
+                                />
+                              )}
+                            </purchaseForm.Field>
+                            <purchaseForm.Field name={`items[${index}].mode`}>
+                              {(field) => (
+                                <Select
+                                  label="Satuan Beli"
+                                  aria-label={`Satuan item ${index + 1}`}
+                                  value={field.state.value}
+                                  onBlur={field.handleBlur}
+                                  onChange={(e) => {
+                                    const nextMode = e.target.value as 'pcs' | 'pack';
+                                    itemsField.replaceValue(
+                                      index,
+                                      applyModeChangeToPurchaseItem(
+                                        item,
+                                        nextMode,
+                                        itemProduct,
+                                      ),
+                                    );
+                                  }}
+                                  options={[
+                                    { value: 'pcs', label: baseLabel },
+                                    { value: 'pack', label: containerLabel },
+                                  ]}
+                                />
+                              )}
+                            </purchaseForm.Field>
+                          </div>
+
+                          {item.mode === 'pack' ? (
+                            <div
+                              {...stylex.props(
+                                u.grid,
+                                u.grid_cols_1,
+                                u.sm_grid_cols_3,
+                                u.gap_2_5,
+                                u.combo_grid_cols_1_sm_grid_cols_3,
+                              )}
+                            >
+                              <purchaseForm.Field name={`items[${index}].packCount`}>
+                                {(field) => (
+                                  <NumberInput
+                                    label={`Jumlah ${containerLabel}`}
+                                    required
+                                    aria-label={`Jumlah ${containerLabel.toLowerCase()} item ${index + 1}`}
+                                    placeholder="1"
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onValueChange={field.handleChange}
+                                    error={getFieldError(field.state.meta.errors)}
+                                  />
+                                )}
+                              </purchaseForm.Field>
+                              <purchaseForm.Field name={`items[${index}].packPrice`}>
+                                {(field) => (
+                                  <NumberInput
+                                    label={`Harga / ${containerLabel}`}
+                                    required
+                                    aria-label={`Harga ${containerLabel.toLowerCase()} item ${index + 1}`}
+                                    prefixText="Rp"
+                                    placeholder="0"
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onValueChange={field.handleChange}
+                                    error={getFieldError(field.state.meta.errors)}
+                                  />
+                                )}
+                              </purchaseForm.Field>
+                              <purchaseForm.Field name={`items[${index}].pcsPerPack`}>
+                                {(field) => (
+                                  <NumberInput
+                                    label={`Isi / ${containerLabel}`}
+                                    required
+                                    aria-label={`Isi per ${containerLabel.toLowerCase()} item ${index + 1}`}
+                                    suffixText={itemUnit}
+                                    placeholder={packSizeExamplePlaceholder(itemUnit)}
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onValueChange={field.handleChange}
+                                    error={getFieldError(field.state.meta.errors)}
+                                  />
+                                )}
+                              </purchaseForm.Field>
+                            </div>
+                          ) : (
+                            <div
+                              {...stylex.props(
+                                u.grid,
+                                u.grid_cols_1,
+                                u.sm_grid_cols_2,
+                                u.gap_2_5,
+                                u.combo_grid_cols_1_sm_grid_cols_2,
+                              )}
+                            >
+                              <purchaseForm.Field name={`items[${index}].quantity`}>
+                                {(field) => (
+                                  <NumberInput
+                                    label={`Jumlah (${itemUnit})`}
+                                    required
+                                    aria-label={`Jumlah item ${index + 1}`}
+                                    suffixText={itemUnit}
+                                    placeholder="1"
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onValueChange={field.handleChange}
+                                    error={getFieldError(field.state.meta.errors)}
+                                  />
+                                )}
+                              </purchaseForm.Field>
+                              <purchaseForm.Field name={`items[${index}].unitCost`}>
+                                {(field) => (
+                                  <NumberInput
+                                    label={`Harga Beli / ${baseLabel}`}
+                                    required
+                                    aria-label={`Harga beli item ${index + 1}`}
+                                    prefixText="Rp"
+                                    placeholder="0"
+                                    value={field.state.value}
+                                    onBlur={field.handleBlur}
+                                    onValueChange={field.handleChange}
+                                    error={getFieldError(field.state.meta.errors)}
+                                  />
+                                )}
+                              </purchaseForm.Field>
+                            </div>
+                          )}
+
+                          {item.mode === 'pack' &&
+                            totals.quantityBase > 0 &&
+                            totals.unitCostBase !== null && (
+                              <p
+                                {...stylex.props(
+                                  u.text_xs,
+                                  u.text_base_content_65,
+                                  u.leading_relaxed,
+                                )}
+                              >
+                                Konversi stok:{' '}
+                                <span {...stylex.props(u.font_medium, u.text_base_content)}>
+                                  {totals.quantityBase.toLocaleString('id-ID')} {itemUnit}
+                                </span>{' '}
+                                @{' '}
+                                <MoneyText
+                                  amount={totals.unitCostBase}
+                                  className={[u.font_medium, u.text_base_content]}
+                                />
+                                /{itemUnit}
+                                {totals.hasRoundingDiff && totals.rawPackTotal !== null && (
+                                  <span>
+                                    {' '}
+                                    (dibulatkan dari{' '}
+                                    <MoneyText amount={totals.rawPackTotal} /> ke Rupiah bulat per{' '}
+                                    {itemUnit})
+                                  </span>
+                                )}
+                              </p>
+                            )}
+
+                          {priceWarnings.length > 0 && (
+                            <div data-sx="space-y-1.5">
+                              {priceWarnings.map((warning) => (
+                                <Alert
+                                  key={warning.kind}
+                                  variant="warning"
+                                  className={[purchaseFormStyles.compactAlert]}
+                                >
+                                  {warning.message}
+                                </Alert>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    onClick={() => itemsField.pushValue(createEmptyPurchaseItem())}
+                  >
+                    Tambah Item
+                  </Button>
+                </div>
+              );
+            }}
           </purchaseForm.Field>
 
           <div
@@ -1112,21 +1238,49 @@ export function SuppliersTab({
           >
             <purchaseForm.Field name="paidAmount">
               {(field) => (
-                <NumberInput
-                  label="Dibayar Sekarang"
-                  helperText="Isi 0 bila utang penuh; sisa menjadi utang supplier."
-                  prefixText="Rp"
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onValueChange={field.handleChange}
-                  error={getFieldError(field.state.meta.errors)}
-                />
+                <div data-sx="space-y-2">
+                  <NumberInput
+                    label="Dibayar Sekarang"
+                    helperText="Isi 0 bila utang penuh; sisa menjadi utang supplier."
+                    prefixText="Rp"
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onValueChange={field.handleChange}
+                    error={getFieldError(field.state.meta.errors)}
+                  />
+                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={purchaseTotal <= 0 || purchasePaidAmount === purchaseTotal}
+                      onClick={() => field.handleChange(purchaseTotal)}
+                    >
+                      Lunas
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      disabled={isPurchasePaidZero}
+                      onClick={() => field.handleChange(0)}
+                    >
+                      Utang Penuh (Rp0)
+                    </Button>
+                  </div>
+                </div>
               )}
             </purchaseForm.Field>
             <purchaseForm.Field name="paymentMethod">
               {(field) => (
                 <Select
                   label="Metode Pembayaran Awal"
+                  disabled={isPurchasePaidZero}
+                  helperText={
+                    isPurchasePaidZero
+                      ? 'Aktif otomatis saat nominal dibayar lebih dari Rp0.'
+                      : undefined
+                  }
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(e) => field.handleChange(e.target.value as PaymentMethod)}
@@ -1156,21 +1310,52 @@ export function SuppliersTab({
               u.border_base_300,
               u.bg_base_200_40,
               u.p_3,
+              u.flex,
+              u.flex_wrap,
+              u.items_center,
+              u.justify_between,
+              u.gap_2,
               u.text_sm,
               u.text_base_content,
             )}
           >
-            Total <MoneyText amount={purchaseTotal} className={[u.font_bold]} />
-            {' · Sisa utang '}
-            <MoneyText
-              amount={Math.max(0, purchaseOutstanding)}
-              className={[u.font_bold]}
-            />
-            {purchaseOutstanding < 0 && (
-              <span {...stylex.props(u.text_error)}>
-                {' '}
-                (dibayar melebihi total, akan ditolak)
+            <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+              <span>
+                Total <MoneyText amount={purchaseTotal} className={[u.font_bold]} />
               </span>
+              <span {...stylex.props(u.text_base_content_60)}>·</span>
+              <span>
+                Dibayar <MoneyText amount={purchasePaidAmount} className={[u.font_semibold]} />
+              </span>
+              <span {...stylex.props(u.text_base_content_60)}>·</span>
+              <span>
+                Sisa utang{' '}
+                <MoneyText
+                  amount={Math.max(0, purchaseOutstanding)}
+                  className={[u.font_bold]}
+                />
+              </span>
+            </div>
+            {purchaseOutstanding < 0 ? (
+              <Badge variant="error" size="xs">
+                Melebihi Total
+              </Badge>
+            ) : purchaseTotal === 0 ? (
+              <Badge variant="neutral" size="xs">
+                Belum Ada Nominal
+              </Badge>
+            ) : purchaseOutstanding === 0 ? (
+              <Badge variant="success" size="xs">
+                Lunas
+              </Badge>
+            ) : purchasePaidAmount > 0 ? (
+              <Badge variant="warning" size="xs">
+                Sebagian
+              </Badge>
+            ) : (
+              <Badge variant="error" size="xs">
+                Belum Lunas
+              </Badge>
             )}
           </div>
         </div>

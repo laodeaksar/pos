@@ -503,19 +503,6 @@ export function useCashierController({
     setCartItems(result.items);
   };
 
-  const handleTogglePriceType = (productId: string) => {
-    setCartItems((prev) =>
-      prev.map((row) =>
-        row.product_id === productId
-          ? {
-              ...row,
-              price_type: row.price_type === 'wholesale' ? 'retail' : 'wholesale',
-            }
-          : row,
-      ),
-    );
-  };
-
   const handleSelectMember = (memberId: string) => {
     setSelectedMemberId(memberId);
     setPointsRedeemedInput(0);
@@ -763,7 +750,6 @@ export function useCashierController({
             saleUnit: item.sale_unit,
             discountType: item.discount_type,
             discountValue: item.discount_value,
-            priceType: wholesaleEnabled ? item.price_type : undefined,
           })),
           bundles: bundleEnabled
             ? cartBundles.map((entry) => ({ bundleId: entry.bundle_id, quantity: entry.quantity }))
@@ -890,7 +876,6 @@ export function useCashierController({
     handleDecrement,
     handleRemove,
     handleToggleSaleUnit,
-    handleTogglePriceType,
     handleSelectMember,
     handleResetCart,
     handleHoldCurrentCart,

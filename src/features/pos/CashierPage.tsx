@@ -123,7 +123,6 @@ export function CashierPage() {
       onDecrementItem={cashier.handleDecrement}
       onRemoveItem={cashier.handleRemove}
       onRequestItemDiscount={cashier.handleOpenItemDiscount}
-      onTogglePriceType={cashier.handleTogglePriceType}
       onToggleSaleUnit={cashier.handleToggleSaleUnit}
       onAddBundle={cashier.handleAddBundle}
       onDecrementBundle={cashier.handleDecrementBundle}
@@ -177,6 +176,7 @@ export function CashierPage() {
           filteredProducts={cashier.filteredProducts}
           categoryNameById={cashier.categoryNameById}
           quantityByProductId={cashier.quantityByProductId}
+          wholesaleEnabled={cashier.wholesaleEnabled}
           onAddProduct={cashier.handleAddProduct}
           onResetFilters={resetFilters}
         />

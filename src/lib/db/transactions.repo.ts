@@ -17,7 +17,8 @@ import {
   type DiscountType,
 } from '@/lib/money';
 import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
-import { productBaseUnit } from '@/lib/unit';
+import { packContainerLabel, productBaseUnit } from '@/lib/unit';
+import { evaluateCartItemWholesale } from '@/lib/wholesale';
 import {
   DEFAULT_LOCAL_ADMIN_ID,
   DEFAULT_LOCAL_CASHIER_ID,
@@ -306,50 +307,110 @@ export async function completeOfflineTransaction(
         }
 
         const wholesaleEnabled = isFeatureEnabled(settings, 'wholesale_price');
-        const unitPriceFor = (item: CheckoutItemInput): number => {
-          const prod = loadedProducts.get(item.productId)!;
-          if (item.priceType === 'wholesale') {
-            if (!wholesaleEnabled || prod.wholesale_price == null) {
-              throw new Error(
-                `Harga grosir ${prod.name} tidak tersedia. Aktifkan fitur Harga Grosir dan isi harga grosir produk.`,
-              );
-            }
-            return prod.wholesale_price;
-          }
-          return prod.price;
-        };
 
-        const packPricingFor = (
-          item: EffectiveItem,
-        ): {
+        interface ResolvedItemPricing {
           saleUnit: SaleUnit;
           packSize: number | null;
           packPrice: number | null;
-        } => {
-          if (item.saleUnit !== 'pack') {
-            return { saleUnit: 'pcs', packSize: null, packPrice: null };
-          }
+          priceType: 'retail' | 'wholesale';
+          discountType: DiscountType;
+          discountValue: number;
+          isOfficialPackDiscount: boolean;
+        }
+
+        const resolveItemPricing = (item: EffectiveItem): ResolvedItemPricing => {
           const prod = loadedProducts.get(item.productId)!;
-          if (!hasPackUnit(prod.pack_size)) {
-            throw new Error(
-              `Produk ${prod.name} tidak memiliki isi per pack (> 1) untuk dijual per pack.`,
-            );
+          const baseUnit = productBaseUnit(prod);
+          const containerLower = packContainerLabel(baseUnit).toLowerCase();
+
+          if (item.saleUnit === 'pack') {
+            if (!hasPackUnit(prod.pack_size)) {
+              throw new Error(
+                `Produk ${prod.name} tidak memiliki isi per ${containerLower} (> 1) untuk dijual per ${containerLower}.`,
+              );
+            }
+            if (item.quantity % prod.pack_size !== 0) {
+              throw new Error(
+                `Jumlah ${prod.name} (${item.quantity} ${baseUnit}) harus kelipatan isi per ${containerLower} (${prod.pack_size} ${baseUnit}).`,
+              );
+            }
           }
-          if (item.quantity % prod.pack_size !== 0) {
-            throw new Error(
-              `Jumlah ${prod.name} (${item.quantity} ${productBaseUnit(prod)}) harus kelipatan isi per pack (${prod.pack_size} ${productBaseUnit(prod)}).`,
-            );
+
+          const wholesaleEval = evaluateCartItemWholesale({
+            wholesaleEnabled,
+            saleUnit: item.saleUnit,
+            quantity: item.quantity,
+            product: prod,
+          });
+
+          if (item.priceType === 'wholesale' && !wholesaleEval.qualifies) {
+            if (!wholesaleEnabled) {
+              throw new Error(
+                `Harga grosir ${prod.name} tidak tersedia. Aktifkan fitur Harga Grosir di Pengaturan > Fitur.`,
+              );
+            }
+            if (item.saleUnit !== 'pack') {
+              throw new Error(
+                `Harga grosir ${prod.name} hanya berlaku untuk pembelian per ${containerLower}.`,
+              );
+            }
+            if (!wholesaleEval.config.configured || wholesaleEval.config.wholesaleMinQty === null) {
+              throw new Error(
+                `Harga grosir atau batas minimum ${prod.name} belum diatur oleh Admin.`,
+              );
+            }
+            if (!wholesaleEval.meetsMinQty) {
+              throw new Error(
+                `Harga grosir ${prod.name} minimal ${wholesaleEval.config.wholesaleMinQty} ${containerLower}.`,
+              );
+            }
+            if (wholesaleEval.config.blockedByPurchaseCost) {
+              throw new Error(
+                `Harga grosir ${prod.name} dinonaktifkan karena kurang atau sama dengan harga beli per ${containerLower}.`,
+              );
+            }
+            throw new Error(`Harga grosir ${prod.name} tidak memenuhi syarat.`);
           }
-          const unitPrice = unitPriceFor(item);
-          const customPackPrice = item.priceType === 'wholesale' ? null : prod.pack_price;
+
+          const isWholesale = wholesaleEval.qualifies;
+          const priceType: 'retail' | 'wholesale' = isWholesale ? 'wholesale' : 'retail';
+          const saleUnit: SaleUnit = item.saleUnit === 'pack' ? 'pack' : 'pcs';
+          const packSize =
+            saleUnit === 'pack' && hasPackUnit(prod.pack_size) ? prod.pack_size : null;
+          const packPrice =
+            saleUnit === 'pack' && packSize !== null
+              ? isWholesale && wholesaleEval.config.wholesalePrice !== null
+                ? wholesaleEval.config.wholesalePrice
+                : resolvePackSalePrice(prod.price, packSize, prod.pack_price)
+              : null;
+
+          const rawDiscountType: DiscountType = item.discountType ?? 'none';
+          const rawDiscountValue = item.discountValue ?? 0;
+          const isOfficialPackDiscountRaw =
+            !item.bundleId &&
+            saleUnit === 'pack' &&
+            hasPackUnit(prod.pack_size) &&
+            (prod.discount_percent ?? 0) > 0 &&
+            rawDiscountType === 'percent' &&
+            rawDiscountValue === prod.discount_percent;
+
+          // Diskon kemasan otomatis produk tidak digabung dengan harga grosir.
+          const discountType: DiscountType =
+            isWholesale && isOfficialPackDiscountRaw ? 'none' : rawDiscountType;
+          const discountValue = isWholesale && isOfficialPackDiscountRaw ? 0 : rawDiscountValue;
+
           return {
-            saleUnit: 'pack',
-            packSize: prod.pack_size,
-            packPrice: resolvePackSalePrice(unitPrice, prod.pack_size, customPackPrice),
+            saleUnit,
+            packSize,
+            packPrice,
+            priceType,
+            discountType,
+            discountValue,
+            isOfficialPackDiscount: !isWholesale && isOfficialPackDiscountRaw,
           };
         };
 
-        const resolvedPackPricings = effectiveItems.map((item) => packPricingFor(item));
+        const resolvedPackPricings = effectiveItems.map((item) => resolveItemPricing(item));
 
         const hasTxDiscount = Boolean(
           input.transactionDiscountType &&
@@ -361,19 +422,10 @@ export async function completeOfflineTransaction(
         for (let idx = 0; idx < effectiveItems.length; idx++) {
           const item = effectiveItems[idx]!;
           if (item.bundleId) continue;
-          const hasItemDiscount = Boolean(
-            item.discountType && item.discountType !== 'none' && (item.discountValue ?? 0) > 0,
-          );
-          if (!hasItemDiscount) continue;
-          const prod = loadedProducts.get(item.productId)!;
           const pack = resolvedPackPricings[idx]!;
-          const isOfficialPackDiscount =
-            pack.saleUnit === 'pack' &&
-            hasPackUnit(prod.pack_size) &&
-            (prod.discount_percent ?? 0) > 0 &&
-            item.discountType === 'percent' &&
-            item.discountValue === prod.discount_percent;
-          if (isOfficialPackDiscount) {
+          const hasItemDiscount = pack.discountType !== 'none' && pack.discountValue > 0;
+          if (!hasItemDiscount) continue;
+          if (pack.isOfficialPackDiscount) {
             hasOfficialPackDiscount = true;
           } else {
             hasManualItemDiscount = true;
@@ -386,12 +438,13 @@ export async function completeOfflineTransaction(
 
         const totals = calculateCartTotals({
           items: effectiveItems.map((item, idx) => {
+            const prod = loadedProducts.get(item.productId)!;
             const pack = resolvedPackPricings[idx]!;
             return {
-              unitPrice: unitPriceFor(item),
+              unitPrice: prod.price,
               quantity: item.quantity,
-              discountType: item.discountType,
-              discountValue: item.discountValue,
+              discountType: pack.discountType,
+              discountValue: pack.discountValue,
               packSize: pack.packSize,
               packPrice: pack.packPrice,
             };
@@ -493,12 +546,12 @@ export async function completeOfflineTransaction(
             product_id: prod.id,
             product_name_snapshot: prod.name,
             sku_snapshot: prod.sku,
-            unit_price_snapshot: unitPriceFor(item),
+            unit_price_snapshot: prod.price,
             sale_unit: pack.saleUnit,
             base_unit_snapshot: productBaseUnit(prod),
             pack_size_snapshot: pack.packSize,
             pack_price_snapshot: pack.packPrice,
-            price_type: item.priceType === 'wholesale' ? 'wholesale' : 'retail',
+            price_type: pack.priceType,
             bundle_id: item.bundleId ?? null,
             quantity: item.quantity,
             discount_amount: lineCalc.discountAmount,

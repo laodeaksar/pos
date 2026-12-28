@@ -36,6 +36,7 @@ export interface CashierCatalogSectionProps {
   filteredProducts: ProductRecord[];
   categoryNameById: Map<string, string>;
   quantityByProductId: Map<string, number>;
+  wholesaleEnabled?: boolean;
   onAddProduct: (product: ProductRecord) => void;
   onResetFilters: () => void;
 }
@@ -63,6 +64,7 @@ export function CashierCatalogSection({
   filteredProducts,
   categoryNameById,
   quantityByProductId,
+  wholesaleEnabled = false,
   onAddProduct,
   onResetFilters,
 }: CashierCatalogSectionProps) {
@@ -197,6 +199,7 @@ export function CashierCatalogSection({
                 product.category_id ? categoryNameById.get(product.category_id) : undefined
               }
               quantityInCart={quantityByProductId.get(product.id) ?? 0}
+              wholesaleEnabled={wholesaleEnabled}
               onAdd={onAddProduct}
             />
           ))}

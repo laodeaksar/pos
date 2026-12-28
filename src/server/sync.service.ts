@@ -50,6 +50,10 @@ import {
   computeRefundPointAdjustment,
 } from '@/lib/loyalty';
 import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import {
+  isWholesalePriceAbovePurchaseCost,
+  normalizeAndValidateProductWholesale,
+} from '@/lib/wholesale';
 import type { VerifiedServerUser } from './auth';
 import type { SyncPersistenceStore } from './sync.store';
 
@@ -89,6 +93,7 @@ const productPayloadSchema = z.object({
   category_id: z.string().nullable(),
   price: z.number().int().min(0),
   wholesale_price: z.number().int().min(0).nullable().optional(),
+  wholesale_min_qty: z.number().int().min(1).max(10000).nullable().optional(),
   base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']).optional(),
   pack_size: z.number().int().min(1).max(10000).nullable().optional(),
   pack_price: z.number().int().min(0).nullable().optional(),
@@ -496,10 +501,15 @@ export async function processSyncPushBatch(
           }
         }
 
-        // Verifikasi item mode pack terhadap pengaturan produk di server
-        // agar harga per pack tidak dapat dimanipulasi kasir.
+        // Verifikasi item mode kemasan & grosir terhadap pengaturan produk di server
+        // agar harga per kemasan/grosir tidak dapat dimanipulasi kasir.
         let packInvalid: string | null = null;
         for (const row of parsed.data.items) {
+          if (row.price_type === 'wholesale' && row.sale_unit !== 'pack') {
+            packInvalid =
+              'Harga grosir hanya berlaku untuk penjualan dalam bentuk kemasan (pack/karung).';
+            break;
+          }
           if (row.sale_unit !== 'pack') continue;
           const serverProduct = serverProducts.get(row.product_id);
           if (
@@ -513,12 +523,46 @@ export async function processSyncPushBatch(
             }
             continue;
           }
-          const customPackPrice =
-            row.price_type === 'wholesale' ? null : (serverProduct.pack_price ?? null);
+          if (row.price_type === 'wholesale') {
+            const packCount = row.quantity / row.pack_size_snapshot;
+            const minQty = serverProduct.wholesale_min_qty ?? null;
+            if (serverProduct.wholesale_price == null || minQty == null || minQty < 1) {
+              if (user.role !== 'admin') {
+                packInvalid = 'Harga grosir atau batas minimum produk belum diatur di server.';
+                break;
+              }
+              continue;
+            }
+            if (packCount < minQty && user.role !== 'admin') {
+              packInvalid =
+                'Jumlah kemasan pada item grosir belum mencapai batas minimum di server.';
+              break;
+            }
+            if (
+              !isWholesalePriceAbovePurchaseCost(
+                serverProduct.wholesale_price,
+                serverProduct.last_purchase_cost,
+                serverProduct.pack_size,
+              ) &&
+              user.role !== 'admin'
+            ) {
+              packInvalid =
+                'Harga grosir produk nonaktif di server karena kurang atau sama dengan harga beli kemasan.';
+              break;
+            }
+            if (
+              row.pack_price_snapshot !== serverProduct.wholesale_price &&
+              user.role !== 'admin'
+            ) {
+              packInvalid = 'Harga grosir kemasan transaksi tidak sesuai pengaturan produk di server.';
+              break;
+            }
+            continue;
+          }
           const expectedPackPrice = resolvePackSalePrice(
             row.unit_price_snapshot,
             row.pack_size_snapshot,
-            customPackPrice,
+            serverProduct.pack_price ?? null,
           );
           if (row.pack_price_snapshot !== expectedPackPrice && user.role !== 'admin') {
             packInvalid = 'Harga pack transaksi tidak sesuai pengaturan produk di server.';
@@ -530,11 +574,12 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        // Diskon tetap produk resmi hanya berlaku untuk penjualan per pack
+        // Diskon tetap produk resmi hanya berlaku untuk penjualan per pack non-grosir
         // dan diverifikasi terhadap discount_percent produk di server.
         let productDiscountTotal = 0;
         for (const row of parsed.data.items) {
           if (row.bundle_id) continue;
+          if (row.price_type === 'wholesale') continue;
           if (
             row.sale_unit !== 'pack' ||
             !hasPackUnit(row.pack_size_snapshot) ||
@@ -619,11 +664,13 @@ export async function processSyncPushBatch(
           .filter((row) => {
             const serverProduct = serverProducts.get(row.product_id);
             if (!serverProduct) return true;
-            // Snapshot grosir resmi sama sahnya dengan snapshot eceran.
-            return (
-              serverProduct.price !== row.unit_price_snapshot &&
-              (serverProduct.wholesale_price ?? null) !== row.unit_price_snapshot
-            );
+            if (row.price_type === 'wholesale') {
+              return (
+                serverProduct.price !== row.unit_price_snapshot ||
+                (serverProduct.wholesale_price ?? null) !== (row.pack_price_snapshot ?? null)
+              );
+            }
+            return serverProduct.price !== row.unit_price_snapshot;
           })
           .map((row) => ({
             product_id: row.product_id,
@@ -732,22 +779,46 @@ export async function processSyncPushBatch(
 
         const existing = await store.getProduct(user.storeId, parsed.data.id);
         const normalizedPackSize = parsed.data.pack_size ?? null;
+        const normalizedBaseUnit = parsed.data.base_unit ?? existing?.base_unit ?? 'pcs';
+        // Harga beli terakhir hanya berubah lewat pembelian supplier
+        // tercatat; edit produk dari perangkat lama tidak menimpanya.
+        const effectivePurchaseCost =
+          existing?.last_purchase_cost ?? parsed.data.last_purchase_cost ?? null;
+        let normalizedWholesale: {
+          wholesale_price: number | null;
+          wholesale_min_qty: number | null;
+        };
+        try {
+          normalizedWholesale = normalizeAndValidateProductWholesale({
+            packSize: normalizedPackSize,
+            wholesalePrice: parsed.data.wholesale_price ?? null,
+            wholesaleMinQty: parsed.data.wholesale_min_qty ?? null,
+            lastPurchaseCost: effectivePurchaseCost,
+            baseUnit: normalizedBaseUnit,
+          });
+        } catch (err) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message:
+              err instanceof Error ? err.message : 'Pengaturan harga grosir produk tidak valid.',
+          });
+          continue;
+        }
         const incoming: ProductRecord = {
           ...parsed.data,
           barcode: parsed.data.barcode ?? null,
-          wholesale_price: parsed.data.wholesale_price ?? null,
+          wholesale_price: normalizedWholesale.wholesale_price,
+          wholesale_min_qty: normalizedWholesale.wholesale_min_qty,
           // Perangkat lama tidak mengirim base_unit: pertahankan satuan
           // server yang ada, produk baru bawaan pcs.
-          base_unit: parsed.data.base_unit ?? existing?.base_unit ?? 'pcs',
+          base_unit: normalizedBaseUnit,
           pack_size: normalizedPackSize,
           pack_price: hasPackUnit(normalizedPackSize) ? (parsed.data.pack_price ?? null) : null,
           discount_percent: hasPackUnit(normalizedPackSize)
             ? (parsed.data.discount_percent ?? null)
             : null,
-          // Harga beli terakhir hanya berubah lewat pembelian supplier
-          // tercatat; edit produk dari perangkat lama tidak menimpanya.
-          last_purchase_cost:
-            existing?.last_purchase_cost ?? parsed.data.last_purchase_cost ?? null,
+          last_purchase_cost: effectivePurchaseCost,
         };
 
         // Konflik terdeteksi jika versi server >= versi masuk dan isi produk berbeda
@@ -757,6 +828,7 @@ export async function processSyncPushBatch(
             existing.sku === incoming.sku &&
             existing.price === incoming.price &&
             (existing.wholesale_price ?? null) === (incoming.wholesale_price ?? null) &&
+            (existing.wholesale_min_qty ?? null) === (incoming.wholesale_min_qty ?? null) &&
             (existing.base_unit ?? 'pcs') === (incoming.base_unit ?? 'pcs') &&
             (existing.pack_size ?? null) === (incoming.pack_size ?? null) &&
             (existing.pack_price ?? null) === (incoming.pack_price ?? null) &&

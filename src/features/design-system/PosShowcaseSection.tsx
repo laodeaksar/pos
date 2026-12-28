@@ -91,16 +91,6 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
     setSampleCart((prev) => prev.filter((item) => item.product_id !== productId));
   };
 
-  const handleToggleSamplePriceType = (productId: string) => {
-    setSampleCart((prev) =>
-      prev.map((item) =>
-        item.product_id === productId
-          ? { ...item, price_type: item.price_type === 'wholesale' ? 'retail' : 'wholesale' }
-          : item,
-      ),
-    );
-  };
-
   const handleAddSampleBundle = (bundleId: string) => {
     setBundleQtyMap((prev) => ({
       ...prev,
@@ -148,6 +138,7 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
                           : undefined
                       }
                       quantityInCart={quantityByProductId.get(product.id) ?? 0}
+                      wholesaleEnabled={true}
                       onAdd={handleAddSampleProduct}
                     />
                   ))}
@@ -199,7 +190,6 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
                             showToast(`Demo tombol diskon item untuk ${product.name}.`, 'info')
                           }
                           wholesaleEnabled={true}
-                          onTogglePriceType={() => handleToggleSamplePriceType(product.id)}
                         />
                       );
                     })

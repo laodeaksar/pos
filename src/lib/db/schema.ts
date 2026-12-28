@@ -33,8 +33,10 @@ export interface ProductRecord {
   name: string;
   category_id: string | null;
   price: number;
-  /** Harga grosir opsional (fitur wholesale_price, status stabil); null = tidak ada. */
+  /** Harga grosir per kemasan (Karung/Pack/Rak/Jerigen), opsional; null = tidak ada. */
   wholesale_price?: number | null;
+  /** Batas minimum jumlah kemasan untuk harga grosir otomatis (>= 1); null = tidak diatur. */
+  wholesale_min_qty?: number | null;
   /** Satuan dasar (pcs/kg/butir/liter); absen pada data lama = pcs. */
   base_unit?: BaseUnit;
   /** Isi satuan dasar per pack; null/1 = dijual per satuan saja. Stok selalu satuan dasar. */

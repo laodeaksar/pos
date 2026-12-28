@@ -386,6 +386,12 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
       return { ok: false, message: 'ID transaksi pada item tidak cocok.' };
     }
     let grossLine: number;
+    if (item.price_type === 'wholesale' && item.sale_unit !== 'pack') {
+      return {
+        ok: false,
+        message: 'Harga grosir hanya berlaku untuk penjualan dalam bentuk kemasan (pack/karung).',
+      };
+    }
     if (item.sale_unit === 'pack') {
       if (
         item.pack_size_snapshot == null ||

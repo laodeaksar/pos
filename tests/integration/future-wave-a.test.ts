@@ -26,9 +26,17 @@ describe('Gelombang A: harga grosir', () => {
     await db.delete();
   });
 
-  async function setupWholesale() {
+  async function setupWholesale(overrides?: {
+    discount_percent?: number | null;
+    last_purchase_cost?: number | null;
+  }) {
     const products = await listProducts({ includeInactive: false }, db);
     const minyak = products.find((p) => p.sku === 'SMB-002')!; // eceran 18.500
+    // Tambah stok agar cukup untuk beberapa pack (1 pack = 6 pcs, min grosir = 3 pack = 18 pcs)
+    await db.products.update(minyak.id, {
+      stock_on_hand: 60,
+      last_purchase_cost: overrides?.last_purchase_cost ?? 15000, // modal pack = 90.000
+    });
     const updated = await updateProduct(
       minyak.id,
       {
@@ -36,8 +44,12 @@ describe('Gelombang A: harga grosir', () => {
         barcode: minyak.barcode,
         name: minyak.name,
         category_id: minyak.category_id,
-        price: minyak.price,
-        wholesale_price: 17000,
+        price: minyak.price, // 18.500 per pcs
+        pack_size: 6,
+        pack_price: 108000, // 18.000/pcs dalam 1 pack
+        discount_percent: overrides?.discount_percent ?? null,
+        wholesale_price: 102000, // 17.000/pcs per pack (> modal pack 90.000)
+        wholesale_min_qty: 3, // minimal 3 pack (18 pcs)
         low_stock_threshold: minyak.low_stock_threshold,
         is_active: true,
         actor_role: 'admin',
@@ -47,54 +59,183 @@ describe('Gelombang A: harga grosir', () => {
     return updated;
   }
 
-  it('total keranjang memakai harga grosir hanya saat fitur aktif', async () => {
+  it('harga grosir hanya aktif otomatis pada mode kemasan saat >= batas minimum dan fitur aktif', async () => {
     const product = await setupWholesale();
-    const items = [
+    const map = new Map([[product.id, product]]);
+    const base = {
+      transactionDiscountType: 'none' as const,
+      transactionDiscountValue: 0,
+      taxEnabled: false,
+      taxRatePercent: 0,
+    };
+
+    // 1) Mode eceran (pcs) 18 pcs (setara 3 pack) tetap harga eceran: 18 × 18.500 = 333.000
+    const retailItems = [
       {
         product_id: product.id,
-        quantity: 2,
+        quantity: 18,
+        sale_unit: 'pcs' as const,
         discount_type: 'none' as const,
         discount_value: 0,
-        price_type: 'wholesale' as const,
       },
     ];
-    const map = new Map([[product.id, product]]);
-    const base = { transactionDiscountType: 'none' as const, transactionDiscountValue: 0, taxEnabled: false, taxRatePercent: 0 };
-    expect(computeLiveCartTotals(items, map, { ...base, wholesaleEnabled: true }).grandTotal).toBe(34000);
-    expect(computeLiveCartTotals(items, map, { ...base, wholesaleEnabled: false }).grandTotal).toBe(37000);
+    expect(computeLiveCartTotals(retailItems, map, { ...base, wholesaleEnabled: true }).grandTotal).toBe(333000);
+
+    // 2) Mode pack 2 pack (< min 3 pack) pakai harga pack normal: 2 × 108.000 = 216.000
+    const twoPacks = [
+      {
+        product_id: product.id,
+        quantity: 12,
+        sale_unit: 'pack' as const,
+        discount_type: 'none' as const,
+        discount_value: 0,
+      },
+    ];
+    expect(computeLiveCartTotals(twoPacks, map, { ...base, wholesaleEnabled: true }).grandTotal).toBe(216000);
+
+    // 3) Mode pack 3 pack (>= min 3 pack) otomatis pakai harga grosir: 3 × 102.000 = 306.000
+    const threePacks = [
+      {
+        product_id: product.id,
+        quantity: 18,
+        sale_unit: 'pack' as const,
+        discount_type: 'none' as const,
+        discount_value: 0,
+      },
+    ];
+    expect(computeLiveCartTotals(threePacks, map, { ...base, wholesaleEnabled: true }).grandTotal).toBe(306000);
+    // Saat fitur grosir mati, tetap pakai harga pack normal: 3 × 108.000 = 324.000
+    expect(computeLiveCartTotals(threePacks, map, { ...base, wholesaleEnabled: false }).grandTotal).toBe(324000);
   });
 
-  it('checkout grosir menyimpan snapshot harga grosir dan total benar', async () => {
-    const product = await setupWholesale();
+  it('checkout otomatis menerapkan harga grosir kemasan tanpa menggabung diskon kemasan produk', async () => {
+    const product = await setupWholesale({ discount_percent: 5 });
     await db.settings.update('default', { feature_flags: { wholesale_price: true } });
+
+    // 3 pack = 18 pcs (memenuhi min grosir 3 pack) + diskon kemasan produk 5% di keranjang
     const completed = await completeOfflineTransaction(
       {
-        items: [{ productId: product.id, quantity: 3, priceType: 'wholesale' }],
+        items: [
+          {
+            productId: product.id,
+            quantity: 18,
+            saleUnit: 'pack',
+            discountType: 'percent',
+            discountValue: 5,
+          },
+        ],
         paymentMethod: 'cash',
-        amountReceived: 100000,
+        amountReceived: 350000,
       },
       db,
     );
-    expect(completed.transaction.subtotal).toBe(51000);
-    expect(completed.transaction.grand_total).toBe(51000);
-    expect(completed.transaction.change_amount).toBe(49000);
-    expect(completed.items[0]?.unit_price_snapshot).toBe(17000);
+    expect(completed.transaction.subtotal).toBe(306000);
+    expect(completed.transaction.discount_total).toBe(0);
+    expect(completed.transaction.grand_total).toBe(306000);
+    expect(completed.transaction.change_amount).toBe(44000);
+    expect(completed.items[0]?.unit_price_snapshot).toBe(18500);
+    expect(completed.items[0]?.pack_size_snapshot).toBe(6);
+    expect(completed.items[0]?.pack_price_snapshot).toBe(102000);
     expect(completed.items[0]?.price_type).toBe('wholesale');
-    expect(completed.items[0]?.line_total).toBe(51000);
+    expect(completed.items[0]?.discount_amount).toBe(0);
+    expect(completed.items[0]?.line_total).toBe(306000);
   });
 
-  it('checkout grosir ditolak saat saklar mati', async () => {
+  it('harga grosir otomatis nonaktif bila harga beli naik >= harga grosir, dan penolakan saat eksplisit', async () => {
     const product = await setupWholesale();
+    await db.settings.update('default', { feature_flags: { wholesale_price: true } });
+
+    // Harga beli naik jadi 17.000/pcs -> modal 1 pack (6 pcs) = 102.000 === wholesale_price (102.000)
+    await db.products.update(product.id, { last_purchase_cost: 17000 });
+
+    // Checkout otomatis jatuh kembali ke harga pack normal (3 × 108.000 = 324.000)
+    const completed = await completeOfflineTransaction(
+      {
+        items: [{ productId: product.id, quantity: 18, saleUnit: 'pack' }],
+        paymentMethod: 'cash',
+        amountReceived: 350000,
+      },
+      db,
+    );
+    expect(completed.items[0]?.price_type).toBe('retail');
+    expect(completed.items[0]?.pack_price_snapshot).toBe(108000);
+    expect(completed.transaction.grand_total).toBe(324000);
+
+    // Permintaan eksplisit priceType='wholesale' ditolak
     await expect(
       completeOfflineTransaction(
         {
-          items: [{ productId: product.id, quantity: 1, priceType: 'wholesale' }],
+          items: [{ productId: product.id, quantity: 18, saleUnit: 'pack', priceType: 'wholesale' }],
           paymentMethod: 'cash',
-          amountReceived: 100000,
+          amountReceived: 350000,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/harga beli/);
+  });
+
+  it('checkout grosir ditolak saat saklar mati atau bukan mode kemasan atau di bawah batas minimum', async () => {
+    const product = await setupWholesale();
+    // 1) Saklar mati
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [{ productId: product.id, quantity: 18, saleUnit: 'pack', priceType: 'wholesale' }],
+          paymentMethod: 'cash',
+          amountReceived: 400000,
         },
         db,
       ),
     ).rejects.toThrow(/Harga grosir/);
+
+    await db.settings.update('default', { feature_flags: { wholesale_price: true } });
+    // 2) Bukan mode kemasan (pcs)
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [{ productId: product.id, quantity: 18, saleUnit: 'pcs', priceType: 'wholesale' }],
+          paymentMethod: 'cash',
+          amountReceived: 400000,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/pembelian per pack/);
+
+    // 3) Di bawah batas minimum (2 pack < 3 pack)
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [{ productId: product.id, quantity: 12, saleUnit: 'pack', priceType: 'wholesale' }],
+          paymentMethod: 'cash',
+          amountReceived: 400000,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/minimal 3 pack/);
+  });
+
+  it('menyimpan produk dengan harga grosir <= harga beli kemasan ditolak', async () => {
+    const product = await setupWholesale({ last_purchase_cost: 15000 }); // modal pack = 90.000
+    await expect(
+      updateProduct(
+        product.id,
+        {
+          sku: product.sku,
+          barcode: product.barcode,
+          name: product.name,
+          category_id: product.category_id,
+          price: product.price,
+          pack_size: 6,
+          pack_price: 108000,
+          wholesale_price: 90000, // sama dengan modal pack -> wajib ditolak
+          wholesale_min_qty: 3,
+          low_stock_threshold: product.low_stock_threshold,
+          is_active: true,
+          actor_role: 'admin',
+        },
+        db,
+      ),
+    ).rejects.toThrow(/lebih besar dari harga beli/);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateCartTotals, type CartTotalsResult, type DiscountType } from '@/lib/money';
 import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import { evaluateCartItemWholesale } from '@/lib/wholesale';
 
 export interface StockViolation {
   productId: string;
@@ -21,42 +22,60 @@ export interface CartItemPackPricing {
   packPrice: number | null;
   packCount: number;
   isCustomPackPrice: boolean;
+  isWholesale: boolean;
+  wholesaleBlockedByCost: boolean;
+  packPurchaseCost: number | null;
+  wholesaleMinQty: number | null;
+  wholesalePrice: number | null;
+  remainingPacksForWholesale: number;
 }
 
-/** Harga satuan terpilih: grosir hanya bila fitur aktif dan produk punya harga grosir. */
+export interface CartItemEffectiveDiscount {
+  discountType: DiscountType;
+  discountValue: number;
+  suppressedByWholesale: boolean;
+}
+
+/** Harga satuan dasar produk (eceran). Harga grosir berlaku per kemasan via cartItemEffectivePackPricing. */
 export function cartItemUnitPrice(
-  item: CartDraftItem,
+  _item: CartDraftItem,
   product: ProductRecord,
-  wholesaleEnabled: boolean,
+  _wholesaleEnabled: boolean,
 ): number {
-  return wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null
-    ? product.wholesale_price
-    : product.price;
+  return product.price;
 }
 
-/** Resolusi mode jual pack pada baris keranjang (bilangan bulat Rupiah). */
+/** Resolusi mode jual kemasan dan harga grosir otomatis per kemasan (bilangan bulat Rupiah). */
 export function cartItemEffectivePackPricing(
   item: CartDraftItem,
   product: ProductRecord,
   wholesaleEnabled: boolean,
 ): CartItemPackPricing {
-  if (
-    item.sale_unit === 'pack' &&
-    hasPackUnit(product.pack_size) &&
-    item.quantity > 0 &&
-    item.quantity % product.pack_size === 0
-  ) {
-    const isWholesale =
-      wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
-    const unitPrice = cartItemUnitPrice(item, product, wholesaleEnabled);
-    const customPackPrice = isWholesale ? null : product.pack_price;
-    const packPrice = resolvePackSalePrice(unitPrice, product.pack_size, customPackPrice);
+  const wholesaleEval = evaluateCartItemWholesale({
+    wholesaleEnabled,
+    saleUnit: item.sale_unit,
+    quantity: item.quantity,
+    product,
+  });
+
+  if (wholesaleEval.isPackMode && wholesaleEval.config.packSize !== null) {
+    const isWholesale = wholesaleEval.qualifies;
+    const packPrice =
+      isWholesale && wholesaleEval.config.wholesalePrice !== null
+        ? wholesaleEval.config.wholesalePrice
+        : resolvePackSalePrice(product.price, wholesaleEval.config.packSize, product.pack_price);
     return {
       isPackSale: true,
-      packSize: product.pack_size,
+      packSize: wholesaleEval.config.packSize,
       packPrice,
-      packCount: item.quantity / product.pack_size,
+      packCount: wholesaleEval.packCount,
       isCustomPackPrice: !isWholesale && product.pack_price != null,
+      isWholesale,
+      wholesaleBlockedByCost: wholesaleEval.blockedByCostWarning,
+      packPurchaseCost: wholesaleEval.config.packPurchaseCost,
+      wholesaleMinQty: wholesaleEval.config.wholesaleMinQty,
+      wholesalePrice: wholesaleEval.config.wholesalePrice,
+      remainingPacksForWholesale: wholesaleEval.remainingPacksForWholesale,
     };
   }
 
@@ -66,6 +85,45 @@ export function cartItemEffectivePackPricing(
     packPrice: null,
     packCount: 0,
     isCustomPackPrice: false,
+    isWholesale: false,
+    wholesaleBlockedByCost: false,
+    packPurchaseCost: wholesaleEval.config.packPurchaseCost,
+    wholesaleMinQty: wholesaleEval.config.wholesaleMinQty,
+    wholesalePrice: wholesaleEval.config.wholesalePrice,
+    remainingPacksForWholesale: 0,
+  };
+}
+
+/**
+ * Menentukan diskon item efektif di keranjang.
+ * Jika syarat grosir otomatis terpenuhi, diskon kemasan otomatis produk (`discount_percent`)
+ * tidak digabung — baris memakai harga grosir saja.
+ */
+export function resolveCartItemEffectiveDiscount(
+  item: CartDraftItem,
+  product: ProductRecord,
+  wholesaleEnabled: boolean,
+): CartItemEffectiveDiscount {
+  const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
+  const productDiscountPercent =
+    product.discount_percent != null && product.discount_percent > 0 ? product.discount_percent : 0;
+  const isOfficialPackDiscount =
+    productDiscountPercent > 0 &&
+    item.discount_type === 'percent' &&
+    item.discount_value === productDiscountPercent;
+
+  if (packPricing.isWholesale && isOfficialPackDiscount) {
+    return {
+      discountType: 'none',
+      discountValue: 0,
+      suppressedByWholesale: true,
+    };
+  }
+
+  return {
+    discountType: item.discount_type,
+    discountValue: item.discount_value,
+    suppressedByWholesale: false,
   };
 }
 
@@ -290,11 +348,12 @@ export function computeLiveCartTotals(
       const product = productMap.get(item.product_id);
       if (!product) return null;
       const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
+      const effectiveDiscount = resolveCartItemEffectiveDiscount(item, product, wholesaleEnabled);
       return {
         unitPrice: cartItemUnitPrice(item, product, wholesaleEnabled),
         quantity: item.quantity,
-        discountType: item.discount_type,
-        discountValue: item.discount_value,
+        discountType: effectiveDiscount.discountType,
+        discountValue: effectiveDiscount.discountValue,
         packSize: packPricing.packSize,
         packPrice: packPricing.packPrice,
       };

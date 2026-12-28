@@ -2,11 +2,16 @@ import * as stylex from '@stylexjs/stylex';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
+import { formatRupiah } from '@/lib/format';
 import { calculateLineTotal } from '@/lib/money';
 import { formatQuantityAsContainer, hasPackUnit } from '@/lib/pack';
 import { baseUnitButtonLabel, packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { u } from '@/styles/utilities';
-import { cartItemEffectivePackPricing, cartItemUnitPrice } from './cart.logic';
+import {
+  cartItemEffectivePackPricing,
+  cartItemUnitPrice,
+  resolveCartItemEffectiveDiscount,
+} from './cart.logic';
 
 export interface CartItemRowProps {
   item: CartDraftItem;
@@ -16,7 +21,6 @@ export interface CartItemRowProps {
   onRemove: () => void;
   onRequestItemDiscount: () => void;
   wholesaleEnabled?: boolean;
-  onTogglePriceType?: () => void;
   onToggleSaleUnit?: (nextUnit: SaleUnit) => void;
 }
 
@@ -28,14 +32,12 @@ export function CartItemRow({
   onRemove,
   onRequestItemDiscount: _onRequestItemDiscount,
   wholesaleEnabled = false,
-  onTogglePriceType,
   onToggleSaleUnit,
 }: CartItemRowProps) {
   const unitPrice = cartItemUnitPrice(item, product, wholesaleEnabled);
-  const isWholesale =
-    wholesaleEnabled && item.price_type === 'wholesale' && product.wholesale_price != null;
   const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
   const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
+  const effectiveDiscount = resolveCartItemEffectiveDiscount(item, product, wholesaleEnabled);
   const baseUnit = productBaseUnit(product);
   const baseUnitLabel = baseUnitButtonLabel(baseUnit);
   const containerLabel = packContainerLabel(baseUnit);
@@ -44,8 +46,8 @@ export function CartItemRow({
   const calc = calculateLineTotal({
     unitPrice,
     quantity: item.quantity,
-    discountType: item.discount_type,
-    discountValue: item.discount_value,
+    discountType: effectiveDiscount.discountType,
+    discountValue: effectiveDiscount.discountValue,
     packSize: packPricing.packSize,
     packPrice: packPricing.packPrice,
   });
@@ -65,7 +67,9 @@ export function CartItemRow({
                 <MoneyText amount={packPricing.packPrice} /> × {packPricing.packCount}{' '}
                 {containerLabelLower} ({item.quantity} {baseUnit})
                 {packPricing.isCustomPackPrice ? ` (Harga ${containerLabel})` : ''}
-                {isWholesale ? ' (Grosir)' : ''}
+                {packPricing.isWholesale && (
+                  <span {...stylex.props(u.text_primary, u.font_medium)}> (Grosir)</span>
+                )}
               </>
             ) : (
               <>
@@ -73,7 +77,6 @@ export function CartItemRow({
                 {packSize !== null && item.quantity >= packSize
                   ? ` (${formatQuantityAsContainer(item.quantity, packSize, baseUnit)})`
                   : ''}
-                {isWholesale ? ' (Grosir)' : ''}
               </>
             )}
             {calc.discountAmount > 0 && (
@@ -82,6 +85,23 @@ export function CartItemRow({
               </span>
             )}
           </p>
+          {packPricing.isPackSale &&
+            !packPricing.isWholesale &&
+            packPricing.remainingPacksForWholesale > 0 &&
+            packPricing.wholesaleMinQty !== null &&
+            packPricing.wholesalePrice !== null && (
+              <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
+                Grosir mulai {packPricing.wholesaleMinQty} {containerLabelLower} (
+                {formatRupiah(packPricing.wholesalePrice)}/{containerLabelLower}) — tambah{' '}
+                {packPricing.remainingPacksForWholesale} lagi
+              </p>
+            )}
+          {packPricing.wholesaleBlockedByCost && packPricing.packPurchaseCost !== null && (
+            <p {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.mt_0_5)}>
+              Harga grosir nonaktif: ≤ harga beli {containerLabelLower} (
+              {formatRupiah(packPricing.packPurchaseCost)}). Memakai harga normal.
+            </p>
+          )}
           {isExceedingStock && (
             <p {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.mt_0_5)}>
               Melebihi stok tercatat ({product.stock_on_hand} {baseUnit}) — override Admin aktif
@@ -158,17 +178,6 @@ export function CartItemRow({
               }
             >
               {packPricing.isPackSale ? containerLabel : baseUnitLabel}
-            </Button>
-          )}
-          {wholesaleEnabled && product.wholesale_price != null && onTogglePriceType && (
-            <Button
-              variant={isWholesale ? 'primary' : 'outline'}
-              size="xs"
-              onClick={onTogglePriceType}
-              className={[u.min_h_9]}
-              title="Pilih harga grosir atau eceran untuk item ini"
-            >
-              {isWholesale ? 'Grosir' : 'Eceran'}
             </Button>
           )}
           <IconButton

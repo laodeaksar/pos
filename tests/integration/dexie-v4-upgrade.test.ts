@@ -106,7 +106,7 @@ describe('Pembaruan Dexie v4: migrasi v13, indeks komposit, bulkUpdate & lifecyc
     try {
       await upgraded.open();
       expect(upgraded.verno).toBe(POS_DB_SCHEMA_VERSION);
-      expect(upgraded.verno).toBe(14);
+      expect(upgraded.verno).toBe(15);
 
       // Data lama utuh & dapat dikueri memakai indeks komposit baru
       const outboxByCompound = await upgraded.outbox

@@ -2,6 +2,7 @@ import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { assertNonNegativeRupiah } from '@/lib/money';
 import { hasPackUnit } from '@/lib/pack';
+import { normalizeAndValidateProductWholesale } from '@/lib/wholesale';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import { normalizeBaseUnit } from '@/lib/unit';
 import type { BaseUnit, ProductRecord, StockMovementRecord, UserRole } from './schema';
@@ -13,6 +14,7 @@ export interface CreateProductInput {
   category_id: string | null;
   price: number;
   wholesale_price?: number | null;
+  wholesale_min_qty?: number | null;
   base_unit?: BaseUnit;
   pack_size?: number | null;
   pack_price?: number | null;
@@ -31,6 +33,7 @@ export interface UpdateProductInput {
   category_id: string | null;
   price: number;
   wholesale_price?: number | null;
+  wholesale_min_qty?: number | null;
   base_unit?: BaseUnit;
   pack_size?: number | null;
   pack_price?: number | null;
@@ -127,14 +130,19 @@ export async function createProduct(
   if (!sku) throw new Error('Kode produk (SKU) wajib diisi.');
   if (!name) throw new Error('Nama produk wajib diisi.');
   assertNonNegativeRupiah(input.price, 'Harga jual');
-  if (input.wholesale_price != null) {
-    assertNonNegativeRupiah(input.wholesale_price, 'Harga grosir');
-  }
+  const normalizedBaseUnit = normalizeBaseUnit(input.base_unit);
   const normalizedPackSize = input.pack_size != null && input.pack_size > 1 ? input.pack_size : (input.pack_size ?? null);
   const normalizedPackPrice =
     normalizedPackSize != null && normalizedPackSize > 1 && input.pack_price != null
       ? assertNonNegativeRupiah(input.pack_price, 'Harga per pack')
       : null;
+  const normalizedWholesale = normalizeAndValidateProductWholesale({
+    packSize: normalizedPackSize,
+    wholesalePrice: input.wholesale_price,
+    wholesaleMinQty: input.wholesale_min_qty,
+    lastPurchaseCost: null,
+    baseUnit: normalizedBaseUnit,
+  });
 
   if (!Number.isSafeInteger(input.initial_stock) || input.initial_stock < 0) {
     throw new Error('Stok awal harus bilangan bulat 0 atau lebih.');
@@ -158,8 +166,9 @@ export async function createProduct(
     name,
     category_id: input.category_id,
     price: input.price,
-    wholesale_price: input.wholesale_price ?? null,
-    base_unit: normalizeBaseUnit(input.base_unit),
+    wholesale_price: normalizedWholesale.wholesale_price,
+    wholesale_min_qty: normalizedWholesale.wholesale_min_qty,
+    base_unit: normalizedBaseUnit,
     pack_size: normalizedPackSize,
     pack_price: normalizedPackPrice,
     discount_percent: normalizedDiscountPercent,
@@ -289,6 +298,7 @@ export async function updateProduct(
         throw new Error(`Barcode "${barcode}" sudah digunakan produk lain.`);
       }
 
+      const nextBaseUnit = normalizeBaseUnit(input.base_unit ?? current.base_unit);
       const nextPackSize =
         input.pack_size === undefined ? (current.pack_size ?? null) : input.pack_size;
       const rawNextPackPrice =
@@ -301,6 +311,33 @@ export async function updateProduct(
           : normalizeProductDiscountPercent(input.discount_percent);
       const nextDiscountPercent = hasPackUnit(nextPackSize) ? rawNextDiscountPercent : null;
 
+      const rawNextWholesalePrice =
+        input.wholesale_price === undefined
+          ? (current.wholesale_price ?? null)
+          : input.wholesale_price;
+      const rawNextWholesaleMinQty =
+        input.wholesale_min_qty === undefined
+          ? (current.wholesale_min_qty ?? null)
+          : input.wholesale_min_qty;
+      const wholesaleTouched =
+        input.wholesale_price !== undefined ||
+        input.wholesale_min_qty !== undefined ||
+        input.pack_size !== undefined;
+      const normalizedWholesale = !hasPackUnit(nextPackSize)
+        ? { wholesale_price: null, wholesale_min_qty: null }
+        : wholesaleTouched
+          ? normalizeAndValidateProductWholesale({
+              packSize: nextPackSize,
+              wholesalePrice: rawNextWholesalePrice,
+              wholesaleMinQty: rawNextWholesaleMinQty,
+              lastPurchaseCost: current.last_purchase_cost ?? null,
+              baseUnit: nextBaseUnit,
+            })
+          : {
+              wholesale_price: rawNextWholesalePrice,
+              wholesale_min_qty: rawNextWholesaleMinQty,
+            };
+
       updated = {
         ...current,
         sku,
@@ -308,11 +345,9 @@ export async function updateProduct(
         name,
         category_id: input.category_id,
         price: input.price,
-        wholesale_price:
-          input.wholesale_price === undefined
-            ? (current.wholesale_price ?? null)
-            : input.wholesale_price,
-        base_unit: normalizeBaseUnit(input.base_unit ?? current.base_unit),
+        wholesale_price: normalizedWholesale.wholesale_price,
+        wholesale_min_qty: normalizedWholesale.wholesale_min_qty,
+        base_unit: nextBaseUnit,
         pack_size: nextPackSize,
         pack_price: nextPackPrice,
         discount_percent: nextDiscountPercent,
