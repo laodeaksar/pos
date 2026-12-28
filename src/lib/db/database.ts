@@ -605,19 +605,42 @@ export function getPosDatabase(): PosDatabase {
   return browserDbInstance;
 }
 
+const PIN_PBKDF2_ITERATIONS = 210_000;
+
 export async function hashPinWithSalt(pin: string, salt: string): Promise<string> {
-  const input = new TextEncoder().encode(`${salt}:${pin}`);
   if (typeof crypto !== 'undefined' && crypto.subtle) {
-    const digest = await crypto.subtle.digest('SHA-256', input);
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(pin),
+      'PBKDF2',
+      false,
+      ['deriveBits'],
+    );
+    const bits = await crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: new TextEncoder().encode(salt),
+        iterations: PIN_PBKDF2_ITERATIONS,
+        hash: 'SHA-256',
+      },
+      key,
+      256,
+    );
+    const hex = Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('');
+    return `pbkdf2$${PIN_PBKDF2_ITERATIONS}$${hex}`;
   }
-  // Fallback deterministic non-plaintext hash for restricted non-WebCrypto environments
-  let hash = 2166136261;
-  for (const byte of input) {
-    hash ^= byte;
-    hash = Math.imul(hash, 16777619);
+  throw new Error('WebCrypto tidak tersedia untuk hash PIN.');
+}
+
+/** Verifikasi PIN terhadap hash PBKDF2 baru maupun SHA-256 lama. */
+export async function verifyPinHash(pin: string, salt: string, stored: string): Promise<boolean> {
+  if (stored.startsWith('pbkdf2$')) {
+    return (await hashPinWithSalt(pin, salt)) === stored;
   }
-  return `fnv1a_${(hash >>> 0).toString(16).padStart(8, '0')}`;
+  const input = new TextEncoder().encode(`${salt}:${pin}`);
+  const digest = await crypto.subtle.digest('SHA-256', input);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex === stored;
 }
 
 export const DEFAULT_LOCAL_CASHIER_ID = 'local-cashier-001';
