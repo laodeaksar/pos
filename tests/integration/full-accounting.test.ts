@@ -11,7 +11,11 @@ import {
   ensureInitialLocalData,
   type PosDatabase,
 } from '@/lib/db/database';
-import { createJournalEntry, reverseJournalEntry } from '@/lib/db/journal.repo';
+import {
+  approveYearEndClosing,
+  createJournalEntry,
+  reverseJournalEntry,
+} from '@/lib/db/journal.repo';
 import { generateId } from '@/lib/ids';
 import { processSyncPull, processSyncPushBatch } from '@/server/sync.service';
 import { InMemorySyncStore } from '@/server/sync.store';
@@ -283,5 +287,73 @@ describe('Gelombang C: akuntansi lengkap (full_accounting)', () => {
         await db3.delete();
       }
     }
+  });
+  it('tutup buku: persetujuan Admin mengunci periode 2026, jurnal lama tidak berubah', async () => {
+    await enableAccounting();
+    const opening = await createJournalEntry(
+      {
+        entryDate: '2026-12-01',
+        debitAccount: 'cash',
+        creditAccount: 'capital',
+        amount: 1_000_000,
+        description: 'Modal awal toko',
+        ...ADMIN_ACTOR,
+      },
+      db,
+    );
+
+    await expect(
+      approveYearEndClosing({ year: 2026, ...CASHIER_ACTOR }, db),
+    ).rejects.toThrow(/hanya dapat dicatat oleh Admin/);
+    expect((await db.settings.get('default'))?.accounting_locked_through ?? null).toBeNull();
+
+    const preview = await approveYearEndClosing({ year: 2026, ...ADMIN_ACTOR }, db);
+    expect(preview.balanced).toBe(true);
+    expect(preview.closingDateKey).toBe('2026-12-31');
+    expect(preview.openingDateKey).toBe('2027-01-01');
+    expect(
+      preview.rows.find((row) => row.account.code === 'cash')?.openingBalance,
+    ).toBeGreaterThan(0);
+    expect((await db.settings.get('default'))?.accounting_locked_through).toBe('2026-12-31');
+    // Jurnal lama utuh, saldo awal tidak dijurnal ulang.
+    expect(await db.journal_entries.get(opening.id)).toMatchObject({
+      amount: 1_000_000,
+      entry_date: '2026-12-01',
+    });
+    const audits = await db.audit_logs.toArray();
+    expect(
+      audits.some(
+        (log) => log.entity_type === 'accounting_closing' && log.metadata.year === 2026,
+      ),
+    ).toBe(true);
+
+    await expect(
+      approveYearEndClosing({ year: 2026, ...ADMIN_ACTOR }, db),
+    ).rejects.toThrow(/sudah dikunci/);
+    await expect(
+      createJournalEntry(
+        {
+          entryDate: '2026-12-15',
+          debitAccount: 'operating_expense',
+          creditAccount: 'cash',
+          amount: 5_000,
+          description: 'Beban susulan 2026',
+          ...ADMIN_ACTOR,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/sudah dikunci lewat tutup buku/);
+    const nextYear = await createJournalEntry(
+      {
+        entryDate: '2027-01-05',
+        debitAccount: 'operating_expense',
+        creditAccount: 'cash',
+        amount: 5_000,
+        description: 'Beban Januari 2027',
+        ...ADMIN_ACTOR,
+      },
+      db,
+    );
+    expect(nextYear.entry_date).toBe('2027-01-05');
   });
 });

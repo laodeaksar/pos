@@ -54,6 +54,7 @@ export const AKUNTANSI_SECTION_VALUES = [
   'laba-rugi',
   'neraca',
   'analisa',
+  'tutup-buku',
 ] as const;
 export type AkuntansiSectionSearch = (typeof AKUNTANSI_SECTION_VALUES)[number];
 /** Alias lama agar impor yang sudah ada tidak pecah. */

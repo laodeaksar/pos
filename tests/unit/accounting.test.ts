@@ -10,6 +10,7 @@ import {
   buildBalanceSheet,
   buildProfitLoss,
   buildTrialBalance,
+  buildYearEndClosingPreview,
   generateAccountingAnalysisCsv,
   generateBalanceSheetCsv,
   generateJournalCsv,
@@ -449,6 +450,49 @@ describe('akuntansi lengkap (full_accounting)', () => {
     });
     expect(complete.periodIncomplete).toBe(false);
     expect(complete.productsWithoutCost).toHaveLength(0);
+  });
+
+  it('pratinjau tutup buku: snapshot 31 Desember dan saldo awal tahun berikutnya seimbang', () => {
+    const input = completeScenario();
+    const { entries } = buildAccountingJournal(input);
+    const preview = buildYearEndClosingPreview(entries, 2026);
+    expect(preview.closingDateKey).toBe('2026-12-31');
+    expect(preview.openingDateKey).toBe('2027-01-01');
+    expect(preview.balanced).toBe(true);
+    expect(preview.totalOpeningDebit).toBe(preview.totalOpeningCredit);
+    const cash = preview.rows.find((row) => row.account.code === 'cash')!;
+    expect(cash.openingBalance).toBe(cash.closingBalance);
+    expect(cash.sourceEntryCount).toBeGreaterThan(0);
+    expect(cash.sourceEntryIds.length).toBe(cash.sourceEntryCount);
+    const sales = preview.rows.find((row) => row.account.code === 'sales')!;
+    expect(sales.closingBalance).not.toBe(0);
+    expect(sales.openingBalance).toBe(0);
+    expect(preview.retainedEarnings).toBe(preview.balanceSheet.retainedEarnings);
+    // Jurnal tahun berikutnya tidak masuk snapshot 2026.
+    const nextYear = buildYearEndClosingPreview(
+      [
+        ...entries,
+        {
+          id: 'auto:sale:2027',
+          dateKey: '2027-01-05',
+          occurredAt: localIso(5),
+          source: 'automatic' as const,
+          sourceLabel: 'Penjualan',
+          description: 'Penjualan 2027',
+          lines: [
+            { account: 'cash' as const, debit: 999_000, credit: 0 },
+            { account: 'sales' as const, debit: 0, credit: 999_000 },
+          ],
+          manualEntryId: null,
+          reversalOfId: null,
+          reversedById: null,
+        },
+      ],
+      2026,
+    );
+    expect(nextYear.rows.find((row) => row.account.code === 'cash')?.closingBalance).toBe(
+      cash.closingBalance,
+    );
   });
 
   it('utang manual dan cicilannya dikecualikan dari jurnal otomatis', () => {

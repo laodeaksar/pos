@@ -53,6 +53,7 @@ import {
 import { AccountingAnalysisPanel } from './AccountingAnalysisPanel';
 import { CogsCompletenessCard } from './CogsCompletenessCard';
 import { ManualJournalModal } from './ManualJournalModal';
+import { YearEndClosingCard } from './YearEndClosingCard';
 import { getLocalDateKey } from './reports.logic';
 
 export type AccountingPeriodPreset = '1' | '7' | '30' | 'all';
@@ -63,7 +64,8 @@ export type AccountingSection =
   | 'neraca-saldo'
   | 'laba-rugi'
   | 'neraca'
-  | 'analisa';
+  | 'analisa'
+  | 'tutup-buku';
 
 const toolbarStyles = stylex.create({
   bar: {
@@ -568,6 +570,7 @@ export function AccountingTab({
           { value: 'laba-rugi', label: 'Laba Rugi', count: profitLossActiveCount },
           { value: 'neraca', label: 'Neraca Sederhana', count: balanceSheetActiveCount },
           { value: 'analisa', label: 'Analisa Keuangan', count: diagnostics.length },
+          { value: 'tutup-buku', label: 'Tutup Buku' },
         ]}
       />
 
@@ -704,6 +707,11 @@ export function AccountingTab({
               Saldo persediaan hanya benar bila saldo awal dicatat Admin dan HPP lengkap.
             </p>
           </Card>
+        ) : activeSection === 'tutup-buku' ? (
+          <YearEndClosingCard
+            entries={journal.entries}
+            year={Number(selectedDate.slice(0, 4))}
+          />
         ) : (
           <AccountingAnalysisPanel
             period={period}

@@ -1,5 +1,11 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
-import { getAccount, validateManualJournalInput } from '@/lib/accounting';
+import {
+  buildAccountingJournal,
+  buildYearEndClosingPreview,
+  getAccount,
+  validateManualJournalInput,
+  type YearEndClosingPreview,
+} from '@/lib/accounting';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
@@ -60,6 +66,19 @@ async function assertAccountingManageable(
   return { actorId };
 }
 
+async function assertPeriodNotLocked(
+  entryDate: string,
+  database: PosDatabase,
+): Promise<void> {
+  const settings = await database.settings.get('default');
+  const lockedThrough = settings?.accounting_locked_through ?? null;
+  if (lockedThrough && entryDate <= lockedThrough) {
+    throw new Error(
+      `Periode akuntansi s.d. ${lockedThrough} sudah dikunci lewat tutup buku. Jurnal bertanggal ${entryDate} tidak dapat dicatat; catat koreksi di periode berjalan.`,
+    );
+  }
+}
+
 async function enqueueJournalOutbox(
   database: PosDatabase,
   record: JournalEntryRecord,
@@ -104,6 +123,7 @@ export async function createJournalEntry(
     description: input.description,
   });
   if (!validation.ok) throw new Error(validation.message);
+  await assertPeriodNotLocked(input.entryDate, database);
   const now = nowUtcIso();
   const record: JournalEntryRecord = {
     id: generateId(),
@@ -164,6 +184,7 @@ export async function reverseJournalEntry(
   }
   const now = nowUtcIso();
   const entryDate = input.entryDate ?? now.slice(0, 10);
+  await assertPeriodNotLocked(entryDate, database);
   let reversal!: JournalEntryRecord;
   await database.transaction(
     'rw',
@@ -222,6 +243,104 @@ export async function reverseJournalEntry(
     },
   );
   return reversal;
+}
+
+export interface ApproveYearEndClosingInput extends JournalActorInput {
+  year: number;
+}
+
+/**
+ * Menyetujui pratinjau tutup buku: mengunci periode s.d. 31 Desember
+ * tahun tersebut dan mencatat snapshotnya di audit log. Saldo awal
+ * tahun berikutnya tidak dijurnal ulang karena saldo kumulatif jurnal
+ * lama sudah membawanya; jurnal lama tidak diubah. Hanya Admin dan
+ * hanya saat saklar Akuntansi Lengkap aktif. Pratinjau yang tidak
+ * seimbang ditolak agar periode tidak terkunci di atas angka salah.
+ */
+export async function approveYearEndClosing(
+  input: ApproveYearEndClosingInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<YearEndClosingPreview> {
+  const { actorId } = await assertAccountingManageable(input, database);
+  if (!Number.isSafeInteger(input.year) || input.year < 2000 || input.year > 2100) {
+    throw new Error('Tahun tutup buku tidak valid.');
+  }
+  const settings = await database.settings.get('default');
+  const closingDateKey = `${input.year}-12-31`;
+  if (
+    settings?.accounting_locked_through &&
+    settings.accounting_locked_through >= closingDateKey
+  ) {
+    throw new Error(
+      `Periode s.d. ${settings.accounting_locked_through} sudah dikunci sebelumnya.`,
+    );
+  }
+  const snapshot = await loadLocalAccountingSnapshot(database);
+  const { entries } = buildAccountingJournal(snapshot);
+  const preview = buildYearEndClosingPreview(entries, input.year);
+  if (!preview.balanced) {
+    throw new Error(
+      'Snapshot tutup buku belum seimbang, jadi periode belum dapat dikunci. Periksa jurnal saldo awal dan data yang belum tersinkron.',
+    );
+  }
+  const now = nowUtcIso();
+  await database.transaction(
+    'rw',
+    [database.settings, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+    const current = await database.settings.get('default');
+    if (!current) throw new Error('Pengaturan toko belum tersedia di perangkat ini.');
+    const updated = {
+      ...current,
+      accounting_locked_through: closingDateKey,
+      version: current.version + 1,
+      updated_at: now,
+    };
+    await database.settings.put(updated);
+    await database.outbox.add({
+      id: generateId(),
+      entity_type: 'settings',
+      entity_id: 'default',
+      operation: 'update',
+      payload: { ...updated },
+      idempotency_key: `settings:update:default:v${updated.version}`,
+      attempt_count: 0,
+      last_error: null,
+      next_retry_at: null,
+      created_at: now,
+      status: 'pending',
+    });
+    await database.audit_logs.add({
+      id: generateId(),
+      action: 'settings_updated',
+      actor_id: actorId,
+      entity_type: 'accounting_closing',
+      entity_id: closingDateKey,
+      reason: `Tutup buku ${input.year} disetujui: periode s.d. ${closingDateKey} dikunci, saldo awal ${input.year + 1} diteruskan dari snapshot Neraca`,
+      metadata: {
+        kind: 'year_end_closing',
+        year: input.year,
+        closing_date: closingDateKey,
+        opening_date: preview.openingDateKey,
+        total_assets: preview.balanceSheet.totalAssets,
+        total_liabilities_and_equity: preview.balanceSheet.totalLiabilitiesAndEquity,
+        retained_earnings: preview.retainedEarnings,
+        total_opening_debit: preview.totalOpeningDebit,
+        total_opening_credit: preview.totalOpeningCredit,
+        opening_balances: preview.rows
+          .filter((row) => row.openingBalance !== 0)
+          .map((row) => ({
+            account: row.account.code,
+            opening_balance: row.openingBalance,
+            source_entry_count: row.sourceEntryCount,
+          })),
+      },
+      created_at: now,
+    });
+    await refreshPendingCount(database);
+    },
+  );
+  return preview;
 }
 
 export interface LocalAccountingSnapshot {

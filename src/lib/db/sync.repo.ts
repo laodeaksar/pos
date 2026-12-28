@@ -1137,7 +1137,18 @@ export async function applySyncPullChanges(
           );
           detectedConflicts += 1;
         } else if (!localSettings || remoteSettings.version >= localSettings.version) {
-          await database.settings.put(remoteSettings);
+          // Kunci tutup buku hanya bergerak maju antarperangkat.
+          const lockedThrough = [
+            localSettings?.accounting_locked_through,
+            remoteSettings.accounting_locked_through,
+          ]
+            .filter((value): value is string => Boolean(value))
+            .sort()
+            .at(-1) ?? null;
+          await database.settings.put({
+            ...remoteSettings,
+            accounting_locked_through: lockedThrough,
+          });
           appliedSettings = true;
         }
       }

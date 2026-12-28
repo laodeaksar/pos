@@ -195,6 +195,12 @@ const settingsPayloadSchema = z.object({
   receipt_width_mm: z.union([z.literal(58), z.literal(80)]).transform(() => 58 as const),
   default_low_stock_threshold: z.number().int().min(0),
   feature_flags: z.record(z.string(), z.boolean()).optional().default({}),
+  accounting_locked_through: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .optional()
+    .default(null),
   version: z.number().int().min(1),
   updated_at: z.string().min(1),
 });
@@ -2040,6 +2046,13 @@ export async function processSyncPushBatch(
           feature_flags: normalizeFeatureFlags(parsed.data.feature_flags),
         };
         const existing = await store.getSettings(user.storeId);
+        // Kunci tutup buku hanya bergerak maju: pengaturan lama dari
+        // perangkat lain tidak boleh membuka periode yang sudah dikunci.
+        const lockedThrough = [existing?.accounting_locked_through, incoming.accounting_locked_through]
+          .filter((value): value is string => Boolean(value))
+          .sort()
+          .at(-1) ?? null;
+        incoming.accounting_locked_through = lockedThrough;
         if (
           existing &&
           existing.version >= incoming.version &&

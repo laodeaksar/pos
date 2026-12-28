@@ -476,6 +476,8 @@ export interface StoreSettingsRecord {
   default_low_stock_threshold: number;
   /** Saklar fitur masa depan; kosong/tiada berarti semua mati. */
   feature_flags?: FeatureFlags;
+  /** Periode akuntansi terkunci s.d. tanggal ini (tutup buku disetujui Admin); jurnal manual bertanggal <= tanggal ini ditolak. */
+  accounting_locked_through?: string | null;
   version: number;
   updated_at: string;
 }
