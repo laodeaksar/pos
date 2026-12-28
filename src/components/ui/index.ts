@@ -1,3 +1,10 @@
+export {
+  ActionMenu,
+  computeActionMenuPosition,
+  type ActionMenuItem,
+  type ActionMenuPosition,
+  type ActionMenuProps,
+} from './ActionMenu';
 export { Alert, type AlertProps, type AlertVariant } from './Alert';
 export { AppSplashScreen, type AppSplashScreenProps } from './AppSplashScreen';
 export { Badge, type BadgeProps, type BadgeVariant } from './Badge';

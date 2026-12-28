@@ -150,11 +150,10 @@ describe('restock list logic', () => {
     );
 
     expect(productsPage).toContain('buildRestockList(filteredProducts, categoryNameById)');
-    const buttonIndex = productsPage.indexOf('Daftar Restok (');
-    const adminBranchIndex = productsPage.indexOf('{canManageProducts && (');
-    expect(buttonIndex).toBeGreaterThan(-1);
-    expect(adminBranchIndex).toBeGreaterThan(-1);
-    expect(buttonIndex).toBeLessThan(adminBranchIndex);
+    expect(productsPage).toContain("id: 'restock'");
+    expect(productsPage).toContain("label: 'Daftar Restok'");
+    expect(productsPage).toContain('canManageProducts ? (');
+    expect(productsPage).toContain('Daftar Restok ({formatNumberId(restockItems.length)})');
     expect(productsPage).toContain('canAdjustStock={canAdjustStock}');
 
     expect(modalSource).not.toContain('window.open');

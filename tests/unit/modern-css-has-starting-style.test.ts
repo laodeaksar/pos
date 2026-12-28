@@ -101,6 +101,11 @@ describe('Optimasi CSS modern :has() dan @starting-style untuk meminimalkan JS',
     expect(exportMenuSrc).toContain('data-popover-trigger="button"');
     expect(exportMenuSrc).toContain('data-popover-chevron');
     expect(exportMenuSrc).toContain('!popoverMode && open && styles.chevronOpen');
+
+    const actionMenuSrc = readSource('src/components/ui/ActionMenu.tsx');
+    expect(actionMenuSrc).toContain('data-popover-host');
+    expect(actionMenuSrc).toContain('data-popover-trigger="button"');
+    expect(actionMenuSrc).toContain('!popoverMode && open && styles.triggerOpen');
   });
 
   it('overlay Modal, AppShell, PinLockScreen, dan Toast memasang penanda CSS deklaratif', () => {

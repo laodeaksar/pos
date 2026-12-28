@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { computeActionMenuPosition } from '@/components/ui/ActionMenu';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -80,4 +81,70 @@ describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supp
     expect(suppliersSrc).toContain('title="Bayar Utang Supplier"');
     expect(suppliersSrc).toContain('Detail Pembelian');
   });
+
+  it('Produk & Stok menyatukan 4 aksi sekunder Admin ke ActionMenu popover (2 tombol total) dan menampilkan tombol langsung Daftar Restok untuk Kasir', () => {
+    const pageSrc = readProjectFile('src/features/products/ProductsPage.tsx');
+    const menuSrc = readProjectFile('src/components/ui/ActionMenu.tsx');
+
+    expect(pageSrc).toContain('<PageHeader');
+    expect(pageSrc).toContain('<ActionMenu');
+    expect(pageSrc).toContain('Tambah Produk');
+    expect(pageSrc).toContain("id: 'restock'");
+    expect(pageSrc).toContain("label: 'Daftar Restok'");
+    expect(pageSrc).toContain("id: 'categories'");
+    expect(pageSrc).toContain("label: 'Kategori'");
+    expect(pageSrc).toContain("id: 'bundles'");
+    expect(pageSrc).toContain("label: 'Paket Promo'");
+    expect(pageSrc).toContain("id: 'price-labels'");
+    expect(pageSrc).toContain("label: 'Cetak Label'");
+    expect(pageSrc).toContain('Daftar Restok ({formatNumberId(restockItems.length)})');
+
+    const headerMatch = pageSrc.match(/<PageHeader[\s\S]*?actions=\{([\s\S]*?)\}\s*\/>/);
+    expect(headerMatch).not.toBeNull();
+    const actionsBlock = headerMatch?.[1] ?? '';
+    const adminBranch = actionsBlock.split(') : (')[0] ?? '';
+    const adminButtons = adminBranch.match(/<Button\b/g) ?? [];
+    const adminMenus = adminBranch.match(/<ActionMenu\b/g) ?? [];
+    expect(adminButtons).toHaveLength(1);
+    expect(adminMenus).toHaveLength(1);
+
+    expect(menuSrc).toContain('popoverTarget={');
+    expect(menuSrc).toContain('popover="auto"');
+    expect(menuSrc).toContain('data-popover-host=""');
+    expect(menuSrc).toContain('data-popover-trigger="button"');
+    expect(menuSrc).toContain('data-popover-menu=""');
+    expect(menuSrc).toContain("data-anchor-menu={cssAnchor ? 'align-end' : undefined}");
+    expect(menuSrc).toContain('useScrollLock(');
+    expect(menuSrc).toContain('useFloatingAnchor(');
+    expect(menuSrc).toContain('MoreHorizontal');
+  });
+
+  it('computeActionMenuPosition meratakan kanan tombol pemicu, menjaga batas layar, dan membuka ke atas bila ruang bawah sempit', () => {
+    const below = computeActionMenuPosition(
+      { top: 100, bottom: 144, left: 320, width: 44 },
+      { width: 400, height: 800, offsetTop: 0, offsetLeft: 0, layoutWidth: 400, layoutHeight: 800 },
+      224,
+      192,
+    );
+    expect(below.width).toBe(224);
+    expect(below.left).toBe(140); // 320 + 44 - 224
+    expect(below.top).toBe(150); // 144 + 6
+
+    const above = computeActionMenuPosition(
+      { top: 700, bottom: 744, left: 320, width: 44 },
+      { width: 400, height: 800, offsetTop: 0, offsetLeft: 0, layoutWidth: 400, layoutHeight: 800 },
+      224,
+      192,
+    );
+    expect(above.top).toBe(502); // 700 - 192 - 6
+
+    const clamped = computeActionMenuPosition(
+      { top: 100, bottom: 144, left: 16, width: 44 },
+      { width: 320, height: 640, offsetTop: 0, offsetLeft: 0, layoutWidth: 320, layoutHeight: 640 },
+      224,
+      192,
+    );
+    expect(clamped.left).toBe(12); // tidak pernah keluar tepi kiri
+  });
 });
+

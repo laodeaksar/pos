@@ -14,6 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  ActionMenu,
   Alert,
   Button,
   DataTable,
@@ -27,6 +28,7 @@ import {
   Tabs,
   useConfirm,
   useToast,
+  type ActionMenuItem,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
@@ -163,6 +165,8 @@ export function ProductsPage() {
   const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
   const defaultLowStockThreshold = data?.settings?.default_low_stock_threshold ?? 5;
   const wholesaleEnabled = isFeatureEnabled(data?.settings, 'wholesale_price');
+  const bundlePromoEnabled = isFeatureEnabled(data?.settings, 'bundle_promo');
+  const priceLabelsEnabled = isFeatureEnabled(data?.settings, 'price_labels');
 
   const searchSuggestions = useMemo(
     () => products.flatMap((p) => [p.name, p.sku]),
@@ -290,6 +294,50 @@ export function ProductsPage() {
     [categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled],
   );
 
+  const headerMenuItems = useMemo<ActionMenuItem[]>(() => {
+    const items: ActionMenuItem[] = [
+      {
+        id: 'restock',
+        label: 'Daftar Restok',
+        icon: <ClipboardList {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        badge: formatNumberId(restockItems.length),
+        onSelect: () => setRestockOpen(true),
+      },
+    ];
+    if (canManageCategories) {
+      items.push({
+        id: 'categories',
+        label: 'Kategori',
+        icon: <FolderCog {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        badge: formatNumberId(metrics.categoryCount),
+        onSelect: () => setCategoryModalOpen(true),
+      });
+    }
+    if (bundlePromoEnabled) {
+      items.push({
+        id: 'bundles',
+        label: 'Paket Promo',
+        icon: <PackageOpen {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        onSelect: () => setBundlesOpen(true),
+      });
+    }
+    if (priceLabelsEnabled) {
+      items.push({
+        id: 'price-labels',
+        label: 'Cetak Label',
+        icon: <Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        onSelect: () => setLabelsOpen(true),
+      });
+    }
+    return items;
+  }, [
+    restockItems.length,
+    canManageCategories,
+    metrics.categoryCount,
+    bundlePromoEnabled,
+    priceLabelsEnabled,
+  ]);
+
   if (dataError && !data) {
     return (
       <Alert
@@ -320,7 +368,25 @@ export function ProductsPage() {
             : 'Lihat daftar produk, harga jual, ketersediaan stok, dan riwayat pergerakan barang.'
         }
         actions={
-          <>
+          canManageProducts ? (
+            <>
+              <Button
+                variant="primary"
+                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                onClick={() => {
+                  setEditingProduct(null);
+                  setProductModalOpen(true);
+                }}
+              >
+                Tambah Produk
+              </Button>
+              <ActionMenu
+                triggerLabel="Menu aksi produk"
+                menuLabel="Aksi lain halaman Produk & Stok"
+                items={headerMenuItems}
+              />
+            </>
+          ) : (
             <Button
               variant="outline"
               leftIcon={<ClipboardList {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
@@ -328,48 +394,7 @@ export function ProductsPage() {
             >
               Daftar Restok ({formatNumberId(restockItems.length)})
             </Button>
-            {canManageProducts && (
-              <>
-                {canManageCategories && (
-                  <Button
-                    variant="outline"
-                    leftIcon={<FolderCog {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    onClick={() => setCategoryModalOpen(true)}
-                  >
-                    Kategori ({formatNumberId(metrics.categoryCount)})
-                  </Button>
-                )}
-                {isFeatureEnabled(data?.settings, 'bundle_promo') && (
-                  <Button
-                    variant="outline"
-                    leftIcon={<PackageOpen {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    onClick={() => setBundlesOpen(true)}
-                  >
-                    Paket Promo
-                  </Button>
-                )}
-                {isFeatureEnabled(data?.settings, 'price_labels') && (
-                  <Button
-                    variant="outline"
-                    leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                    onClick={() => setLabelsOpen(true)}
-                  >
-                    Cetak Label
-                  </Button>
-                )}
-                <Button
-                  variant="primary"
-                  leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
-                  onClick={() => {
-                    setEditingProduct(null);
-                    setProductModalOpen(true);
-                  }}
-                >
-                  Tambah Produk
-                </Button>
-              </>
-            )}
-          </>
+          )
         }
       />
 
