@@ -26,11 +26,9 @@ export interface CashierCartPanelProps {
   onIncrementItem: (product: ProductRecord) => void;
   onDecrementItem: (product: ProductRecord) => void;
   onRemoveItem: (productId: string) => void;
-  onRequestItemDiscount: (item: CartDraftItem, product: ProductRecord) => void;
   onToggleSaleUnit: (product: ProductRecord, nextUnit: SaleUnit) => void;
   onAddBundle: (bundleId: string) => void;
   onDecrementBundle: (bundleId: string) => void;
-  onOpenTransactionDiscount: () => void;
 }
 
 export function CashierCartPanel({
@@ -47,11 +45,9 @@ export function CashierCartPanel({
   onIncrementItem,
   onDecrementItem,
   onRemoveItem,
-  onRequestItemDiscount: _onRequestItemDiscount,
   onToggleSaleUnit,
   onAddBundle,
   onDecrementBundle,
-  onOpenTransactionDiscount: _onOpenTransactionDiscount,
 }: CashierCartPanelProps) {
   return (
     <div {...stylex.props(u.flex, u.flex_col, u.h_full)}>
@@ -107,7 +103,6 @@ export function CashierCartPanel({
                   onIncrement={() => onIncrementItem(product)}
                   onDecrement={() => onDecrementItem(product)}
                   onRemove={() => onRemoveItem(product.id)}
-                  onRequestItemDiscount={() => _onRequestItemDiscount(item, product)}
                   wholesaleEnabled={wholesaleEnabled}
                   onToggleSaleUnit={(nextUnit) => onToggleSaleUnit(product, nextUnit)}
                 />

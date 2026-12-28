@@ -186,9 +186,6 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
                           onIncrement={() => handleAddSampleProduct(product)}
                           onDecrement={() => handleDecrementSampleProduct(product.id)}
                           onRemove={() => handleRemoveSampleProduct(product.id)}
-                          onRequestItemDiscount={() =>
-                            showToast(`Demo tombol diskon item untuk ${product.name}.`, 'info')
-                          }
                           wholesaleEnabled={true}
                         />
                       );

@@ -71,7 +71,7 @@ export function ProductDiscountModal({
         onSaved(updated);
         onClose();
       } catch (err) {
-        setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan diskon pack.');
+        setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan diskon kemasan.');
       }
     },
   });
