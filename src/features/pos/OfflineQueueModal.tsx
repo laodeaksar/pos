@@ -323,7 +323,7 @@ export function OfflineQueueModal({
             </p>
           </div>
           <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3)}>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Menunggu Sinkronisasi</p>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Menunggu</p>
             <p
               {...stylex.props(u.mt_1, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, (pendingCount > 0) && u.text_warning, !(pendingCount > 0) && u.text_success)}
             >
