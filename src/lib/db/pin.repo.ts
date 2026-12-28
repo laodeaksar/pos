@@ -1,4 +1,4 @@
-import { getPosDatabase, hashPinWithSalt, type PosDatabase } from './database';
+import { getPosDatabase, verifyPinHash, type PosDatabase } from './database';
 
 export const PIN_LENGTH = 6;
 export const PIN_REGEX = /^\d{6}$/;
@@ -46,8 +46,7 @@ export async function verifyAdminPin(
     }
   }
 
-  const computedHash = await hashPinWithSalt(cleanPin, session.admin_pin_salt);
-  if (computedHash === session.admin_pin_hash) {
+  if (await verifyPinHash(cleanPin, session.admin_pin_salt, session.admin_pin_hash)) {
     await database.session_meta.update('current', {
       pin_failed_attempts: 0,
       pin_locked_until: null,

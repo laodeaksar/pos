@@ -14,6 +14,7 @@ import {
   DEFAULT_LOCAL_ADMIN_ID,
   getPosDatabase,
   hashPinWithSalt,
+  verifyPinHash,
   type PosDatabase,
 } from './database';
 import type {
@@ -271,8 +272,7 @@ export async function verifyUserPinAndUnlock(
     }
   }
 
-  const computedHash = await hashPinWithSalt(cleanPin, user.pin_salt);
-  if (computedHash === user.pin_hash) {
+  if (await verifyPinHash(cleanPin, user.pin_salt, user.pin_hash)) {
     const now = nowUtcIso();
     await database.transaction('rw', [database.users_cache, database.session_meta], async () => {
       await database.users_cache.update(user.id, {
