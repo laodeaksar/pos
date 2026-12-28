@@ -6,6 +6,7 @@ import {
   buildAccountingJournal,
   buildAccountingPeriodComparison,
   buildAccountingRatios,
+  buildCogsCompleteness,
   buildBalanceSheet,
   buildProfitLoss,
   buildTrialBalance,
@@ -390,6 +391,64 @@ describe('akuntansi lengkap (full_accounting)', () => {
     expect(warnings.cogsUnavailableQuantity).toBe(4);
     expect(entries.some((entry) => entry.id.startsWith('auto:cogs:'))).toBe(false);
     expect(entries.some((entry) => entry.id.startsWith('auto:refund-cogs:'))).toBe(false);
+  });
+
+  it('kelengkapan HPP: daftar produk tanpa harga beli dan tanda periode', () => {
+    const input = completeScenario();
+    const gula: ProductRecord = {
+      ...product,
+      id: 'p2',
+      sku: 'SKU-2',
+      name: 'Gula',
+      last_purchase_cost: null,
+    };
+    const kopi: ProductRecord = {
+      ...product,
+      id: 'p3',
+      sku: 'SKU-3',
+      name: 'Kopi',
+      last_purchase_cost: null,
+      deleted_at: localIso(2),
+    };
+    input.products = [{ ...product, last_purchase_cost: null }, gula, kopi];
+    const december = buildCogsCompleteness({
+      products: input.products,
+      transactions: input.transactions,
+      items: input.items,
+      refunds: input.refunds,
+      period: { startDateKey: '2026-12-01', endDateKey: '2026-12-31' },
+    });
+    expect(december.periodIncomplete).toBe(true);
+    expect(december.periodUnavailableQuantity).toBe(4);
+    expect(december.periodProductCount).toBe(1);
+    expect(december.productsWithoutCost.map((row) => row.product.name)).toEqual([
+      'Beras',
+      'Gula',
+    ]);
+    expect(december.productsWithoutCost[0]?.soldQuantityInPeriod).toBe(3);
+    expect(december.productsWithoutCost[0]?.refundedQuantityInPeriod).toBe(1);
+    expect(december.productsWithoutCost[1]?.soldQuantityInPeriod).toBe(0);
+
+    const november = buildCogsCompleteness({
+      products: input.products,
+      transactions: input.transactions,
+      items: input.items,
+      refunds: input.refunds,
+      period: { startDateKey: '2026-11-01', endDateKey: '2026-11-30' },
+    });
+    expect(november.periodIncomplete).toBe(false);
+    expect(november.periodUnavailableQuantity).toBe(0);
+    expect(november.productsWithoutCost).toHaveLength(2);
+
+    const complete = buildCogsCompleteness({
+      products: [product, { ...gula, last_purchase_cost: 8_000 }],
+      transactions: input.transactions,
+      items: input.items,
+      refunds: input.refunds,
+      period: { startDateKey: '2026-12-01', endDateKey: '2026-12-31' },
+    });
+    expect(complete.periodIncomplete).toBe(false);
+    expect(complete.productsWithoutCost).toHaveLength(0);
   });
 
   it('utang manual dan cicilannya dikecualikan dari jurnal otomatis', () => {

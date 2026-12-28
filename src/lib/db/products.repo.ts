@@ -442,6 +442,99 @@ export async function softDeleteProduct(
   });
 }
 
+export interface FillMissingPurchaseCostInput {
+  product_id: string;
+  /** Harga beli per satuan dasar, bilangan bulat Rupiah lebih dari 0. */
+  purchase_cost: number;
+  actor_id?: string;
+  actor_role?: UserRole;
+}
+
+/**
+ * Mengisi harga beli produk yang belum punya harga beli sama sekali
+ * (jalan pintas dari daftar Kelengkapan HPP di Akuntansi Lengkap).
+ * Hanya Admin dan hanya saat masih kosong: harga beli yang sudah
+ * tercatat hanya berubah lewat pembelian supplier tercatat, supaya
+ * riwayat pembelian tetap menjadi sumber kebenarannya. Stok dan
+ * transaksi lama tidak diubah.
+ */
+export async function fillMissingPurchaseCost(
+  input: FillMissingPurchaseCostInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengisi harga beli produk.',
+  );
+  if (!Number.isSafeInteger(input.purchase_cost) || input.purchase_cost <= 0) {
+    throw new Error('Harga beli harus bilangan bulat Rupiah lebih dari 0.');
+  }
+
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+      if (current.last_purchase_cost !== null && current.last_purchase_cost !== undefined) {
+        throw new Error(
+          'Harga beli produk ini sudah tercatat. Harga beli berikutnya dicatat lewat pembelian supplier.',
+        );
+      }
+
+      updated = {
+        ...current,
+        last_purchase_cost: input.purchase_cost,
+        version: current.version + 1,
+        updated_at: now,
+      };
+      await database.products.put(updated);
+
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'price_changed',
+        actor_id: actorId,
+        entity_type: 'product',
+        entity_id: current.id,
+        reason: `Harga beli ${current.name} diisi dari daftar Kelengkapan HPP: Rp${input.purchase_cost} per satuan dasar`,
+        metadata: {
+          kind: 'purchase_cost_filled',
+          previous_purchase_cost: null,
+          next_purchase_cost: input.purchase_cost,
+        },
+        created_at: now,
+      });
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'product',
+        entity_id: current.id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: `product:update:${current.id}:v${updated.version}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
 export async function adjustProductStock(
   input: AdjustStockInput,
   database: PosDatabase = getPosDatabase(),

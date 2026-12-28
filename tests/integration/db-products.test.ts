@@ -10,6 +10,7 @@ import { verifyAdminPin } from '@/lib/db/pin.repo';
 import {
   adjustProductStock,
   createProduct,
+  fillMissingPurchaseCost,
   listProducts,
   listStockMovementsByProduct,
   softDeleteProduct,
@@ -65,6 +66,63 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
       true,
     );
     expect(pendingOutbox.some((o) => o.entity_type === 'stock_movement')).toBe(true);
+  });
+
+  it('mengisi harga beli yang masih kosong khusus Admin dan menolak menimpa yang sudah tercatat', async () => {
+    const product = await createProduct(
+      {
+        sku: 'HPP-001',
+        barcode: null,
+        name: 'Tepung Terigu',
+        category_id: null,
+        price: 12_000,
+        initial_stock: 7,
+        low_stock_threshold: 5,
+      },
+      db,
+    );
+    expect(product.last_purchase_cost ?? null).toBeNull();
+
+    await expect(
+      fillMissingPurchaseCost(
+        { product_id: product.id, purchase_cost: 9_000, actor_role: 'cashier' },
+        db,
+      ),
+    ).rejects.toThrow(/hanya Admin/);
+
+    const filled = await fillMissingPurchaseCost(
+      { product_id: product.id, purchase_cost: 9_000, actor_role: 'admin' },
+      db,
+    );
+    expect(filled.last_purchase_cost).toBe(9_000);
+    expect(filled.stock_on_hand).toBe(7);
+    expect(filled.version).toBe(product.version + 1);
+
+    const audits = await db.audit_logs.where('entity_id').equals(product.id).toArray();
+    expect(
+      audits.some(
+        (log) =>
+          log.action === 'price_changed' &&
+          log.metadata.kind === 'purchase_cost_filled' &&
+          log.metadata.next_purchase_cost === 9_000,
+      ),
+    ).toBe(true);
+    const pendingOutbox = await db.outbox.where('status').equals('pending').toArray();
+    expect(
+      pendingOutbox.some(
+        (o) =>
+          o.entity_type === 'product' &&
+          o.entity_id === product.id &&
+          o.idempotency_key === `product:update:${product.id}:v${filled.version}`,
+      ),
+    ).toBe(true);
+
+    await expect(
+      fillMissingPurchaseCost(
+        { product_id: product.id, purchase_cost: 9_500, actor_role: 'admin' },
+        db,
+      ),
+    ).rejects.toThrow(/sudah tercatat/);
   });
 
   it('mencatat penyesuaian stok manual ke stock_movements & audit_logs dan mencegah stok negatif', async () => {
