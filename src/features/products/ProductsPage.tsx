@@ -569,8 +569,8 @@ export function ProductsPage() {
                             variant="outline"
                             className={[styles.activeDiscountBtn]}
                             onClick={() => setDiscountingProduct(p)}
-                            aria-label={`Ubah diskon pack ${p.name} (${packPricing.discountPercent}%)`}
-                            title={`Diskon pack ${packPricing.discountPercent}% — klik untuk ubah`}
+                            aria-label={`Ubah diskon ${containerLabel.toLowerCase()} ${p.name} (${packPricing.discountPercent}%)`}
+                            title={`Diskon ${containerLabel.toLowerCase()} ${packPricing.discountPercent}% — klik untuk ubah`}
                           >
                             {packPricing.discountPercent}%
                           </Button>
@@ -579,8 +579,8 @@ export function ProductsPage() {
                             size="sm"
                             label={
                               packPricing.hasPack
-                                ? `Atur diskon pack ${p.name}`
-                                : `Atur Isi per Pack (> 1) untuk memberi diskon pack pada ${p.name}`
+                                ? `Atur diskon ${containerLabel.toLowerCase()} ${p.name}`
+                                : `Atur Isi per ${containerLabel} (> 1) untuk memberi diskon ${containerLabel.toLowerCase()} pada ${p.name}`
                             }
                             disabled={!packPricing.hasPack}
                             onClick={() => setDiscountingProduct(p)}
@@ -658,8 +658,8 @@ export function ProductsPage() {
         onSaved={(updated) => {
           showToast(
             updated.discount_percent && updated.discount_percent > 0
-              ? `Diskon pack "${updated.name}" diatur menjadi ${updated.discount_percent}%.`
-              : `Diskon pack "${updated.name}" dihapus.`,
+              ? `Diskon kemasan "${updated.name}" diatur menjadi ${updated.discount_percent}%.`
+              : `Diskon kemasan "${updated.name}" dihapus.`,
             'success',
           );
         }}

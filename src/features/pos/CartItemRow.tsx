@@ -19,7 +19,6 @@ export interface CartItemRowProps {
   onIncrement: () => void;
   onDecrement: () => void;
   onRemove: () => void;
-  onRequestItemDiscount: () => void;
   wholesaleEnabled?: boolean;
   onToggleSaleUnit?: (nextUnit: SaleUnit) => void;
 }
@@ -30,7 +29,6 @@ export function CartItemRow({
   onIncrement,
   onDecrement,
   onRemove,
-  onRequestItemDiscount: _onRequestItemDiscount,
   wholesaleEnabled = false,
   onToggleSaleUnit,
 }: CartItemRowProps) {

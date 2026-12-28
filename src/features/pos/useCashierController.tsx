@@ -661,49 +661,6 @@ export function useCashierController({
     showToast('Keranjang tertunda dihapus.', 'info');
   };
 
-  const handleOpenTransactionDiscount = () => {
-    setAdminPinMode({
-      kind: 'transaction_discount',
-      currentType: txDiscountType,
-      currentValue: txDiscountValue,
-      currentReason: discountReason,
-      onApproved: (type, value, reason) => {
-        setTxDiscountType(type);
-        setTxDiscountValue(value);
-        setDiscountReason(reason);
-        setDiscountAuthorized(type !== 'none' && value > 0);
-        showToast(
-          value > 0 ? 'Diskon transaksi diterapkan.' : 'Diskon transaksi dihapus.',
-          'success',
-        );
-      },
-    });
-  };
-
-  const handleOpenItemDiscount = (item: CartDraftItem, product: ProductRecord) => {
-    setAdminPinMode({
-      kind: 'item_discount',
-      productName: product.name,
-      currentType: item.discount_type,
-      currentValue: item.discount_value,
-      onApproved: (type, value, reason) => {
-        setCartItems((prev) =>
-          prev.map((row) =>
-            row.product_id === item.product_id
-              ? { ...row, discount_type: type, discount_value: value, discount_reason: reason }
-              : row,
-          ),
-        );
-        if (reason) setDiscountReason(reason);
-        setDiscountAuthorized(true);
-        showToast(
-          value > 0 ? `Diskon diterapkan untuk ${product.name}.` : `Diskon ${product.name} dihapus.`,
-          'success',
-        );
-      },
-    });
-  };
-
   const handleOpenPayment = () => {
     if (!hasCartEntries) return;
     if (checkoutBlockedBySession) {
@@ -881,8 +838,6 @@ export function useCashierController({
     handleHoldCurrentCart,
     handleResumeHeldCart,
     handleDeleteHeldCart,
-    handleOpenTransactionDiscount,
-    handleOpenItemDiscount,
     handleOpenPayment,
     handleConfirmPayment,
     handleReopenLatestReceipt,

@@ -122,11 +122,9 @@ export function CashierPage() {
       onIncrementItem={cashier.handleIncrement}
       onDecrementItem={cashier.handleDecrement}
       onRemoveItem={cashier.handleRemove}
-      onRequestItemDiscount={cashier.handleOpenItemDiscount}
       onToggleSaleUnit={cashier.handleToggleSaleUnit}
       onAddBundle={cashier.handleAddBundle}
       onDecrementBundle={cashier.handleDecrementBundle}
-      onOpenTransactionDiscount={cashier.handleOpenTransactionDiscount}
     />
   );
 
