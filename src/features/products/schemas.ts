@@ -18,7 +18,6 @@ export const categorySchema = z.object({
 export interface ProductFormValues {
   name: string;
   sku: string;
-  barcode: string;
   category_id: string;
   price: NumberFieldValue;
   wholesale_price: NumberFieldValue;
@@ -45,7 +44,6 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
         .trim()
         .min(2, 'Kode SKU minimal 2 karakter.')
         .max(40, 'Kode SKU maksimal 40 karakter.'),
-      barcode: z.string().trim().max(64, 'Barcode maksimal 64 karakter.'),
       category_id: z.string(),
       price: integerFieldSchema({
         requiredMessage: 'Harga jual wajib diisi dengan angka bulat.',
@@ -173,4 +171,12 @@ export const productDiscountSchema = z.object({
       (v) => v === '' || (Number.isSafeInteger(v) && v >= 0 && v <= 100),
       'Diskon produk harus bilangan bulat antara 0 sampai 100 persen.',
     ),
+});
+
+export interface ProductBarcodeFormValues {
+  barcode: string;
+}
+
+export const productBarcodeSchema = z.object({
+  barcode: z.string().trim().max(64, 'Barcode maksimal 64 karakter.'),
 });

@@ -36,6 +36,8 @@ export interface ActionMenuProps {
   menuLabel?: string;
   triggerIcon?: ReactNode;
   menuWidth?: number;
+  variant?: 'outline' | 'ghost';
+  size?: 'sm' | 'md';
 }
 
 export interface ActionMenuPosition {
@@ -81,6 +83,8 @@ export function ActionMenu({
   menuLabel,
   triggerIcon,
   menuWidth = DEFAULT_MENU_WIDTH,
+  variant = 'outline',
+  size = 'md',
 }: ActionMenuProps) {
   const generatedId = useId();
   const safeId = generatedId.replace(/[^a-zA-Z0-9]/g, '');
@@ -233,7 +237,7 @@ export function ActionMenu({
         ref={triggerRef}
         type="button"
         popoverTarget={popoverMode ? popoverId : undefined}
-        data-popover-trigger="button"
+        data-popover-trigger={variant === 'ghost' ? 'ghost' : 'button'}
         data-anchor-trigger={cssAnchor ? '' : undefined}
         style={triggerStyle}
         aria-label={triggerLabel}
@@ -245,14 +249,18 @@ export function ActionMenu({
         {...stylex.props(
           u.btn,
           u.btn_square,
-          u.btn_outline,
-          u.size_11,
-          u.min_h_11,
+          variant === 'ghost' ? u.btn_ghost : u.btn_outline,
+          size === 'sm' ? [u.btn_sm, u.size_10, u.min_h_10] : [u.size_11, u.min_h_11],
           u.shrink_0,
           !popoverMode && open && styles.triggerOpen,
         )}
       >
-        {triggerIcon ?? <MoreHorizontal {...stylex.props(u.size_5)} aria-hidden="true" />}
+        {triggerIcon ?? (
+          <MoreHorizontal
+            {...stylex.props(size === 'sm' ? u.size_4 : u.size_5)}
+            aria-hidden="true"
+          />
+        )}
       </button>
 
       {popoverMode ? (

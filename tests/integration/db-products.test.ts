@@ -16,6 +16,7 @@ import {
   listStockMovementsByProduct,
   softDeleteProduct,
   updateProduct,
+  updateProductBarcode,
   updateProductDiscount,
 } from '@/lib/db/products.repo';
 import { generateId } from '@/lib/ids';
@@ -475,5 +476,93 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
       db,
     );
     expect(updated.base_unit).toBe('butir');
+  });
+
+  it('mengatur dan menghapus barcode lewat updateProductBarcode serta mempertahankan barcode saat updateProduct tanpa field barcode', async () => {
+    const prodA = await createProduct(
+      {
+        sku: 'BRC-001',
+        barcode: null,
+        name: 'Susu Kotak 250 ml',
+        category_id: null,
+        price: 6500,
+        initial_stock: 15,
+        low_stock_threshold: 5,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    const prodB = await createProduct(
+      {
+        sku: 'BRC-002',
+        barcode: '8990000111222',
+        name: 'Teh Botol 350 ml',
+        category_id: null,
+        price: 5000,
+        initial_stock: 10,
+        low_stock_threshold: 5,
+        actor_role: 'admin',
+      },
+      db,
+    );
+
+    // Kasir ditolak
+    await expect(
+      updateProductBarcode(
+        { product_id: prodA.id, barcode: '8990000999888', actor_role: 'cashier' },
+        db,
+      ),
+    ).rejects.toThrow(/hanya Admin/i);
+
+    // Barcode duplikat milik produk aktif lain ditolak
+    await expect(
+      updateProductBarcode(
+        { product_id: prodA.id, barcode: '8990000111222', actor_role: 'admin' },
+        db,
+      ),
+    ).rejects.toThrow(/sudah digunakan/i);
+
+    // Simpan barcode baru secara atomik beserta outbox
+    const withBarcode = await updateProductBarcode(
+      { product_id: prodA.id, barcode: ' 8990000999888 ', actor_role: 'admin' },
+      db,
+    );
+    expect(withBarcode.barcode).toBe('8990000999888');
+    expect(withBarcode.version).toBe(prodA.version + 1);
+
+    const outboxAfterBarcode = await db.outbox.where('entity_id').equals(prodA.id).toArray();
+    expect(
+      outboxAfterBarcode.some(
+        (o) =>
+          o.entity_type === 'product' &&
+          o.operation === 'update' &&
+          o.payload.barcode === '8990000999888',
+      ),
+    ).toBe(true);
+
+    // Mengubah data produk lewat updateProduct tanpa field barcode tidak menghapus barcode yang sudah tersimpan
+    const updatedWithoutBarcode = await updateProduct(
+      prodA.id,
+      {
+        sku: withBarcode.sku,
+        name: 'Susu Kotak Cokelat 250 ml',
+        category_id: withBarcode.category_id,
+        price: 7000,
+        low_stock_threshold: withBarcode.low_stock_threshold,
+        is_active: withBarcode.is_active,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    expect(updatedWithoutBarcode.barcode).toBe('8990000999888');
+    expect(updatedWithoutBarcode.name).toBe('Susu Kotak Cokelat 250 ml');
+
+    // Mengosongkan barcode menyetelnya kembali menjadi null
+    const cleared = await updateProductBarcode(
+      { product_id: prodA.id, barcode: '   ', actor_role: 'admin' },
+      db,
+    );
+    expect(cleared.barcode).toBeNull();
+    expect(prodB.barcode).toBe('8990000111222');
   });
 });

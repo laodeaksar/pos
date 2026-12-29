@@ -125,7 +125,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
       productCreateSchema.safeParse({
         name: 'Beras 5 kg',
         sku: 'SMB-01',
-        barcode: '',
         category_id: '',
         price: 72000,
         wholesale_price: '',
@@ -143,7 +142,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
       productCreateSchema.safeParse({
         name: 'Mie Instan',
         sku: 'MKN-01',
-        barcode: '',
         category_id: '',
         price: 3500,
         wholesale_price: 38000,
@@ -162,7 +160,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
       productCreateSchema.safeParse({
         name: 'Mie Instan',
         sku: 'MKN-01',
-        barcode: '',
         category_id: '',
         price: 3500,
         wholesale_price: 38000,
@@ -182,7 +179,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
       productEditWithCostSchema.safeParse({
         name: 'Mie Instan',
         sku: 'MKN-01',
-        barcode: '',
         category_id: '',
         price: 3500,
         wholesale_price: 36000,
@@ -200,7 +196,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
       productEditWithCostSchema.safeParse({
         name: 'Mie Instan',
         sku: 'MKN-01',
-        barcode: '',
         category_id: '',
         price: 3500,
         wholesale_price: 36001,
@@ -218,7 +213,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
       productCreateSchema.safeParse({
         name: 'A',
         sku: 'X',
-        barcode: '',
         category_id: '',
         price: '',
         wholesale_price: '',
@@ -337,6 +331,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
       'src/features/auth/LoginPage.tsx',
       'src/features/auth/PinLockScreen.tsx',
       'src/features/products/ProductFormModal.tsx',
+      'src/features/products/ProductBarcodeModal.tsx',
+      'src/features/products/ProductDiscountModal.tsx',
       'src/features/products/StockAdjustmentModal.tsx',
       'src/features/products/CategoryManagerModal.tsx',
       'src/features/pos/PaymentModal.tsx',
@@ -366,6 +362,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
     expect(newDefaults.pack_price).toBe('');
     expect(newDefaults.low_stock_threshold).toBe(5);
     expect(newDefaults.category_id).toBe('cat-1');
+    expect('barcode' in newDefaults).toBe(false);
 
     const editDefaults = buildProductFormDefaults(
       {

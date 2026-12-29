@@ -111,7 +111,7 @@ describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supp
     expect(menuSrc).toContain('popoverTarget={');
     expect(menuSrc).toContain('popover="auto"');
     expect(menuSrc).toContain('data-popover-host=""');
-    expect(menuSrc).toContain('data-popover-trigger="button"');
+    expect(menuSrc).toContain("data-popover-trigger={variant === 'ghost' ? 'ghost' : 'button'}");
     expect(menuSrc).toContain('data-popover-menu=""');
     expect(menuSrc).toContain("data-anchor-menu={cssAnchor ? 'align-end' : undefined}");
     expect(menuSrc).toContain('useScrollLock(');

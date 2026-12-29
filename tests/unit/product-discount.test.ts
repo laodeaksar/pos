@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { calculateProductDiscountedPrice } from '@/lib/money';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
-import { productDiscountSchema } from '@/features/products/schemas';
+import { productBarcodeSchema, productDiscountSchema } from '@/features/products/schemas';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -11,7 +11,7 @@ function readProjectFile(relativePath: string): string {
   return fs.readFileSync(path.join(ROOT_DIR, relativePath), 'utf-8');
 }
 
-describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pada Produk & Stok', () => {
+describe('Diskon pack, barcode di menu titik 3, & judul produk -> riwayat stok pada Produk & Stok', () => {
   it('menghitung harga setelah diskon dengan bilangan bulat Rupiah konsisten dengan keranjang', () => {
     expect(calculateProductDiscountedPrice(20000, null)).toEqual({
       originalPrice: 20000,
@@ -97,7 +97,7 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
     });
   });
 
-  it('memvalidasi skema formulir diskon produk 0-100 persen atau kosong', () => {
+  it('memvalidasi skema formulir diskon produk 0-100 persen atau kosong serta skema barcode produk', () => {
     expect(productDiscountSchema.safeParse({ discount_percent: '' }).success).toBe(true);
     expect(productDiscountSchema.safeParse({ discount_percent: 0 }).success).toBe(true);
     expect(productDiscountSchema.safeParse({ discount_percent: 25 }).success).toBe(true);
@@ -106,13 +106,20 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
     expect(productDiscountSchema.safeParse({ discount_percent: -1 }).success).toBe(false);
     expect(productDiscountSchema.safeParse({ discount_percent: 101 }).success).toBe(false);
     expect(productDiscountSchema.safeParse({ discount_percent: 12.5 }).success).toBe(false);
+
+    expect(productBarcodeSchema.safeParse({ barcode: '' }).success).toBe(true);
+    expect(productBarcodeSchema.safeParse({ barcode: '8991234567890' }).success).toBe(true);
+    expect(productBarcodeSchema.safeParse({ barcode: 'A'.repeat(64) }).success).toBe(true);
+    expect(productBarcodeSchema.safeParse({ barcode: 'A'.repeat(65) }).success).toBe(false);
   });
 
-  it('judul produk membuka riwayat stok, tombol ikon Riwayat dihapus, badge stok dapat diklik, dan tombol diskon ringkas (% / X%) khusus pack', () => {
+  it('memindahkan input barcode dari formulir produk ke menu titik 3 bersama diskon pada kartu HP dan tabel desktop', () => {
     const stockBadgeSrc = readProjectFile('src/components/ui/StockBadge.tsx');
     const columnsSrc = readProjectFile('src/features/products/products.columns.tsx');
     const pageSrc = readProjectFile('src/features/products/ProductsPage.tsx');
-    const modalSrc = readProjectFile('src/features/products/ProductDiscountModal.tsx');
+    const productFormSrc = readProjectFile('src/features/products/ProductFormModal.tsx');
+    const barcodeModalSrc = readProjectFile('src/features/products/ProductBarcodeModal.tsx');
+    const discountModalSrc = readProjectFile('src/features/products/ProductDiscountModal.tsx');
     const productCardSrc = readProjectFile('src/features/pos/ProductCard.tsx');
 
     // StockBadge merender button aksesibel bila onClick diberikan
@@ -120,39 +127,67 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
     expect(stockBadgeSrc).toContain('<button');
     expect(stockBadgeSrc).toContain('Klik untuk sesuaikan stok');
 
-    // Tabel desktop: judul produk tombol -> onShowHistory, tanpa ikon History, tombol diskon ringkas (% / X%), harga pack dicoret
+    // Formulir tambah/ubah produk tidak lagi memuat input barcode
+    expect(productFormSrc).not.toContain('name="barcode"');
+    expect(productFormSrc).not.toContain('Barcode (opsional)');
+    expect(productFormSrc).not.toContain('CameraBarcodeModal');
+
+    // Tabel desktop: menu titik 3 ghost (Atur Barcode & Atur Diskon + badge), Ubah & Hapus tetap di luar
     expect(columnsSrc).toContain('onClick={() => deps.onShowHistory(p)}');
     expect(columnsSrc).not.toContain('<History');
     expect(columnsSrc).toContain('onClick={deps.canAdjustStock ? () => deps.onAdjustStock(p) : undefined}');
-    expect(columnsSrc).toContain('onClick={() => deps.onEditDiscount(p)}');
-    expect(columnsSrc).toContain('{packPricing.discountPercent}%');
-    expect(columnsSrc).toContain('disabled={!packPricing.hasPack}');
+    expect(columnsSrc).toContain('<ActionMenu');
+    expect(columnsSrc).toContain('variant="ghost"');
+    expect(columnsSrc).toContain('size="sm"');
+    expect(columnsSrc).toContain('MoreVertical');
+    expect(columnsSrc).toContain("label: 'Atur Barcode'");
+    expect(columnsSrc).toContain('onSelect: () => deps.onEditBarcode(p)');
+    expect(columnsSrc).toContain('onSelect: () => deps.onEditDiscount(p)');
+    expect(columnsSrc).toContain('disabled: !packPricing.hasPack');
+    expect(columnsSrc).toContain('-{packPricing.discountPercent}%');
     expect(columnsSrc).not.toContain('Tambah Diskon');
     expect(columnsSrc).toContain('resolvePackDiscountedPricing');
     expect(columnsSrc).toContain('u.line_through');
     expect(columnsSrc).not.toContain('ArrowUpDown');
 
-    // Kartu mobile & halaman: judul produk tombol -> setHistoryProduct, tanpa ikon History, tombol diskon ringkas
+    // Kartu mobile & halaman: menu titik 3 ghost (Atur Barcode & Atur Diskon + badge), info kartu memuat barcode & badge diskon
     expect(pageSrc).toContain('onClick={() => setHistoryProduct(p)}');
     expect(pageSrc).not.toContain('<History');
     expect(pageSrc).toContain('onClick={canAdjustStock ? () => setAdjustingProduct(p) : undefined}');
-    expect(pageSrc).toContain('onClick={() => setDiscountingProduct(p)}');
-    expect(pageSrc).toContain('{packPricing.discountPercent}%');
-    expect(pageSrc).toContain('disabled={!packPricing.hasPack}');
+    expect(pageSrc).toContain('<ActionMenu');
+    expect(pageSrc).toContain('variant="ghost"');
+    expect(pageSrc).toContain('size="sm"');
+    expect(pageSrc).toContain('MoreVertical');
+    expect(pageSrc).toContain("label: 'Atur Barcode'");
+    expect(pageSrc).toContain('onSelect: () => setBarcodingProduct(p)');
+    expect(pageSrc).toContain('onSelect: () => setDiscountingProduct(p)');
+    expect(pageSrc).toContain('disabled: !packPricing.hasPack');
+    expect(pageSrc).toContain('-{packPricing.discountPercent}%');
+    expect(pageSrc).toContain("p.barcode ? ` · ${p.barcode}` : ''");
     expect(pageSrc).not.toContain('Tambah Diskon');
+    expect(pageSrc).toContain('<ProductBarcodeModal');
     expect(pageSrc).toContain('<ProductDiscountModal');
     expect(pageSrc).toContain('resolvePackDiscountedPricing');
     expect(pageSrc).toContain('u.line_through');
 
+    // Modal Atur Barcode memakai FormModal + TanStack Form + useSelector + opsi Pindai kamera & Hapus Barcode
+    expect(barcodeModalSrc).toContain('<FormModal');
+    expect(barcodeModalSrc).toContain('title="Atur Barcode Produk"');
+    expect(barcodeModalSrc).toContain('revalidateLogic()');
+    expect(barcodeModalSrc).toContain('useSelector');
+    expect(barcodeModalSrc).not.toContain('useStore');
+    expect(barcodeModalSrc).toContain('Hapus Barcode');
+    expect(barcodeModalSrc).toContain('CameraBarcodeModal');
+
     // Modal Atur Diskon Pack memakai FormModal + TanStack Form + useSelector (tanpa useStore)
-    expect(modalSrc).toContain('<FormModal');
-    expect(modalSrc).toContain('title={`Atur Diskon ${containerLabel}`}');
-    expect(modalSrc).toContain('submitDisabled={!packPricing.hasPack}');
-    expect(modalSrc).toContain('resolvePackDiscountedPricing');
-    expect(modalSrc).toContain('revalidateLogic()');
-    expect(modalSrc).toContain('useSelector');
-    expect(modalSrc).not.toContain('useStore');
-    expect(modalSrc).toContain('Hapus Diskon');
+    expect(discountModalSrc).toContain('<FormModal');
+    expect(discountModalSrc).toContain('title={`Atur Diskon ${containerLabel}`}');
+    expect(discountModalSrc).toContain('submitDisabled={!packPricing.hasPack}');
+    expect(discountModalSrc).toContain('resolvePackDiscountedPricing');
+    expect(discountModalSrc).toContain('revalidateLogic()');
+    expect(discountModalSrc).toContain('useSelector');
+    expect(discountModalSrc).not.toContain('useStore');
+    expect(discountModalSrc).toContain('Hapus Diskon');
 
     // Kartu katalog kasir menampilkan diskon pada baris Pack (bukan mencoret harga pcs)
     expect(productCardSrc).toContain('resolvePackDiscountedPricing');

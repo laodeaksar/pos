@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
-import { Pencil, Percent, Trash2 } from 'lucide-react';
-import { Badge, Button, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
+import { MoreVertical, Pencil, Percent, ScanBarcode, Trash2 } from 'lucide-react';
+import { ActionMenu, Badge, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
 import { formatRupiah } from '@/lib/format';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
@@ -15,6 +15,7 @@ export interface ProductColumnsDeps {
   canAdjustStock: boolean;
   wholesaleEnabled?: boolean;
   onAdjustStock: (product: ProductRecord) => void;
+  onEditBarcode: (product: ProductRecord) => void;
   onEditDiscount: (product: ProductRecord) => void;
   onShowHistory: (product: ProductRecord) => void;
   onEdit: (product: ProductRecord) => void;
@@ -106,6 +107,9 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                       amount={packPricing.finalPackPrice}
                       className={[u.text_xs, u.font_semibold, u.text_primary]}
                     />
+                    <Badge variant="primary" size="xs">
+                      -{packPricing.discountPercent}%
+                    </Badge>
                   </div>
                 )}
               {wholesaleEval?.configured && wholesaleEval.blockedByPurchaseCost && (
@@ -159,35 +163,43 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         const p = row.original;
         const packPricing = resolvePackDiscountedPricing(p);
         const containerLabel = packContainerLabel(productBaseUnit(p));
-        const containerLabelLower = containerLabel.toLowerCase();
+        const barcodeBadge = p.barcode
+          ? p.barcode.length > 14
+            ? `${p.barcode.slice(0, 12)}…`
+            : p.barcode
+          : undefined;
         return (
           <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.justify_end, u.gap_1)}>
             {deps.canManageProducts && (
               <>
-                {packPricing.discountPercent > 0 ? (
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    className={[styles.activeDiscountBtn]}
-                    onClick={() => deps.onEditDiscount(p)}
-                    aria-label={`Ubah diskon ${containerLabelLower} ${p.name} (${packPricing.discountPercent}%)`}
-                    title={`Diskon ${containerLabelLower} ${packPricing.discountPercent}% — klik untuk ubah`}
-                  >
-                    {packPricing.discountPercent}%
-                  </Button>
-                ) : (
-                  <IconButton
-                    size="sm"
-                    label={
-                      packPricing.hasPack
-                        ? `Atur diskon ${containerLabelLower} ${p.name}`
-                        : `Atur Isi per ${containerLabel} (> 1) untuk memberi diskon ${containerLabelLower} pada ${p.name}`
-                    }
-                    disabled={!packPricing.hasPack}
-                    onClick={() => deps.onEditDiscount(p)}
-                    icon={<Percent {...stylex.props(u.size_4)} aria-hidden="true" />}
-                  />
-                )}
+                <ActionMenu
+                  variant="ghost"
+                  size="sm"
+                  menuWidth={248}
+                  triggerLabel={`Menu barcode dan diskon ${p.name}`}
+                  menuLabel={`Barcode dan diskon ${p.name}`}
+                  triggerIcon={<MoreVertical {...stylex.props(u.size_4)} aria-hidden="true" />}
+                  items={[
+                    {
+                      id: 'barcode',
+                      label: 'Atur Barcode',
+                      icon: <ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />,
+                      badge: barcodeBadge,
+                      onSelect: () => deps.onEditBarcode(p),
+                    },
+                    {
+                      id: 'discount',
+                      label: `Atur Diskon ${containerLabel}`,
+                      icon: <Percent {...stylex.props(u.size_4)} aria-hidden="true" />,
+                      badge:
+                        packPricing.discountPercent > 0
+                          ? `${packPricing.discountPercent}%`
+                          : undefined,
+                      disabled: !packPricing.hasPack,
+                      onSelect: () => deps.onEditDiscount(p),
+                    },
+                  ]}
+                />
                 <IconButton
                   size="sm"
                   label={`Ubah produk ${p.name}`}

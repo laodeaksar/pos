@@ -103,15 +103,4 @@ export const productListStyles = stylex.create({
     },
     textUnderlineOffset: "2px",
   },
-  activeDiscountBtn: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
-    color: colors.primary,
-    backgroundColor: {
-      default: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
-      ":hover": `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
-    },
-  },
 });

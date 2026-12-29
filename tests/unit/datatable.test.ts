@@ -61,6 +61,7 @@ describe('DataTable TanStack Table', () => {
       canManageProducts: true,
       canAdjustStock: true,
       onAdjustStock: () => undefined,
+      onEditBarcode: () => undefined,
       onEditDiscount: () => undefined,
       onShowHistory: () => undefined,
       onEdit: () => undefined,

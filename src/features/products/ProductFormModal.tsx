@@ -15,14 +15,12 @@ import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import {
   Alert,
   Button,
-  CameraBarcodeModal,
   FormModal,
   NumberInput,
   Select,
   TextInput,
   ToggleField,
 } from '@/components/ui';
-import { ScanBarcode } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { createProduct, updateProduct } from '@/lib/db/products.repo';
 import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
@@ -48,7 +46,6 @@ export interface ProductFormModalProps {
   editingProduct: ProductRecord | null;
   defaultLowStockThreshold?: number;
   wholesaleEnabled?: boolean;
-  cameraBarcodeEnabled?: boolean;
   onSaved: (product: ProductRecord, isEdit: boolean) => void;
 }
 
@@ -61,7 +58,6 @@ export function buildProductFormDefaults(
     return {
       name: editingProduct.name,
       sku: editingProduct.sku,
-      barcode: editingProduct.barcode ?? '',
       category_id: editingProduct.category_id ?? '',
       price: editingProduct.price,
       wholesale_price: hasPackUnit(editingProduct.pack_size)
@@ -84,7 +80,6 @@ export function buildProductFormDefaults(
   return {
     name: '',
     sku: '',
-    barcode: '',
     category_id: categories[0]?.id ?? '',
     price: '',
     wholesale_price: '',
@@ -106,13 +101,11 @@ export function ProductFormModal({
   editingProduct,
   defaultLowStockThreshold = 5,
   wholesaleEnabled = false,
-  cameraBarcodeEnabled = false,
   onSaved,
 }: ProductFormModalProps) {
   const { user } = useAuth();
   const isEdit = editingProduct !== null;
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [cameraOpen, setCameraOpen] = useState(false);
   const rawUnitId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const unitPopoverId = `product-unit-popover-${rawUnitId}`;
   const unitAnchorName = `--pu-${rawUnitId}`;
@@ -184,7 +177,6 @@ export function ProductFormModal({
         const saved = isEdit
           ? await updateProduct(editingProduct.id, {
               sku: value.sku.trim(),
-              barcode: value.barcode.trim() || null,
               name: value.name.trim(),
               category_id: value.category_id || null,
               price,
@@ -201,7 +193,7 @@ export function ProductFormModal({
             })
           : await createProduct({
               sku: value.sku.trim(),
-              barcode: value.barcode.trim() || null,
+              barcode: null,
               name: value.name.trim(),
               category_id: value.category_id || null,
               price,
@@ -336,47 +328,20 @@ export function ProductFormModal({
             )}
           </form.Field>
 
-          <form.Field name="barcode">
+          <form.Field name="category_id">
             {(field) => (
-              <TextInput
-                label="Barcode"
-                placeholder="Pindai atau ketik barcode"
+              <Select
+                label="Kategori"
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
                 error={getFieldError(field.state.meta.errors)}
-                trailingAction={
-                  cameraBarcodeEnabled ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      aria-label="Pindai barcode dengan kamera"
-                      leftIcon={<ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      onClick={() => setCameraOpen(true)}
-                    >
-                      Pindai
-                    </Button>
-                  ) : undefined
-                }
+                placeholder="Tanpa kategori"
+                options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
               />
             )}
           </form.Field>
         </div>
-
-        <form.Field name="category_id">
-          {(field) => (
-            <Select
-              label="Kategori"
-              value={field.state.value}
-              onBlur={field.handleBlur}
-              onChange={(e) => field.handleChange(e.target.value)}
-              error={getFieldError(field.state.meta.errors)}
-              placeholder="Tanpa kategori"
-              options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
-            />
-          )}
-        </form.Field>
 
         <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
           <form.Field name="price">
@@ -629,19 +594,6 @@ export function ProductFormModal({
           )}
         </form.Field>
       </div>
-
-      {cameraBarcodeEnabled && (
-        <CameraBarcodeModal
-          open={cameraOpen}
-          onClose={() => setCameraOpen(false)}
-          description="Arahkan kamera ke barcode produk untuk mengisi kolom barcode secara otomatis."
-          onDetected={(code) => {
-            form.setFieldValue('barcode', code);
-            setCameraOpen(false);
-            return { ok: true, label: `Barcode ${code} diisikan` };
-          }}
-        />
-      )}
     </FormModal>
   );
 }

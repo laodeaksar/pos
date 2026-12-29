@@ -107,7 +107,9 @@ describe('Optimasi CSS modern :has() dan @starting-style untuk meminimalkan JS',
 
     const actionMenuSrc = readSource('src/components/ui/ActionMenu.tsx');
     expect(actionMenuSrc).toContain('data-popover-host');
-    expect(actionMenuSrc).toContain('data-popover-trigger="button"');
+    expect(actionMenuSrc).toContain(
+      "data-popover-trigger={variant === 'ghost' ? 'ghost' : 'button'}",
+    );
     expect(actionMenuSrc).toContain('!popoverMode && open && styles.triggerOpen');
   });
 

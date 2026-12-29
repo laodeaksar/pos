@@ -5,17 +5,20 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   ClipboardList,
   FolderCog,
+  MoreVertical,
   Package,
   PackageOpen,
   Pencil,
   Percent,
   Printer,
   Plus,
+  ScanBarcode,
   Trash2,
 } from 'lucide-react';
 import {
   ActionMenu,
   Alert,
+  Badge,
   Button,
   DataTable,
   EmptyState,
@@ -49,6 +52,7 @@ import { CategoryManagerModal } from './CategoryManagerModal';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { BundleManagerModal } from './BundleManagerModal';
 import { PriceLabelsModal } from './PriceLabelsModal';
+import { ProductBarcodeModal } from './ProductBarcodeModal';
 import { ProductDiscountModal } from './ProductDiscountModal';
 import { ProductFormModal } from './ProductFormModal';
 import { RestockListModal } from './RestockListModal';
@@ -120,6 +124,7 @@ export function ProductsPage() {
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<ProductRecord | null>(null);
+  const [barcodingProduct, setBarcodingProduct] = useState<ProductRecord | null>(null);
   const [discountingProduct, setDiscountingProduct] = useState<ProductRecord | null>(null);
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -249,6 +254,7 @@ export function ProductsPage() {
         canAdjustStock,
         wholesaleEnabled,
         onAdjustStock: setAdjustingProduct,
+        onEditBarcode: setBarcodingProduct,
         onEditDiscount: setDiscountingProduct,
         onShowHistory: setHistoryProduct,
         onEdit: (product) => {
@@ -500,13 +506,15 @@ export function ProductsPage() {
                     >
                       {p.name}
                     </button>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-                      {p.sku} · {p.category_id ? categoryNameById.get(p.category_id) ?? 'Umum' : 'Umum'}
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5, u.font_money)}>
+                      {p.sku}
+                      {p.barcode ? ` · ${p.barcode}` : ''} ·{' '}
+                      {p.category_id ? categoryNameById.get(p.category_id) ?? 'Umum' : 'Umum'}
                     </p>
                   </div>
                   <StockBadge
                     stock={p.stock_on_hand}
-            unit={productBaseUnit(p)}
+                    unit={productBaseUnit(p)}
                     lowStockThreshold={p.low_stock_threshold}
                     onClick={canAdjustStock ? () => setAdjustingProduct(p) : undefined}
                     ariaLabel={`Sesuaikan stok ${p.name}`}
@@ -535,6 +543,9 @@ export function ProductsPage() {
                             amount={packPricing.finalPackPrice}
                             className={[u.text_xs, u.font_semibold, u.text_primary]}
                           />
+                          <Badge variant="primary" size="xs">
+                            -{packPricing.discountPercent}%
+                          </Badge>
                         </div>
                       )}
                     {wholesaleEval?.configured && wholesaleEval.blockedByPurchaseCost && (
@@ -557,30 +568,38 @@ export function ProductsPage() {
                   <div {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                     {canManageProducts && (
                       <>
-                        {packPricing.discountPercent > 0 ? (
-                          <Button
-                            size="xs"
-                            variant="outline"
-                            className={[styles.activeDiscountBtn]}
-                            onClick={() => setDiscountingProduct(p)}
-                            aria-label={`Ubah diskon ${containerLabel.toLowerCase()} ${p.name} (${packPricing.discountPercent}%)`}
-                            title={`Diskon ${containerLabel.toLowerCase()} ${packPricing.discountPercent}% — klik untuk ubah`}
-                          >
-                            {packPricing.discountPercent}%
-                          </Button>
-                        ) : (
-                          <IconButton
-                            size="sm"
-                            label={
-                              packPricing.hasPack
-                                ? `Atur diskon ${containerLabel.toLowerCase()} ${p.name}`
-                                : `Atur Isi per ${containerLabel} (> 1) untuk memberi diskon ${containerLabel.toLowerCase()} pada ${p.name}`
-                            }
-                            disabled={!packPricing.hasPack}
-                            onClick={() => setDiscountingProduct(p)}
-                            icon={<Percent {...stylex.props(u.size_4)} aria-hidden="true" />}
-                          />
-                        )}
+                        <ActionMenu
+                          variant="ghost"
+                          size="sm"
+                          menuWidth={248}
+                          triggerLabel={`Menu barcode dan diskon ${p.name}`}
+                          menuLabel={`Barcode dan diskon ${p.name}`}
+                          triggerIcon={<MoreVertical {...stylex.props(u.size_4)} aria-hidden="true" />}
+                          items={[
+                            {
+                              id: 'barcode',
+                              label: 'Atur Barcode',
+                              icon: <ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />,
+                              badge: p.barcode
+                                ? p.barcode.length > 14
+                                  ? `${p.barcode.slice(0, 12)}…`
+                                  : p.barcode
+                                : undefined,
+                              onSelect: () => setBarcodingProduct(p),
+                            },
+                            {
+                              id: 'discount',
+                              label: `Atur Diskon ${containerLabel}`,
+                              icon: <Percent {...stylex.props(u.size_4)} aria-hidden="true" />,
+                              badge:
+                                packPricing.discountPercent > 0
+                                  ? `${packPricing.discountPercent}%`
+                                  : undefined,
+                              disabled: !packPricing.hasPack,
+                              onSelect: () => setDiscountingProduct(p),
+                            },
+                          ]}
+                        />
                         <IconButton
                           size="sm"
                           label={`Ubah ${p.name}`}
@@ -615,7 +634,6 @@ export function ProductsPage() {
         editingProduct={editingProduct}
         defaultLowStockThreshold={defaultLowStockThreshold}
         wholesaleEnabled={isFeatureEnabled(data?.settings, 'wholesale_price')}
-        cameraBarcodeEnabled={isFeatureEnabled(data?.settings, 'camera_barcode')}
         onSaved={(saved, isEdit) => {
           showToast(
             isEdit
@@ -640,6 +658,21 @@ export function ProductsPage() {
         onAdjusted={(prod, delta) => {
           showToast(
             `Stok ${prod.name} ${delta > 0 ? `bertambah ${delta}` : `berkurang ${Math.abs(delta)}`} (sisa ${prod.stock_on_hand}).`,
+            'success',
+          );
+        }}
+      />
+
+      <ProductBarcodeModal
+        open={barcodingProduct !== null}
+        onClose={() => setBarcodingProduct(null)}
+        product={barcodingProduct}
+        cameraBarcodeEnabled={isFeatureEnabled(data?.settings, 'camera_barcode')}
+        onSaved={(updated) => {
+          showToast(
+            updated.barcode
+              ? `Barcode "${updated.name}" disimpan (${updated.barcode}).`
+              : `Barcode "${updated.name}" dihapus.`,
             'success',
           );
         }}

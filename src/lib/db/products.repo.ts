@@ -59,6 +59,13 @@ export interface UpdateProductDiscountInput {
   actor_role?: UserRole;
 }
 
+export interface UpdateProductBarcodeInput {
+  product_id: string;
+  barcode: string | null;
+  actor_id?: string;
+  actor_role?: UserRole;
+}
+
 export function normalizeProductDiscountPercent(
   value: number | null | undefined,
 ): number | null {
@@ -265,7 +272,8 @@ export async function updateProduct(
   );
 
   const sku = input.sku.trim().toUpperCase();
-  const barcode = input.barcode?.trim() ? input.barcode.trim() : null;
+  const barcodeProvided = input.barcode !== undefined;
+  const requestedBarcode = input.barcode?.trim() ? input.barcode.trim() : null;
   const name = input.name.trim();
 
   if (!sku) throw new Error('Kode produk (SKU) wajib diisi.');
@@ -294,12 +302,13 @@ export async function updateProduct(
         throw new Error('Produk tidak ditemukan.');
       }
 
+      const nextBarcode = barcodeProvided ? requestedBarcode : current.barcode;
       const existing = await database.products.toArray();
       if (existing.some((p) => p.id !== id && p.sku.toLowerCase() === sku.toLowerCase())) {
         throw new Error(`Kode SKU "${sku}" sudah digunakan produk lain.`);
       }
-      if (barcode && existing.some((p) => p.id !== id && p.deleted_at === null && p.barcode === barcode)) {
-        throw new Error(`Barcode "${barcode}" sudah digunakan produk lain.`);
+      if (nextBarcode && existing.some((p) => p.id !== id && p.deleted_at === null && p.barcode === nextBarcode)) {
+        throw new Error(`Barcode "${nextBarcode}" sudah digunakan produk lain.`);
       }
 
       const nextBaseUnit = normalizeBaseUnit(input.base_unit ?? current.base_unit);
@@ -345,7 +354,7 @@ export async function updateProduct(
       updated = {
         ...current,
         sku,
-        barcode,
+        barcode: nextBarcode,
         name,
         category_id: input.category_id,
         price: input.price,
@@ -749,6 +758,82 @@ export async function updateProductDiscount(
         },
         created_at: now,
       });
+
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'product',
+        entity_id: current.id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: `product:update:${current.id}:v${updated.version}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
+export async function updateProductBarcode(
+  input: UpdateProductBarcodeInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengatur barcode produk.',
+  );
+
+  const trimmed = input.barcode?.trim() ?? '';
+  if (trimmed.length > 64) {
+    throw new Error('Barcode maksimal 64 karakter.');
+  }
+  const nextBarcode = trimmed ? trimmed : null;
+  const now = nowUtcIso();
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+
+      if (nextBarcode) {
+        const existing = await database.products.toArray();
+        if (
+          existing.some(
+            (p) => p.id !== current.id && p.deleted_at === null && p.barcode === nextBarcode,
+          )
+        ) {
+          throw new Error(`Barcode "${nextBarcode}" sudah digunakan produk lain.`);
+        }
+      }
+
+      const previousBarcode = current.barcode?.trim() || null;
+      if (previousBarcode === nextBarcode) {
+        updated = current;
+        return;
+      }
+
+      updated = {
+        ...current,
+        barcode: nextBarcode,
+        version: current.version + 1,
+        updated_at: now,
+      };
+
+      await database.products.put(updated);
 
       await database.outbox.add({
         id: generateId(),
