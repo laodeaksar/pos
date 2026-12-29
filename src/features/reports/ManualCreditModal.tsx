@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import {
   Alert,
+  Calendar,
   FormModal,
   NumberInput,
   PhoneInput,
@@ -15,6 +16,7 @@ import { getPosDatabase } from '@/lib/db/database';
 import type { CreditCustomerRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { formatPhoneDisplay } from '@/lib/phone';
+import { defaultCreditDueDate, formatDueDateId } from '@/lib/due-date';
 import {
   manualCreditSchema,
   type ManualCreditFormValues,
@@ -31,6 +33,7 @@ const EMPTY_MANUAL: ManualCreditFormValues = {
   newName: '',
   newPhone: '',
   amount: '',
+  dueDate: defaultCreditDueDate(),
   note: '',
 };
 
@@ -59,6 +62,7 @@ export function ManualCreditModal({
                 ? { name: value.newName.trim(), phone: value.newPhone.trim() || null }
                 : null,
             amount: toIntegerOrDefault(value.amount, 0),
+            dueDate: value.dueDate,
             note: value.note.trim() || undefined,
             actor_role: user?.role,
             actor_id: user?.id,
@@ -163,6 +167,20 @@ export function ManualCreditModal({
               onValueChange={field.handleChange}
               error={getFieldError(field.state.meta.errors)}
             />
+          )}
+        </form.Field>
+
+        <form.Field name="dueDate">
+          {(field) => (
+            <div data-sx="space-y-1">
+              <span>Jatuh Tempo</span>
+              <Calendar
+                value={field.state.value}
+                onChange={field.handleChange}
+                ariaLabel="Pilih jatuh tempo utang"
+              />
+              <span>{formatDueDateId(field.state.value)} (bawaan 7 hari)</span>
+            </div>
           )}
         </form.Field>
 

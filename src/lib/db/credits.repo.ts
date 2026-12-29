@@ -2,6 +2,7 @@ import { assertRolePermission } from '@/features/auth/auth.logic';
 import { creditStatusFor } from '@/lib/customer-credit';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import { defaultCreditDueDate } from '@/lib/due-date';
 import {
   PHONE_ERROR_MESSAGE,
   isValidIndonesianPhone,
@@ -288,6 +289,8 @@ export interface ManualCreditInput {
   customerId?: string | null;
   newCustomer?: { name: string; phone?: string | null } | null;
   amount: number;
+  /** Jatuh tempo `YYYY-MM-DD`; kosong = 7 hari dari sekarang. */
+  dueDate?: string | null;
   note?: string;
   actor_role?: UserRole;
   actor_id?: string;
@@ -338,6 +341,7 @@ export async function createManualCredit(
         principal_amount: input.amount,
         outstanding_amount: input.amount,
         status: 'unpaid',
+        due_date: input.dueDate ?? defaultCreditDueDate(),
         note: input.note?.trim() || null,
         created_by: actorId,
         version: 1,
@@ -355,6 +359,49 @@ export async function createManualCredit(
         entity_id: saved.id,
         reason: `Utang manual ${customer.name}`,
         metadata: { customer_id: customer.id, principal_amount: input.amount, source: 'manual' },
+        created_at: now,
+      });
+      await refreshPendingCount(database);
+    },
+  );
+  return saved;
+}
+
+/** Admin mengatur/mengubah jatuh tempo utang pelanggan (null = tanpa tempo). */
+export async function updateCreditDueDate(
+  input: { creditId: string; dueDate: string | null; actor_role?: UserRole; actor_id?: string },
+  database: PosDatabase = getPosDatabase(),
+): Promise<CustomerCreditRecord> {
+  const { actorId } = await assertCreditManageable(input, database);
+  if (input.dueDate !== null && !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate)) {
+    throw new Error('Jatuh tempo harus berupa tanggal yang valid.');
+  }
+  const now = nowUtcIso();
+  let saved!: CustomerCreditRecord;
+  await database.transaction(
+    'rw',
+    [database.customer_credits, database.outbox, database.audit_logs, database.sync_state],
+    async () => {
+      const current = await database.customer_credits.get(input.creditId);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Utang pelanggan tidak ditemukan.');
+      }
+      saved = {
+        ...current,
+        due_date: input.dueDate,
+        version: current.version + 1,
+        updated_at: now,
+      };
+      await database.customer_credits.put(saved);
+      await enqueueCreditOutbox(database, saved, 'update', now);
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'credit_recorded',
+        actor_id: actorId,
+        entity_type: 'customer_credit',
+        entity_id: saved.id,
+        reason: `Jatuh tempo utang ${saved.customer_name_snapshot} diubah`,
+        metadata: { due_date: input.dueDate },
         created_at: now,
       });
       await refreshPendingCount(database);

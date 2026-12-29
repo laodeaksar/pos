@@ -140,11 +140,11 @@ const txItemPayloadSchema = z.object({
   unit_price_snapshot: z.number().int().min(0),
   sale_unit: z.enum(['pcs', 'pack']).optional(),
   base_unit_snapshot: z.enum(['pcs', 'kg', 'butir', 'liter']).optional(),
-  pack_size_snapshot: z.number().int().min(2).max(10000).nullable().optional(),
+  pack_size_snapshot: z.number().gt(1).max(10000).nullable().optional(),
   pack_price_snapshot: z.number().int().min(0).nullable().optional(),
   price_type: z.enum(['retail', 'wholesale']).optional(),
   bundle_id: z.string().nullable().optional(),
-  quantity: z.number().int().min(1),
+  quantity: z.number().positive(),
   discount_amount: z.number().int().min(0),
   line_total: z.number().int().min(0),
 });
@@ -195,6 +195,7 @@ export const customerCreditPayloadSchema = z.object({
   principal_amount: z.number().int().min(0),
   outstanding_amount: z.number().int().min(0),
   status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
   note: z.string().max(400).nullable().optional(),
   created_by: z.string().min(1),
   version: z.number().int().min(1),
@@ -239,6 +240,7 @@ export const supplierPurchasePayloadSchema = z.object({
   paid_amount: z.number().int().min(0),
   outstanding_amount: z.number().int().min(0),
   status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
   note: z.string().max(400).nullable().optional(),
   created_by: z.string().min(1),
   version: z.number().int().min(1),
@@ -252,7 +254,7 @@ export const supplierPurchaseItemPayloadSchema = z.object({
   product_id: z.string().min(1),
   product_name_snapshot: z.string().min(1).max(200),
   sku_snapshot: z.string().min(1).max(80),
-  quantity: z.number().int().min(1),
+  quantity: z.number().positive(),
   unit_cost: z.number().int().min(0),
   line_total: z.number().int().min(0),
 });
@@ -279,8 +281,8 @@ export const supplierPurchasePushPayloadSchema = z.object({
       z.object({
         id: z.string().min(1),
         product_id: z.string().min(1),
-        delta: z.number().int().min(1),
-        balance_after: z.number().int(),
+        delta: z.number().positive(),
+        balance_after: z.number(),
         reason: z.literal('purchase'),
         transaction_id: z.string().nullable(),
         purchase_id: z.string().min(1),
@@ -346,8 +348,8 @@ export const transactionPushPayloadSchema = z.object({
       z.object({
         id: z.string().min(1),
         product_id: z.string().min(1),
-        delta: z.number().int().refine((d) => d !== 0, 'Delta stok tidak boleh nol.'),
-        balance_after: z.number().int(),
+        delta: z.number().refine((d) => d !== 0, 'Delta stok tidak boleh nol.'),
+        balance_after: z.number(),
         reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale']),
         transaction_id: z.string().nullable(),
         purchase_id: z.string().nullable().optional(),
@@ -392,12 +394,12 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
     if (item.sale_unit === 'pack') {
       if (
         item.pack_size_snapshot == null ||
-        !Number.isSafeInteger(item.pack_size_snapshot) ||
+        !Number.isFinite(item.pack_size_snapshot) ||
         item.pack_size_snapshot <= 1
       ) {
         return { ok: false, message: 'Isi per kemasan pada item transaksi tidak valid.' };
       }
-      if (item.quantity % item.pack_size_snapshot !== 0) {
+      if (Math.abs(item.quantity / item.pack_size_snapshot - Math.round(item.quantity / item.pack_size_snapshot)) > 1e-9) {
         return { ok: false, message: 'Jumlah item mode kemasan harus kelipatan isi per kemasan.' };
       }
       if (
@@ -407,9 +409,9 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
       ) {
         return { ok: false, message: 'Harga per kemasan pada item transaksi tidak valid.' };
       }
-      grossLine = item.pack_price_snapshot * (item.quantity / item.pack_size_snapshot);
+      grossLine = item.pack_price_snapshot * Math.round(item.quantity / item.pack_size_snapshot);
     } else {
-      grossLine = item.unit_price_snapshot * item.quantity;
+      grossLine = Math.round(item.unit_price_snapshot * item.quantity);
     }
     if (item.discount_amount > grossLine) {
       return { ok: false, message: 'Diskon item melebihi subtotal item.' };

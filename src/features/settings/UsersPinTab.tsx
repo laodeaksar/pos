@@ -1,8 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
-import { KeyRound, Pencil, ShieldCheck, UserPlus } from 'lucide-react';
-import { Badge, Button } from '@/components/ui';
+import { KeyRound, Pencil, ShieldCheck, UserPlus, UserX } from 'lucide-react';
+import { Badge, Button, useConfirm, useToast } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { getPosDatabase } from '@/lib/db/database';
 import { formatUserRoleLabel } from '@/features/auth/auth.logic';
 import type { UserCacheRecord } from '@/lib/db/schema';
 import { UserFormModal } from './UserFormModal';
@@ -13,6 +15,10 @@ export interface UsersPinTabProps {
 }
 
 export function UsersPinTab({ users }: UsersPinTabProps) {
+  const { user: currentUser, isAdmin } = useAuth();
+  const { showToast } = useToast();
+  const confirm = useConfirm();
+  const [accessBusyId, setAccessBusyId] = useState<string | null>(null);
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<UserCacheRecord | null>(null);
   const [pinTargetUser, setPinTargetUser] = useState<UserCacheRecord | null>(null);
@@ -25,6 +31,45 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
   const openEditUserModal = (target: UserCacheRecord) => {
     setEditingUser(target);
     setUserModalOpen(true);
+  };
+
+  const handleToggleServerAccess = async (account: UserCacheRecord) => {
+    const nextActive = !account.is_active;
+    const accepted = await confirm({
+      title: nextActive ? 'Aktifkan Kembali Akses Pengguna?' : 'Putuskan Sesi Pengguna?',
+      message: nextActive
+        ? `${account.name} dapat masuk online lagi dengan kata sandinya.`
+        : `Sesi online ${account.name} diputus dan akunnya dinonaktifkan di server, misalnya bila HP-nya hilang. Ia tidak dapat masuk atau sinkron sampai Admin mengaktifkan kembali. Data lokal di perangkatnya tidak terhapus.`,
+      confirmLabel: nextActive ? 'Aktifkan Kembali' : 'Putuskan Sesi',
+      cancelLabel: 'Batal',
+      confirmVariant: nextActive ? 'primary' : 'error',
+    });
+    if (!accepted) return;
+    setAccessBusyId(account.id);
+    try {
+      const resp = await fetch('/api/auth/user-access', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: account.id, active: nextActive }),
+      });
+      const payload = (await resp.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+      if (!resp.ok || !payload?.ok) {
+        throw new Error(payload?.message ?? 'Gagal mengubah akses pengguna di server.');
+      }
+      await getPosDatabase().users_cache.update(account.id, { is_active: nextActive });
+      showToast(payload.message ?? 'Akses pengguna diperbarui.', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Gagal mengubah akses pengguna di server.',
+        'error',
+      );
+    } finally {
+      setAccessBusyId(null);
+    }
   };
 
   return (
@@ -134,6 +179,17 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
               >
                 Ubah
               </Button>
+              {isAdmin && account.id !== currentUser?.id && (
+                <Button
+                  size="xs"
+                  variant={account.is_active ? 'error' : 'outline'}
+                  loading={accessBusyId === account.id}
+                  leftIcon={<UserX {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                  onClick={() => void handleToggleServerAccess(account)}
+                >
+                  {account.is_active ? 'Putuskan Sesi' : 'Aktifkan Akses'}
+                </Button>
+              )}
             </div>
           </div>
         ))}

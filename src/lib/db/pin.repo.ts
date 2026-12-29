@@ -1,4 +1,10 @@
-import { getPosDatabase, verifyPinHash, type PosDatabase } from './database';
+import {
+  getPosDatabase,
+  hashPinWithSalt,
+  isLegacyPinHash,
+  verifyPinHash,
+  type PosDatabase,
+} from './database';
 
 export const PIN_LENGTH = 6;
 export const PIN_REGEX = /^\d{6}$/;
@@ -50,6 +56,10 @@ export async function verifyAdminPin(
     await database.session_meta.update('current', {
       pin_failed_attempts: 0,
       pin_locked_until: null,
+      // Naikkan hash lama ke PBKDF2 diam-diam; PIN tidak berubah.
+      ...(isLegacyPinHash(session.admin_pin_hash)
+        ? { admin_pin_hash: await hashPinWithSalt(cleanPin, session.admin_pin_salt) }
+        : {}),
     });
     return { valid: true };
   }

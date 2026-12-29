@@ -25,6 +25,7 @@ export interface CashierCartPanelProps {
   stockOverrideReason: string | null;
   onIncrementItem: (product: ProductRecord) => void;
   onDecrementItem: (product: ProductRecord) => void;
+  onSetItemQuantity?: (product: ProductRecord, quantity: number) => void;
   onRemoveItem: (productId: string) => void;
   onToggleSaleUnit: (product: ProductRecord, nextUnit: SaleUnit) => void;
   onAddBundle: (bundleId: string) => void;
@@ -44,6 +45,7 @@ export function CashierCartPanel({
   stockOverrideReason,
   onIncrementItem,
   onDecrementItem,
+  onSetItemQuantity,
   onRemoveItem,
   onToggleSaleUnit,
   onAddBundle,
@@ -97,6 +99,7 @@ export function CashierCartPanel({
                   product={product}
                   onIncrement={() => onIncrementItem(product)}
                   onDecrement={() => onDecrementItem(product)}
+                  onSetQuantity={(quantity) => onSetItemQuantity?.(product, quantity)}
                   onRemove={() => onRemoveItem(product.id)}
                   wholesaleEnabled={wholesaleEnabled}
                   onToggleSaleUnit={(nextUnit) => onToggleSaleUnit(product, nextUnit)}

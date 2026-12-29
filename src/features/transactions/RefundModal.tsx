@@ -220,7 +220,7 @@ export function RefundModal({
   if (!transaction || !preview) return null;
 
   const handleSetQty = (itemId: string, nextQty: number, maxQty: number) => {
-    const safe = Math.max(0, Math.min(maxQty, Math.trunc(nextQty)));
+    const safe = Math.round(Math.max(0, Math.min(maxQty, nextQty)) * 1000) / 1000;
     form.setFieldValue('qtyByItemId', {
       ...qtyByItemId,
       [itemId]: safe,
@@ -399,7 +399,7 @@ export function RefundModal({
                               onClick={() =>
                                 handleSetQty(
                                   item.transactionItemId,
-                                  item.requestedQty - 1,
+                                  item.requestedQty - (baseUnit === 'kg' || baseUnit === 'liter' ? 0.25 : 1),
                                   item.remainingQty,
                                 )
                               }
@@ -426,7 +426,7 @@ export function RefundModal({
                               onClick={() =>
                                 handleSetQty(
                                   item.transactionItemId,
-                                  item.requestedQty + 1,
+                                  item.requestedQty + (baseUnit === 'kg' || baseUnit === 'liter' ? 0.25 : 1),
                                   item.remainingQty,
                                 )
                               }

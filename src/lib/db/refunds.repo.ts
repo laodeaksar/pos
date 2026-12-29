@@ -93,9 +93,10 @@ export function computeRefundPreview(
     const alreadyRefundedQty = Math.min(item.quantity, refundedQtyMap.get(item.id) ?? 0);
     const remainingQty = Math.max(0, item.quantity - alreadyRefundedQty);
     const rawRequested = requestedQtyByItemId[item.id] ?? 0;
-    const requestedQty = Number.isSafeInteger(rawRequested)
-      ? Math.max(0, Math.min(remainingQty, rawRequested))
-      : 0;
+    const requestedQty =
+      Number.isFinite(rawRequested) && rawRequested > 0
+        ? Math.round(Math.max(0, Math.min(remainingQty, rawRequested)) * 1000) / 1000
+        : 0;
 
     requestedTotalQty += requestedQty;
     totalRemainingAfterRequest += remainingQty - requestedQty;
@@ -187,8 +188,8 @@ export async function createOfflineRefund(
 
   const requestedQtyMap: Record<string, number> = {};
   for (const item of input.items) {
-    if (!Number.isSafeInteger(item.quantity) || item.quantity < 0) {
-      throw new Error('Jumlah barang yang direfund harus berupa bilangan bulat yang valid.');
+    if (!Number.isFinite(item.quantity) || item.quantity < 0) {
+      throw new Error('Jumlah barang yang direfund harus berupa angka yang valid.');
     }
     if (item.quantity > 0) {
       requestedQtyMap[item.transactionItemId] =
@@ -359,7 +360,7 @@ export async function createOfflineRefund(
       for (const [productId, restoreQty] of qtyByProduct.entries()) {
         const product = await database.products.get(productId);
         const currentStock = product?.stock_on_hand ?? 0;
-        const nextStock = currentStock + restoreQty;
+        const nextStock = Math.round((currentStock + restoreQty) * 1000) / 1000;
 
         if (product) {
           await database.products.update(productId, {

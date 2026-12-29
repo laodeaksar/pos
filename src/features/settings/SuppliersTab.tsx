@@ -54,6 +54,7 @@ import {
 } from '@/lib/db/suppliers.repo';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { formatDateOnlyId, formatDateTimeId, formatPaymentMethodLabel } from '@/lib/format';
+import { dueStatusLabel, evaluateDueStatus, formatDueDateId } from '@/lib/due-date';
 import {
   getFieldError,
   integerFieldSchema,
@@ -273,6 +274,7 @@ export function SuppliersTab({
           {
             supplierId: value.supplierId,
             purchaseDate: value.purchaseDate,
+            dueDate: value.dueDate || null,
             items: value.items.map(toSupplierPurchaseItemInput),
             paidAmount: toIntegerOrDefault(value.paidAmount, 0),
             paymentMethod: value.paymentMethod,
@@ -596,6 +598,18 @@ export function SuppliersTab({
                       <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
                         {formatSupplierPurchaseStatusLabel(purchase.status)}
                       </Badge>
+                      {(() => {
+                        const due = evaluateDueStatus({
+                          dueDate: purchase.due_date,
+                          outstandingAmount: purchase.outstanding_amount,
+                        });
+                        return due.status === 'overdue' || due.status === 'due_soon' ? (
+                          <Badge variant={due.status === 'overdue' ? 'error' : 'warning'} size="xs">
+                            {dueStatusLabel(due.status, due.days)}
+                            {purchase.due_date ? ` · ${formatDueDateId(purchase.due_date)}` : ''}
+                          </Badge>
+                        ) : null;
+                      })()}
                       {purchase.sync_status !== 'synced' && (
                         <Badge variant="info" size="xs">
                           Menunggu Sinkronisasi
@@ -870,6 +884,28 @@ export function SuppliersTab({
             </purchaseForm.Field>
           </div>
 
+          <purchaseForm.Field name="dueDate">
+            {(field) => (
+              <div data-sx="space-y-1">
+                <span
+                  {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}
+                >
+                  Jatuh Tempo Pembayaran
+                </span>
+                <Calendar
+                  value={field.state.value || getLocalTodayDateKey()}
+                  onChange={field.handleChange}
+                  ariaLabel="Pilih jatuh tempo pembayaran supplier"
+                />
+                <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
+                  {field.state.value
+                    ? formatDueDateId(field.state.value)
+                    : 'Belum diatur — ketuk tanggal untuk mengatur tempo sisa utang.'}
+                </span>
+              </div>
+            )}
+          </purchaseForm.Field>
+
           <purchaseForm.Field name="items" mode="array">
             {(itemsField) => {
               const itemsError = getFieldError(itemsField.state.meta.errors);
@@ -1061,6 +1097,7 @@ export function SuppliersTab({
                                   <NumberInput
                                     label={`Isi / ${containerLabel}`}
                                     required
+                                    allowDecimal={itemUnit === 'kg' || itemUnit === 'liter'}
                                     aria-label={`Isi per ${containerLabel.toLowerCase()} item ${index + 1}`}
                                     suffixText={itemUnit}
                                     placeholder={packSizeExamplePlaceholder(itemUnit)}
@@ -1087,6 +1124,7 @@ export function SuppliersTab({
                                   <NumberInput
                                     label={`Jumlah (${itemUnit})`}
                                     required
+                                    allowDecimal={itemUnit === 'kg' || itemUnit === 'liter'}
                                     aria-label={`Jumlah item ${index + 1}`}
                                     suffixText={itemUnit}
                                     placeholder="1"

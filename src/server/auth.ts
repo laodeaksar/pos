@@ -451,3 +451,98 @@ export async function requireServerAdmin(request: Request): Promise<VerifiedServ
   }
   return user;
 }
+/**
+ * Mencabut sesi online pengguna saat ini di server autentikasi
+ * (refresh token tidak dapat dipakai lagi), bukan hanya menghapus
+ * cookie di browser. Access token yang sudah terbit tetap berlaku
+ * sampai kedaluwarsa alaminya yang singkat.
+ */
+export async function revokeOwnServerSession(accessToken: string): Promise<boolean> {
+  const config = getSupabaseServerConfig();
+  if (!config || !accessToken.trim()) return false;
+  try {
+    const resp = await fetch(`${config.url}/auth/v1/logout?scope=local`, {
+      method: 'POST',
+      headers: {
+        apikey: config.anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+export type RevokeUserAccessResult =
+  | { ok: true }
+  | { ok: false; message: string; status: 400 | 403 | 404 | 502 };
+
+/**
+ * Admin memutus akses online pengguna lain di toko yang sama
+ * (mis. HP kasir hilang): profil dinonaktifkan sehingga verifikasi
+ * sesi berikutnya ditolak server, dan akun autentikasi diban agar
+ * login/refresh baru ditolak. Mengaktifkan kembali membalik keduanya;
+ * pengguna wajib masuk ulang dengan kata sandi.
+ */
+export async function setUserServerAccess(input: {
+  admin: VerifiedServerUser;
+  userId: string;
+  active: boolean;
+}): Promise<RevokeUserAccessResult> {
+  const config = getSupabaseServerConfig();
+  if (!config?.serviceRoleKey) {
+    return { ok: false, message: 'Konfigurasi server autentikasi belum lengkap.', status: 502 };
+  }
+  if (input.userId === input.admin.id) {
+    return {
+      ok: false,
+      message: 'Akun Admin yang sedang masuk tidak dapat memutus aksesnya sendiri dari sini.',
+      status: 400,
+    };
+  }
+  const profile = await fetchAuthoritativeProfile(input.userId);
+  if (!profile) {
+    return { ok: false, message: 'Pengguna tidak ditemukan di server.', status: 404 };
+  }
+  if (profile.store_id !== input.admin.storeId) {
+    return { ok: false, message: 'Pengguna berada di toko lain.', status: 403 };
+  }
+  const headers = {
+    apikey: config.serviceRoleKey,
+    Authorization: `Bearer ${config.serviceRoleKey}`,
+    'Content-Type': 'application/json',
+  };
+  try {
+    const profileResp = await fetch(
+      `${config.url}/rest/v1/profiles?id=eq.${encodeURIComponent(input.userId)}`,
+      {
+        method: 'PATCH',
+        headers: { ...headers, Prefer: 'return=minimal' },
+        body: JSON.stringify({ is_active: input.active }),
+      },
+    );
+    if (!profileResp.ok) {
+      return { ok: false, message: 'Gagal memperbarui status pengguna di server.', status: 502 };
+    }
+    const banResp = await fetch(
+      `${config.url}/auth/v1/admin/users/${encodeURIComponent(input.userId)}`,
+      {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ ban_duration: input.active ? 'none' : '876000h' }),
+      },
+    );
+    if (!banResp.ok) {
+      return {
+        ok: false,
+        message:
+          'Profil sudah diperbarui, tetapi status ban akun autentikasi gagal diubah. Periksa lagi sebelum mengandalkan pemutusan ini.',
+        status: 502,
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, message: 'Gagal menghubungi server autentikasi.', status: 502 };
+  }
+}

@@ -20,6 +20,7 @@ export interface PurchaseItemFormValues {
 export interface PurchaseFormValues {
   supplierId: string;
   purchaseDate: string;
+  dueDate: string;
   items: PurchaseItemFormValues[];
   paidAmount: NumberFieldValue;
   paymentMethod: PaymentMethod;
@@ -80,6 +81,7 @@ export function createEmptyPurchaseForm(purchaseDate: string): PurchaseFormValue
   return {
     supplierId: '',
     purchaseDate,
+    dueDate: '',
     items: [createEmptyPurchaseItem()],
     paidAmount: 0,
     paymentMethod: 'cash',
@@ -414,17 +416,11 @@ export const purchaseItemSchema = z
           path: ['quantity'],
           message: 'Jumlah wajib diisi.',
         });
-      } else if (!Number.isInteger(item.quantity)) {
+      } else if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
         ctx.addIssue({
           code: 'custom',
           path: ['quantity'],
-          message: 'Jumlah harus berupa bilangan bulat.',
-        });
-      } else if (item.quantity < 1) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['quantity'],
-          message: 'Jumlah minimal 1.',
+          message: 'Jumlah harus lebih dari 0 (boleh desimal untuk kg/liter).',
         });
       }
 
@@ -496,17 +492,17 @@ export const purchaseItemSchema = z
         path: ['pcsPerPack'],
         message: 'Isi per kemasan wajib diisi.',
       });
-    } else if (!Number.isInteger(item.pcsPerPack)) {
+    } else if (!Number.isFinite(item.pcsPerPack)) {
       ctx.addIssue({
         code: 'custom',
         path: ['pcsPerPack'],
-        message: 'Isi per kemasan harus berupa bilangan bulat.',
+        message: 'Isi per kemasan harus berupa angka.',
       });
-    } else if (item.pcsPerPack < 2) {
+    } else if (item.pcsPerPack <= 1) {
       ctx.addIssue({
         code: 'custom',
         path: ['pcsPerPack'],
-        message: 'Isi per kemasan minimal 2.',
+        message: 'Isi per kemasan harus lebih dari 1.',
       });
     }
   });
@@ -515,6 +511,7 @@ export const purchaseFormSchema = z
   .object({
     supplierId: z.string().min(1, 'Pilih supplier.'),
     purchaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal pembelian tidak valid.'),
+    dueDate: z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Jatuh tempo tidak valid.')]),
     items: z.array(purchaseItemSchema).min(1, 'Pembelian wajib memiliki minimal satu item.'),
     paidAmount: integerFieldSchema({
       requiredMessage: 'Nominal dibayar wajib diisi (0 bila utang penuh).',

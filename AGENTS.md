@@ -47,7 +47,7 @@ Keputusan berikut disetujui Project Owner pada 16 Desember 2026. Jangan ubah tan
 - Diskon per item/per transaksi hanya Admin atau PIN Admin.
 - Kasir tidak dapat menjual melebihi stok. Override hanya Admin/PIN Admin dengan alasan wajib.
 - Batas stok menipis bawaan 5 satuan, dapat diubah per produk oleh Admin.
-- Satuan dasar produk dapat dipilih Admin di form produk lewat popover satuan pada input Isi per Pack: `pcs` (bawaan), `kg`, `butir`, atau `liter` (mis. beras 1 pack = 25 kg). Stok/transaksi tetap tercatat dalam satuan dasar dan label satuan tampil konsisten di stok, pembelian supplier, keranjang kasir, dan struk (snapshot `base_unit_snapshot` pada item transaksi). Jumlah desimal (0,5 kg) belum didukung.
+- Satuan dasar produk dapat dipilih Admin di form produk lewat popover satuan pada input Isi per Pack: `pcs` (bawaan), `kg`, `butir`, atau `liter` (mis. beras 1 pack = 25 kg). Stok/transaksi tetap tercatat dalam satuan dasar dan label satuan tampil konsisten di stok, pembelian supplier, keranjang kasir, dan struk (snapshot `base_unit_snapshot` pada item transaksi). Jumlah desimal didukung untuk satuan kg dan liter (mis. 0,5 kg, ketelitian 3 angka di belakang koma; pcs/butir tetap bilangan bulat) atas arahan Project Owner 30 Desember 2026.
 - Sesi offline paling lama 7 hari, dilindungi PIN pengguna.
 - Refund hanya Admin, wajib alasan, stok kembali, transaksi asli tidak dihapus, dan struk 58 mm menampilkan nilai awal plus status refund, qty direfund, nominal potongan Refund, dan Total Bersih.
 - Konflik produk dipilih Admin; perubahan stok dijumlahkan dari riwayat movement.

@@ -26,10 +26,19 @@ export function convertPackPurchase(input: PackPurchaseInput): PackPurchaseResul
   };
 }
 
+/** Jumlah merupakan kelipatan penuh isi kemasan (toleran desimal, mis. 37,5 = 1,5 × 25). */
+export function isPackMultiple(quantity: number, packSize: number): boolean {
+  if (!Number.isFinite(quantity) || !Number.isFinite(packSize) || packSize <= 0) return false;
+  const count = quantity / packSize;
+  return Math.abs(count - Math.round(count)) < 1e-9;
+}
+
 export function pcsToPack(quantityPcs: number, pcsPerPack: number): { packs: number; remainderPcs: number } {
-  const size = Math.max(1, Math.floor(pcsPerPack));
-  const qty = Math.max(0, Math.floor(quantityPcs));
-  return { packs: Math.floor(qty / size), remainderPcs: qty % size };
+  const size = Math.max(0.001, pcsPerPack);
+  const qty = Math.max(0, quantityPcs);
+  const packs = Math.floor(qty / size + 1e-9);
+  const remainderPcs = Math.round((qty - packs * size) * 1000) / 1000;
+  return { packs, remainderPcs };
 }
 
 export function formatPcsAsPack(
@@ -153,7 +162,7 @@ export function resolveTransactionItemPackDisplay(item: {
     item.sale_unit === 'pack' &&
     hasPackUnit(item.pack_size_snapshot) &&
     item.quantity > 0 &&
-    item.quantity % item.pack_size_snapshot === 0
+    isPackMultiple(item.quantity, item.pack_size_snapshot)
   ) {
     const packCount = item.quantity / item.pack_size_snapshot;
     const displayPrice = resolvePackSalePrice(

@@ -781,6 +781,11 @@ export async function hashPinWithSalt(pin: string, salt: string): Promise<string
   throw new Error('WebCrypto tidak tersedia untuk hash PIN.');
 }
 
+/** Hash PIN lama (SHA-256 cepat) yang wajib dinaikkan ke PBKDF2. */
+export function isLegacyPinHash(stored: string): boolean {
+  return !stored.startsWith('pbkdf2$');
+}
+
 /** Verifikasi PIN terhadap hash PBKDF2 baru maupun SHA-256 lama. */
 export async function verifyPinHash(pin: string, salt: string, stored: string): Promise<boolean> {
   if (stored.startsWith('pbkdf2$')) {

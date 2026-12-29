@@ -379,4 +379,40 @@ describe('Integrasi Tahap 5: Auth, PIN, Sesi Offline 7 Hari, & RBAC', () => {
     expect(updated).toBeTruthy();
     expect(updated).not.toBe(oldIso);
   });
+  it('hash PIN lama naik ke PBKDF2 saat PIN pengguna dan Admin berhasil dibuka', async () => {
+    const legacyHash = async (pin: string, salt: string) => {
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(`${salt}:${pin}`),
+      );
+      return Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, '0'),
+      ).join('');
+    };
+    const cashier = await db.users_cache.get(DEFAULT_LOCAL_CASHIER_ID);
+    await db.users_cache.update(DEFAULT_LOCAL_CASHIER_ID, {
+      pin_hash: await legacyHash(TEST_CASHIER_PIN, cashier!.pin_salt!),
+    });
+    const session = await db.session_meta.get('current');
+    await db.session_meta.update('current', {
+      admin_pin_hash: await legacyHash(TEST_ADMIN_PIN, session!.admin_pin_salt),
+    });
+
+    expect(
+      (await verifyUserPinAndUnlock(DEFAULT_LOCAL_CASHIER_ID, TEST_CASHIER_PIN, undefined, db)).valid,
+    ).toBe(true);
+    expect((await db.users_cache.get(DEFAULT_LOCAL_CASHIER_ID))?.pin_hash).toMatch(
+      /^pbkdf2\$210000\$/,
+    );
+    // PIN yang sama tetap bekerja setelah naik kelas.
+    expect(
+      (await verifyUserPinAndUnlock(DEFAULT_LOCAL_CASHIER_ID, TEST_CASHIER_PIN, undefined, db)).valid,
+    ).toBe(true);
+
+    expect((await verifyAdminPin(TEST_ADMIN_PIN, db)).valid).toBe(true);
+    expect((await db.session_meta.get('current'))?.admin_pin_hash).toMatch(
+      /^pbkdf2\$210000\$/,
+    );
+    expect((await verifyAdminPin(TEST_ADMIN_PIN, db)).valid).toBe(true);
+  });
 });

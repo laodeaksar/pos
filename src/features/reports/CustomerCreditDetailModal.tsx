@@ -6,6 +6,7 @@ import {
   Alert,
   Badge,
   Button,
+  Calendar,
   Modal,
   MoneyText,
   NumberInput,
@@ -14,7 +15,8 @@ import {
   useToast,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { recordCreditPayment } from '@/lib/db/credits.repo';
+import { recordCreditPayment, updateCreditDueDate } from '@/lib/db/credits.repo';
+import { dueStatusLabel, evaluateDueStatus, formatDueDateId } from '@/lib/due-date';
 import { getPosDatabase } from '@/lib/db/database';
 import type {
   CreditPaymentRecord,
@@ -204,6 +206,50 @@ export function CustomerCreditDetailModal({
           )}
 
           {formError && <Alert variant="error">{formError}</Alert>}
+
+          {credit.outstanding_amount > 0 && (
+            <div data-sx="space-y-1">
+              <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
+                Jatuh Tempo
+                {credit.due_date
+                  ? ` · ${formatDueDateId(credit.due_date)} (${dueStatusLabel(
+                      evaluateDueStatus({
+                        dueDate: credit.due_date,
+                        outstandingAmount: credit.outstanding_amount,
+                      }).status,
+                      evaluateDueStatus({
+                        dueDate: credit.due_date,
+                        outstandingAmount: credit.outstanding_amount,
+                      }).days,
+                    )})`
+                  : ' · belum diatur'}
+              </p>
+              {isAdmin && (
+                <Calendar
+                  value={credit.due_date ?? new Date().toISOString().slice(0, 10)}
+                  ariaLabel="Ubah jatuh tempo utang"
+                  onChange={(next) => {
+                    void updateCreditDueDate(
+                      {
+                        creditId: credit.id,
+                        dueDate: next,
+                        actor_role: user?.role,
+                        actor_id: user?.id,
+                      },
+                      db,
+                    )
+                      .then(() => showToast('Jatuh tempo utang diperbarui.', 'success'))
+                      .catch((err: unknown) =>
+                        showToast(
+                          err instanceof Error ? err.message : 'Gagal mengubah jatuh tempo.',
+                          'error',
+                        ),
+                      );
+                  }}
+                />
+              )}
+            </div>
+          )}
 
           {credit.outstanding_amount > 0 && (
             <form

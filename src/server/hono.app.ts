@@ -9,6 +9,8 @@ import {
   recordLoginFailureShared,
   recordLoginSuccessShared,
   resolveRequestSession,
+  revokeOwnServerSession,
+  setUserServerAccess,
   serializeClearSessionCookie,
   serializeSessionCookie,
   type VerifiedServerUser,
@@ -207,10 +209,43 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     return c.json({ ok: true, user: result.session.user }, 200);
   });
 
-  app.post('/auth/logout', requireSameOriginMiddleware, (c) => {
+  app.post('/auth/logout', requireSameOriginMiddleware, async (c) => {
+    const resolved = await resolveRequestSession(c.req.raw);
+    if (resolved) {
+      await revokeOwnServerSession(resolved.accessToken);
+    }
     c.header('Set-Cookie', serializeClearSessionCookie(c.req.raw), { append: true });
     return c.json({ ok: true, message: 'Sesi online telah diakhiri.' });
   });
+
+  app.post(
+    '/auth/user-access',
+    requireSameOriginMiddleware,
+    requireAdminMiddleware,
+    async (c) => {
+      const body = (await c.req.json().catch(() => null)) as {
+        userId?: unknown;
+        active?: unknown;
+      } | null;
+      if (!body || typeof body.userId !== 'string' || typeof body.active !== 'boolean') {
+        return c.json({ ok: false, message: 'Permintaan tidak valid.' }, 400);
+      }
+      const result = await setUserServerAccess({
+        admin: c.get('authUser'),
+        userId: body.userId,
+        active: body.active,
+      });
+      if (!result.ok) {
+        return c.json({ ok: false, message: result.message }, result.status);
+      }
+      return c.json({
+        ok: true,
+        message: body.active
+          ? 'Akses pengguna diaktifkan kembali. Pengguna wajib masuk ulang.'
+          : 'Sesi dan akses online pengguna telah diputus.',
+      });
+    },
+  );
 
   app.get('/auth/me', requireAuthMiddleware, (c) => {
     const authUser = c.get('authUser');

@@ -160,6 +160,8 @@ export interface CustomerCreditRecord {
   principal_amount: number;
   outstanding_amount: number;
   status: CustomerCreditStatus;
+  /** Jatuh tempo `YYYY-MM-DD`; null = tanpa tempo. */
+  due_date?: string | null;
   note: string | null;
   created_by: string;
   version: number;
@@ -229,6 +231,8 @@ export interface SupplierPurchaseRecord {
   paid_amount: number;
   outstanding_amount: number;
   status: SupplierPurchaseStatus;
+  /** Jatuh tempo pembayaran `YYYY-MM-DD`; null = tanpa tempo. */
+  due_date?: string | null;
   note: string | null;
   created_by: string;
   version: number;

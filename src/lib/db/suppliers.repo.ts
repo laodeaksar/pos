@@ -41,6 +41,8 @@ export interface SupplierPurchaseInput {
   items: SupplierPurchaseItemInput[];
   /** Dibayar saat pembelian dicatat; sisanya menjadi utang supplier. */
   paidAmount?: number;
+  /** Jatuh tempo pembayaran `YYYY-MM-DD`; kosong = tanpa tempo. */
+  dueDate?: string | null;
   paymentMethod?: PaymentMethod;
   note?: string | null;
   actor_role?: UserRole;
@@ -354,8 +356,8 @@ export async function recordSupplierPurchase(
       const lastCostByProduct = new Map<string, number>();
       let totalAmount = 0;
       for (const line of input.items) {
-        if (!Number.isSafeInteger(line.quantity) || line.quantity < 1) {
-          throw new Error('Jumlah item pembelian harus bilangan bulat minimal 1.');
+        if (!Number.isFinite(line.quantity) || line.quantity <= 0) {
+          throw new Error('Jumlah item pembelian harus lebih dari 0.');
         }
         if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) {
           throw new Error('Harga beli item harus bilangan bulat Rupiah dan tidak boleh negatif.');
@@ -364,7 +366,7 @@ export async function recordSupplierPurchase(
         if (!product || product.deleted_at !== null) {
           throw new Error('Produk item pembelian tidak ditemukan.');
         }
-        const lineTotal = line.quantity * line.unitCost;
+        const lineTotal = Math.round(line.quantity * line.unitCost);
         if (!Number.isSafeInteger(lineTotal)) {
           throw new Error('Total item pembelian terlalu besar.');
         }
@@ -401,6 +403,7 @@ export async function recordSupplierPurchase(
         paid_amount: paidAmount,
         outstanding_amount: outstandingAmount,
         status: supplierPurchaseStatusFor(totalAmount, outstandingAmount),
+        due_date: outstandingAmount > 0 ? (input.dueDate ?? null) : null,
         note,
         created_by: actorId,
         version: 1,
@@ -413,7 +416,7 @@ export async function recordSupplierPurchase(
       for (const [productId, quantity] of qtyByProduct.entries()) {
         const product = await database.products.get(productId);
         if (!product) throw new Error('Produk item pembelian tidak ditemukan.');
-        const balanceAfter = product.stock_on_hand + quantity;
+        const balanceAfter = Math.round((product.stock_on_hand + quantity) * 1000) / 1000;
         movements.push({
           id: generateId(),
           product_id: productId,
