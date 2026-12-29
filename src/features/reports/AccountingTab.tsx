@@ -4,6 +4,7 @@ import { BookOpenCheck, Scale } from 'lucide-react';
 import {
   Alert,
   Badge,
+  Button,
   Calendar,
   Card,
   DataTable,
@@ -52,12 +53,14 @@ import {
   flattenJournalLines,
 } from './accounting.columns';
 import { AccountingAnalysisPanel } from './AccountingAnalysisPanel';
-import { CogsCompletenessCard } from './CogsCompletenessCard';
+import { CogsCompletenessModal } from './CogsCompletenessModal';
 import { ManualJournalModal } from './ManualJournalModal';
 import { YearEndClosingCard } from './YearEndClosingCard';
 import { getLocalDateKey } from './reports.logic';
 
 export type AccountingPeriodPreset = '1' | '7' | '30' | 'all';
+
+export type CogsModalScope = 'period' | 'year' | null;
 
 export type AccountingSection =
   | 'jurnal'
@@ -240,6 +243,8 @@ export interface AccountingTabProps {
   onSelectSection: (section: AccountingSection) => void;
   journalModalOpen: boolean;
   onJournalModalOpenChange: (open: boolean) => void;
+  cogsModalScope: CogsModalScope;
+  onCogsModalScopeChange: (scope: CogsModalScope) => void;
 }
 
 function SummaryRow({
@@ -303,6 +308,8 @@ export function AccountingTab({
   onSelectSection,
   journalModalOpen,
   onJournalModalOpenChange,
+  cogsModalScope,
+  onCogsModalScopeChange,
 }: AccountingTabProps) {
   const { user, isAdmin } = useAuth();
   const { showToast } = useToast();
@@ -399,23 +406,29 @@ export function AccountingTab({
 
   return (
     <div data-sx="space-y-4">
-      <Alert variant="info" title="Akuntansi lengkap">
-        Jurnal otomatis diturunkan dari penjualan, refund, utang pelanggan dari transaksi, dan
-        pembelian supplier di perangkat ini. HPP memakai harga beli terakhir, bukan FIFO.
-        Persediaan dan modal awal tidak otomatis: catat lewat jurnal manual Admin. Pajak belum
-        dijurnal terpisah. Ini alat bantu pencatatan, bukan pengganti akuntan.
-      </Alert>
-
       {cogsCompleteness.periodIncomplete && (
-        <Alert variant="warning" title="HPP periode ini belum lengkap">
+        <Alert
+          variant="warning"
+          title="HPP periode ini belum lengkap"
+          action={
+            <Button
+              type="button"
+              size="xs"
+              variant="primary"
+              onClick={() => onCogsModalScopeChange('period')}
+            >
+              {isAdmin
+                ? `Lengkapi HPP (${formatNumberId(cogsCompleteness.periodProductCount)})`
+                : `Lihat Daftar (${formatNumberId(cogsCompleteness.periodProductCount)})`}
+            </Button>
+          }
+        >
           {formatNumberId(cogsCompleteness.periodUnavailableQuantity)} item dari{' '}
           {formatNumberId(cogsCompleteness.periodProductCount)} produk terjual/direfund pada
-          periode ini belum punya harga beli, jadi HPP-nya tidak terhitung dan laba kotor
-          periode ini ditandai belum lengkap. Isi harga belinya dari daftar Kelengkapan HPP di
-          bawah.
+          periode ini belum punya harga beli, sehingga HPP tidak terhitung dan laba kotor ditandai
+          belum lengkap.
         </Alert>
       )}
-      <CogsCompletenessCard completeness={cogsCompleteness} />
       {(warnings.excludedManualCreditCount > 0 ||
         warnings.excludedManualCreditPaymentCount > 0) && (
         <Alert variant="warning" title="Utang manual tidak dijurnal otomatis">
@@ -711,6 +724,7 @@ export function AccountingTab({
             entries={journal.entries}
             year={Number(selectedDate.slice(0, 4))}
             cogsCompleteness={yearCogsCompleteness}
+            onOpenCogsModal={() => onCogsModalScopeChange('year')}
           />
         ) : (
           <AccountingAnalysisPanel
@@ -724,6 +738,14 @@ export function AccountingTab({
       </div>
 
       <ManualJournalModal open={journalModalOpen} onClose={() => onJournalModalOpenChange(false)} />
+      <CogsCompletenessModal
+        open={cogsModalScope !== null}
+        onClose={() => onCogsModalScopeChange(null)}
+        completeness={cogsModalScope === 'year' ? yearCogsCompleteness : cogsCompleteness}
+        periodLabel={
+          cogsModalScope === 'year' ? `Tahun ${selectedDate.slice(0, 4)}` : shortPeriodLabel
+        }
+      />
     </div>
   );
 }

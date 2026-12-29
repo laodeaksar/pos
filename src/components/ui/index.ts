@@ -47,6 +47,7 @@ export {
   type GhostPopoverPosition,
   type GhostPopoverSelectProps,
 } from './GhostPopoverSelect';
+export { GuideButton, type GuideButtonProps } from './GuideButton';
 export { IconButton, type IconButtonProps, type IconButtonShape } from './IconButton';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
 export {

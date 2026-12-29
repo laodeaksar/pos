@@ -517,3 +517,80 @@ export const customerCreditDetailStyles = stylex.create({
     width: "100%",
   },
 });
+
+export const guideModalStyles = stylex.create({
+  list: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.625rem",
+    listStyleType: "none",
+    padding: 0,
+    margin: 0,
+  },
+  listItem: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "0.625rem",
+    fontSize: "0.875rem",
+    lineHeight: 1.55,
+    color: colors.baseContent,
+  },
+  bullet: {
+    width: "0.375rem",
+    height: "0.375rem",
+    borderRadius: "9999px",
+    backgroundColor: colors.primary,
+    marginTop: "0.5rem",
+    flexShrink: 0,
+  },
+  noteBox: {
+    marginTop: "0.875rem",
+    padding: "0.75rem",
+    borderRadius: "var(--radius-box)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: colors.base300,
+    backgroundColor: colors.base200,
+    fontSize: "0.8125rem",
+    lineHeight: 1.5,
+    color: colors.baseContent,
+  },
+});
+
+export const cogsCompletenessModalStyles = stylex.create({
+  row: {
+    display: "flex",
+    flexDirection: {
+      default: "column",
+      "@media (min-width: 40rem)": "row",
+    },
+    alignItems: {
+      default: "stretch",
+      "@media (min-width: 40rem)": "flex-start",
+    },
+    justifyContent: "space-between",
+    gap: "0.75rem",
+    paddingBlock: "0.75rem",
+  },
+  inputWrap: {
+    width: {
+      default: "100%",
+      "@media (min-width: 40rem)": "11.5rem",
+    },
+    flexShrink: 0,
+  },
+  footerRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.5rem",
+    width: "100%",
+  },
+  footerActions: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+    marginLeft: "auto",
+  },
+});

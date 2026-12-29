@@ -283,12 +283,6 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
 
   return (
     <div data-sx="space-y-4">
-      <Alert variant="info" title="Aturan Poin Member">
-        Poin bertambah otomatis 1 poin per Rp10.000 total bersih transaksi selesai. Poin dapat
-        ditukar kasir menjadi potongan transaksi: 1 poin = Rp100, maksimal sebesar total belanja
-        dan saldo poin member.
-      </Alert>
-
       <div
         {...stylex.props(
           u.grid,

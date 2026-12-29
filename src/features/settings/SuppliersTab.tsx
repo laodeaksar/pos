@@ -444,13 +444,6 @@ export function SuppliersTab({
 
   return (
     <div data-sx="space-y-4">
-      <Alert variant="info" title="Pembelian & Utang Supplier (Khusus Admin)">
-        Pembelian tercatat menambah stok produk dan menyimpan harga beli per item (harga beli
-        terakhir produk ikut diperbarui). Sisa yang belum dibayar menjadi utang supplier dan
-        dibayar lewat cicilan tercatat. Pembelian yang sudah tercatat tidak dapat diubah atau
-        dihapus; koreksi stok dilakukan lewat penyesuaian stok manual beralasan.
-      </Alert>
-
       {pageError && <Alert variant="error">{pageError}</Alert>}
 
       <Tabs

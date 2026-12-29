@@ -375,6 +375,7 @@ export function AppShell({
               {...stylex.props(
                 u.flex_center,
                 u.size_11,
+                u.border,
                 u.rounded_xl,
                 u.transition_colors,
                 u.focus_ring,

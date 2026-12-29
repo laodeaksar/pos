@@ -41,8 +41,15 @@ describe('Konvensi penulisan properti StyleX (global longhand vs lokal ringkas)'
     expect(selectStylesSrc).toMatch(/trigger:\s*\{\s*paddingLeft:\s*"0\.5rem",\s*paddingRight:\s*"0\.5rem"/);
     // SuppliersTab compactAlert menimpa u.alert yang memakai paddingTop..paddingLeft
     expect(cardStylesSrc).toMatch(/compactAlert:\s*\{\s*paddingTop:\s*"0\.5rem"/);
-    // AppShell desktopMenuBtnOpen menimpa Button (border*Color & border*Radius)
-    expect(menuStylesSrc).toMatch(/desktopMenuBtnOpen:\s*\{\s*borderTopColor:\s*colors\.primary/);
+    // AppShell desktopMenuBtnOpen & mobileNavBtnActive menimpa Button (border*Color, bg soft primary, warna teks primary)
+    expect(menuStylesSrc).toMatch(
+      /desktopMenuBtnOpen:\s*\{\s*borderTopColor:\s*`color-mix\(in oklab, \$\{colors\.primary\}/,
+    );
+    expect(menuStylesSrc).toMatch(
+      /mobileNavBtnActive:\s*\{\s*borderTopColor:\s*`color-mix\(in oklab, \$\{colors\.primary\}/,
+    );
+    expect(menuStylesSrc).not.toMatch(/desktopMenuBtnOpen:[\s\S]*?backgroundColor:\s*colors\.primary\b/);
+    expect(menuStylesSrc).not.toMatch(/mobileNavBtnActive:[\s\S]*?backgroundColor:\s*colors\.primary\b/);
   });
 
   it('gaya komponen/fitur berdiri sendiri di src/styles/controls memakai bentuk ringkas borderColor dan paddingBlock/paddingInline/marginInline', () => {

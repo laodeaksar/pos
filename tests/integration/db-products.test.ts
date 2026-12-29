@@ -11,6 +11,7 @@ import {
   adjustProductStock,
   createProduct,
   fillMissingPurchaseCost,
+  fillMissingPurchaseCosts,
   listProducts,
   listStockMovementsByProduct,
   softDeleteProduct,
@@ -123,6 +124,101 @@ describe('IndexedDB products, categories, stock ledger, and PIN security', () =>
         db,
       ),
     ).rejects.toThrow(/sudah tercatat/);
+  });
+
+  it('mengisi banyak harga beli sekaligus secara atomik dan membatalkan seluruh batch bila satu produk gagal', async () => {
+    const p1 = await createProduct(
+      {
+        sku: 'HPP-B1',
+        barcode: null,
+        name: 'Kopi Sachet',
+        category_id: null,
+        price: 2_500,
+        initial_stock: 10,
+        low_stock_threshold: 5,
+      },
+      db,
+    );
+    const p2 = await createProduct(
+      {
+        sku: 'HPP-B2',
+        barcode: null,
+        name: 'Teh Celup',
+        category_id: null,
+        price: 8_000,
+        initial_stock: 6,
+        low_stock_threshold: 5,
+      },
+      db,
+    );
+    const pAlreadyFilled = await createProduct(
+      {
+        sku: 'HPP-B3',
+        barcode: null,
+        name: 'Susu Kaleng',
+        category_id: null,
+        price: 15_000,
+        initial_stock: 4,
+        low_stock_threshold: 5,
+      },
+      db,
+    );
+    await fillMissingPurchaseCost(
+      { product_id: pAlreadyFilled.id, purchase_cost: 11_000, actor_role: 'admin' },
+      db,
+    );
+
+    // Kasir ditolak
+    await expect(
+      fillMissingPurchaseCosts(
+        {
+          items: [{ product_id: p1.id, purchase_cost: 1_800 }],
+          actor_role: 'cashier',
+        },
+        db,
+      ),
+    ).rejects.toThrow(/hanya Admin/);
+
+    // Batch berisi satu produk yang sudah terisi -> seluruh batch gagal (p1 tetap kosong)
+    await expect(
+      fillMissingPurchaseCosts(
+        {
+          items: [
+            { product_id: p1.id, purchase_cost: 1_800 },
+            { product_id: pAlreadyFilled.id, purchase_cost: 12_000 },
+          ],
+          actor_role: 'admin',
+        },
+        db,
+      ),
+    ).rejects.toThrow(/sudah tercatat/);
+
+    const p1AfterRollback = await db.products.get(p1.id);
+    expect(p1AfterRollback?.last_purchase_cost ?? null).toBeNull();
+
+    // Batch valid menyimpan keduanya sekaligus dengan audit log + outbox masing-masing
+    const saved = await fillMissingPurchaseCosts(
+      {
+        items: [
+          { product_id: p1.id, purchase_cost: 1_800 },
+          { product_id: p2.id, purchase_cost: 6_200 },
+        ],
+        actor_role: 'admin',
+      },
+      db,
+    );
+    expect(saved).toHaveLength(2);
+    expect((await db.products.get(p1.id))?.last_purchase_cost).toBe(1_800);
+    expect((await db.products.get(p2.id))?.last_purchase_cost).toBe(6_200);
+
+    const auditsP1 = await db.audit_logs.where('entity_id').equals(p1.id).toArray();
+    const auditsP2 = await db.audit_logs.where('entity_id').equals(p2.id).toArray();
+    expect(auditsP1.some((a) => a.metadata.kind === 'purchase_cost_filled')).toBe(true);
+    expect(auditsP2.some((a) => a.metadata.kind === 'purchase_cost_filled')).toBe(true);
+
+    const pendingOutbox = await db.outbox.where('status').equals('pending').toArray();
+    expect(pendingOutbox.some((o) => o.entity_id === p1.id && o.operation === 'update')).toBe(true);
+    expect(pendingOutbox.some((o) => o.entity_id === p2.id && o.operation === 'update')).toBe(true);
   });
 
   it('mencatat penyesuaian stok manual ke stock_movements & audit_logs dan mencegah stok negatif', async () => {

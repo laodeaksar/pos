@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useCallback, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { Alert, Button, LoadingState, PageHeader, useToast } from '@/components/ui';
+import { Alert, Button, GuideButton, LoadingState, PageHeader, useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   generateAccountingAnalysisCsv,
@@ -24,6 +24,7 @@ import type {
   TransactionItemRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
+import { formatNumberId } from '@/lib/format';
 import { AKUNTANSI_SECTION_VALUES } from '@/lib/route-search';
 import { u } from '@/styles/utilities';
 import { AccountingExportMenu } from './AccountingExportMenu';
@@ -32,9 +33,17 @@ import {
   useAccountingReportModel,
   type AccountingPeriodPreset,
   type AccountingSection,
+  type CogsModalScope,
 } from './AccountingTab';
 import { FeatureRouteGuard } from './FeatureRouteGuard';
 import { getLocalDateKey } from './reports.logic';
+
+const ACCOUNTING_GUIDE_ITEMS = [
+  'Jurnal otomatis diturunkan dari penjualan, refund, utang pelanggan dari transaksi, dan pembelian supplier di perangkat ini.',
+  'HPP memakai harga beli terakhir produk, bukan FIFO. Pembelian supplier berikutnya memperbarui harga beli secara otomatis.',
+  'Persediaan awal dan modal awal tidak dicatat otomatis; catat lewat tombol Tambah Jurnal (khusus Admin).',
+  'Pajak belum dijurnal terpisah. Fitur ini adalah alat bantu pencatatan harian, bukan pengganti akuntan.',
+] as const;
 
 function downloadCsv(filename: string, content: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
@@ -79,6 +88,7 @@ function AccountingLoadedView({
   const { showToast } = useToast();
   const [preset, setPreset] = useState<AccountingPeriodPreset>('30');
   const [journalModalOpen, setJournalModalOpen] = useState(false);
+  const [cogsModalScope, setCogsModalScope] = useState<CogsModalScope>(null);
 
   const reportModel = useAccountingReportModel({
     transactions: data.transactions,
@@ -94,8 +104,17 @@ function AccountingLoadedView({
     preset,
   });
 
-  const { journal, period, profitLoss, balanceSheet, ratios, cashFlow, periodComparison, diagnostics } =
-    reportModel;
+  const {
+    journal,
+    period,
+    profitLoss,
+    balanceSheet,
+    ratios,
+    cashFlow,
+    periodComparison,
+    diagnostics,
+    cogsCompleteness,
+  } = reportModel;
 
   const handleExportJournal = useCallback(() => {
     downloadCsv(
@@ -135,6 +154,8 @@ function AccountingLoadedView({
     showToast('CSV analisa keuangan berhasil diunduh.', 'success');
   }, [cashFlow, diagnostics, period, periodComparison, ratios, showToast]);
 
+  const catalogMissingCostCount = cogsCompleteness.productsWithoutCost.length;
+
   return (
     <div data-sx="space-y-5">
       <PageHeader
@@ -142,6 +163,35 @@ function AccountingLoadedView({
         description="Jurnal, buku besar, neraca saldo, laba rugi, dan neraca sederhana dari data lokal perangkat ini."
         actions={
           <>
+            <GuideButton
+              title="Panduan Akuntansi Lengkap"
+              description="Ringkasan cara kerja pencatatan otomatis dan batasan fitur akuntansi lokal."
+              items={ACCOUNTING_GUIDE_ITEMS}
+              extraContent={
+                catalogMissingCostCount > 0
+                  ? (closeGuide) => (
+                      <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+                        <span>
+                          Masih ada{' '}
+                          <strong>{formatNumberId(catalogMissingCostCount)} produk</strong> di
+                          katalog yang belum memiliki harga beli tercatat.
+                        </span>
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          onClick={() => {
+                            closeGuide();
+                            setCogsModalScope('period');
+                          }}
+                        >
+                          {isAdmin ? 'Lengkapi HPP' : 'Lihat Daftar HPP'}
+                        </Button>
+                      </div>
+                    )
+                  : undefined
+              }
+            />
             <AccountingExportMenu
               onExportJournal={handleExportJournal}
               onExportProfitLoss={handleExportProfitLoss}
@@ -172,6 +222,8 @@ function AccountingLoadedView({
         onSelectSection={onSelectSection}
         journalModalOpen={journalModalOpen}
         onJournalModalOpenChange={setJournalModalOpen}
+        cogsModalScope={cogsModalScope}
+        onCogsModalScopeChange={setCogsModalScope}
       />
     </div>
   );

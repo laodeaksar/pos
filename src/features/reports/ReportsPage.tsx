@@ -18,6 +18,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  GuideButton,
   LoadingState,
   MoneyText,
   PageHeader,
@@ -260,23 +261,34 @@ export function ReportsPage() {
             : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
         }
         actions={
-          activeTab !== 'penjualan' ? undefined : (
-          <>
-            <Button
-              variant="outline"
-              leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
-              onClick={handleExportCsv}
-            >
-              Ekspor CSV
-            </Button>
-            <Button
-              variant="primary"
-              leftIcon={<FileText {...stylex.props(u.size_4)} aria-hidden="true" />}
-              onClick={handleExportPdf}
-            >
-              Simpan PDF / Cetak
-            </Button>
-          </>
+          activeTab === 'lanjutan' ? (
+            <GuideButton
+              title="Panduan Laporan Lanjutan"
+              description="Ringkasan sumber data dan metode perhitungan laporan lanjutan."
+              items={[
+                'Seluruh angka dihitung dari data lokal perangkat ini untuk rentang periode terpilih.',
+                'Jumlah item, omzet, dan total per kasir/jam sudah bersih setelah dikurangi refund atas transaksi periode tersebut.',
+                'Margin memakai harga beli terakhir produk dari pembelian supplier atau daftar Kelengkapan HPP; bila belum tercatat tampil "tidak tersedia".',
+                'Prediksi stok dihitung dari rata-rata penjualan harian pada periode terpilih; produk tanpa penjualan ditandai tidak ada data.',
+              ]}
+            />
+          ) : (
+            <>
+              <Button
+                variant="outline"
+                leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
+                onClick={handleExportCsv}
+              >
+                Ekspor CSV
+              </Button>
+              <Button
+                variant="primary"
+                leftIcon={<FileText {...stylex.props(u.size_4)} aria-hidden="true" />}
+                onClick={handleExportPdf}
+              >
+                Simpan PDF / Cetak
+              </Button>
+            </>
           )
         }
       />

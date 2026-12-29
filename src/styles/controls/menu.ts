@@ -42,12 +42,18 @@ export const appShellStyles = stylex.create({
     },
   },
   desktopMenuBtnOpen: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
-    backgroundColor: colors.primary,
-    color: colors.primaryContent,
+    borderTopColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    borderRightColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    borderBottomColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    borderLeftColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    backgroundColor: {
+      default: `color-mix(in oklab, ${colors.primary} 14%, ${colors.base100})`,
+      ":hover": `color-mix(in oklab, ${colors.primary} 20%, ${colors.base100})`,
+    },
+    color: {
+      default: colors.primary,
+      ":hover": colors.primary,
+    },
     borderStartStartRadius: "var(--radius-2xl)",
     borderStartEndRadius: "var(--radius-2xl)",
     borderEndEndRadius: "var(--radius-2xl)",
@@ -87,10 +93,24 @@ export const appShellStyles = stylex.create({
     borderEndStartRadius: "var(--radius-xl)",
   },
   mobileNavBtnActive: {
-    backgroundColor: colors.primary,
-    color: colors.primaryContent,
+    borderTopColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    borderRightColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    borderBottomColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    borderLeftColor: `color-mix(in oklab, ${colors.primary} 28%, transparent)`,
+    backgroundColor: {
+      default: `color-mix(in oklab, ${colors.primary} 14%, transparent)`,
+      ":hover": `color-mix(in oklab, ${colors.primary} 20%, transparent)`,
+    },
+    color: {
+      default: colors.primary,
+      ":hover": colors.primary,
+    },
   },
   mobileNavBtnInactive: {
+    borderTopColor: "transparent",
+    borderRightColor: "transparent",
+    borderBottomColor: "transparent",
+    borderLeftColor: "transparent",
     backgroundColor: {
       default: "transparent",
       ":hover": `color-mix(in oklab, ${colors.base200} 80%, transparent)`,

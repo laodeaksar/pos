@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Plus, Wallet } from 'lucide-react';
-import { Button, PageHeader } from '@/components/ui';
+import { Button, GuideButton, PageHeader } from '@/components/ui';
 import { AdminOnlyNotice } from '@/features/auth/AdminOnlyNotice';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { FeatureRouteGuard } from '@/features/reports/FeatureRouteGuard';
@@ -15,6 +15,13 @@ import {
   type SupplierHeaderActionRequest,
   type SupplierSection,
 } from './SuppliersTab';
+
+const SUPPLIER_GUIDE_ITEMS = [
+  'Pembelian tercatat otomatis menambah stok produk dan menyimpan harga beli per item (harga beli terakhir produk ikut diperbarui).',
+  'Sisa pembelian yang belum dibayar menjadi utang supplier dan dilunasi melalui cicilan tercatat.',
+  'Pembelian yang sudah tercatat bersifat permanen (tidak dapat diubah atau dihapus); koreksi stok dilakukan melalui penyesuaian stok manual beralasan.',
+  'Seluruh pengelolaan supplier, pembelian, dan pembayaran utang hanya dapat diakses oleh Admin.',
+] as const;
 
 function SuppliersPageContent() {
   const { isAdmin } = useAuth();
@@ -96,7 +103,16 @@ function SuppliersPageContent() {
       <PageHeader
         title="Supplier & Pembelian"
         description="Kelola daftar supplier, catat pembelian stok masuk, dan pantau pembayaran utang supplier."
-        actions={headerAction}
+        actions={
+          <>
+            <GuideButton
+              title="Panduan Pembelian & Utang Supplier"
+              description="Aturan pencatatan pembelian stok, harga beli, dan cicilan utang supplier."
+              items={SUPPLIER_GUIDE_ITEMS}
+            />
+            {headerAction}
+          </>
+        }
       />
       <SuppliersTab
         section={activeSection}

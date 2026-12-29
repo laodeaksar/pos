@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Card,
+  GuideButton,
   MoneyText,
   useConfirm,
   useToast,
@@ -32,10 +33,12 @@ export function YearEndClosingCard({
   entries,
   year,
   cogsCompleteness,
+  onOpenCogsModal,
 }: {
   entries: AccountingJournalEntry[];
   year: number;
   cogsCompleteness: CogsCompleteness;
+  onOpenCogsModal?: () => void;
 }) {
   const { user, isAdmin } = useAuth();
   const { showToast } = useToast();
@@ -88,28 +91,32 @@ export function YearEndClosingCard({
 
   return (
     <div data-sx="space-y-4">
-      {alreadyLocked ? (
+      {alreadyLocked && (
         <Alert variant="success" title={`Periode ${year} sudah dikunci`}>
           Tutup buku {year} sudah disetujui. Jurnal manual bertanggal s.d. 31
           Desember {year} ditolak; koreksi dicatat di periode berjalan.
         </Alert>
-      ) : (
-        <Alert variant="info" title={`Pratinjau tutup buku ${year}`}>
-          Periksa snapshot Neraca per 31 Desember {year} dan saldo awal 1
-          Januari {year + 1} di bawah. Periode belum dikunci dan saldo awal
-          belum disimpan sampai Admin menyetujui pratinjau ini. Akun
-          pendapatan dan beban mulai lagi dari 0; laba/rugi kumulatif menjadi
-          laba ditahan.
-        </Alert>
       )}
       {!alreadyLocked && cogsCompleteness.periodIncomplete && (
-        <Alert variant="warning" title={`HPP ${year} belum lengkap`}>
+        <Alert
+          variant="warning"
+          title={`HPP ${year} belum lengkap`}
+          action={
+            onOpenCogsModal ? (
+              <Button type="button" size="xs" variant="primary" onClick={onOpenCogsModal}>
+                {isAdmin
+                  ? `Lengkapi HPP ${year} (${formatNumberId(cogsCompleteness.periodProductCount)})`
+                  : `Lihat Daftar (${formatNumberId(cogsCompleteness.periodProductCount)})`}
+              </Button>
+            ) : undefined
+          }
+        >
           {formatNumberId(cogsCompleteness.periodUnavailableQuantity)} item dari{' '}
           {formatNumberId(cogsCompleteness.periodProductCount)} produk
           terjual/direfund pada {year} tanpa harga beli, jadi periode belum
-          dapat dikunci. Lengkapi dulu di kartu Kelengkapan HPP di atas, baru
-          setujui tutup buku — mengisi harga beli setelah terkunci akan
-          menggeser snapshot yang sudah disetujui.
+          dapat dikunci. Lengkapi harga belinya terlebih dahulu, baru setujui
+          tutup buku — mengisi harga beli setelah terkunci akan menggeser
+          snapshot yang sudah disetujui.
         </Alert>
       )}
       {!preview.balanced && (
@@ -125,9 +132,22 @@ export function YearEndClosingCard({
         title={`Snapshot Neraca 31 Desember ${year}`}
         subtitle="Saldo akhir tiap akun beserta jumlah jurnal sumbernya s.d. tanggal tersebut."
         actions={
-          <Badge variant={preview.balanced ? 'success' : 'error'} size="sm">
-            {preview.balanced ? 'Seimbang' : 'Tidak seimbang'}
-          </Badge>
+          <div {...stylex.props(u.flex_center_y, u.gap_2)}>
+            <GuideButton
+              size="xs"
+              title={`Panduan Tutup Buku ${year}`}
+              description={`Ringkasan cara kerja pratinjau tutup buku ${year} dan saldo awal ${year + 1}.`}
+              items={[
+                `Periksa snapshot Neraca per 31 Desember ${year} dan saldo awal 1 Januari ${year + 1} sebelum menyetujui.`,
+                'Periode belum dikunci dan saldo awal belum ditetapkan sampai Admin menekan tombol Setujui & Kunci Periode.',
+                'Akun pendapatan dan beban mulai lagi dari 0 pada tahun berikutnya, sedangkan laba/rugi kumulatif menjadi laba ditahan.',
+                'Saldo awal diteruskan dari saldo kumulatif jurnal lama (tidak dijurnal ulang), sehingga tidak ada pencatatan ganda.',
+              ]}
+            />
+            <Badge variant={preview.balanced ? 'success' : 'error'} size="sm">
+              {preview.balanced ? 'Seimbang' : 'Tidak seimbang'}
+            </Badge>
+          </div>
         }
       >
         <div data-sx="divide-y divide-base-300">

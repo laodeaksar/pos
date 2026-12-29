@@ -43,7 +43,9 @@ import {
 import { designSystemStyles, miscControlStyles } from "./misc";
 import {
   cameraBarcodeModalStyles,
+  cogsCompletenessModalStyles,
   customerCreditDetailStyles,
+  guideModalStyles,
   heldCartsModalStyles,
   modalStyles,
   priceLabelsModalStyles,
@@ -74,10 +76,12 @@ export {
   cashierMobileCartStyles,
   catalogCardStyles,
   checkboxStyles,
+  cogsCompletenessModalStyles,
   customerCreditDetailStyles,
   customerCreditLayoutStyles,
   designSystemStyles,
   ghostPopoverSelectStyles,
+  guideModalStyles,
   heldCartsModalStyles,
   inputStyles,
   joinStyles,

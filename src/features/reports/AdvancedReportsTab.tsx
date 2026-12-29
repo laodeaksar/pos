@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
 import { BarChart3, Clock3, PackageSearch, TrendingUp, Users } from 'lucide-react';
 import {
-  Alert,
   Badge,
   Calendar,
   Card,
@@ -113,12 +112,6 @@ export function AdvancedReportsTab({
 
   return (
     <div data-sx="space-y-4">
-      <Alert variant="info" title="Laporan lanjutan">
-        Dihitung dari data lokal perangkat ini untuk periode terpilih. Jumlah, omzet, dan total
-        sudah bersih setelah refund atas transaksi periode tersebut. Margin memakai harga beli
-        terakhir dari pembelian supplier; bila belum tercatat tampil “tidak tersedia”.
-      </Alert>
-
       <div {...stylex.props(toolbarStyles.bar)}>
         <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2, u.min_w_0)}>
           <Calendar
