@@ -17,7 +17,6 @@ export const holdCartFormSchema = z.object({
     ),
 });
 
-export type HoldCartFormValues = z.infer<typeof holdCartFormSchema>;
 
 export interface HeldCartEntry {
   id: string;

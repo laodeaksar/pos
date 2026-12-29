@@ -35,7 +35,9 @@ import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { listBundles } from '@/lib/db/bundles.repo';
 import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
+import { matchesProductSearch, searchProductsIndexed } from '@/lib/db/search.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
@@ -210,8 +212,15 @@ export function ProductsPage() {
     };
   }, [products, categories]);
 
+  const indexedProductIds = useLiveQuery(async () => {
+    const q = search.trim();
+    if (!q) return null;
+    const matched = await searchProductsIndexed(q, { includeInactive: true }, db);
+    return new Set(matched.map((item) => item.id));
+  }, [search]);
+
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     return products.filter((p) => {
       if (selectedCategory !== 'all' && p.category_id !== selectedCategory) return false;
       if (stockFilter === 'low' && !(p.stock_on_hand > 0 && p.stock_on_hand <= p.low_stock_threshold)) {
@@ -221,13 +230,10 @@ export function ProductsPage() {
         return false;
       }
       if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q) ||
-        (p.barcode !== null && p.barcode.toLowerCase().includes(q))
-      );
+      if (indexedProductIds) return indexedProductIds.has(p.id);
+      return matchesProductSearch(p, q);
     });
-  }, [products, search, selectedCategory, stockFilter]);
+  }, [products, search, selectedCategory, stockFilter, indexedProductIds]);
 
   const restockItems = useMemo(
     () => buildRestockList(filteredProducts, categoryNameById),

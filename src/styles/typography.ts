@@ -77,9 +77,6 @@ export const typography = stylex.create({
   text_base_content: {
     color: `${colors.baseContent}`,
   },
-  text_base_content_30: {
-    color: `color-mix(in oklab, ${colors.baseContent} 30%, transparent)`,
-  },
   text_base_content_50: {
     color: `color-mix(in oklab, ${colors.baseContent} 50%, transparent)`,
   },

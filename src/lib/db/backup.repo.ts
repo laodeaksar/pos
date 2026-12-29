@@ -8,6 +8,7 @@ import {
   type BackupPreviewSummary,
 } from '@/features/settings/backup.schema';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import { stripSearchTermsDeep, stripSearchTermsList } from '@/lib/search-index';
 import { APP_VERSION } from '@/lib/version';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import type { AuditLogRecord, OutboxRecord, UserRole } from './schema';
@@ -153,6 +154,7 @@ export async function exportLocalBackup(
     .filter((row) => row.status !== 'done')
     .map((row) => ({
       ...row,
+      payload: stripSearchTermsDeep(row.payload),
       // Pastikan item yang sedang 'sending' saat backup dibuat kembali ke 'pending'
       status: row.status === 'sending' ? 'pending' : row.status,
     }));
@@ -172,23 +174,23 @@ export async function exportLocalBackup(
     exported_at: exportedAt,
     store_name: storeName,
     data: {
-      categories,
-      products,
-      bundles,
-      members,
+      categories: stripSearchTermsList(categories),
+      products: stripSearchTermsList(products),
+      bundles: stripSearchTermsList(bundles),
+      members: stripSearchTermsList(members),
       point_ledger,
-      credit_customers,
-      customer_credits,
+      credit_customers: stripSearchTermsList(credit_customers),
+      customer_credits: stripSearchTermsList(customer_credits),
       credit_payments,
-      suppliers,
-      supplier_purchases,
+      suppliers: stripSearchTermsList(suppliers),
+      supplier_purchases: stripSearchTermsList(supplier_purchases),
       supplier_purchase_items,
       supplier_payments,
       cashier_shifts,
-      journal_entries,
+      journal_entries: stripSearchTermsList(journal_entries),
       stock_movements,
-      transactions,
-      transaction_items,
+      transactions: stripSearchTermsList(transactions),
+      transaction_items: stripSearchTermsList(transaction_items),
       refunds,
       settings: settings ?? null,
       outbox: unsyncedOutbox,

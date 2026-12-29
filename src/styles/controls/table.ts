@@ -14,13 +14,4 @@ export const tableStyles = stylex.create({
     position: "relative",
     display: "table",
   },
-  table_sm: {
-    fontSize: ".75rem",
-  },
-  sm_table_md: {
-    fontSize: {
-      default: null,
-      "@media (min-width: 40rem)": ".875rem",
-    },
-  },
 });

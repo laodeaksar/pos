@@ -24,19 +24,13 @@ import { createPaymentFormSchema, type PaymentFormValues } from './schemas';
 
 const styles = stylex.create({
   methodSelected: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
+    borderColor: colors.primary,
     backgroundColor: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
     color: colors.primary,
     fontWeight: '600',
   },
   methodIdle: {
-    borderTopColor: colors.base300,
-    borderRightColor: colors.base300,
-    borderBottomColor: colors.base300,
-    borderLeftColor: colors.base300,
+    borderColor: colors.base300,
     backgroundColor: {
       default: colors.base100,
       ':hover': `color-mix(in oklab, ${colors.base200} 60%, transparent)`,

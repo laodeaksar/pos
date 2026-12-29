@@ -58,9 +58,6 @@ export const selectStyles = stylex.create({
       ":focus-within": "2px",
     },
   },
-  select_error: {
-    "--input-color": `${colors.error}`,
-  },
   select_trigger: {
     display: "inline-flex",
     alignItems: "center",

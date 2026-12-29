@@ -81,8 +81,7 @@ const styles = stylex.create({
   menuHeader: {
     paddingTop: '0.25rem',
     paddingBottom: '0.375rem',
-    paddingLeft: '0.625rem',
-    paddingRight: '0.625rem',
+    paddingInline: '0.625rem',
     fontSize: '0.6875rem',
     fontWeight: 600,
     letterSpacing: '0.02em',
@@ -100,10 +99,8 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'flex-start',
     gap: '0.625rem',
-    paddingTop: '0.5rem',
-    paddingBottom: '0.5rem',
-    paddingLeft: '0.625rem',
-    paddingRight: '0.625rem',
+    paddingBlock: '0.5rem',
+    paddingInline: '0.625rem',
     borderWidth: '0',
     borderRadius: radii.field,
     backgroundColor: {

@@ -19,8 +19,7 @@ const styles = stylex.create({
     color: colors.baseContent,
     paddingTop: 'max(1.5rem, env(safe-area-inset-top))',
     paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))',
-    paddingLeft: '1.5rem',
-    paddingRight: '1.5rem',
+    paddingInline: '1.5rem',
   },
   content: {
     display: 'flex',

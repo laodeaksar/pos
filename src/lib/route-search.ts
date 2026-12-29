@@ -46,7 +46,6 @@ export const LEGACY_LAPORAN_TAB_VALUES = ['utang', 'akuntansi'] as const;
 export type LegacyLaporanTab = (typeof LEGACY_LAPORAN_TAB_VALUES)[number];
 
 export const LAPORAN_LANJUTAN_SECTION_VALUES = ['jam', 'kasir', 'stok'] as const;
-export type LaporanLanjutanSectionSearch = (typeof LAPORAN_LANJUTAN_SECTION_VALUES)[number];
 
 export const AKUNTANSI_SECTION_VALUES = [
   'buku-besar',
@@ -57,9 +56,6 @@ export const AKUNTANSI_SECTION_VALUES = [
   'tutup-buku',
 ] as const;
 export type AkuntansiSectionSearch = (typeof AKUNTANSI_SECTION_VALUES)[number];
-/** Alias lama agar impor yang sudah ada tidak pecah. */
-export const LAPORAN_AKUNTANSI_SECTION_VALUES = AKUNTANSI_SECTION_VALUES;
-export type LaporanAkuntansiSectionSearch = AkuntansiSectionSearch;
 
 export const SUPPLIER_SECTION_VALUES = ['purchases', 'debt'] as const;
 export type SupplierSectionSearch = (typeof SUPPLIER_SECTION_VALUES)[number];

@@ -23,11 +23,7 @@ const styles = stylex.create({
     },
   },
   mainContent: {
-    paddingLeft: {
-      default: '0.75rem',
-      '@media (min-width: 40rem)': '1.5rem',
-    },
-    paddingRight: {
+    paddingInline: {
       default: '0.75rem',
       '@media (min-width: 40rem)': '1.5rem',
     },

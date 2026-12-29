@@ -32,6 +32,7 @@ import {
   softDeleteMember,
   updateMember,
 } from '@/lib/db/members.repo';
+import { matchesMemberSearch, searchMembersIndexed } from '@/lib/db/search.repo';
 import type { MemberRecord, PointLedgerReason } from '@/lib/db/schema';
 import { formatDateTimeId } from '@/lib/format';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
@@ -40,7 +41,6 @@ import {
   PHONE_ERROR_MESSAGE,
   formatPhoneDisplay,
   isValidIndonesianPhone,
-  normalizePhoneDigits,
 } from '@/lib/phone';
 import { u } from '@/styles/utilities';
 
@@ -154,22 +154,24 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
     };
   }, [members]);
 
+  const indexedMemberIds = useLiveQuery(async () => {
+    const q = searchQuery.trim();
+    if (!q) return null;
+    const matched = await searchMembersIndexed(q, { includeInactive: true }, db);
+    return new Set(matched.map((item) => item.id));
+  }, [searchQuery]);
+
   const filteredMembers = useMemo(() => {
     const list = members ?? [];
-    const trimmedQuery = searchQuery.trim().toLowerCase();
-    const queryDigits = normalizePhoneDigits(searchQuery);
+    const trimmedQuery = searchQuery.trim();
     return list.filter((member) => {
       if (statusFilter === 'active' && !member.is_active) return false;
       if (statusFilter === 'inactive' && member.is_active) return false;
       if (!trimmedQuery) return true;
-      if (member.name.toLowerCase().includes(trimmedQuery)) return true;
-      if (member.phone) {
-        if (member.phone.toLowerCase().includes(trimmedQuery)) return true;
-        if (queryDigits && normalizePhoneDigits(member.phone).includes(queryDigits)) return true;
-      }
-      return false;
+      if (indexedMemberIds) return indexedMemberIds.has(member.id);
+      return matchesMemberSearch(member, trimmedQuery);
     });
-  }, [members, searchQuery, statusFilter]);
+  }, [members, searchQuery, statusFilter, indexedMemberIds]);
 
   const form = useForm({
     defaultValues: formDefaults,

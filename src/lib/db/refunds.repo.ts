@@ -542,8 +542,3 @@ export async function listRefundsForTransaction(
   return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-export async function listAllRefunds(
-  database: PosDatabase = getPosDatabase(),
-): Promise<RefundRecord[]> {
-  return database.refunds.orderBy('created_at').reverse().toArray();
-}

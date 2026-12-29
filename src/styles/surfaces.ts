@@ -53,9 +53,6 @@ export const surfaces = stylex.create({
   bg_base_200_80: {
     backgroundColor: `color-mix(in oklab, ${colors.base200} 80%, transparent)`,
   },
-  bg_base_200_95: {
-    backgroundColor: `color-mix(in oklab, ${colors.base200} 95%, transparent)`,
-  },
   bg_base_300: {
     backgroundColor: `${colors.base300}`,
   },
@@ -88,12 +85,6 @@ export const surfaces = stylex.create({
   },
   bg_success_5: {
     backgroundColor: `color-mix(in oklab, ${colors.success} 5%, transparent)`,
-  },
-  bg_transparent: {
-    backgroundColor: "#0000",
-  },
-  bg_warning: {
-    backgroundColor: `${colors.warning}`,
   },
   bg_warning_15: {
     backgroundColor: `color-mix(in oklab, ${colors.warning} 15%, transparent)`,
@@ -201,10 +192,6 @@ export const surfaces = stylex.create({
   cursor_pointer: {
     cursor: "pointer",
   },
-  duration_150: {
-    "--tw-duration": ".15s",
-    transitionDuration: ".15s",
-  },
   focus_visible_outline_2: {
     outlineStyle: {
       default: null,
@@ -245,35 +232,14 @@ export const surfaces = stylex.create({
       ":hover": `color-mix(in oklab, ${colors.error} 10%, transparent)`,
     },
   },
-  hover_text_base_content: {
-    color: {
-      default: null,
-      ":hover": `${colors.baseContent}`,
-    },
-  },
   hover_text_error: {
     color: {
       default: null,
       ":hover": `${colors.error}`,
     },
   },
-  hover_text_primary: {
-    color: {
-      default: null,
-      ":hover": `${colors.primary}`,
-    },
-  },
-  hover_underline: {
-    textDecorationLine: {
-      default: null,
-      ":hover": "underline",
-    },
-  },
   opacity_70: {
     opacity: ".7",
-  },
-  outline_none: {
-    outlineStyle: "none",
   },
   pointer_events_auto: {
     pointerEvents: "auto",
@@ -375,14 +341,6 @@ export const surfaces = stylex.create({
   },
   text_warning: {
     color: `${colors.warning}`,
-  },
-  text_warning_content: {
-    color: `${colors.warningContent}`,
-  },
-  transition_all: {
-    transitionProperty: "all",
-    transitionTimingFunction: "var(--tw-ease,cubic-bezier(.4,0,.2,1))",
-    transitionDuration: "var(--tw-duration,150ms)",
   },
   transition_colors: {
     transitionProperty: "color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to",

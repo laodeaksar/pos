@@ -21,11 +21,6 @@ export interface AuthConfigStatusResponse {
   supabaseConfigured: boolean;
 }
 
-export interface OnlineLoginResponse {
-  ok: boolean;
-  message?: string;
-  user?: VerifiedServerUser;
-}
 
 /** Hasil autentikasi internal server. Token tidak pernah dikirim ke browser sebagai JSON. */
 export interface AuthenticatedServerSession {

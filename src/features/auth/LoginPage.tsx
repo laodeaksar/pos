@@ -24,17 +24,11 @@ import { localPinLoginSchema, onlineLoginSchema } from './schemas';
 
 const styles = stylex.create({
   accountSelected: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
+    borderColor: colors.primary,
     backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, transparent)`,
   },
   accountIdle: {
-    borderTopColor: colors.base300,
-    borderRightColor: colors.base300,
-    borderBottomColor: colors.base300,
-    borderLeftColor: colors.base300,
+    borderColor: colors.base300,
     backgroundColor: {
       default: colors.base100,
       ':hover': `color-mix(in oklab, ${colors.base200} 60%, transparent)`,

@@ -119,19 +119,11 @@ const paginationStyles = stylex.create({
       default: '0.375rem',
       '@media (min-width: 40rem)': '0.75rem',
     },
-    paddingTop: {
+    paddingBlock: {
       default: '0.5rem',
       '@media (min-width: 40rem)': '0.75rem',
     },
-    paddingBottom: {
-      default: '0.5rem',
-      '@media (min-width: 40rem)': '0.75rem',
-    },
-    paddingLeft: {
-      default: '0.75rem',
-      '@media (min-width: 40rem)': '1rem',
-    },
-    paddingRight: {
+    paddingInline: {
       default: '0.75rem',
       '@media (min-width: 40rem)': '1rem',
     },

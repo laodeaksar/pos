@@ -8,7 +8,9 @@ import { listActiveCategories } from '@/lib/db/categories.repo';
 import { listCreditCustomers } from '@/lib/db/credits.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listMembers } from '@/lib/db/members.repo';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { listProducts } from '@/lib/db/products.repo';
+import { matchesProductSearch, searchProductsIndexed } from '@/lib/db/search.repo';
 import type {
   CartBundleItem,
   CartDraftItem,
@@ -248,18 +250,22 @@ export function useCashierController({
     ];
   }, [products, categories]);
 
+  const indexedProductIds = useLiveQuery(async () => {
+    const q = search.trim();
+    if (!q) return null;
+    const matched = await searchProductsIndexed(q, { includeInactive: false }, db);
+    return new Set(matched.map((item) => item.id));
+  }, [search]);
+
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     return products.filter((p) => {
       if (selectedCategory !== 'all' && p.category_id !== selectedCategory) return false;
       if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q) ||
-        (p.barcode !== null && p.barcode.toLowerCase().includes(q))
-      );
+      if (indexedProductIds) return indexedProductIds.has(p.id);
+      return matchesProductSearch(p, q);
     });
-  }, [products, search, selectedCategory]);
+  }, [products, search, selectedCategory, indexedProductIds]);
 
   const bundleEnabled = isFeatureEnabled(settings, 'bundle_promo');
   const wholesaleEnabled = isFeatureEnabled(settings, 'wholesale_price');

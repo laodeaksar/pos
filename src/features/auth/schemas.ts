@@ -15,7 +15,6 @@ export const onlineLoginSchema = z.object({
     .regex(pinPattern, 'Buat PIN buka cepat tepat 6 digit angka.'),
 });
 
-export type OnlineLoginFormValues = z.infer<typeof onlineLoginSchema>;
 
 export const localPinLoginSchema = z.object({
   selectedUserId: z.string().min(1, 'Pilih akun pengguna terlebih dahulu.'),
@@ -25,7 +24,6 @@ export const localPinLoginSchema = z.object({
     .regex(pinPattern, 'PIN harus berupa tepat 6 digit angka.'),
 });
 
-export type LocalPinLoginFormValues = z.infer<typeof localPinLoginSchema>;
 
 export const pinUnlockSchema = z.object({
   pin: z
@@ -34,4 +32,3 @@ export const pinUnlockSchema = z.object({
     .regex(pinPattern, 'PIN harus berupa tepat 6 digit angka.'),
 });
 
-export type PinUnlockFormValues = z.infer<typeof pinUnlockSchema>;

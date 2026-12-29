@@ -51,8 +51,7 @@ const analysisStyles = stylex.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: '0.75rem',
-    paddingTop: '0.625rem',
-    paddingBottom: '0.625rem',
+    paddingBlock: '0.625rem',
   },
   rowLabelWrap: {
     minWidth: 0,
@@ -76,8 +75,7 @@ const analysisStyles = stylex.create({
     marginTop: '0.75rem',
   },
   diagItem: {
-    paddingTop: '0.75rem',
-    paddingBottom: '0.75rem',
+    paddingBlock: '0.75rem',
   },
   diagHeader: {
     display: 'flex',

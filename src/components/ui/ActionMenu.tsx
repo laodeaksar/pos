@@ -77,7 +77,10 @@ const styles = stylex.create({
     display: 'inline-flex',
   },
   triggerOpen: {
-    borderColor: colors.primary,
+    borderTopColor: colors.primary,
+    borderRightColor: colors.primary,
+    borderBottomColor: colors.primary,
+    borderLeftColor: colors.primary,
   },
   menu: {
     maxWidth: 'calc(100vw - 1.5rem)',
@@ -105,10 +108,8 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     gap: '0.625rem',
-    paddingTop: '0.4375rem',
-    paddingBottom: '0.4375rem',
-    paddingLeft: '0.625rem',
-    paddingRight: '0.625rem',
+    paddingBlock: '0.4375rem',
+    paddingInline: '0.625rem',
     borderWidth: '0',
     borderRadius: radii.field,
     backgroundColor: {
@@ -148,10 +149,8 @@ const styles = stylex.create({
   },
   menuItemBadge: {
     flexShrink: 0,
-    paddingTop: '0.125rem',
-    paddingBottom: '0.125rem',
-    paddingLeft: '0.4375rem',
-    paddingRight: '0.4375rem',
+    paddingBlock: '0.125rem',
+    paddingInline: '0.4375rem',
     borderRadius: radii.field,
     backgroundColor: colors.base200,
     color: colors.baseContent,

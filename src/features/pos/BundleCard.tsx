@@ -8,26 +8,11 @@ import { u } from '@/styles/utilities';
 
 const styles = stylex.create({
   cardSelected: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
+    borderColor: colors.primary,
     backgroundColor: `color-mix(in oklab, ${colors.primary} 5%, transparent)`,
   },
   cardIdle: {
-    borderTopColor: {
-      default: colors.base300,
-      ':hover': `color-mix(in oklab, ${colors.primary} 50%, transparent)`,
-    },
-    borderRightColor: {
-      default: colors.base300,
-      ':hover': `color-mix(in oklab, ${colors.primary} 50%, transparent)`,
-    },
-    borderBottomColor: {
-      default: colors.base300,
-      ':hover': `color-mix(in oklab, ${colors.primary} 50%, transparent)`,
-    },
-    borderLeftColor: {
+    borderColor: {
       default: colors.base300,
       ':hover': `color-mix(in oklab, ${colors.primary} 50%, transparent)`,
     },

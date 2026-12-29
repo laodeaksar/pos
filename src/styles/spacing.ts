@@ -10,18 +10,6 @@ export const spacing = stylex.create({
   neg_mt_0_5: {
     marginTop: "calc(.25rem * -.5)",
   },
-  first_pt_0: {
-    paddingTop: {
-      default: null,
-      ":first-child": "0",
-    },
-  },
-  first_pt_1: {
-    paddingTop: {
-      default: null,
-      ":first-child": ".25rem",
-    },
-  },
   gap_0_5: {
     gap: "calc(.25rem * .5)",
   },
@@ -45,18 +33,6 @@ export const spacing = stylex.create({
   },
   gap_5: {
     gap: "calc(.25rem * 5)",
-  },
-  last_pb_0: {
-    paddingBottom: {
-      default: null,
-      ":last-child": "0",
-    },
-  },
-  last_pb_1: {
-    paddingBottom: {
-      default: null,
-      ":last-child": ".25rem",
-    },
   },
   m_0: {
     marginTop: "0",
@@ -113,12 +89,6 @@ export const spacing = stylex.create({
     paddingBottom: "calc(.25rem * .5)",
     paddingLeft: "calc(.25rem * .5)",
   },
-  p_1: {
-    paddingTop: ".25rem",
-    paddingRight: ".25rem",
-    paddingBottom: ".25rem",
-    paddingLeft: ".25rem",
-  },
   p_1_5: {
     paddingTop: "calc(.25rem * 1.5)",
     paddingRight: "calc(.25rem * 1.5)",
@@ -169,9 +139,6 @@ export const spacing = stylex.create({
   },
   pb_3: {
     paddingBottom: "calc(.25rem * 3)",
-  },
-  pb_36: {
-    paddingBottom: "calc(.25rem * 36)",
   },
   pb_safe_action: {
     paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",

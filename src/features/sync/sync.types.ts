@@ -293,9 +293,6 @@ export const supplierPurchasePushPayloadSchema = z.object({
   initial_payment: supplierPaymentPayloadSchema.nullable().optional(),
 });
 
-export type VerifiedSupplierPurchasePushPayload = z.infer<
-  typeof supplierPurchasePushPayloadSchema
->;
 
 export const cashierShiftPayloadSchema = z.object({
   id: z.string().min(1),

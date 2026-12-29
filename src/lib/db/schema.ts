@@ -24,6 +24,8 @@ export interface CategoryRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface ProductRecord {
@@ -63,6 +65,8 @@ export interface ProductRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface BundleItemRecord {
@@ -80,6 +84,8 @@ export interface BundleRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface MemberRecord {
@@ -97,6 +103,8 @@ export interface MemberRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export type PointLedgerReason =
@@ -130,6 +138,8 @@ export interface CreditCustomerRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export type CustomerCreditSource = 'transaction' | 'manual';
@@ -156,6 +166,8 @@ export interface CustomerCreditRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export type CreditPaymentKind = 'installment' | 'refund_adjustment';
@@ -192,6 +204,8 @@ export interface SupplierRecord {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export type SupplierPurchaseStatus = 'unpaid' | 'partially_paid' | 'settled';
@@ -221,6 +235,8 @@ export interface SupplierPurchaseRecord {
   created_at: string;
   updated_at: string;
   sync_status: SyncStatus;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface SupplierPurchaseItemRecord {
@@ -331,6 +347,8 @@ export interface JournalEntryRecord {
   created_by: string;
   created_at: string;
   sync_status: SyncStatus;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface StockMovementRecord {
@@ -383,6 +401,8 @@ export interface TransactionRecord {
   sync_status: SyncStatus;
   created_at: string;
   synced_at: string | null;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface TransactionItemRecord {
@@ -402,6 +422,8 @@ export interface TransactionItemRecord {
   quantity: number;
   discount_amount: number;
   line_total: number;
+  /** Indeks turunan lokal IndexedDB (*search_terms); tidak dikirim ke server/cadangan. */
+  search_terms?: string[];
 }
 
 export interface RefundItemRecord {

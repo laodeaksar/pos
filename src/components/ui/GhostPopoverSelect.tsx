@@ -168,10 +168,8 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    paddingTop: '0.4375rem',
-    paddingBottom: '0.4375rem',
-    paddingLeft: '0.625rem',
-    paddingRight: '0.625rem',
+    paddingBlock: '0.4375rem',
+    paddingInline: '0.625rem',
     borderWidth: 0,
     borderRadius: radii.field,
     backgroundColor: {

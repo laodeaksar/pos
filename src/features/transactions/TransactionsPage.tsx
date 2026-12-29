@@ -24,7 +24,13 @@ import {
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { getLocalDateKey, shiftLocalDateKey } from '@/features/reports/reports.logic';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { getPosDatabase } from '@/lib/db/database';
+import {
+  matchesTransactionHeaderSearch,
+  matchesTransactionItemSearch,
+  searchTransactionIdsIndexed,
+} from '@/lib/db/search.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type {
   PaymentMethod,
@@ -208,8 +214,14 @@ export function TransactionsPage() {
     [enrichedRows],
   );
 
+  const indexedTxIds = useLiveQuery(async () => {
+    const q = search.trim();
+    if (!q) return null;
+    return searchTransactionIdsIndexed(q, db);
+  }, [search]);
+
   const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     return enrichedRows.filter((row) => {
       const tx = row.transaction;
       if (dateScope === 'day' && getLocalDateKey(tx.created_at) !== selectedDate) {
@@ -222,16 +234,13 @@ export function TransactionsPage() {
         return false;
       }
       if (!q) return true;
-      const matchesReceipt = tx.receipt_number.toLowerCase().includes(q);
-      const matchesRef = (tx.payment_reference ?? '').toLowerCase().includes(q);
-      const matchesProduct = row.items.some(
-        (i) =>
-          i.product_name_snapshot.toLowerCase().includes(q) ||
-          i.sku_snapshot.toLowerCase().includes(q),
+      if (indexedTxIds) return indexedTxIds.has(tx.id);
+      return (
+        matchesTransactionHeaderSearch(tx, q) ||
+        row.items.some((item) => matchesTransactionItemSearch(item, q))
       );
-      return matchesReceipt || matchesRef || matchesProduct;
     });
-  }, [enrichedRows, dateScope, selectedDate, paymentFilter, statusFilter, search]);
+  }, [enrichedRows, dateScope, selectedDate, paymentFilter, statusFilter, search, indexedTxIds]);
 
   const summary = useMemo(() => {
     let grossTotal = 0;

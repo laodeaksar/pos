@@ -14,7 +14,6 @@ export const categorySchema = z.object({
     .max(60, 'Nama kategori maksimal 60 karakter.'),
 });
 
-export type CategoryFormValues = z.infer<typeof categorySchema>;
 
 export interface ProductFormValues {
   name: string;
@@ -126,7 +125,6 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
     });
 }
 
-export const productFormSchema = createProductFormSchema(false);
 
 export interface StockAdjustmentFormValues {
   direction: 'in' | 'out';
@@ -163,20 +161,6 @@ export function createStockAdjustmentSchema(currentStock: number) {
     });
 }
 
-export const stockAdjustmentSchema = z.object({
-  direction: z.enum(['in', 'out']),
-  quantity: integerFieldSchema({
-    requiredMessage: 'Jumlah perubahan stok wajib diisi.',
-    integerMessage: 'Jumlah harus bilangan bulat.',
-    min: 1,
-    minMessage: 'Jumlah perubahan minimal 1.',
-  }),
-  note: z
-    .string()
-    .trim()
-    .min(3, 'Alasan penyesuaian stok minimal 3 karakter.')
-    .max(200, 'Alasan maksimal 200 karakter.'),
-});
 
 export interface ProductDiscountFormValues {
   discount_percent: NumberFieldValue;

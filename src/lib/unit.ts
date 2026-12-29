@@ -1,8 +1,6 @@
 import type { BaseUnit } from '@/lib/db/schema';
 import { formatNumberId } from '@/lib/format';
 
-/** Satuan dasar produk: stok dan transaksi selalu tercatat dalam satuan ini. */
-export const BASE_UNITS: readonly BaseUnit[] = ['pcs', 'kg', 'butir', 'liter'];
 
 export const BASE_UNIT_OPTIONS: ReadonlyArray<{ value: BaseUnit; label: string }> = [
   { value: 'pcs', label: 'pcs' },

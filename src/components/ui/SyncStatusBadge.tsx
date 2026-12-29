@@ -6,10 +6,8 @@ import { formatDateTimeId } from '@/lib/format';
 const styles = stylex.create({
   pill: {
     minHeight: '2.25rem',
-    paddingTop: '0.375rem',
-    paddingBottom: '0.375rem',
-    paddingLeft: '0.625rem',
-    paddingRight: '0.625rem',
+    paddingBlock: '0.375rem',
+    paddingInline: '0.625rem',
     gap: '0.375rem',
   },
   pillInteractiveBg: {

@@ -31,10 +31,7 @@ import { u } from '@/styles/utilities';
 
 const styles = stylex.create({
   bundleCardActive: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
+    borderColor: colors.primary,
     backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, transparent)`,
   },
 });

@@ -52,7 +52,7 @@ describe('Gelombang C: akuntansi lengkap (full_accounting)', () => {
   }
 
   it('selama saklar mati jurnal ditolak; kasir tidak dapat mencatat jurnal', async () => {
-    expect(db.verno).toBe(15);
+    expect(db.verno).toBe(16);
     await expect(
       createJournalEntry(
         {

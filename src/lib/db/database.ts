@@ -1,5 +1,20 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import {
+  buildBundleSearchTerms,
+  buildCategorySearchTerms,
+  buildCreditCustomerSearchTerms,
+  buildCustomerCreditSearchTerms,
+  buildJournalEntrySearchTerms,
+  buildMemberSearchTerms,
+  buildProductSearchTerms,
+  buildSupplierPurchaseSearchTerms,
+  buildSupplierSearchTerms,
+  buildTransactionItemSearchTerms,
+  buildTransactionSearchTerms,
+  stripSearchTerms,
+  stripSearchTermsDeep,
+} from '@/lib/search-index';
 import type {
   AuditLogRecord,
   BundleRecord,
@@ -545,10 +560,144 @@ export class PosDatabase extends Dexie {
         }
       });
 
+    // Migrasi v16: indeks kolom pencarian + indeks multi-entry `*search_terms`
+    // untuk pencarian lokal cepat di seluruh tabel yang memiliki fitur cari.
+    // Non-destruktif: seluruh transaksi, outbox, stok, dan data lama tetap utuh.
+    this.version(16)
+      .stores({
+        categories: 'id, name, is_active, deleted_at, updated_at, *search_terms',
+        products:
+          'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at, *search_terms',
+        stock_movements:
+          'id, product_id, transaction_id, purchase_id, reason, sync_status, created_at, [product_id+created_at]',
+        transactions:
+          'id, &receipt_number, cashier_id, status, payment_method, payment_reference, sync_status, created_at, member_id, credit_customer_id, shift_id, [sync_status+created_at], [cashier_id+created_at], *search_terms',
+        transaction_items:
+          'id, transaction_id, product_id, product_name_snapshot, sku_snapshot, *search_terms',
+        refunds: 'id, transaction_id, sync_status, created_at',
+        outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at, [status+created_at]',
+        settings: 'id',
+        users_cache: 'id, role, is_active',
+        session_meta: 'id',
+        sync_state: 'id',
+        sync_conflicts:
+          'id, entity_type, entity_id, status, detected_at, [status+detected_at], [entity_type+entity_id+status]',
+        audit_logs: 'id, action, entity_id, created_at',
+        cart_draft: 'id',
+        bundles: 'id, name, is_active, deleted_at, updated_at, *search_terms',
+        members: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+        point_ledger: 'id, member_id, transaction_id, refund_id, reason, sync_status, created_at',
+        credit_customers: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+        customer_credits:
+          'id, customer_id, customer_name_snapshot, transaction_id, source, status, deleted_at, updated_at, created_at, *search_terms',
+        credit_payments: 'id, credit_id, customer_id, kind, refund_id, sync_status, created_at',
+        suppliers: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+        supplier_purchases:
+          'id, supplier_id, supplier_name_snapshot, purchase_date, status, sync_status, updated_at, created_at, *search_terms',
+        supplier_purchase_items: 'id, purchase_id, product_id',
+        supplier_payments: 'id, purchase_id, supplier_id, kind, sync_status, created_at',
+        cashier_shifts:
+          'id, cashier_id, status, sync_status, opened_at, updated_at, [cashier_id+status]',
+        journal_entries:
+          'id, entry_date, debit_account, credit_account, reversal_of_id, sync_status, created_at, *search_terms',
+      })
+      .upgrade(async (tx) => {
+        const backfill = async <T extends { id: string }>(
+          tableName: string,
+          builder: (row: T) => string[],
+        ) => {
+          const tbl = tx.table(tableName);
+          const rows = (await tbl.toArray()) as T[];
+          for (const row of rows) {
+            await tbl.update(row.id, { search_terms: builder(row) });
+          }
+        };
+
+        await backfill<CategoryRecord>('categories', buildCategorySearchTerms);
+        await backfill<ProductRecord>('products', buildProductSearchTerms);
+        await backfill<TransactionRecord>('transactions', buildTransactionSearchTerms);
+        await backfill<TransactionItemRecord>('transaction_items', buildTransactionItemSearchTerms);
+        await backfill<BundleRecord>('bundles', buildBundleSearchTerms);
+        await backfill<MemberRecord>('members', buildMemberSearchTerms);
+        await backfill<CreditCustomerRecord>('credit_customers', buildCreditCustomerSearchTerms);
+        await backfill<CustomerCreditRecord>('customer_credits', buildCustomerCreditSearchTerms);
+        await backfill<SupplierRecord>('suppliers', buildSupplierSearchTerms);
+        await backfill<SupplierPurchaseRecord>(
+          'supplier_purchases',
+          buildSupplierPurchaseSearchTerms,
+        );
+        await backfill<JournalEntryRecord>('journal_entries', buildJournalEntrySearchTerms);
+      });
+
+    this.attachSearchIndexHooks();
+  }
+
+  private attachSearchIndexHooks(): void {
+    const bind = <T extends { id: string; search_terms?: string[] }>(
+      table: EntityTable<T, 'id'>,
+      fields: ReadonlyArray<keyof T>,
+      builder: (row: T) => string[],
+    ) => {
+      table.hook('creating', (_primKey, obj) => {
+        obj.search_terms = builder(obj);
+      });
+      table.hook('updating', (modifications, _primKey, obj) => {
+        const mods = modifications as Partial<T> & Record<string, unknown>;
+        const shouldRecompute =
+          !Array.isArray(obj.search_terms) ||
+          'search_terms' in mods ||
+          fields.some((field) => String(field) in mods);
+        if (!shouldRecompute) return undefined;
+        const merged = { ...obj, ...mods } as T;
+        return { search_terms: builder(merged) };
+      });
+    };
+
+    bind(this.categories, ['name'], buildCategorySearchTerms);
+    bind(this.products, ['name', 'sku', 'barcode'], buildProductSearchTerms);
+    bind(
+      this.transactions,
+      ['receipt_number', 'payment_reference', 'member_name_snapshot', 'credit_customer_name_snapshot'],
+      buildTransactionSearchTerms,
+    );
+    bind(
+      this.transaction_items,
+      ['product_name_snapshot', 'sku_snapshot'],
+      buildTransactionItemSearchTerms,
+    );
+    bind(this.bundles, ['name'], buildBundleSearchTerms);
+    bind(this.members, ['name', 'phone'], buildMemberSearchTerms);
+    bind(this.credit_customers, ['name', 'phone'], buildCreditCustomerSearchTerms);
+    bind(this.customer_credits, ['customer_name_snapshot', 'note'], buildCustomerCreditSearchTerms);
+    bind(this.suppliers, ['name', 'phone', 'address'], buildSupplierSearchTerms);
+    bind(
+      this.supplier_purchases,
+      ['supplier_name_snapshot', 'note'],
+      buildSupplierPurchaseSearchTerms,
+    );
+    bind(
+      this.journal_entries,
+      ['description', 'debit_account', 'credit_account'],
+      buildJournalEntrySearchTerms,
+    );
+
+    // Pastikan kolom turunan lokal `search_terms` tidak pernah masuk payload outbox ke server
+    this.outbox.hook('creating', (_primKey, obj) => {
+      if (obj.payload && typeof obj.payload === 'object') {
+        obj.payload = stripSearchTermsDeep(obj.payload);
+      }
+    });
+    this.outbox.hook('updating', (modifications) => {
+      const mods = modifications as Partial<OutboxRecord>;
+      if (mods.payload && typeof mods.payload === 'object') {
+        return { payload: stripSearchTermsDeep(mods.payload) };
+      }
+      return undefined;
+    });
   }
 }
 
-export const POS_DB_SCHEMA_VERSION = 15;
+export const POS_DB_SCHEMA_VERSION = 16;
 
 export type PosDbLifecycleEvent = 'versionchange' | 'blocked';
 
@@ -733,7 +882,7 @@ export async function queueUnsyncedInitialData(database: PosDatabase): Promise<n
             entity_type: 'category',
             entity_id: category.id,
             operation: category.deleted_at ? 'delete' : 'create',
-            payload: { ...category },
+            payload: stripSearchTerms(category) as Record<string, unknown>,
             idempotency_key: `category:create:${category.id}:v${category.version}`,
             created_at: category.created_at || now,
           }),
@@ -747,7 +896,7 @@ export async function queueUnsyncedInitialData(database: PosDatabase): Promise<n
             entity_type: 'product',
             entity_id: product.id,
             operation: product.deleted_at ? 'delete' : 'create',
-            payload: { ...product },
+            payload: stripSearchTerms(product) as Record<string, unknown>,
             idempotency_key: `product:create:${product.id}:v${product.version}`,
             created_at: product.created_at || now,
           }),

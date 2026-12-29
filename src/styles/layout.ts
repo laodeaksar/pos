@@ -4,12 +4,6 @@
 import * as stylex from "@stylexjs/stylex";
 
 export const layout = stylex.create({
-  neg_right_2_5: {
-    right: "calc(.25rem * -2.5)",
-  },
-  neg_top_2: {
-    top: "calc(.25rem * -2)",
-  },
   absolute: {
     position: "absolute",
   },
@@ -169,9 +163,6 @@ export const layout = stylex.create({
   max_w_1440px: {
     maxWidth: "1440px",
   },
-  max_w_180px: {
-    maxWidth: "180px",
-  },
   max_w_220px: {
     maxWidth: "220px",
   },
@@ -220,14 +211,8 @@ export const layout = stylex.create({
   min_w_0: {
     minWidth: "0",
   },
-  min_w_4: {
-    minWidth: "calc(.25rem * 4)",
-  },
   min_w_6: {
     minWidth: "calc(.25rem * 6)",
-  },
-  min_w_8: {
-    minWidth: "calc(.25rem * 8)",
   },
   min_w_9: {
     minWidth: "calc(.25rem * 9)",
@@ -299,9 +284,6 @@ export const layout = stylex.create({
   underline: {
     textDecorationLine: "underline",
   },
-  underline_offset_2: {
-    textUnderlineOffset: "2px",
-  },
   w_10: {
     width: "calc(.25rem * 10)",
   },
@@ -313,9 +295,6 @@ export const layout = stylex.create({
   },
   w_14: {
     width: "calc(.25rem * 14)",
-  },
-  w_24: {
-    width: "calc(.25rem * 24)",
   },
   w_3: {
     width: "calc(.25rem * 3)",

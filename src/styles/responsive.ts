@@ -58,12 +58,6 @@ export const responsive = stylex.create({
       "@media (min-width: 64rem)": "none",
     },
   },
-  lg_inline: {
-    display: {
-      default: null,
-      "@media (min-width: 64rem)": "inline",
-    },
-  },
   lg_items_center: {
     alignItems: {
       default: null,
@@ -112,24 +106,6 @@ export const responsive = stylex.create({
       "@media (min-width: 48rem)": "none",
     },
   },
-  md_inline: {
-    display: {
-      default: null,
-      "@media (min-width: 48rem)": "inline",
-    },
-  },
-  print_block: {
-    display: {
-      default: null,
-      "@media print": "block",
-    },
-  },
-  sm_block: {
-    display: {
-      default: null,
-      "@media (min-width: 40rem)": "block",
-    },
-  },
   sm_bottom_4: {
     bottom: {
       default: null,
@@ -142,22 +118,10 @@ export const responsive = stylex.create({
       "@media (min-width: 40rem)": "span 1/span 1",
     },
   },
-  sm_flex: {
-    display: {
-      default: null,
-      "@media (min-width: 40rem)": "flex",
-    },
-  },
   sm_flex_row: {
     flexDirection: {
       default: null,
       "@media (min-width: 40rem)": "row",
-    },
-  },
-  sm_gap_2: {
-    gap: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 2)",
     },
   },
   sm_gap_3: {
@@ -184,28 +148,10 @@ export const responsive = stylex.create({
       "@media (min-width: 40rem)": "repeat(5,minmax(0,1fr))",
     },
   },
-  sm_h_3: {
-    height: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 3)",
-    },
-  },
-  sm_h_3_5: {
-    height: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 3.5)",
-    },
-  },
   sm_hidden: {
     display: {
       default: null,
       "@media (min-width: 40rem)": "none",
-    },
-  },
-  sm_inline: {
-    display: {
-      default: null,
-      "@media (min-width: 40rem)": "inline",
     },
   },
   sm_items_center: {
@@ -238,22 +184,10 @@ export const responsive = stylex.create({
       "@media (min-width: 40rem)": "32rem",
     },
   },
-  sm_max_w_none: {
-    maxWidth: {
-      default: null,
-      "@media (min-width: 40rem)": "none",
-    },
-  },
   sm_max_w_sm: {
     maxWidth: {
       default: null,
       "@media (min-width: 40rem)": "24rem",
-    },
-  },
-  sm_min_h_9: {
-    minHeight: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 9)",
     },
   },
   sm_modal_middle: {
@@ -297,24 +231,6 @@ export const responsive = stylex.create({
       "@media (min-width: 40rem)": "calc(.25rem * 7)",
     },
   },
-  sm_pb_6: {
-    paddingBottom: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 6)",
-    },
-  },
-  sm_pl_6: {
-    paddingLeft: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 6)",
-    },
-  },
-  sm_pr_32: {
-    paddingRight: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 32)",
-    },
-  },
   sm_px_5: {
     paddingLeft: {
       default: null,
@@ -331,22 +247,6 @@ export const responsive = stylex.create({
       "@media (min-width: 40rem)": "calc(.25rem * 6)",
     },
     paddingRight: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 6)",
-    },
-  },
-  sm_py_5: {
-    paddingTop: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 5)",
-    },
-    paddingBottom: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 5)",
-    },
-  },
-  sm_right_6: {
-    right: {
       default: null,
       "@media (min-width: 40rem)": "calc(.25rem * 6)",
     },
@@ -377,12 +277,6 @@ export const responsive = stylex.create({
       "@media (min-width: 40rem)": "var(--tw-leading,var(--text-3xl--line-height))",
     },
   },
-  sm_text_15px: {
-    fontSize: {
-      default: null,
-      "@media (min-width: 40rem)": "15px",
-    },
-  },
   sm_text_base: {
     fontSize: {
       default: null,
@@ -391,38 +285,6 @@ export const responsive = stylex.create({
     lineHeight: {
       default: null,
       "@media (min-width: 40rem)": "var(--tw-leading,var(--text-base--line-height))",
-    },
-  },
-  sm_text_lg: {
-    fontSize: {
-      default: null,
-      "@media (min-width: 40rem)": "var(--text-lg)",
-    },
-    lineHeight: {
-      default: null,
-      "@media (min-width: 40rem)": "var(--tw-leading,var(--text-lg--line-height))",
-    },
-  },
-  sm_text_sm: {
-    fontSize: {
-      default: null,
-      "@media (min-width: 40rem)": "var(--text-sm)",
-    },
-    lineHeight: {
-      default: null,
-      "@media (min-width: 40rem)": "var(--tw-leading,var(--text-sm--line-height))",
-    },
-  },
-  sm_w_3: {
-    width: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 3)",
-    },
-  },
-  sm_w_3_5: {
-    width: {
-      default: null,
-      "@media (min-width: 40rem)": "calc(.25rem * 3.5)",
     },
   },
   sm_w_auto: {
@@ -513,25 +375,8 @@ export const responsive = stylex.create({
   combo_flex_col_sm_flex_row: {
     flexDirection: { default: "column", "@media (min-width: 40rem)": "row" },
   },
-  combo_hidden_lg_inline: {
-    display: { default: "none", "@media (min-width: 64rem)": "inline" },
-  },
   combo_hidden_sm_inline: {
     display: { default: "none", "@media (min-width: 40rem)": "inline" },
-  },
-  combo_sm_hidden_inline_flex: {
-    display: { default: "inline-flex", "@media (min-width: 40rem)": "none" },
-  },
-  combo_w_4_sm_w_3_h_4_sm_h_3: {
-    width: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 3)" },
-    height: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 3)" },
-  },
-  combo_w_4_sm_w_3_5_h_4_sm_h_3_5: {
-    width: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 3.5)" },
-    height: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 3.5)" },
-  },
-  combo_toast_w_calc_100vw_2rem_sm_w_auto: {
-    width: { default: "calc(100vw - 2rem)", "@media (min-width: 40rem)": "auto" },
   },
   combo_grid_cols_1_sm_grid_cols_2: {
     gridTemplateColumns: { default: "repeat(1,minmax(0,1fr))", "@media (min-width: 40rem)": "repeat(2,minmax(0,1fr))" },

@@ -110,12 +110,6 @@ export async function listSupplierPurchases(
   );
 }
 
-export async function listSupplierPurchaseItems(
-  purchaseId: string,
-  database: PosDatabase = getPosDatabase(),
-): Promise<SupplierPurchaseItemRecord[]> {
-  return database.supplier_purchase_items.where('purchase_id').equals(purchaseId).toArray();
-}
 
 export async function listAllSupplierPurchaseItems(
   database: PosDatabase = getPosDatabase(),

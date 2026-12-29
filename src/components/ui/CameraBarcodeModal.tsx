@@ -126,8 +126,7 @@ const styles = stylex.create({
     bottom: 0,
     paddingTop: '1.75rem',
     paddingBottom: '0.625rem',
-    paddingLeft: '0.875rem',
-    paddingRight: '0.875rem',
+    paddingInline: '0.875rem',
     backgroundImage:
       'linear-gradient(to top, rgba(9, 13, 20, 0.84) 0%, rgba(9, 13, 20, 0.42) 60%, rgba(9, 13, 20, 0) 100%)',
     display: 'flex',
