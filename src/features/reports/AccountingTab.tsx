@@ -188,6 +188,16 @@ export function useAccountingReportModel({
     () => buildCogsCompleteness({ products, transactions, items, refunds, period }),
     [products, transactions, items, refunds, period],
   );
+  const yearCogsCompleteness = useMemo(() => {
+    const year = selectedDate.slice(0, 4);
+    return buildCogsCompleteness({
+      products,
+      transactions,
+      items,
+      refunds,
+      period: { startDateKey: `${year}-01-01`, endDateKey: `${year}-12-31` },
+    });
+  }, [products, transactions, items, refunds, selectedDate]);
   const journalRows = useMemo(() => flattenJournalLines(periodEntries), [periodEntries]);
   const ledgerRows = useMemo(
     () =>
@@ -211,6 +221,7 @@ export function useAccountingReportModel({
     periodEntries,
     diagnostics,
     cogsCompleteness,
+    yearCogsCompleteness,
     journalRows,
     ledgerRows,
   };
@@ -309,6 +320,7 @@ export function AccountingTab({
     periodComparison,
     diagnostics,
     cogsCompleteness,
+    yearCogsCompleteness,
     journalRows,
     ledgerRows,
   } = reportModel;
@@ -698,6 +710,7 @@ export function AccountingTab({
           <YearEndClosingCard
             entries={journal.entries}
             year={Number(selectedDate.slice(0, 4))}
+            cogsCompleteness={yearCogsCompleteness}
           />
         ) : (
           <AccountingAnalysisPanel

@@ -356,4 +356,50 @@ describe('Gelombang C: akuntansi lengkap (full_accounting)', () => {
     );
     expect(nextYear.entry_date).toBe('2027-01-05');
   });
+  it('tutup buku ditolak selama HPP tahun itu belum lengkap, lalu lolos setelah dilengkapi', async () => {
+    await enableAccounting();
+    const product = (await db.products.toArray())[0]!;
+    await db.products.update(product.id, { last_purchase_cost: null });
+    const txId = generateId();
+    await db.transactions.add({
+      id: txId,
+      receipt_number: 'TRX-UJI-HPP-2026',
+      cashier_id: ADMIN_ACTOR.actor_id,
+      device_id: 'dev-uji',
+      status: 'completed',
+      subtotal: 10_000,
+      discount_total: 0,
+      tax_total: 0,
+      grand_total: 10_000,
+      payment_method: 'cash',
+      amount_received: 10_000,
+      change_amount: 0,
+      payment_reference: null,
+      shift_id: null,
+      sync_status: 'synced',
+      created_at: '2026-06-01T03:00:00.000Z',
+      synced_at: '2026-06-01T03:00:00.000Z',
+    });
+    await db.transaction_items.add({
+      id: generateId(),
+      transaction_id: txId,
+      product_id: product.id,
+      product_name_snapshot: product.name,
+      sku_snapshot: product.sku,
+      unit_price_snapshot: 10_000,
+      quantity: 1,
+      discount_amount: 0,
+      line_total: 10_000,
+    });
+
+    await expect(
+      approveYearEndClosing({ year: 2026, ...ADMIN_ACTOR }, db),
+    ).rejects.toThrow(/HPP 2026 belum lengkap/);
+    expect((await db.settings.get('default'))?.accounting_locked_through ?? null).toBeNull();
+
+    await db.products.update(product.id, { last_purchase_cost: 6_000 });
+    const preview = await approveYearEndClosing({ year: 2026, ...ADMIN_ACTOR }, db);
+    expect(preview.balanced).toBe(true);
+    expect((await db.settings.get('default'))?.accounting_locked_through).toBe('2026-12-31');
+  });
 });

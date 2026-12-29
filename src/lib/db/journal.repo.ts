@@ -1,6 +1,7 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import {
   buildAccountingJournal,
+  buildCogsCompleteness,
   buildYearEndClosingPreview,
   getAccount,
   validateManualJournalInput,
@@ -276,6 +277,24 @@ export async function approveYearEndClosing(
     );
   }
   const snapshot = await loadLocalAccountingSnapshot(database);
+  // HPP dihitung ulang dari harga beli terakhir saat dibaca, jadi
+  // mengunci periode yang HPP-nya belum lengkap akan membiarkan
+  // snapshot bergeser begitu harga beli diisi sesudahnya.
+  const cogs = buildCogsCompleteness({
+    products: snapshot.products,
+    transactions: snapshot.transactions,
+    items: snapshot.items,
+    refunds: snapshot.refunds,
+    period: { startDateKey: `${input.year}-01-01`, endDateKey: closingDateKey },
+  });
+  if (cogs.periodIncomplete) {
+    const names = cogs.productsWithoutCost
+      .filter((row) => row.soldQuantityInPeriod + row.refundedQuantityInPeriod > 0)
+      .map((row) => row.product.name);
+    throw new Error(
+      `HPP ${input.year} belum lengkap: ${cogs.periodUnavailableQuantity} item dari ${cogs.periodProductCount} produk (${names.join(', ')}) terjual/direfund tanpa harga beli. Lengkapi dulu di kartu Kelengkapan HPP, baru kunci periode.`,
+    );
+  }
   const { entries } = buildAccountingJournal(snapshot);
   const preview = buildYearEndClosingPreview(entries, input.year);
   if (!preview.balanced) {
