@@ -103,9 +103,11 @@ describe('DataTable TanStack Table', () => {
 
   it('mengizinkan bungkus baris pada Badge dan memakai tanggal ringkas pada badge Periode Laporan Lanjutan', () => {
     const badgeSrc = readProjectFile('src/components/ui/Badge.tsx');
+    const badgeStylesSrc = readProjectFile('src/styles/controls/badge.ts');
     expect(badgeSrc).toContain('wrap?: boolean');
-    expect(badgeSrc).toContain("whiteSpace: 'normal'");
-    expect(badgeSrc).toContain("maxWidth: '100%'");
+    expect(badgeSrc).toContain('badgeWrapStyles.wrap');
+    expect(badgeStylesSrc).toContain('whiteSpace: "normal"');
+    expect(badgeStylesSrc).toContain('maxWidth: "100%"');
 
     const advSrc = readProjectFile('src/features/reports/AdvancedReportsTab.tsx');
     expect(advSrc).toContain('formatShortDateId');

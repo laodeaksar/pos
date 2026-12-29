@@ -1,26 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
-import { colors } from '../../styles/tokens.stylex';
+import { tabsItemStyles as styles } from '@/styles/controls/tabs';
 import { u, type SxStyles } from '@/styles/utilities';
 import { formatNumberId } from '@/lib/format';
 import { useEffect, useRef } from 'react';
-
-const styles = stylex.create({
-  tabActive: {
-    backgroundColor: colors.base100,
-    color: {
-      default: colors.primary,
-      ':hover': colors.primary,
-    },
-    fontWeight: '600',
-  },
-  tabInactive: {
-    color: {
-      default: `color-mix(in oklab, ${colors.baseContent} 75%, transparent)`,
-      ':hover': colors.baseContent,
-    },
-  },
-});
 
 export interface TabItem<T extends string = string> {
   value: T;
@@ -81,7 +64,7 @@ export function Tabs<T extends string = string>({
         ref={listRef}
         role="tablist"
         aria-label={ariaLabel}
-        {...stylex.props(u.tabs, u.tabs_box, daisySizeClass[size], u.w_max, u.flex_nowrap, u.items_center, u.gap_1, u.bg_base_200, u.border, u.border_base_300)}
+        {...stylex.props(u.tabs, u.tabs_box, daisySizeClass[size], u.w_max, u.flex_nowrap, u.items_center, u.gap_1, u.bg_base_200, u.border_default)}
       >
         {items.map((item) => {
           const active = item.value === value;

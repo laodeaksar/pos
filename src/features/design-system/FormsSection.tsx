@@ -14,19 +14,8 @@ import {
   getLocalTodayDateKey,
   useToast,
 } from '@/components/ui';
+import { designSystemStyles as styles } from '@/styles/controls/misc';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  sectionAnchor: { scrollMarginTop: '5.5rem' },
-  formGrid: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'minmax(0, 1fr)',
-      '@media (min-width: 48rem)': 'repeat(2, minmax(0, 1fr))',
-    },
-    gap: '1rem',
-  },
-});
 
 export interface FormsSectionProps {
   visibleIds: Set<string>;
@@ -60,7 +49,7 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
             title="Input Teks, Angka & Sandi"
             subtitle="Semua kontrol input aktif secara penuh—coba ketik angka, lihat tombol tampilkan sandi, dan uji mode PIN."
           >
-            <div {...stylex.props(styles.formGrid)}>
+            <div {...stylex.props(styles.twoColGrid)}>
               <TextInput
                 label="Nama Produk"
                 required
@@ -122,7 +111,7 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
             subtitle="Kontrol filter katalog, pilihan dropdown kustom, pemilih tanggal lokal, checkbox, dan saklar pengaturan."
           >
             <div data-sx="space-y-4">
-              <div {...stylex.props(styles.formGrid)}>
+              <div {...stylex.props(styles.twoColGrid)}>
                 <div data-sx="space-y-1.5">
                   <span {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}>
                     SearchInput (Saran + Enter)
@@ -174,15 +163,15 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
                   <span {...stylex.props(u.block, u.text_sm, u.font_medium, u.text_base_content)}>
                     Checkbox & Toggle Inline
                   </span>
-                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_4, u.pt_1)}>
-                    <label {...stylex.props(u.inline_flex, u.items_center, u.gap_2, u.text_sm, u.cursor_pointer)}>
+                  <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_4, u.pt_1)}>
+                    <label {...stylex.props(u.inline_flex_center_y, u.gap_2, u.text_sm, u.cursor_pointer)}>
                       <Checkbox
                         checked={checkedPrimary}
                         onChange={(e) => setCheckedPrimary(e.target.checked)}
                       />
                       <span>Aktif di katalog</span>
                     </label>
-                    <label {...stylex.props(u.inline_flex, u.items_center, u.gap_2, u.text_sm, u.cursor_pointer)}>
+                    <label {...stylex.props(u.inline_flex_center_y, u.gap_2, u.text_sm, u.cursor_pointer)}>
                       <Checkbox
                         variant="default"
                         checked={checkedSecondary}
@@ -190,7 +179,7 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
                       />
                       <span>Cetak otomatis</span>
                     </label>
-                    <label {...stylex.props(u.inline_flex, u.items_center, u.gap_2, u.text_sm, u.cursor_pointer)}>
+                    <label {...stylex.props(u.inline_flex_center_y, u.gap_2, u.text_sm, u.cursor_pointer)}>
                       <Toggle
                         checked={toggleInline}
                         onChange={(e) => setToggleInline(e.target.checked)}
@@ -201,7 +190,7 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
                 </div>
               </div>
 
-              <div {...stylex.props(styles.formGrid)}>
+              <div {...stylex.props(styles.twoColGrid)}>
                 <ToggleField
                   label="Harga Grosir"
                   description="Izinkan kasir beralih antara harga eceran dan grosir di keranjang."

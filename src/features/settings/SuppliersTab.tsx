@@ -68,7 +68,7 @@ import {
   formatPhoneDisplay,
   isValidIndonesianPhone,
 } from '@/lib/phone';
-import { colors } from '@/styles/tokens.stylex';
+import { supplierPurchaseFormStyles as purchaseFormStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import {
   applyModeChangeToPurchaseItem,
@@ -153,46 +153,6 @@ const EMPTY_PAYMENT_FORM: PaymentFormValues = {
   paymentMethod: 'cash',
   note: '',
 };
-
-const purchaseFormStyles = stylex.create({
-  itemCard: {
-    borderRadius: '0.75rem',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    padding: '0.75rem',
-  },
-  itemHeader: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-    paddingBottom: '0.5rem',
-    marginBottom: '0.625rem',
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: colors.base200,
-  },
-  productModeGrid: {
-    display: 'grid',
-    gap: '0.625rem',
-    alignItems: 'start',
-    gridTemplateColumns: {
-      default: 'minmax(0, 1fr)',
-      '@media (min-width: 40rem)': 'minmax(0, 1fr) 150px',
-    },
-  },
-  compactAlert: {
-    paddingTop: '0.5rem',
-    paddingBottom: '0.5rem',
-    paddingLeft: '0.75rem',
-    paddingRight: '0.75rem',
-    fontSize: '0.75rem',
-    lineHeight: '1.125rem',
-  },
-});
 
 function statusBadgeVariant(status: SupplierPurchaseRecord['status']) {
   return status === 'settled' ? 'success' : status === 'partially_paid' ? 'warning' : 'error';
@@ -525,13 +485,10 @@ export function SuppliersTab({
                   <div
                     key={supplier.id}
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_2,
                       u.rounded_lg,
-                      u.border,
-                      u.border_base_300,
+                      u.border_default,
                       u.px_3,
                       u.py_2,
                     )}
@@ -539,8 +496,7 @@ export function SuppliersTab({
                     <div {...stylex.props(u.min_w_0)}>
                       <p
                         {...stylex.props(
-                          u.flex,
-                          u.items_center,
+                          u.flex_center_y,
                           u.gap_2,
                           u.font_semibold,
                           u.text_sm,
@@ -567,12 +523,12 @@ export function SuppliersTab({
                         )}
                       </p>
                     </div>
-                    <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                    <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                       <IconButton
                         size="sm"
                         label={`Ubah supplier ${supplier.name}`}
                         onClick={() => startEditSupplier(supplier)}
-                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                       />
                       <IconButton
                         size="sm"
@@ -580,7 +536,7 @@ export function SuppliersTab({
                         className={[u.text_error]}
                         label={`Hapus supplier ${supplier.name}`}
                         onClick={() => void handleDeleteSupplier(supplier)}
-                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                       />
                     </span>
                   </div>
@@ -607,13 +563,10 @@ export function SuppliersTab({
                 <div
                   key={purchase.id}
                   {...stylex.props(
-                    u.flex,
-                    u.items_center,
-                    u.justify_between,
+                    u.flex_between,
                     u.gap_2,
                     u.rounded_lg,
-                    u.border,
-                    u.border_base_300,
+                    u.border_default,
                     u.px_3,
                     u.py_2,
                   )}
@@ -621,8 +574,7 @@ export function SuppliersTab({
                   <div {...stylex.props(u.min_w_0)}>
                     <p
                       {...stylex.props(
-                        u.flex,
-                        u.items_center,
+                        u.flex_center_y,
                         u.gap_2,
                         u.font_semibold,
                         u.text_sm,
@@ -648,13 +600,13 @@ export function SuppliersTab({
                       <MoneyText amount={purchase.outstanding_amount} />
                     </p>
                   </div>
-                  <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                  <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                     <IconButton
                       size="sm"
                       variant="ghost"
                       label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
                       onClick={() => setDetailPurchaseId(purchase.id)}
-                      icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                      icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
                     />
                     {purchase.outstanding_amount > 0 && (
                       <Button size="sm" variant="outline" onClick={() => startPayment(purchase)}>
@@ -687,9 +639,7 @@ export function SuppliersTab({
                   <div
                     key={row.supplierId}
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_2,
                       u.text_sm,
                       u.text_base_content,
@@ -725,13 +675,10 @@ export function SuppliersTab({
                   <div
                     key={purchase.id}
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_2,
                       u.rounded_lg,
-                      u.border,
-                      u.border_base_300,
+                      u.border_default,
                       u.px_3,
                       u.py_2,
                     )}
@@ -739,8 +686,7 @@ export function SuppliersTab({
                     <div {...stylex.props(u.min_w_0)}>
                       <p
                         {...stylex.props(
-                          u.flex,
-                          u.items_center,
+                          u.flex_center_y,
                           u.gap_2,
                           u.font_semibold,
                           u.text_sm,
@@ -927,9 +873,7 @@ export function SuppliersTab({
                 <div data-sx="space-y-3">
                   <div
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_2,
                     )}
                   >
@@ -962,9 +906,8 @@ export function SuppliersTab({
                         <div {...stylex.props(purchaseFormStyles.itemHeader)}>
                           <div
                             {...stylex.props(
-                              u.flex,
+                              u.flex_center_y,
                               u.flex_wrap,
-                              u.items_center,
                               u.gap_2,
                               u.min_w_0,
                             )}
@@ -986,8 +929,7 @@ export function SuppliersTab({
                           </div>
                           <div
                             {...stylex.props(
-                              u.flex,
-                              u.items_center,
+                              u.flex_center_y,
                               u.gap_2,
                               u.shrink_0,
                             )}
@@ -1005,7 +947,7 @@ export function SuppliersTab({
                                 onClick={() => itemsField.removeValue(index)}
                                 icon={
                                   <Trash2
-                                    {...stylex.props(u.w_4, u.h_4)}
+                                    {...stylex.props(u.size_4)}
                                     aria-hidden="true"
                                   />
                                 }
@@ -1217,7 +1159,7 @@ export function SuppliersTab({
                     type="button"
                     variant="outline"
                     size="sm"
-                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={() => itemsField.pushValue(createEmptyPurchaseItem())}
                   >
                     Tambah Item
@@ -1248,7 +1190,7 @@ export function SuppliersTab({
                     onValueChange={field.handleChange}
                     error={getFieldError(field.state.meta.errors)}
                   />
-                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                  <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                     <Button
                       type="button"
                       variant="outline"
@@ -1306,20 +1248,17 @@ export function SuppliersTab({
           <div
             {...stylex.props(
               u.rounded_lg,
-              u.border,
-              u.border_base_300,
+              u.border_default,
               u.bg_base_200_40,
               u.p_3,
-              u.flex,
+              u.flex_between,
               u.flex_wrap,
-              u.items_center,
-              u.justify_between,
               u.gap_2,
               u.text_sm,
               u.text_base_content,
             )}
           >
-            <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+            <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
               <span>
                 Total <MoneyText amount={purchaseTotal} className={[u.font_bold]} />
               </span>
@@ -1476,14 +1415,11 @@ export function SuppliersTab({
             <div
               {...stylex.props(
                 u.rounded_lg,
-                u.border,
-                u.border_base_300,
+                u.border_default,
                 u.bg_base_200_40,
                 u.p_3,
-                u.flex,
+                u.flex_between,
                 u.flex_wrap,
-                u.items_center,
-                u.justify_between,
                 u.gap_2,
                 u.text_xs,
               )}
@@ -1511,9 +1447,7 @@ export function SuppliersTab({
                 <div
                   key={item.id}
                   {...stylex.props(
-                    u.flex,
-                    u.items_center,
-                    u.justify_between,
+                    u.flex_between,
                     u.gap_2,
                     u.text_sm,
                     u.text_base_content,
@@ -1537,9 +1471,7 @@ export function SuppliersTab({
                   <div
                     key={payment.id}
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_2,
                       u.text_sm,
                       u.text_base_content,

@@ -7,6 +7,7 @@ import { CartItemRow } from '@/features/pos/CartItemRow';
 import { ProductCard } from '@/features/pos/ProductCard';
 import { ReceiptPreview } from '@/features/pos/ReceiptPreview';
 import type { CartDraftItem, ProductRecord } from '@/lib/db/schema';
+import { designSystemStyles as styles } from '@/styles/controls/misc';
 import { u } from '@/styles/utilities';
 import {
   INITIAL_SAMPLE_CART,
@@ -17,27 +18,6 @@ import {
   SAMPLE_RECEIPT_DETAIL,
   SAMPLE_RECEIPT_SETTINGS,
 } from './fixtures';
-
-const styles = stylex.create({
-  sectionAnchor: { scrollMarginTop: '5.5rem' },
-  cardsGrid: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'repeat(1, minmax(0, 1fr))',
-      '@media (min-width: 36rem)': 'repeat(2, minmax(0, 1fr))',
-      '@media (min-width: 72rem)': 'repeat(4, minmax(0, 1fr))',
-    },
-    gap: '0.75rem',
-  },
-  bundlesGrid: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'repeat(1, minmax(0, 1fr))',
-      '@media (min-width: 36rem)': 'repeat(2, minmax(0, 1fr))',
-    },
-    gap: '0.75rem',
-  },
-});
 
 export interface PosShowcaseSectionProps {
   visibleIds: Set<string>;
@@ -115,7 +95,7 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
               <Button
                 size="xs"
                 variant="outline"
-                leftIcon={<RotateCcw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<RotateCcw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={handleResetSandbox}
               >
                 Reset Contoh
@@ -167,7 +147,7 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
                   CartItemRow (terhubung langsung ke ProductCard di atas)
                 </p>
                 <div
-                  {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_100, u.px_4)}
+                  {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_100, u.px_4)}
                   data-sx="divide-y divide-base-300/80"
                 >
                   {sampleCart.length === 0 ? (
@@ -207,8 +187,7 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
             <div
               {...stylex.props(
                 u.rounded_lg,
-                u.border,
-                u.border_base_300,
+                u.border_default,
                 u.bg_base_200_40,
                 u.p_4,
                 u.overflow_x_auto,

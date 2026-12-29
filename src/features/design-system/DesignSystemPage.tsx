@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { LogIn, SearchX } from 'lucide-react';
 import { Button, EmptyState, PageHeader, SearchInput, ThemeToggle } from '@/components/ui';
 import type { ThemePreference } from '@/lib/theme';
-import { colors, radii } from '../../styles/tokens.stylex';
+import { designSystemStyles as styles } from '@/styles/controls/misc';
 import { u } from '@/styles/utilities';
 import { DataOverlaySection } from './DataOverlaySection';
 import { DESIGN_SYSTEM_GROUPS, DESIGN_SYSTEM_SECTIONS } from './fixtures';
@@ -12,147 +12,6 @@ import { FormsSection } from './FormsSection';
 import { FoundationsSection } from './FoundationsSection';
 import { PosShowcaseSection } from './PosShowcaseSection';
 import { PrimitivesSection } from './PrimitivesSection';
-
-const styles = stylex.create({
-  header: {
-    position: 'sticky',
-    top: 0,
-    zIndex: 30,
-    borderBottomWidth: '1px',
-    borderBottomStyle: 'solid',
-    borderBottomColor: colors.base300,
-    backgroundColor: `color-mix(in oklab, ${colors.base100} 92%, transparent)`,
-    backdropFilter: 'blur(var(--blur-sm))',
-  },
-  headerInner: {
-    maxWidth: '80rem',
-    marginInline: 'auto',
-    paddingInline: '1rem',
-    height: '3.75rem',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: {
-      default: '0.75rem',
-      '@media (min-width: 48rem)': '1.5rem',
-    },
-  },
-  topNav: {
-    display: {
-      default: 'none',
-      '@media (min-width: 64rem)': 'flex',
-    },
-    alignItems: 'center',
-    gap: '1.5rem',
-  },
-  topNavLink: {
-    fontSize: '0.875rem',
-    fontWeight: 500,
-    color: {
-      default: `color-mix(in oklab, ${colors.baseContent} 70%, transparent)`,
-      ':hover': colors.baseContent,
-    },
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
-    transitionProperty: 'color',
-    transitionDuration: '150ms',
-  },
-  layoutShell: {
-    maxWidth: '80rem',
-    marginInline: 'auto',
-    paddingTop: '1.5rem',
-    paddingBottom: '3rem',
-    paddingInline: '1rem',
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'minmax(0, 1fr)',
-      '@media (min-width: 64rem)': '15rem minmax(0, 1fr)',
-    },
-    gap: '1.75rem',
-    alignItems: 'start',
-  },
-  sidebar: {
-    display: {
-      default: 'none',
-      '@media (min-width: 64rem)': 'block',
-    },
-    position: 'sticky',
-    top: '5.25rem',
-    maxHeight: 'calc(100dvh - 6.5rem)',
-    overflowY: 'auto',
-    paddingRight: '0.5rem',
-  },
-  sidebarLink: {
-    display: 'block',
-    paddingBlock: '0.375rem',
-    paddingInline: '0.625rem',
-    borderRadius: radii.selector,
-    fontSize: '0.8125rem',
-    lineHeight: '1.25rem',
-    color: {
-      default: `color-mix(in oklab, ${colors.baseContent} 72%, transparent)`,
-      ':hover': colors.baseContent,
-    },
-    backgroundColor: {
-      default: 'transparent',
-      ':hover': `color-mix(in oklab, ${colors.baseContent} 6%, transparent)`,
-    },
-    transitionProperty: 'background-color, color',
-    transitionDuration: '150ms',
-  },
-  sidebarLinkActive: {
-    color: colors.primary,
-    fontWeight: 600,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
-  },
-  mobileJumpBar: {
-    display: {
-      default: 'flex',
-      '@media (min-width: 64rem)': 'none',
-    },
-    gap: '0.5rem',
-    overflowX: 'auto',
-    paddingBottom: '0.25rem',
-  },
-  mobileJumpLink: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    paddingBlock: '0.375rem',
-    paddingInline: '0.75rem',
-    borderRadius: radii.selector,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    fontSize: '0.75rem',
-    fontWeight: 500,
-    color: colors.baseContent,
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
-  },
-  loginLinkBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.375rem',
-    height: '2.25rem',
-    paddingInline: '0.75rem',
-    borderRadius: radii.selector,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: {
-      default: colors.base100,
-      ':hover': colors.base200,
-    },
-    fontSize: '0.8125rem',
-    fontWeight: 600,
-    color: colors.baseContent,
-    whiteSpace: 'nowrap',
-    flexShrink: 0,
-    transitionProperty: 'background-color',
-    transitionDuration: '150ms',
-  },
-});
 
 export interface DesignSystemPageProps {
   theme: ThemePreference;
@@ -260,10 +119,10 @@ export function DesignSystemPage({ theme, onThemeChange }: DesignSystemPageProps
             </a>
           </nav>
 
-          <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.shrink_0)}>
+          <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.shrink_0)}>
             <ThemeToggle value={theme} onChange={onThemeChange} />
             <Link to="/login" {...stylex.props(styles.loginLinkBtn)}>
-              <LogIn {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+              <LogIn {...stylex.props(u.size_3_5)} aria-hidden="true" />
               <span>Masuk</span>
             </Link>
           </div>
@@ -354,7 +213,7 @@ export function DesignSystemPage({ theme, onThemeChange }: DesignSystemPageProps
 
           {matchingSections.length === 0 ? (
             <EmptyState
-              icon={<SearchX {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              icon={<SearchX {...stylex.props(u.size_6)} aria-hidden="true" />}
               title="Komponen tidak ditemukan"
               description={`Tidak ada bagian Design System yang cocok dengan "${search.trim()}".`}
               action={

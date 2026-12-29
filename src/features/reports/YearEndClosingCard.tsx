@@ -123,10 +123,8 @@ export function YearEndClosingCard({
               key={row.account.code}
               {...stylex.props(
                 u.list_item_py_2_5_flush,
-                u.flex,
+                u.flex_between,
                 u.flex_wrap,
-                u.items_center,
-                u.justify_between,
                 u.gap_3,
               )}
             >
@@ -161,10 +159,8 @@ export function YearEndClosingCard({
           <div
             {...stylex.props(
               u.list_item_py_2_5_flush,
-              u.flex,
+              u.flex_between,
               u.flex_wrap,
-              u.items_center,
-              u.justify_between,
               u.gap_3,
             )}
           >

@@ -23,6 +23,7 @@ import type {
   UserCacheRecord,
 } from '@/lib/db/schema';
 import { formatDateOnlyId, formatNumberId, formatShortDateId } from '@/lib/format';
+import { reportToolbarStyles as toolbarStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import {
   createAdvancedCashierColumns,
@@ -34,17 +35,6 @@ import {
 type PeriodPreset = '1' | '7' | '30';
 
 export type AdvancedReportSection = 'produk' | 'jam' | 'kasir' | 'stok';
-
-const toolbarStyles = stylex.create({
-  bar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-    minWidth: '0',
-  },
-});
 
 export interface AdvancedReportsTabProps {
   transactions: TransactionRecord[];
@@ -130,7 +120,7 @@ export function AdvancedReportsTab({
       </Alert>
 
       <div {...stylex.props(toolbarStyles.bar)}>
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.min_w_0)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2, u.min_w_0)}>
           <Calendar
             value={selectedDate}
             onChange={onSelectDate}
@@ -170,7 +160,7 @@ export function AdvancedReportsTab({
           u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Penjualan Bersih Periode
           </p>
@@ -192,7 +182,7 @@ export function AdvancedReportsTab({
             <MoneyText amount={report.refundTotal} />
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Jumlah Transaksi
           </p>
@@ -212,7 +202,7 @@ export function AdvancedReportsTab({
             {formatNumberId(report.products.length)} produk terjual bersih
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Perkiraan Habis ≤ 7 Hari
           </p>
@@ -232,7 +222,7 @@ export function AdvancedReportsTab({
             Dari rata-rata penjualan harian periode ini
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Produk Tanpa Data Penjualan
           </p>
@@ -283,7 +273,7 @@ export function AdvancedReportsTab({
               resetPageKey={periodKey}
               emptyState={
                 <EmptyState
-                  icon={<TrendingUp {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<TrendingUp {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada penjualan bersih pada periode ini"
                   description="Pilih periode lain atau selesaikan transaksi di layar Kasir."
                 />
@@ -302,7 +292,7 @@ export function AdvancedReportsTab({
               rowKey={(row) => String(row.hour)}
               emptyState={
                 <EmptyState
-                  icon={<Clock3 {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<Clock3 {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada transaksi pada periode ini"
                   description="Penjualan per jam muncul setelah ada transaksi pada periode terpilih."
                 />
@@ -321,7 +311,7 @@ export function AdvancedReportsTab({
               rowKey={(row) => row.cashierId}
               emptyState={
                 <EmptyState
-                  icon={<Users {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<Users {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada transaksi pada periode ini"
                   description="Penjualan per kasir muncul setelah ada transaksi pada periode terpilih."
                 />
@@ -342,7 +332,7 @@ export function AdvancedReportsTab({
               resetPageKey={periodKey}
               emptyState={
                 <EmptyState
-                  icon={<PackageSearch {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<PackageSearch {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada produk aktif"
                   description="Tambahkan produk aktif agar prediksi stok dapat dihitung."
                 />
@@ -353,8 +343,8 @@ export function AdvancedReportsTab({
         )}
       </div>
 
-      <p {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_60)}>
-        <BarChart3 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+      <p {...stylex.props(u.flex_center_y, u.gap_2, u.text_xs, u.text_base_content_60)}>
+        <BarChart3 {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
         Angka hanya dari transaksi yang sudah ada di perangkat ini; transaksi perangkat lain yang
         belum tersinkron ke sini tidak ikut terhitung.
       </p>

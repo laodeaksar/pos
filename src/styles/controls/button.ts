@@ -173,3 +173,60 @@ export const buttonStyles = stylex.create({
     "--size": "calc(.25rem * 6)",
   },
 });
+
+export const buttonResponsiveStyles = stylex.create({
+  iconOnlyBase: {
+    paddingLeft: {
+      default: "0",
+      "@media (min-width: 40rem)": "var(--btn-p)",
+    },
+    paddingRight: {
+      default: "0",
+      "@media (min-width: 40rem)": "var(--btn-p)",
+    },
+    gap: {
+      default: "0",
+      "@media (min-width: 40rem)": ".375rem",
+    },
+  },
+  iconOnlyXs: {
+    width: {
+      default: "2rem",
+      "@media (min-width: 40rem)": "auto",
+    },
+    height: {
+      default: "2rem",
+      "@media (min-width: 40rem)": "var(--size)",
+    },
+  },
+  iconOnlySm: {
+    width: {
+      default: "2.5rem",
+      "@media (min-width: 40rem)": "auto",
+    },
+    height: {
+      default: "2.5rem",
+      "@media (min-width: 40rem)": "var(--size)",
+    },
+  },
+  iconOnlyMd: {
+    width: {
+      default: "2.75rem",
+      "@media (min-width: 40rem)": "auto",
+    },
+    height: {
+      default: "2.75rem",
+      "@media (min-width: 40rem)": "var(--size)",
+    },
+  },
+  iconOnlyLg: {
+    width: {
+      default: "3rem",
+      "@media (min-width: 40rem)": "auto",
+    },
+    height: {
+      default: "3rem",
+      "@media (min-width: 40rem)": "var(--size)",
+    },
+  },
+});

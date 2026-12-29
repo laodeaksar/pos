@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useRef, useState } from 'react';
-import { colors } from '@/styles/tokens.stylex';
+import { receiptModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { Check, CheckCircle2, Copy, Printer, RotateCcw, Share2 } from 'lucide-react';
 import { Badge, Button, Modal, useToast } from '@/components/ui';
@@ -35,100 +35,6 @@ type ImageShareState =
       outcome: Exclude<ReceiptImageShareOutcome, 'cancelled'>;
       filename: string;
     };
-
-const statusEnter = stylex.keyframes({
-  '0%': { opacity: 0, transform: 'translateY(-4px)' },
-  '100%': { opacity: 1, transform: 'translateY(0)' },
-});
-
-const checkPop = stylex.keyframes({
-  '0%': { opacity: 0, transform: 'scale(0.65)' },
-  '65%': { opacity: 1, transform: 'scale(1.12)' },
-  '100%': { opacity: 1, transform: 'scale(1)' },
-});
-
-const progressSlide = stylex.keyframes({
-  '0%': { transform: 'translateX(-100%)' },
-  '100%': { transform: 'translateX(260%)' },
-});
-
-const styles = stylex.create({
-  shareRow: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gap: '0.5rem',
-  },
-  shareBtnTransition: {
-    transitionProperty: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': 'background-color, border-color, color',
-    },
-    transitionDuration: '200ms',
-    transitionTimingFunction: 'ease-out',
-  },
-  shareBtnSuccess: {
-    borderColor: colors.success,
-    color: colors.success,
-  },
-  checkIconAnim: {
-    display: 'inline-flex',
-    animationName: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': checkPop,
-    },
-    animationDuration: '320ms',
-    animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    animationFillMode: 'both',
-  },
-  statusStrip: {
-    overflow: 'hidden',
-    animationName: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': statusEnter,
-    },
-    animationDuration: '220ms',
-    animationTimingFunction: 'ease-out',
-    animationFillMode: 'both',
-  },
-  statusStripProcessing: {
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base200,
-    color: colors.baseContent,
-  },
-  progressTrack: {
-    position: 'relative',
-    width: '100%',
-    height: '3px',
-    marginTop: '0.375rem',
-    borderRadius: '9999px',
-    overflow: 'hidden',
-    backgroundColor: colors.base300,
-  },
-  progressBar: {
-    width: '40%',
-    height: '100%',
-    borderRadius: '9999px',
-    backgroundColor: colors.primary,
-    animationName: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': progressSlide,
-    },
-    animationDuration: '1.1s',
-    animationTimingFunction: 'ease-in-out',
-    animationIterationCount: 'infinite',
-  },
-  statusTextRow: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.375rem',
-  },
-  statusTextTruncate: {
-    minWidth: 0,
-    overflowWrap: 'anywhere',
-  },
-});
 
 async function copyTextSafely(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -299,7 +205,7 @@ export function ReceiptModal({
         <>
           <Button
             variant="outline"
-            leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={handlePrint}
           >
             Cetak
@@ -313,10 +219,8 @@ export function ReceiptModal({
       <div data-sx="space-y-3">
         <div
           {...stylex.props(
-            u.flex,
+            u.flex_between,
             u.flex_wrap,
-            u.items_center,
-            u.justify_between,
             u.gap_2,
             u.rounded_lg,
             u.border,
@@ -333,22 +237,21 @@ export function ReceiptModal({
           {refundSummary.hasRefund ? (
             <span
               {...stylex.props(
-                u.inline_flex,
-                u.items_center,
+                u.inline_flex_center_y,
                 u.gap_1_5,
                 u.font_semibold,
                 refundSummary.isFullRefund ? u.text_error : u.text_warning,
               )}
             >
-              <RotateCcw {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+              <RotateCcw {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
               <span>
                 {refundSummary.isFullRefund ? 'Direfund penuh' : 'Direfund sebagian'} · Total bersih{' '}
                 {formatRupiah(refundSummary.netTotal)}
               </span>
             </span>
           ) : (
-            <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.font_semibold, u.text_success)}>
-              <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+            <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5, u.font_semibold, u.text_success)}>
+              <CheckCircle2 {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
               <span>Tersimpan di perangkat & stok berkurang</span>
             </span>
           )}
@@ -370,10 +273,10 @@ export function ReceiptModal({
               leftIcon={
                 copied ? (
                   <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
-                    <Check {...stylex.props(u.w_4, u.h_4)} />
+                    <Check {...stylex.props(u.size_4)} />
                   </span>
                 ) : (
-                  <Copy {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  <Copy {...stylex.props(u.size_4)} aria-hidden="true" />
                 )
               }
               onClick={() => void handleCopyText()}
@@ -391,10 +294,10 @@ export function ReceiptModal({
               leftIcon={
                 isImageSuccess ? (
                   <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
-                    <Check {...stylex.props(u.w_4, u.h_4)} />
+                    <Check {...stylex.props(u.size_4)} />
                   </span>
                 ) : (
-                  <Share2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  <Share2 {...stylex.props(u.size_4)} aria-hidden="true" />
                 )
               }
               onClick={() => void handleShareReceiptImage()}
@@ -421,7 +324,7 @@ export function ReceiptModal({
               <div {...stylex.props(styles.statusTextRow)}>
                 {isImageSuccess && (
                   <span {...stylex.props(styles.checkIconAnim, u.shrink_0)} aria-hidden="true">
-                    <CheckCircle2 {...stylex.props(u.w_4, u.h_4)} />
+                    <CheckCircle2 {...stylex.props(u.size_4)} />
                   </span>
                 )}
                 <span {...stylex.props(styles.statusTextTruncate)}>{statusStripMessage}</span>

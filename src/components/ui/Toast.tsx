@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { toastLayoutStyles } from '@/styles/controls/toast';
 import { u } from '@/styles/utilities';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
@@ -27,41 +28,6 @@ const iconTypeClass = {
   warning: u.text_warning,
   info: u.text_info,
 };
-
-const toastLayoutStyles = stylex.create({
-  container: {
-    width: 'min(calc(100vw - 2rem), 22rem)',
-    top: '4.5rem',
-    maxWidth: 'calc(100vw - 2rem)',
-    alignItems: 'stretch',
-  },
-  item: {
-    width: '100%',
-    display: 'grid',
-    gridTemplateColumns: 'auto minmax(0, 1fr) auto',
-    gridAutoFlow: 'row',
-    justifyContent: 'stretch',
-    placeItems: 'start',
-    alignItems: 'start',
-    justifyItems: 'stretch',
-    gap: '0.75rem',
-  },
-  statusIcon: {
-    marginTop: '0.125rem',
-  },
-  message: {
-    minWidth: 0,
-    overflowWrap: 'anywhere',
-    textAlign: 'start',
-  },
-  closeButton: {
-    justifySelf: 'end',
-    alignSelf: 'start',
-    marginTop: '-0.375rem',
-    marginRight: '-0.375rem',
-    marginBottom: '-0.375rem',
-  },
-});
 
 export function ToastList({
   items,
@@ -93,8 +59,7 @@ export function ToastList({
             u.alert,
             u.bg_base_100,
             u.text_base_content,
-            u.border,
-            u.border_base_300,
+            u.border_default,
             u.shadow_md,
             u.pointer_events_auto,
             u.text_sm,
@@ -105,19 +70,19 @@ export function ToastList({
         >
           {item.type === 'success' && (
             <CheckCircle2
-              {...stylex.props(u.w_4, u.h_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
+              {...stylex.props(u.size_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
               aria-hidden="true"
             />
           )}
           {(item.type === 'error' || item.type === 'warning') && (
             <AlertCircle
-              {...stylex.props(u.w_4, u.h_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
+              {...stylex.props(u.size_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
               aria-hidden="true"
             />
           )}
           {item.type === 'info' && (
             <Info
-              {...stylex.props(u.w_4, u.h_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
+              {...stylex.props(u.size_4, u.shrink_0, iconTypeClass[item.type], toastLayoutStyles.statusIcon)}
               aria-hidden="true"
             />
           )}
@@ -129,7 +94,7 @@ export function ToastList({
             label="Tutup notifikasi"
             className={toastLayoutStyles.closeButton}
             onClick={() => onDismiss(item.id)}
-            icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+            icon={<X {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
         </div>
       ))}

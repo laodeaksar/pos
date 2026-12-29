@@ -62,3 +62,34 @@ export const alertStyles = stylex.create({
     "--alert-color": `${colors.warning}`,
   },
 });
+
+export const alertLayoutStyles = stylex.create({
+  contentGroup: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "0.75rem",
+    flex: "1 1 0%",
+    minWidth: 0,
+  },
+  iconWrap: {
+    display: "flex",
+    alignItems: "center",
+    flexShrink: 0,
+    marginTop: "0.0625rem",
+  },
+  actions: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem",
+    flexShrink: 0,
+    justifyContent: {
+      default: "flex-start",
+      "@media (min-width: 40rem)": "flex-end",
+    },
+    paddingLeft: {
+      default: "2rem",
+      "@media (min-width: 40rem)": "0",
+    },
+  },
+});

@@ -22,7 +22,7 @@ import {
   type BarcodeScannerAdapter,
   type LastScanRecord,
 } from '@/lib/barcode-scanner';
-import { colors } from '../../styles/tokens.stylex';
+import { cameraBarcodeModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { Alert } from './Alert';
 import { Button } from './Button';
@@ -58,193 +58,6 @@ interface ScanBannerState {
   ok: boolean;
   label: string;
 }
-
-const styles = stylex.create({
-  viewport: {
-    position: 'relative',
-    width: '100%',
-    aspectRatio: '4 / 3',
-    borderRadius: '0.75rem',
-    overflow: 'hidden',
-    backgroundColor: '#090d14',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-  },
-  video: {
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover',
-    display: 'block',
-  },
-  overlay: {
-    position: 'absolute',
-    inset: 0,
-    pointerEvents: 'none',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  reticle: {
-    position: 'relative',
-    width: '76%',
-    height: '44%',
-    borderRadius: '0.625rem',
-    boxShadow: '0 0 0 9999px rgba(9, 13, 20, 0.48)',
-    borderWidth: '2px',
-    borderStyle: 'solid',
-    borderColor: 'rgba(255, 255, 255, 0.85)',
-    transitionProperty: 'border-color, transform',
-    transitionDuration: '160ms',
-    transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
-  },
-  reticleSuccess: {
-    borderColor: '#22c55e',
-    transform: 'scale(1.02)',
-  },
-  reticleWarn: {
-    borderColor: '#f59e0b',
-  },
-  guideLine: {
-    position: 'absolute',
-    left: '8%',
-    right: '8%',
-    top: '50%',
-    height: '2px',
-    marginTop: '-1px',
-    backgroundColor: 'rgba(255, 255, 255, 0.72)',
-    borderRadius: '999px',
-  },
-  guideLineSuccess: {
-    backgroundColor: '#22c55e',
-  },
-  scrimBottom: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: '1.75rem',
-    paddingBottom: '0.625rem',
-    paddingInline: '0.875rem',
-    backgroundImage:
-      'linear-gradient(to top, rgba(9, 13, 20, 0.84) 0%, rgba(9, 13, 20, 0.42) 60%, rgba(9, 13, 20, 0) 100%)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-    color: '#ffffff',
-    fontSize: '0.75rem',
-    lineHeight: '1.125rem',
-  },
-  loadingMask: {
-    position: 'absolute',
-    inset: 0,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '1rem',
-    textAlign: 'center',
-    color: '#ffffff',
-    backgroundColor: 'rgba(9, 13, 20, 0.72)',
-    fontSize: '0.8125rem',
-  },
-  overlayControls: {
-    position: 'absolute',
-    top: '0.625rem',
-    left: '0.625rem',
-    zIndex: 2,
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.375rem',
-  },
-  overlayIconBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '2.25rem',
-    height: '2.25rem',
-    padding: 0,
-    borderRadius: '9999px',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: 'rgba(255, 255, 255, 0.24)',
-    backgroundColor: {
-      default: 'rgba(9, 13, 20, 0.58)',
-      ':hover': 'rgba(9, 13, 20, 0.78)',
-    },
-    color: '#ffffff',
-    backdropFilter: 'blur(6px)',
-    cursor: 'pointer',
-    transitionProperty: 'background-color, border-color, color, opacity',
-    transitionDuration: '140ms',
-    transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
-    outlineOffset: '2px',
-    ':focus-visible': {
-      outlineWidth: '2px',
-      outlineStyle: 'solid',
-      outlineColor: '#ffffff',
-    },
-  },
-  overlayIconBtnActive: {
-    backgroundColor: {
-      default: colors.primary,
-      ':hover': colors.primary,
-    },
-    borderColor: colors.primary,
-    color: colors.primaryContent,
-  },
-  overlayIconBtnMuted: {
-    opacity: 0.72,
-  },
-  controlsBar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: '0.5rem',
-  },
-  continuousLabel: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    fontSize: '0.8125rem',
-    fontWeight: 500,
-    color: colors.baseContent,
-    cursor: 'pointer',
-    whiteSpace: 'nowrap',
-  },
-  feedbackStrip: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: '0.625rem',
-    borderRadius: '0.625rem',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    padding: '0.625rem 0.75rem',
-    fontSize: '0.8125rem',
-  },
-  feedbackOk: {
-    borderColor: `color-mix(in oklab, ${colors.success} 40%, transparent)`,
-    backgroundColor: `color-mix(in oklab, ${colors.success} 10%, transparent)`,
-    color: colors.baseContent,
-  },
-  feedbackWarn: {
-    borderColor: `color-mix(in oklab, ${colors.warning} 45%, transparent)`,
-    backgroundColor: `color-mix(in oklab, ${colors.warning} 12%, transparent)`,
-    color: colors.baseContent,
-  },
-  manualForm: {
-    paddingTop: '0.625rem',
-    borderTopWidth: '1px',
-    borderTopStyle: 'solid',
-    borderTopColor: colors.base300,
-  },
-  tabular: {
-    fontVariantNumeric: 'tabular-nums',
-  },
-});
 
 function formatCameraError(err: unknown): string {
   const name = err instanceof Error ? err.name : '';
@@ -658,7 +471,7 @@ export function CameraBarcodeModal({
               type="button"
               variant="secondary"
               size="sm"
-              leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<RefreshCw {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => setRetryToken((t) => t + 1)}
             >
               Coba Lagi Kamera
@@ -715,7 +528,7 @@ export function CameraBarcodeModal({
                   onClick={handleSwitchCamera}
                   {...stylex.props(styles.overlayIconBtn)}
                 >
-                  <SwitchCamera {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  <SwitchCamera {...stylex.props(u.size_4)} aria-hidden="true" />
                 </button>
               )}
 
@@ -732,9 +545,9 @@ export function CameraBarcodeModal({
                   )}
                 >
                   {torchOn ? (
-                    <FlashlightOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                    <FlashlightOff {...stylex.props(u.size_4)} aria-hidden="true" />
                   ) : (
-                    <Flashlight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                    <Flashlight {...stylex.props(u.size_4)} aria-hidden="true" />
                   )}
                 </button>
               )}
@@ -751,9 +564,9 @@ export function CameraBarcodeModal({
                 )}
               >
                 {soundEnabled ? (
-                  <Volume2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  <Volume2 {...stylex.props(u.size_4)} aria-hidden="true" />
                 ) : (
-                  <VolumeX {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                  <VolumeX {...stylex.props(u.size_4)} aria-hidden="true" />
                 )}
               </button>
             </div>
@@ -787,12 +600,12 @@ export function CameraBarcodeModal({
             <div {...stylex.props(u.flex, u.items_start, u.gap_2, u.min_w_0)}>
               {lastBanner.ok ? (
                 <CheckCircle2
-                  {...stylex.props(u.w_4, u.h_4, u.text_success, u.shrink_0, u.mt_0_5)}
+                  {...stylex.props(u.size_4, u.text_success, u.shrink_0, u.mt_0_5)}
                   aria-hidden="true"
                 />
               ) : (
                 <AlertTriangle
-                  {...stylex.props(u.w_4, u.h_4, u.text_warning, u.shrink_0, u.mt_0_5)}
+                  {...stylex.props(u.size_4, u.text_warning, u.shrink_0, u.mt_0_5)}
                   aria-hidden="true"
                 />
               )}
@@ -823,7 +636,7 @@ export function CameraBarcodeModal({
                 size="xs"
                 disabled={!manualCode.trim()}
                 aria-label="Pakai barcode manual"
-                leftIcon={<Keyboard {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<Keyboard {...stylex.props(u.size_4)} aria-hidden="true" />}
               >
                 Pakai
               </Button>

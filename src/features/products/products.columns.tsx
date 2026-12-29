@@ -6,45 +6,8 @@ import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
-import { colors } from '../../styles/tokens.stylex';
+import { productListStyles as styles } from '@/styles/controls/table';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  titleButton: {
-    appearance: 'none',
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    padding: 0,
-    margin: 0,
-    font: 'inherit',
-    textAlign: 'left',
-    cursor: 'pointer',
-    maxWidth: '100%',
-    color: {
-      default: colors.baseContent,
-      ':hover': colors.primary,
-    },
-    textDecoration: {
-      default: 'none',
-      ':hover': 'underline',
-    },
-    textUnderlineOffset: '2px',
-  },
-  originalPriceStrike: {
-    textDecoration: 'line-through',
-  },
-  activeDiscountBtn: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
-    color: colors.primary,
-    backgroundColor: {
-      default: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
-      ':hover': `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
-    },
-  },
-});
 
 export interface ProductColumnsDeps {
   categoryNameById: Map<string, string>;
@@ -72,7 +35,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         const skuLine = p.barcode ? `${p.sku} · ${p.barcode}` : p.sku;
         return (
           <div {...stylex.props(u.min_w_0)}>
-            <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.gap_2, u.min_w_0)}>
+            <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.gap_2, u.min_w_0)}>
               <button
                 type="button"
                 onClick={() => deps.onShowHistory(p)}
@@ -128,7 +91,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         const hasWholesaleLine = Boolean(wholesaleEval?.configured);
         if (hasDiscountLine || hasWholesaleLine) {
           return (
-            <div {...stylex.props(u.flex, u.flex_col, u.items_end)}>
+            <div {...stylex.props(u.flex_col_box, u.items_end)}>
               <MoneyText amount={p.price} className={[u.font_semibold, u.text_base_content]} />
               {hasDiscountLine &&
                 packPricing.originalPackPrice != null &&
@@ -137,7 +100,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                     <span {...stylex.props(u.text_xs, u.text_base_content_60)}>{containerLabel}</span>
                     <MoneyText
                       amount={packPricing.originalPackPrice}
-                      className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+                      className={[u.text_xs, u.text_base_content_55, u.line_through]}
                     />
                     <MoneyText
                       amount={packPricing.finalPackPrice}
@@ -198,7 +161,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         const containerLabel = packContainerLabel(productBaseUnit(p));
         const containerLabelLower = containerLabel.toLowerCase();
         return (
-          <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_1)}>
+          <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.justify_end, u.gap_1)}>
             {deps.canManageProducts && (
               <>
                 {packPricing.discountPercent > 0 ? (
@@ -222,21 +185,21 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                     }
                     disabled={!packPricing.hasPack}
                     onClick={() => deps.onEditDiscount(p)}
-                    icon={<Percent {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Percent {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                 )}
                 <IconButton
                   size="sm"
                   label={`Ubah produk ${p.name}`}
                   onClick={() => deps.onEdit(p)}
-                  icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                 />
                 <IconButton
                   size="sm"
                   label={`Hapus produk ${p.name}`}
                   className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                   onClick={() => deps.onDelete(p)}
-                  icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                 />
               </>
             )}

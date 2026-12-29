@@ -29,7 +29,7 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
 
   return (
     <div data-sx="space-y-4">
-      <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_3)}>
+      <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_3)}>
         <div>
           <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
             Daftar Pengguna & PIN
@@ -41,7 +41,7 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
         </div>
         <Button
           variant="primary"
-          leftIcon={<UserPlus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          leftIcon={<UserPlus {...stylex.props(u.size_4)} aria-hidden="true" />}
           onClick={openAddUserModal}
         >
           Tambah Pengguna
@@ -62,19 +62,17 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
             key={account.id}
             {...stylex.props(
               u.rounded_box,
-              u.border,
-              u.border_base_300,
+              u.border_default,
               u.bg_base_100,
               u.p_4,
-              u.flex,
-              u.flex_col,
+              u.flex_col_box,
               u.justify_between,
               u.gap_3,
             )}
           >
             <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_3)}>
               <div {...stylex.props(u.min_w_0)}>
-                <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.flex_wrap)}>
+                <div {...stylex.props(u.flex_center_y, u.gap_2, u.flex_wrap)}>
                   <p {...stylex.props(u.font_semibold, u.text_base_content, u.truncate)}>
                     {account.name}
                   </p>
@@ -97,13 +95,12 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
                     u.text_xs,
                     u.text_base_content_60,
                     u.mt_1,
-                    u.inline_flex,
-                    u.items_center,
+                    u.inline_flex_center_y,
                     u.gap_1,
                   )}
                 >
                   <ShieldCheck
-                    {...stylex.props(u.w_3_5, u.h_3_5, u.text_success, u.shrink_0)}
+                    {...stylex.props(u.size_3_5, u.text_success, u.shrink_0)}
                     aria-hidden="true"
                   />
                   {account.pin_hash ? 'PIN perangkat aktif' : 'PIN belum diatur'}
@@ -113,8 +110,7 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
 
             <div
               {...stylex.props(
-                u.flex,
-                u.items_center,
+                u.flex_center_y,
                 u.justify_end,
                 u.gap_2,
                 u.pt_2,
@@ -125,7 +121,7 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
               <Button
                 size="xs"
                 variant="outline"
-                leftIcon={<KeyRound {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<KeyRound {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={() => setPinTargetUser(account)}
               >
                 Atur PIN
@@ -133,7 +129,7 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
               <Button
                 size="xs"
                 variant="ghost"
-                leftIcon={<Pencil {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={() => openEditUserModal(account)}
               >
                 Ubah

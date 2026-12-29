@@ -97,7 +97,7 @@ export function StockAdjustmentModal({
       <div data-sx="space-y-4">
         {submitError && <Alert variant="error">{submitError}</Alert>}
 
-        <div {...stylex.props(u.grid, u.grid_cols_2, u.gap_3, u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>
+        <div {...stylex.props(u.grid, u.grid_cols_2, u.gap_3, u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3, u.text_center)}>
           <div>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Stok Saat Ini</p>
             <p {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
@@ -121,7 +121,7 @@ export function StockAdjustmentModal({
                 variant={field.state.value === 'in' ? 'success' : 'outline'}
                 size="md"
                 onClick={() => field.handleChange('in')}
-                leftIcon={<ArrowUpCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<ArrowUpCircle {...stylex.props(u.size_4)} aria-hidden="true" />}
                 className={[u.gap_2, !(field.state.value === 'in') && u.border_base_300]}
               >
                 Tambah Stok
@@ -130,7 +130,7 @@ export function StockAdjustmentModal({
                 variant={field.state.value === 'out' ? 'error' : 'outline'}
                 size="md"
                 onClick={() => field.handleChange('out')}
-                leftIcon={<ArrowDownCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<ArrowDownCircle {...stylex.props(u.size_4)} aria-hidden="true" />}
                 className={[u.gap_2, !(field.state.value === 'out') && u.border_base_300]}
               >
                 Kurangi Stok

@@ -18,7 +18,7 @@ import {
   type ViewportBounds,
 } from '@/lib/floating-anchor';
 import { useScrollLock } from '@/lib/scroll-lock';
-import { colors, radii } from '@/styles/tokens.stylex';
+import { accountingExportMenuStyles as styles } from '@/styles/controls/menu';
 import { u } from '@/styles/utilities';
 
 export interface AccountingExportMenuProps {
@@ -43,102 +43,6 @@ interface FallbackMenuPosition {
 
 const MENU_WIDTH = 248;
 const MENU_EDGE_MARGIN = 12;
-
-const styles = stylex.create({
-  wrapper: {
-    position: 'relative',
-    display: 'inline-flex',
-  },
-  chevron: {
-    width: '1rem',
-    height: '1rem',
-    transitionProperty: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': 'transform',
-    },
-    transitionDuration: '150ms',
-    transitionTimingFunction: 'ease-out',
-  },
-  chevronOpen: {
-    transform: 'rotate(180deg)',
-  },
-  menu: {
-    width: `${MENU_WIDTH}px`,
-    maxWidth: 'calc(100vw - 1.5rem)',
-    padding: '0.375rem',
-    borderRadius: radii.box,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    color: colors.baseContent,
-    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.14), 0 4px 10px -4px rgba(0, 0, 0, 0.08)',
-    zIndex: 60,
-  },
-  menuFallbackFixed: {
-    position: 'fixed',
-  },
-  menuHeader: {
-    paddingTop: '0.25rem',
-    paddingBottom: '0.375rem',
-    paddingInline: '0.625rem',
-    fontSize: '0.6875rem',
-    fontWeight: 600,
-    letterSpacing: '0.02em',
-    textTransform: 'uppercase',
-    color: colors.baseContent,
-    opacity: 0.6,
-  },
-  menuList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.125rem',
-  },
-  menuItem: {
-    width: '100%',
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '0.625rem',
-    paddingBlock: '0.5rem',
-    paddingInline: '0.625rem',
-    borderWidth: '0',
-    borderRadius: radii.field,
-    backgroundColor: {
-      default: 'transparent',
-      ':hover': colors.base200,
-      ':focus-visible': colors.base200,
-    },
-    color: colors.baseContent,
-    textAlign: 'left',
-    cursor: 'pointer',
-    outline: 'none',
-  },
-  menuItemIcon: {
-    width: '1rem',
-    height: '1rem',
-    marginTop: '0.125rem',
-    flexShrink: 0,
-    color: colors.primary,
-  },
-  menuItemBody: {
-    minWidth: 0,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.0625rem',
-  },
-  menuItemLabel: {
-    fontSize: '0.8125rem',
-    fontWeight: 600,
-    lineHeight: 1.3,
-    color: colors.baseContent,
-  },
-  menuItemDesc: {
-    fontSize: '0.75rem',
-    lineHeight: 1.3,
-    color: colors.baseContent,
-    opacity: 0.65,
-  },
-});
 
 /**
  * Menu popover Ekspor CSV Akuntansi berbasis HTML Popover API (`popoverTarget` + `popover="auto"`),
@@ -340,7 +244,7 @@ export function AccountingExportMenu({
         onClick={!popoverMode ? () => setOpen((prev) => !prev) : undefined}
         {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.whitespace_nowrap, u.shrink_0)}
       >
-        <Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+        <Download {...stylex.props(u.size_4)} aria-hidden="true" />
         <span>Ekspor CSV</span>
         <ChevronDown
           data-popover-chevron=""

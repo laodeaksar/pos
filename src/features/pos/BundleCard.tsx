@@ -3,22 +3,8 @@ import { Plus } from 'lucide-react';
 import { MoneyText } from '@/components/ui';
 import { formatBundleComponents } from '@/lib/bundle-components';
 import type { BundleRecord, ProductRecord } from '@/lib/db/schema';
-import { colors } from '../../styles/tokens.stylex';
+import { catalogCardStyles as styles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  cardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 5%, transparent)`,
-  },
-  cardIdle: {
-    borderColor: {
-      default: colors.base300,
-      ':hover': `color-mix(in oklab, ${colors.primary} 50%, transparent)`,
-    },
-    backgroundColor: colors.base100,
-  },
-});
 
 export interface BundleCardProps {
   bundle: BundleRecord;
@@ -39,8 +25,7 @@ export function BundleCard({
       onClick={() => onAdd(bundle.id)}
       {...stylex.props(
         u.relative,
-        u.flex,
-        u.flex_col,
+        u.flex_col_box,
         u.justify_between,
         u.text_left,
         u.rounded_box,
@@ -49,15 +34,13 @@ export function BundleCard({
         u.transition_colors,
         u.cursor_pointer,
         u.active_scale_0_99,
-        u.focus_visible_outline_2,
-        u.focus_visible_outline_offset_2,
-        u.focus_visible_outline_primary,
+        u.focus_ring,
         quantityInCart > 0 ? [styles.cardSelected, u.shadow_xs] : styles.cardIdle,
       )}
       data-sx="group"
     >
       <div data-sx="space-y-1.5">
-        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.h_6)}>
+        <div {...stylex.props(u.flex_between, u.gap_2, u.h_6)}>
           <span
             {...stylex.props(
               u.min_w_0,
@@ -72,9 +55,7 @@ export function BundleCard({
           {quantityInCart > 0 && (
             <span
               {...stylex.props(
-                u.inline_flex,
-                u.items_center,
-                u.justify_center,
+                u.inline_flex_center,
                 u.min_w_6,
                 u.h_6,
                 u.px_1_5,
@@ -139,11 +120,8 @@ export function BundleCard({
         <span
           aria-hidden="true"
           {...stylex.props(
-            u.flex,
-            u.h_9,
-            u.w_9,
-            u.items_center,
-            u.justify_center,
+            u.flex_center,
+            u.size_9,
             u.rounded_lg,
             u.bg_base_200,
             u.text_base_content_80,
@@ -152,7 +130,7 @@ export function BundleCard({
           )}
           data-sx="group-hover:bg-primary group-hover:text-primary-content"
         >
-          <Plus {...stylex.props(u.w_4, u.h_4)} />
+          <Plus {...stylex.props(u.size_4)} />
         </span>
       </div>
     </button>

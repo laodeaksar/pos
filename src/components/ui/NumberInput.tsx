@@ -113,7 +113,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
         htmlFor={inputId}
         data-field-input=""
         data-sx={validator ? 'validator' : undefined}
-        {...stylex.props(u.input, u.flex, u.items_center, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
+        {...stylex.props(u.input, u.flex_center_y, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
       >
         {prefixText && (
           <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content_65, u.select_none, u.shrink_0)}>

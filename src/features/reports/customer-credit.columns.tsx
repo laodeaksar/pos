@@ -123,13 +123,13 @@ export function createCustomerCreditColumns({
         return (
           <div
             onClick={(event) => event.stopPropagation()}
-            {...stylex.props(u.inline_flex, u.items_center, u.justify_end, u.gap_1)}
+            {...stylex.props(u.inline_flex_center_y, u.justify_end, u.gap_1)}
           >
             <IconButton
               size="xs"
               variant="ghost"
               label={`Detail dan cicilan ${credit.customer_name_snapshot}`}
-              icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => onOpenDetail(credit)}
             />
             {isAdmin && (
@@ -138,14 +138,14 @@ export function createCustomerCreditColumns({
                   size="xs"
                   variant="ghost"
                   label={`Koreksi utang ${credit.customer_name_snapshot}`}
-                  icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                  icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                   onClick={() => onOpenCorrect(credit)}
                 />
                 <IconButton
                   size="xs"
                   variant="ghost"
                   label={`Hapus utang ${credit.customer_name_snapshot}`}
-                  icon={<Trash2 {...stylex.props(u.w_4, u.h_4, u.text_error)} aria-hidden="true" />}
+                  icon={<Trash2 {...stylex.props(u.size_4, u.text_error)} aria-hidden="true" />}
                   onClick={() => onOpenDelete(credit)}
                 />
               </>

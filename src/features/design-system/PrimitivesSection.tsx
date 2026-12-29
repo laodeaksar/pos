@@ -20,11 +20,8 @@ import {
   SyncStatusBadge,
   useToast,
 } from '@/components/ui';
+import { designSystemStyles as styles } from '@/styles/controls/misc';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  sectionAnchor: { scrollMarginTop: '5.5rem' },
-});
 
 export interface PrimitivesSectionProps {
   visibleIds: Set<string>;
@@ -55,7 +52,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   Varian Warna
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Button variant="primary">Primary</Button>
                   <Button variant="secondary">Secondary</Button>
                   <Button variant="accent">Accent</Button>
@@ -72,17 +69,17 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   Ukuran, Ikon & Status
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Button size="xs" variant="outline">
                     Extra Small
                   </Button>
                   <Button size="sm" variant="outline">
                     Small
                   </Button>
-                  <Button size="md" variant="primary" leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}>
+                  <Button size="md" variant="primary" leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}>
                     Medium + Ikon
                   </Button>
-                  <Button size="lg" variant="primary" rightIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}>
+                  <Button size="lg" variant="primary" rightIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}>
                     Large CTA
                   </Button>
                   <Button
@@ -102,45 +99,45 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   IconButton (Persegi & Lingkaran)
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <IconButton
                     size="xs"
                     variant="ghost"
                     label="Edit item"
-                    icon={<Edit3 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                    icon={<Edit3 {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
                     variant="outline"
                     label="Segarkan data"
-                    icon={<RefreshCw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<RefreshCw {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="md"
                     variant="primary"
                     label="Tambah baru"
-                    icon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
                     variant="ghost"
                     shape="circle"
                     label="Tutup panel"
-                    icon={<X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<X {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
                     variant="error"
                     shape="circle"
                     label="Hapus item"
-                    icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
                     variant="success"
                     shape="circle"
                     label="Konfirmasi"
-                    icon={<Check {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Check {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                 </div>
               </div>
@@ -160,7 +157,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   Badge Soft & Solid
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Badge variant="neutral">Netral</Badge>
                   <Badge variant="primary">Utama</Badge>
                   <Badge variant="secondary">Sekunder</Badge>
@@ -181,7 +178,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   StockBadge (Aman, Menipis, Habis)
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <StockBadge stock={28} lowStockThreshold={5} />
                   <StockBadge stock={4} lowStockThreshold={5} />
                   <StockBadge stock={0} lowStockThreshold={5} />
@@ -192,7 +189,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   SyncStatusBadge (Online & Offline)
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_3)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_3)}>
                   <SyncStatusBadge
                     isOnline={true}
                     pendingCount={0}
@@ -220,7 +217,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
             subtitle="Pola kepala halaman standar dan banner umpan balik untuk status offline, peringatan stok, dan galat."
           >
             <div data-sx="space-y-4">
-              <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_4)}>
+              <div {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_200_40, u.p_4)}>
                 <PageHeader
                   title="Contoh Kepala Halaman"
                   description="Menampilkan judul utama dengan text-balance, deskripsi ringkas, dan maksimal 1–2 aksi di kanan."
@@ -232,7 +229,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                       <Button
                         size="sm"
                         variant="primary"
-                        leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                       >
                         Tambah Produk
                       </Button>

@@ -20,6 +20,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { tablePaginationStyles as paginationStyles } from '@/styles/controls/table';
 import { u, type SxStyles } from '@/styles/utilities';
 import { Button } from './Button';
 import { Select } from './Select';
@@ -100,72 +101,6 @@ export function buildPageSizeOptions(initialPageSize?: number): number[] {
   return Array.from(sizes).sort((a, b) => a - b);
 }
 
-const paginationStyles = stylex.create({
-  footer: {
-    display: 'flex',
-    flexDirection: {
-      default: 'column',
-      '@media (min-width: 40rem)': 'row',
-    },
-    alignItems: {
-      default: 'stretch',
-      '@media (min-width: 40rem)': 'center',
-    },
-    justifyContent: {
-      default: 'flex-start',
-      '@media (min-width: 40rem)': 'space-between',
-    },
-    gap: {
-      default: '0.375rem',
-      '@media (min-width: 40rem)': '0.75rem',
-    },
-    paddingBlock: {
-      default: '0.5rem',
-      '@media (min-width: 40rem)': '0.75rem',
-    },
-    paddingInline: {
-      default: '0.75rem',
-      '@media (min-width: 40rem)': '1rem',
-    },
-  },
-  summaryGroup: {
-    display: 'flex',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-    justifyContent: {
-      default: 'space-between',
-      '@media (min-width: 40rem)': 'flex-start',
-    },
-    gap: {
-      default: '0.5rem',
-      '@media (min-width: 40rem)': '0.75rem',
-    },
-    minWidth: 0,
-  },
-  navGroup: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: {
-      default: 'space-between',
-      '@media (min-width: 40rem)': 'flex-end',
-    },
-    gap: '0.5rem',
-    minWidth: 0,
-  },
-  mobileOnlyInline: {
-    display: {
-      default: 'inline',
-      '@media (min-width: 40rem)': 'none',
-    },
-  },
-  desktopOnlyInline: {
-    display: {
-      default: 'none',
-      '@media (min-width: 40rem)': 'inline',
-    },
-  },
-});
-
 export function DataTable<TData extends RowData>({
   columns,
   rows,
@@ -226,8 +161,7 @@ export function DataTable<TData extends RowData>({
     <div
       {...stylex.props(
         u.rounded_box,
-        u.border,
-        u.border_base_300,
+        u.border_default,
         u.bg_base_100,
         u.overflow_hidden,
         className as StyleXStyles,
@@ -261,8 +195,7 @@ export function DataTable<TData extends RowData>({
                           type="button"
                           onClick={header.column.getToggleSortingHandler()}
                           {...stylex.props(
-                            u.inline_flex,
-                            u.items_center,
+                            u.inline_flex_center_y,
                             u.gap_1,
                             u.cursor_pointer,
                             u.whitespace_nowrap,
@@ -271,12 +204,12 @@ export function DataTable<TData extends RowData>({
                         >
                           <table.FlexRender header={header} />
                           {sorted === 'asc' ? (
-                            <ArrowUp {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />
+                            <ArrowUp {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
                           ) : sorted === 'desc' ? (
-                            <ArrowDown {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />
+                            <ArrowDown {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
                           ) : (
                             <ArrowUpDown
-                              {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0, u.opacity_70)}
+                              {...stylex.props(u.size_3_5, u.shrink_0, u.opacity_70)}
                               aria-hidden="true"
                             />
                           )}
@@ -326,8 +259,7 @@ export function DataTable<TData extends RowData>({
           data-pagination-footer="true"
           {...stylex.props(
             paginationStyles.footer,
-            u.border_t,
-            u.border_base_300,
+            u.border_t_default,
             u.bg_base_200_40,
             u.text_xs,
             u.text_base_content_75,
@@ -345,7 +277,7 @@ export function DataTable<TData extends RowData>({
 
             <label
               title="Baris per halaman"
-              {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.shrink_0)}
+              {...stylex.props(u.inline_flex_center_y, u.gap_1_5, u.shrink_0)}
             >
               <span {...stylex.props(paginationStyles.desktopOnlyInline)}>Baris:</span>
               <Select
@@ -375,7 +307,7 @@ export function DataTable<TData extends RowData>({
               </strong>{' '}
               / {pageCount}
             </span>
-            <div {...stylex.props(u.flex, u.items_center, u.gap_1_5)}>
+            <div {...stylex.props(u.flex_center_y, u.gap_1_5)}>
               <Button
                 variant="outline"
                 size="xs"
@@ -383,7 +315,7 @@ export function DataTable<TData extends RowData>({
                 disabled={!table.getCanPreviousPage()}
                 onClick={() => table.previousPage()}
                 aria-label="Halaman sebelumnya"
-                leftIcon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<ChevronLeft {...stylex.props(u.size_4)} aria-hidden="true" />}
               >
                 Sebelumnya
               </Button>
@@ -394,7 +326,7 @@ export function DataTable<TData extends RowData>({
                 disabled={!table.getCanNextPage()}
                 onClick={() => table.nextPage()}
                 aria-label="Halaman berikutnya"
-                rightIcon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                rightIcon={<ChevronRight {...stylex.props(u.size_4)} aria-hidden="true" />}
               >
                 Berikutnya
               </Button>

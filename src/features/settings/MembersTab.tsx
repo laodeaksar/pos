@@ -482,13 +482,10 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
               <div
                 key={member.id}
                 {...stylex.props(
-                  u.flex,
-                  u.items_center,
-                  u.justify_between,
+                  u.flex_between,
                   u.gap_2,
                   u.rounded_lg,
-                  u.border,
-                  u.border_base_300,
+                  u.border_default,
                   u.px_3,
                   u.py_2,
                 )}
@@ -496,8 +493,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                 <div {...stylex.props(u.min_w_0)}>
                   <p
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
+                      u.flex_center_y,
                       u.gap_2,
                       u.font_semibold,
                       u.text_sm,
@@ -516,19 +512,19 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                     {member.points.toLocaleString('id-ID')} poin
                   </p>
                 </div>
-                <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                   <IconButton
                     size="sm"
                     variant="ghost"
                     label={`Riwayat poin ${member.name}`}
                     onClick={() => setHistoryMemberId(member.id)}
-                    icon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
                     label={`Ubah member ${member.name}`}
                     onClick={() => startEdit(member)}
-                    icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
@@ -536,7 +532,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                     className={[u.text_error]}
                     label={`Hapus member ${member.name}`}
                     onClick={() => void handleDelete(member)}
-                    icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                 </span>
               </div>
@@ -561,9 +557,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
               <div
                 key={entry.id}
                 {...stylex.props(
-                  u.flex,
-                  u.items_center,
-                  u.justify_between,
+                  u.flex_between,
                   u.gap_2,
                   u.text_sm,
                   u.text_base_content,

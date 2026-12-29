@@ -265,8 +265,8 @@ export function AdminPinModal({ mode, onClose }: AdminPinModalProps) {
             )}
           </form.Field>
 
-          <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
-            <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+          <div {...stylex.props(u.flex_center_y, u.gap_2, u.text_xs, u.text_base_content_65)}>
+            <ShieldCheck {...stylex.props(u.size_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
             <span>Setelah menekan Setujui, Admin cukup mengetik 6 digit PIN untuk langsung menerapkan.</span>
           </div>
         </div>

@@ -360,4 +360,46 @@ export const surfaces = stylex.create({
     borderBottomWidth: "1px",
     borderBottomStyle: "dashed",
   },
+  focus_ring: {
+    outlineStyle: {
+      default: null,
+      ":focus-visible": "solid",
+    },
+    outlineWidth: {
+      default: null,
+      ":focus-visible": "2px",
+    },
+    outlineOffset: {
+      default: null,
+      ":focus-visible": "2px",
+    },
+    outlineColor: {
+      default: null,
+      ":focus-visible": `${colors.primary}`,
+    },
+  },
+  border_default: {
+    borderTopWidth: "1px",
+    borderRightWidth: "1px",
+    borderBottomWidth: "1px",
+    borderLeftWidth: "1px",
+    borderTopStyle: "solid",
+    borderRightStyle: "solid",
+    borderBottomStyle: "solid",
+    borderLeftStyle: "solid",
+    borderTopColor: `${colors.base300}`,
+    borderRightColor: `${colors.base300}`,
+    borderBottomColor: `${colors.base300}`,
+    borderLeftColor: `${colors.base300}`,
+  },
+  border_t_default: {
+    borderTopWidth: "1px",
+    borderTopStyle: "solid",
+    borderTopColor: `${colors.base300}`,
+  },
+  border_b_default: {
+    borderBottomWidth: "1px",
+    borderBottomStyle: "solid",
+    borderBottomColor: `${colors.base300}`,
+  },
 });

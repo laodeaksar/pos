@@ -64,7 +64,7 @@ export function FormModal({
           key={formSession.key}
           onSubmit={handleFormSubmit}
           noValidate
-          {...stylex.props(u.flex, u.flex_col, u.flex_1, u.min_h_0)}
+          {...stylex.props(u.flex_col_box, u.flex_1, u.min_h_0)}
         >
           {content}
         </form>

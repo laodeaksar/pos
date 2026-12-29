@@ -61,11 +61,11 @@ import {
 function getPaymentIcon(method: PaymentMethod) {
   switch (method) {
     case 'cash':
-      return <Banknote {...stylex.props(u.w_4, u.h_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
+      return <Banknote {...stylex.props(u.size_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
     case 'bank_transfer_manual':
-      return <Landmark {...stylex.props(u.w_4, u.h_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
+      return <Landmark {...stylex.props(u.size_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
     case 'qris_manual':
-      return <QrCode {...stylex.props(u.w_4, u.h_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
+      return <QrCode {...stylex.props(u.size_4, u.text_base_content_60, u.shrink_0)} aria-hidden="true" />;
   }
 }
 
@@ -264,14 +264,14 @@ export function ReportsPage() {
           <>
             <Button
               variant="outline"
-              leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={handleExportCsv}
             >
               Ekspor CSV
             </Button>
             <Button
               variant="primary"
-              leftIcon={<FileText {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<FileText {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={handleExportPdf}
             >
               Simpan PDF / Cetak
@@ -311,7 +311,7 @@ export function ReportsPage() {
 
       {/* Navigasi Tanggal & Indikator Sinkronisasi Harian */}
       <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row)}>
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
           <Calendar
             value={selectedDate}
             onChange={setSelectedDate}
@@ -328,7 +328,7 @@ export function ReportsPage() {
           )}
         </div>
 
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.text_xs)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2, u.text_xs)}>
           <Badge variant={summary.syncSummary.pending > 0 ? 'warning' : 'ghost'} size="sm">
             {summary.syncSummary.pending > 0
               ? `${summary.syncSummary.pending} Menunggu Sinkronisasi`
@@ -344,7 +344,7 @@ export function ReportsPage() {
 
       {/* Ringkasan KPI Harian */}
       <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
           <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_base_content, u.truncate, u.combo_text_2xl_sm_text_3xl)}>
             <MoneyText variant="large" amount={summary.netSales} />
@@ -354,7 +354,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Jumlah Transaksi</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(summary.transactionCount)}
@@ -364,7 +364,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Diskon</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, summary.discountTotal > 0 ? u.text_warning : u.text_base_content, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText variant="large" amount={summary.discountTotal} />
@@ -374,7 +374,7 @@ export function ReportsPage() {
           </p>
         </div>
 
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Refund</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, summary.refundTotal > 0 ? u.text_error : u.text_base_content, u.truncate, u.combo_text_xl_sm_text_2xl)}>
             <MoneyText variant="large" amount={summary.refundTotal} />
@@ -399,10 +399,10 @@ export function ReportsPage() {
                 return (
                   <div
                     key={pm.method}
-                    {...stylex.props(u.list_item_py_3_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                    {...stylex.props(u.list_item_py_3_flush, u.flex_between, u.gap_3)}
                   >
-                    <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
-                      <div {...stylex.props(u.w_9, u.h_9, u.rounded_lg, u.bg_base_200, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.min_w_0)}>
+                      <div {...stylex.props(u.size_9, u.rounded_lg, u.bg_base_200, u.flex_center, u.shrink_0)}>
                         {getPaymentIcon(pm.method)}
                       </div>
                       <div {...stylex.props(u.min_w_0)}>
@@ -445,10 +445,10 @@ export function ReportsPage() {
                 {summary.topProducts.map((item, idx) => (
                   <div
                     key={item.productId}
-                    {...stylex.props(u.list_item_py_2_5_flush, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                    {...stylex.props(u.list_item_py_2_5_flush, u.flex_between, u.gap_3)}
                   >
-                    <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.min_w_0)}>
-                      <span {...stylex.props(u.w_6, u.h_6, u.rounded_md, u.bg_base_200, u.text_xs, u.font_bold, u.font_money, u.flex, u.items_center, u.justify_center, u.shrink_0, u.text_base_content_75)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.min_w_0)}>
+                      <span {...stylex.props(u.size_6, u.rounded_md, u.bg_base_200, u.text_xs, u.font_bold, u.font_money, u.flex_center, u.shrink_0, u.text_base_content_75)}>
                         {idx + 1}
                       </span>
                       <div {...stylex.props(u.min_w_0)}>
@@ -493,7 +493,7 @@ export function ReportsPage() {
           rowKey={(r) => r.transaction.id}
           emptyState={
             <EmptyState
-              icon={<BarChart3 {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              icon={<BarChart3 {...stylex.props(u.size_6)} aria-hidden="true" />}
               title="Belum ada transaksi pada tanggal ini"
               description="Selesaikan transaksi di layar Kasir agar angka penjualan harian muncul di sini."
             />

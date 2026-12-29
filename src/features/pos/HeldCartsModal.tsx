@@ -13,7 +13,7 @@ import {
 } from '@/components/ui';
 import { getFieldError } from '@/lib/form';
 import { formatDateTimeId } from '@/lib/format';
-import { colors } from '@/styles/tokens.stylex';
+import { heldCartsModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import {
   MAX_HELD_CART_LABEL_LENGTH,
@@ -22,46 +22,6 @@ import {
   holdCartFormSchema,
   type HeldCartEntry,
 } from './held-carts';
-
-const styles = stylex.create({
-  holdCard: {
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: `color-mix(in oklab, ${colors.primary} 30%, ${colors.base300})`,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 6%, ${colors.base100})`,
-    borderRadius: 'var(--radius-box)',
-    padding: '0.875rem',
-  },
-  rowCard: {
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    borderRadius: 'var(--radius-box)',
-    padding: '0.75rem 0.875rem',
-    display: 'flex',
-    flexDirection: {
-      default: 'column',
-      '@media (min-width: 40rem)': 'row',
-    },
-    alignItems: {
-      default: 'stretch',
-      '@media (min-width: 40rem)': 'center',
-    },
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-  },
-  rowActions: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.5rem',
-    flexShrink: 0,
-    justifyContent: {
-      default: 'flex-end',
-      '@media (min-width: 40rem)': 'flex-end',
-    },
-  },
-});
 
 export interface HeldCartsModalProps {
   open: boolean;
@@ -131,7 +91,7 @@ export function HeldCartsModal({
             {...stylex.props(styles.holdCard)}
             data-sx="space-y-3"
           >
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+            <div {...stylex.props(u.flex_between, u.gap_2)}>
               <div {...stylex.props(u.min_w_0)}>
                 <p {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
                   Simpan Keranjang Saat Ini
@@ -168,7 +128,7 @@ export function HeldCartsModal({
                 variant="primary"
                 loading={submitting}
                 disabled={submitting || heldCarts.length >= MAX_HELD_CARTS}
-                leftIcon={<PauseCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<PauseCircle {...stylex.props(u.size_4)} aria-hidden="true" />}
               >
                 Simpan Keranjang
               </Button>
@@ -177,7 +137,7 @@ export function HeldCartsModal({
         )}
 
         <div data-sx="space-y-2.5">
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+          <div {...stylex.props(u.flex_between, u.gap_2)}>
             <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
               Daftar Keranjang Tertunda ({heldCarts.length})
             </h4>
@@ -185,7 +145,7 @@ export function HeldCartsModal({
 
           {heldCarts.length === 0 ? (
             <EmptyState
-              icon={<Clock {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
+              icon={<Clock {...stylex.props(u.size_5)} aria-hidden="true" />}
               title="Belum ada keranjang tertunda"
               description="Saat ada pembeli yang menunggu atau mengambil barang tambahan, simpan keranjangnya di sini agar pelayanan kasir tetap lancar."
             />
@@ -196,7 +156,7 @@ export function HeldCartsModal({
                 return (
                   <div key={entry.id} {...stylex.props(styles.rowCard)}>
                     <div {...stylex.props(u.min_w_0, u.flex_1)}>
-                      <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                      <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                         <span {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>
                           {displayLabel}
                         </span>
@@ -216,7 +176,7 @@ export function HeldCartsModal({
                       <Button
                         size="xs"
                         variant="primary"
-                        leftIcon={<Play {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                        leftIcon={<Play {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                         onClick={() => onResumeCart(entry.id)}
                       >
                         Lanjutkan
@@ -226,7 +186,7 @@ export function HeldCartsModal({
                         variant="ghost"
                         label={`Hapus ${displayLabel}`}
                         className={[u.text_base_content_50, u.hover_text_error, u.hover_bg_error_10]}
-                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                         onClick={() => onDeleteCart(entry.id)}
                       />
                     </div>

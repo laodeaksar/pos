@@ -62,7 +62,7 @@ function SuppliersPageContent() {
       <Button
         type="button"
         variant="primary"
-        leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+        leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
         onClick={() => triggerAction('suppliers')}
       >
         Tambah Supplier
@@ -71,7 +71,7 @@ function SuppliersPageContent() {
       <Button
         type="button"
         variant="primary"
-        leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+        leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
         onClick={() => triggerAction('purchases')}
       >
         Catat Pembelian
@@ -84,7 +84,7 @@ function SuppliersPageContent() {
         title={
           unsettledSupplierCount === 0 ? 'Semua pembelian supplier sudah lunas' : undefined
         }
-        leftIcon={<Wallet {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+        leftIcon={<Wallet {...stylex.props(u.size_4)} aria-hidden="true" />}
         onClick={() => triggerAction('debt')}
       >
         Bayar Utang

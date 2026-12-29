@@ -16,12 +16,6 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 
 const QUICK_DISCOUNT_PRESETS = [5, 10, 15, 20] as const;
 
-const styles = stylex.create({
-  originalPriceStrike: {
-    textDecoration: 'line-through',
-  },
-});
-
 export interface ProductDiscountModalProps {
   open: boolean;
   onClose: () => void;
@@ -133,8 +127,7 @@ export function ProductDiscountModal({
               u.grid_cols_2,
               u.gap_3,
               u.rounded_box,
-              u.border,
-              u.border_base_300,
+              u.border_default,
               u.bg_base_200_60,
               u.p_3,
               u.text_center,
@@ -151,7 +144,7 @@ export function ProductDiscountModal({
                   u.font_bold,
                   u.text_base_content,
                   packPricing.discountPercent > 0 && u.text_base_content_55,
-                  packPricing.discountPercent > 0 && styles.originalPriceStrike,
+                  packPricing.discountPercent > 0 && u.line_through,
                 )}
               >
                 <MoneyText amount={packPricing.originalPackPrice ?? 0} />
@@ -202,7 +195,7 @@ export function ProductDiscountModal({
                 error={packPricing.hasPack ? getFieldError(field.state.meta.errors) : undefined}
               />
 
-              <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+              <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
                 {QUICK_DISCOUNT_PRESETS.map((preset) => (
                   <Button
                     key={preset}
@@ -218,7 +211,7 @@ export function ProductDiscountModal({
                   <Button
                     size="xs"
                     variant="ghost"
-                    leftIcon={<RotateCcw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                    leftIcon={<RotateCcw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                     className={[u.text_error]}
                     onClick={() => field.handleChange('')}
                   >

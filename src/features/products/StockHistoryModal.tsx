@@ -58,7 +58,7 @@ export function StockHistoryModal({ open, onClose, product }: StockHistoryModalP
           rowKey={(row) => row.id}
           emptyState={
             <EmptyState
-              icon={<History {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
               title="Belum ada riwayat stok"
               description="Setiap penjualan dan penyesuaian stok akan tercatat otomatis di sini."
             />

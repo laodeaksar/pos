@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { workspaceShellStyles as styles } from '@/styles/controls/menu';
 import { u } from '@/styles/utilities';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -39,67 +40,57 @@ import { useOnlineStatus } from '@/lib/pwa';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { sanitizeInternalRedirect } from '@/lib/route-search';
 
-const styles = stylex.create({
-  menuActionBtn: {
-    justifyContent: 'flex-start',
-    borderStartStartRadius: 'var(--radius-xl)',
-    borderStartEndRadius: 'var(--radius-xl)',
-    borderEndEndRadius: 'var(--radius-xl)',
-    borderEndStartRadius: 'var(--radius-xl)',
-  },
-});
-
 const BASE_NAV_ITEMS: AppNavItem[] = [
   {
     to: '/kasir',
     label: 'Kasir',
-    icon: <ShoppingCart {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+    icon: <ShoppingCart {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
   },
   {
     to: '/produk',
     label: 'Produk & Stok',
-    icon: <Package {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+    icon: <Package {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
   },
   {
     to: '/riwayat',
     label: 'Riwayat',
-    icon: <ReceiptText {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+    icon: <ReceiptText {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
   },
   {
     to: '/laporan',
     label: 'Laporan',
-    icon: <BarChart3 {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+    icon: <BarChart3 {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
   },
 ];
 
 const CREDIT_NAV_ITEM: AppNavItem = {
   to: '/utang',
   label: 'Utang Pelanggan',
-  icon: <HandCoins {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+  icon: <HandCoins {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 const ACCOUNTING_NAV_ITEM: AppNavItem = {
   to: '/akuntansi',
   label: 'Akuntansi',
-  icon: <BookOpenCheck {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+  icon: <BookOpenCheck {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 const MEMBER_NAV_ITEM: AppNavItem = {
   to: '/member',
   label: 'Member & Poin',
-  icon: <Users {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+  icon: <Users {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 const SUPPLIER_NAV_ITEM: AppNavItem = {
   to: '/supplier',
   label: 'Supplier & Pembelian',
-  icon: <Truck {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+  icon: <Truck {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 const ADMIN_SETTINGS_NAV_ITEM: AppNavItem = {
   to: '/pengaturan',
   label: 'Pengaturan',
-  icon: <Settings {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />,
+  icon: <Settings {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />,
 };
 
 export function WorkspaceShell({ children }: { children: ReactNode }) {
@@ -209,7 +200,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               <Button
                 size="xs"
                 variant="primary"
-                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<RefreshCw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={() => window.location.reload()}
               >
                 Muat Ulang Sekarang
@@ -244,7 +235,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                   variant="primary"
                   loading={swUpdating}
                   disabled={hasActiveCart || swUpdating}
-                  leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                  leftIcon={<RefreshCw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                   onClick={applySwUpdate}
                 >
                   {swUpdating ? 'Memperbarui...' : 'Perbarui Sekarang'}
@@ -334,7 +325,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   if (dbError) {
     return (
-      <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.p_4, u.text_base_content)}>
+      <div {...stylex.props(u.min_h_100dvh, u.flex_center, u.bg_base_200, u.p_4, u.text_base_content)}>
         <div {...stylex.props(u.w_full, u.max_w_md)}>
           <Alert variant="error" title="Penyimpanan Lokal Bermasalah">
             {dbError}
@@ -347,7 +338,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   if (!dbReady || !authReady) {
     if (dbBlocked) {
       return (
-        <div {...stylex.props(u.min_h_100dvh, u.flex, u.items_center, u.justify_center, u.bg_base_200, u.p_4, u.text_base_content)}>
+        <div {...stylex.props(u.min_h_100dvh, u.flex_center, u.bg_base_200, u.p_4, u.text_base_content)}>
           <div {...stylex.props(u.w_full, u.max_w_md)}>
             <Alert
               variant="warning"
@@ -356,7 +347,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 <Button
                   size="xs"
                   variant="primary"
-                  leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                  leftIcon={<RefreshCw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                   onClick={() => window.location.reload()}
                 >
                   Muat Ulang
@@ -401,7 +392,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         user
           ? (closeMenu) => (
               <div data-sx="space-y-1.5">
-                <div {...stylex.props(u.px_2_5, u.py_1, u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                <div {...stylex.props(u.px_2_5, u.py_1, u.flex_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>
                     <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>{user.name}</p>
                     <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
@@ -425,7 +416,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                       closeMenu();
                       lockScreen();
                     }}
-                    leftIcon={<Lock {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+                    leftIcon={<Lock {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />}
                     className={[
                       u.gap_3,
                       u.px_3,
@@ -448,7 +439,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                       closeMenu();
                       void handleLogout();
                     }}
-                    leftIcon={<LogOut {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+                    leftIcon={<LogOut {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />}
                     className={[
                       u.gap_3,
                       u.px_3,

@@ -74,7 +74,7 @@ export function createJournalColumns(input: {
             >
               {entry.description}
             </p>
-            <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1, u.mt_0_5)}>
+            <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1, u.mt_0_5)}>
               <Badge variant={entry.source === 'manual' ? 'info' : 'neutral'} size="xs">
                 {entry.source === 'manual' ? 'Manual' : 'Otomatis'}
               </Badge>

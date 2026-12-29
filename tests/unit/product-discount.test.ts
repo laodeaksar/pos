@@ -129,7 +129,7 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
     expect(columnsSrc).toContain('disabled={!packPricing.hasPack}');
     expect(columnsSrc).not.toContain('Tambah Diskon');
     expect(columnsSrc).toContain('resolvePackDiscountedPricing');
-    expect(columnsSrc).toContain('styles.originalPriceStrike');
+    expect(columnsSrc).toContain('u.line_through');
     expect(columnsSrc).not.toContain('ArrowUpDown');
 
     // Kartu mobile & halaman: judul produk tombol -> setHistoryProduct, tanpa ikon History, tombol diskon ringkas
@@ -142,7 +142,7 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
     expect(pageSrc).not.toContain('Tambah Diskon');
     expect(pageSrc).toContain('<ProductDiscountModal');
     expect(pageSrc).toContain('resolvePackDiscountedPricing');
-    expect(pageSrc).toContain('styles.originalPriceStrike');
+    expect(pageSrc).toContain('u.line_through');
 
     // Modal Atur Diskon Pack memakai FormModal + TanStack Form + useSelector (tanpa useStore)
     expect(modalSrc).toContain('<FormModal');
@@ -156,6 +156,6 @@ describe('Diskon pack, judul produk -> riwayat stok, & tombol diskon ringkas pad
 
     // Kartu katalog kasir menampilkan diskon pada baris Pack (bukan mencoret harga pcs)
     expect(productCardSrc).toContain('resolvePackDiscountedPricing');
-    expect(productCardSrc).toContain('styles.originalPriceStrike');
+    expect(productCardSrc).toContain('u.line_through');
   });
 });

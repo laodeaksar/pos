@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { buttonResponsiveStyles as responsiveStyles } from '@/styles/controls/button';
 import { u, type SxStyles } from '@/styles/utilities';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
@@ -46,63 +47,6 @@ const sizeClasses = {
   md: [u.min_h_11],
   lg: [u.btn_lg, u.min_h_12],
 };
-
-const responsiveStyles = stylex.create({
-  iconOnlyBase: {
-    paddingLeft: {
-      default: '0',
-      '@media (min-width: 40rem)': 'var(--btn-p)',
-    },
-    paddingRight: {
-      default: '0',
-      '@media (min-width: 40rem)': 'var(--btn-p)',
-    },
-    gap: {
-      default: '0',
-      '@media (min-width: 40rem)': '.375rem',
-    },
-  },
-  iconOnlyXs: {
-    width: {
-      default: '2rem',
-      '@media (min-width: 40rem)': 'auto',
-    },
-    height: {
-      default: '2rem',
-      '@media (min-width: 40rem)': 'var(--size)',
-    },
-  },
-  iconOnlySm: {
-    width: {
-      default: '2.5rem',
-      '@media (min-width: 40rem)': 'auto',
-    },
-    height: {
-      default: '2.5rem',
-      '@media (min-width: 40rem)': 'var(--size)',
-    },
-  },
-  iconOnlyMd: {
-    width: {
-      default: '2.75rem',
-      '@media (min-width: 40rem)': 'auto',
-    },
-    height: {
-      default: '2.75rem',
-      '@media (min-width: 40rem)': 'var(--size)',
-    },
-  },
-  iconOnlyLg: {
-    width: {
-      default: '3rem',
-      '@media (min-width: 40rem)': 'auto',
-    },
-    height: {
-      default: '3rem',
-      '@media (min-width: 40rem)': 'var(--size)',
-    },
-  },
-});
 
 const iconOnlySizeClasses = {
   xs: responsiveStyles.iconOnlyXs,

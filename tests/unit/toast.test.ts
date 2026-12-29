@@ -8,11 +8,17 @@ describe('Toast close button & consistent width layout', () => {
       path.resolve(process.cwd(), 'src/components/ui/Toast.tsx'),
       'utf8',
     );
-    expect(source).toContain("width: 'min(calc(100vw - 2rem), 22rem)'");
-    expect(source).toContain("gridTemplateColumns: 'auto minmax(0, 1fr) auto'");
-    expect(source).toContain("alignItems: 'start'");
-    expect(source).toContain("justifySelf: 'end'");
-    expect(source).toContain("alignSelf: 'start'");
+    const toastStylesSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/styles/controls/toast.ts'),
+      'utf8',
+    );
+    expect(source).toContain('toastLayoutStyles.container');
+    expect(source).toContain('toastLayoutStyles.item');
+    expect(toastStylesSource).toContain('width: "min(calc(100vw - 2rem), 22rem)"');
+    expect(toastStylesSource).toContain('gridTemplateColumns: "auto minmax(0, 1fr) auto"');
+    expect(toastStylesSource).toContain('alignItems: "start"');
+    expect(toastStylesSource).toContain('justifySelf: "end"');
+    expect(toastStylesSource).toContain('alignSelf: "start"');
     expect(source).toContain('label="Tutup notifikasi"');
     expect(source).not.toContain('u.sm_w_auto');
   });

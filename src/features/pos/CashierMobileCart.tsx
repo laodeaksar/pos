@@ -2,16 +2,8 @@ import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { CreditCard, PauseCircle, ShoppingBag } from 'lucide-react';
 import { Button, Modal, MoneyText } from '@/components/ui';
+import { cashierMobileCartStyles as styles } from '@/styles/controls/menu';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  mobileCartBarBtn: {
-    borderStartStartRadius: 'var(--radius-2xl)',
-    borderStartEndRadius: 'var(--radius-2xl)',
-    borderEndEndRadius: 'var(--radius-2xl)',
-    borderEndStartRadius: 'var(--radius-2xl)',
-  },
-});
 
 export interface CashierMobileCartProps {
   open: boolean;
@@ -66,15 +58,14 @@ export function CashierMobileCart({
             leftIcon={
               <span
                 {...stylex.props(
-                  u.flex,
-                  u.items_center,
+                  u.flex_center_y,
                   u.gap_2,
                   u.text_sm,
                   u.font_semibold,
                   u.whitespace_nowrap,
                 )}
               >
-                <ShoppingBag {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />
+                <ShoppingBag {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
                 <span>{totalItemUnits} barang</span>
               </span>
             }
@@ -91,7 +82,7 @@ export function CashierMobileCart({
               styles.mobileCartBarBtn,
             ]}
           >
-            <span {...stylex.props(u.flex, u.items_center, u.gap_2, u.whitespace_nowrap)}>
+            <span {...stylex.props(u.flex_center_y, u.gap_2, u.whitespace_nowrap)}>
               <MoneyText variant="large" amount={finalGrandTotal} className={[u.text_base, u.font_bold]} />
             </span>
           </Button>
@@ -118,7 +109,7 @@ export function CashierMobileCart({
             <Button
               variant="outline"
               disabled={!hasCartEntries}
-              leftIcon={<PauseCircle {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<PauseCircle {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => {
                 onClose();
                 onOpenHeldCarts();
@@ -129,7 +120,7 @@ export function CashierMobileCart({
             <Button
               variant="primary"
               disabled={!hasCartEntries || checkoutBlockedBySession}
-              leftIcon={<CreditCard {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<CreditCard {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={onOpenPayment}
             >
               {checkoutBlockedBySession ? 'Sesi Habis' : 'Bayar'}

@@ -13,26 +13,31 @@ function readFile(relativePath: string): string {
 describe('Adaptive System Splash Screen & PWA Boot Metadata', () => {
   it('AppSplashScreen memakai token semantik StyleX, mematuhi reduced-motion, dan tidak mengunci warna hex statis', () => {
     const code = readFile('src/components/ui/AppSplashScreen.tsx');
+    const loadingStyles = readFile('src/styles/controls/loading.ts');
+    const splashStyles = loadingStyles.split('const splashProgressSlide')[1] ?? '';
 
-    expect(code).toContain("from '../../styles/tokens.stylex'");
-    expect(code).toContain('colors.base200');
-    expect(code).toContain('colors.base300');
-    expect(code).toContain('colors.baseContent');
-    expect(code).toContain('colors.primary');
-    expect(code).toContain('colors.primaryContent');
-    expect(code).toContain('colors.success');
+    expect(code).toContain('splashScreenStyles');
+    expect(loadingStyles).toContain('from "../tokens.stylex"');
+    expect(splashStyles).toContain('colors.base200');
+    expect(splashStyles).toContain('colors.base300');
+    expect(splashStyles).toContain('colors.baseContent');
+    expect(splashStyles).toContain('colors.primary');
+    expect(splashStyles).toContain('colors.primaryContent');
+    expect(splashStyles).toContain('colors.success');
     expect(code).toContain("appName = 'POS Kasir Offline'");
     expect(code).toContain('role="status"');
     expect(code).toContain('aria-live="polite"');
     expect(code).toContain('u.sr_only');
-    expect(code).toContain('@media (prefers-reduced-motion: no-preference)');
-    expect(code).toContain('safe-area-inset-top');
-    expect(code).toContain('safe-area-inset-bottom');
+    expect(splashStyles).toContain('@media (prefers-reduced-motion: no-preference)');
+    expect(splashStyles).toContain('safe-area-inset-top');
+    expect(splashStyles).toContain('safe-area-inset-bottom');
 
-    // Tidak ada warna hex hardcoded di komponen splash
+    // Tidak ada warna hex hardcoded di komponen maupun gaya splash
     expect(code).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(splashStyles).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     // Tidak memakai shorthand border di StyleX
     expect(code).not.toMatch(/\bborder\s*:/);
+    expect(splashStyles).not.toMatch(/\bborder\s*:/);
 
     const uiBarrel = readFile('src/components/ui/index.ts');
     expect(uiBarrel).toContain("export { AppSplashScreen, type AppSplashScreenProps } from './AppSplashScreen'");

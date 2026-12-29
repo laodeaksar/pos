@@ -22,7 +22,7 @@ export function CustomerCreditPage() {
               <Button
                 type="button"
                 variant="primary"
-                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                 onClick={() => setManualModalOpen(true)}
               >
                 Catat Utang Manual

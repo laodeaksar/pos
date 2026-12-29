@@ -94,7 +94,7 @@ export function CashierCatalogSection({
           <Button
             variant="outline"
             size="md"
-            leftIcon={<ScanBarcode {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={onOpenCamera}
           >
             Pindai Kamera
@@ -106,7 +106,7 @@ export function CashierCatalogSection({
             variant="outline"
             size="md"
             title="Keranjang tertunda (F4)"
-            leftIcon={<Clock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<Clock {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={onOpenHeldCarts}
           >
             Tertunda
@@ -121,7 +121,7 @@ export function CashierCatalogSection({
             variant="outline"
             size="md"
             title="Buka struk terakhir (F9)"
-            leftIcon={<ReceiptText {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<ReceiptText {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={onReopenLatestReceipt}
           >
             Struk Terakhir
@@ -168,7 +168,7 @@ export function CashierCatalogSection({
       {/* Grid Produk */}
       {filteredProducts.length === 0 ? (
         <EmptyState
-          icon={<XCircle {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+          icon={<XCircle {...stylex.props(u.size_6)} aria-hidden="true" />}
           title="Produk tidak ditemukan"
           description="Periksa ejaan nama/SKU atau hapus filter pencarian untuk melihat semua barang."
           action={

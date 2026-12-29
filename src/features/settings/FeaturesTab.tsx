@@ -86,7 +86,7 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
                 )}
               >
                 <div {...stylex.props(u.min_w_0)}>
-                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                  <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                     <span {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content)}>
                       {feature.label}
                     </span>

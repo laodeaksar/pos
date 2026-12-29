@@ -96,14 +96,11 @@ export function UserPinModal({ targetUser, onClose }: UserPinModalProps) {
         {targetUser && (
           <div
             {...stylex.props(
-              u.flex,
+              u.flex_between,
               u.flex_wrap,
-              u.items_center,
-              u.justify_between,
               u.gap_2,
               u.rounded_lg,
-              u.border,
-              u.border_base_300,
+              u.border_default,
               u.bg_base_200_50,
               u.px_3,
               u.py_2_5,

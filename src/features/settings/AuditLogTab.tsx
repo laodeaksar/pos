@@ -79,13 +79,13 @@ export function AuditLogTab({ auditLogs, users }: AuditLogTabProps) {
     <div data-sx="space-y-3">
       {auditLogs.length === 0 ? (
         <EmptyState
-          icon={<Users {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+          icon={<Users {...stylex.props(u.size_6)} aria-hidden="true" />}
           title="Belum ada catatan audit"
           description="Tindakan penting seperti diskon, override stok, perubahan harga, refund, dan perubahan pengaturan akan tercatat otomatis di sini."
         />
       ) : (
         <div
-          {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)}
+          {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100)}
           data-sx="divide-y divide-base-300"
         >
           {auditLogs.map((log) => (
@@ -104,7 +104,7 @@ export function AuditLogTab({ auditLogs, users }: AuditLogTabProps) {
               )}
             >
               <div {...stylex.props(u.min_w_0)} data-sx="space-y-0.5">
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Badge variant="neutral" size="xs">
                     {formatAuditActionLabel(log.action)}
                   </Badge>

@@ -21,7 +21,7 @@ import {
   type ViewportBounds,
 } from '@/lib/floating-anchor';
 import { useScrollLock } from '@/lib/scroll-lock';
-import { colors, radii } from '../../styles/tokens.stylex';
+import { ghostPopoverSelectStyles as styles } from '@/styles/controls/select';
 import { u, type SxStyles } from '@/styles/utilities';
 
 export interface GhostPopoverOption {
@@ -121,89 +121,6 @@ function isSamePosition(a: GhostPopoverPosition | null, b: GhostPopoverPosition)
     Math.abs((a.bottom ?? -1) - (b.bottom ?? -1)) < 0.5
   );
 }
-
-const styles = stylex.create({
-  wrapper: {
-    display: 'inline-flex',
-    alignItems: 'center',
-  },
-  trigger: {
-    paddingLeft: '0.5rem',
-    paddingRight: '0.5rem',
-    fontSize: '0.8125rem',
-    fontWeight: 600,
-    color: {
-      default: colors.baseContent,
-      ':hover': colors.primary,
-    },
-  },
-  triggerOpen: {
-    backgroundColor: colors.base200,
-    color: colors.primary,
-  },
-  menu: {
-    minWidth: '5.75rem',
-    maxWidth: 'calc(100vw - 1.5rem)',
-    padding: '0.25rem',
-    borderRadius: radii.box,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    color: colors.baseContent,
-    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.14), 0 4px 10px -4px rgba(0, 0, 0, 0.08)',
-    overflowY: 'auto',
-    zIndex: 70,
-  },
-  menuFallbackFixed: {
-    position: 'fixed',
-  },
-  optionList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.125rem',
-  },
-  optionButton: {
-    width: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingBlock: '0.4375rem',
-    paddingInline: '0.625rem',
-    borderWidth: 0,
-    borderRadius: radii.field,
-    backgroundColor: {
-      default: 'transparent',
-      ':hover': colors.base200,
-      ':focus-visible': colors.base200,
-    },
-    color: colors.baseContent,
-    fontSize: '0.8125rem',
-    fontWeight: 500,
-    lineHeight: 1.25,
-    textAlign: 'left',
-    whiteSpace: 'nowrap',
-    cursor: 'pointer',
-    outline: 'none',
-  },
-  optionHighlighted: {
-    backgroundColor: colors.base200,
-  },
-  optionSelected: {
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 12%, transparent)`,
-    color: colors.primary,
-    fontWeight: 600,
-  },
-  optionSelectedHighlighted: {
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
-    color: colors.primary,
-    fontWeight: 600,
-  },
-  optionDisabled: {
-    opacity: 0.45,
-    cursor: 'not-allowed',
-  },
-});
 
 export interface GhostPopoverSelectProps {
   value: string;

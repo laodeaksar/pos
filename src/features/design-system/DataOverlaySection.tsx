@@ -19,22 +19,11 @@ import {
   useToast,
   type ModalSize,
 } from '@/components/ui';
+import { designSystemStyles as styles } from '@/styles/controls/misc';
 import { u } from '@/styles/utilities';
 import { SAMPLE_TABLE_ROWS, type SampleCatalogRow } from './fixtures';
 
 const rowHelper = columnHelperFor<SampleCatalogRow>();
-
-const styles = stylex.create({
-  sectionAnchor: { scrollMarginTop: '5.5rem' },
-  statesGrid: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'minmax(0, 1fr)',
-      '@media (min-width: 48rem)': 'repeat(2, minmax(0, 1fr))',
-    },
-    gap: '1rem',
-  },
-});
 
 export interface DataOverlaySectionProps {
   visibleIds: Set<string>;
@@ -180,9 +169,9 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                 />
               </div>
 
-              <div {...stylex.props(styles.statesGrid)}>
+              <div {...stylex.props(styles.twoColGrid)}>
                 <EmptyState
-                  icon={<Inbox {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<Inbox {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada transaksi hari ini"
                   description="Contoh EmptyState dengan ikon netral, penjelasan singkat, dan tombol aksi pemulihan."
                   action={
@@ -198,12 +187,9 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                 <div
                   {...stylex.props(
                     u.rounded_box,
-                    u.border,
-                    u.border_base_300,
+                    u.border_default,
                     u.bg_base_100,
-                    u.flex,
-                    u.items_center,
-                    u.justify_center,
+                    u.flex_center,
                     u.p_4,
                   )}
                 >
@@ -226,10 +212,10 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   Modal & FormModal
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Button
                     variant="outline"
-                    leftIcon={<Layers {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    leftIcon={<Layers {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={() => {
                       setModalSize('sm');
                       setModalOpen(true);
@@ -239,7 +225,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                   </Button>
                   <Button
                     variant="outline"
-                    leftIcon={<Layers {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    leftIcon={<Layers {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={() => {
                       setModalSize('md');
                       setModalOpen(true);
@@ -249,7 +235,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                   </Button>
                   <Button
                     variant="primary"
-                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={() => {
                       setDraftError(undefined);
                       setFormModalOpen(true);
@@ -264,11 +250,11 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   Notifikasi Toast
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Button
                     size="sm"
                     variant="success"
-                    leftIcon={<Bell {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                    leftIcon={<Bell {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                     onClick={() => showToast('Transaksi tersimpan lokal dengan aman.', 'success')}
                   >
                     Toast Sukses
@@ -301,7 +287,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                 <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
                   Dialog Konfirmasi (useConfirm)
                 </p>
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                   <Button
                     size="sm"
                     variant="outline"
@@ -312,7 +298,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                   <Button
                     size="sm"
                     variant="error"
-                    leftIcon={<MessageSquareWarning {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                    leftIcon={<MessageSquareWarning {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                     onClick={() => void handleOpenConfirm(true)}
                   >
                     Konfirmasi Destruktif

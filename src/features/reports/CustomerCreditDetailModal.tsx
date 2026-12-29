@@ -23,6 +23,7 @@ import type {
 } from '@/lib/db/schema';
 import { formatDateTimeId } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
+import { customerCreditDetailStyles as detailStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import {
   CREDIT_METHOD_LABELS,
@@ -41,31 +42,6 @@ export interface CustomerCreditDetailModalProps {
   onRequestCorrect?: (credit: CustomerCreditRecord) => void;
   onRequestDelete?: (credit: CustomerCreditRecord) => void;
 }
-
-const detailStyles = stylex.create({
-  summaryGrid: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'repeat(2, minmax(0, 1fr))',
-      '@media (min-width: 40rem)': 'repeat(3, minmax(0, 1fr))',
-    },
-    gap: '0.625rem',
-  },
-  fullSpanOnMobile: {
-    gridColumn: {
-      default: '1 / -1',
-      '@media (min-width: 40rem)': 'auto',
-    },
-  },
-  footerRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem',
-    width: '100%',
-  },
-});
 
 const EMPTY_INSTALLMENT: InstallmentFormValues = {
   amount: '',
@@ -146,12 +122,12 @@ export function CustomerCreditDetailModal({
       preventClose={isSubmitting}
       footer={
         <div {...stylex.props(detailStyles.footerRow)}>
-          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2)}>
+          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
             {isAdmin && credit && onRequestCorrect && (
               <Button
                 variant="outline"
                 size="sm"
-                leftIcon={<Pencil {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={() => onRequestCorrect(credit)}
                 disabled={isSubmitting}
               >
@@ -162,7 +138,7 @@ export function CustomerCreditDetailModal({
               <Button
                 variant="ghost"
                 size="sm"
-                leftIcon={<Trash2 {...stylex.props(u.w_3_5, u.h_3_5, u.text_error)} aria-hidden="true" />}
+                leftIcon={<Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />}
                 onClick={() => onRequestDelete(credit)}
                 disabled={isSubmitting}
               >
@@ -179,14 +155,14 @@ export function CustomerCreditDetailModal({
       {credit && (
         <div data-sx="space-y-4">
           <div {...stylex.props(detailStyles.summaryGrid)}>
-            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
+            <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
               <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
               <MoneyText
                 amount={credit.principal_amount}
                 className={[u.text_base, u.font_bold, u.text_base_content, u.mt_0_5, u.block]}
               />
             </div>
-            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
+            <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
               <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sudah Dibayar</p>
               <MoneyText
                 amount={paidAmount}
@@ -196,14 +172,13 @@ export function CustomerCreditDetailModal({
             <div
               {...stylex.props(
                 u.rounded_box,
-                u.border,
-                u.border_base_300,
+                u.border_default,
                 u.bg_base_200_40,
                 u.p_3,
                 detailStyles.fullSpanOnMobile,
               )}
             >
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+              <div {...stylex.props(u.flex_between, u.gap_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
                 <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="xs">
                   {CREDIT_STATUS_LABELS[credit.status]}
@@ -237,10 +212,10 @@ export function CustomerCreditDetailModal({
                 void form.handleSubmit();
               }}
               noValidate
-              {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_3_5)}
+              {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)}
               data-sx="space-y-3"
             >
-              <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}>
+              <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
                 <h3 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                   Catat Pembayaran Cicilan
                 </h3>
@@ -322,7 +297,7 @@ export function CustomerCreditDetailModal({
               </p>
             ) : (
               <div
-                {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.px_3_5)}
+                {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.px_3_5)}
                 data-sx="divide-y divide-base-300"
               >
                 {payments.map((payment) => (
@@ -330,9 +305,7 @@ export function CustomerCreditDetailModal({
                     key={payment.id}
                     {...stylex.props(
                       u.list_item_py_2_5_flush,
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_3,
                     )}
                   >

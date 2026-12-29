@@ -43,6 +43,7 @@ import type {
   TransactionRecord,
 } from '@/lib/db/schema';
 import { formatDateOnlyId, formatNumberId, formatShortDateId } from '@/lib/format';
+import { reportToolbarStyles as toolbarStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import {
   createJournalColumns,
@@ -66,17 +67,6 @@ export type AccountingSection =
   | 'neraca'
   | 'analisa'
   | 'tutup-buku';
-
-const toolbarStyles = stylex.create({
-  bar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-    minWidth: '0',
-  },
-});
 
 export interface AccountingDatasetInput {
   transactions: TransactionRecord[];
@@ -256,9 +246,7 @@ function SummaryRow({
     <div
       {...stylex.props(
         u.list_item_py_2_5_flush,
-        u.flex,
-        u.items_center,
-        u.justify_between,
+        u.flex_between,
         u.gap_3,
       )}
     >
@@ -267,8 +255,7 @@ function SummaryRow({
           u.text_sm,
           strong ? u.font_bold : u.font_medium,
           u.text_base_content,
-          u.flex,
-          u.items_center,
+          u.flex_center_y,
           u.gap_2,
           u.min_w_0,
         )}
@@ -435,7 +422,7 @@ export function AccountingTab({
       )}
 
       <div {...stylex.props(toolbarStyles.bar)}>
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.min_w_0)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2, u.min_w_0)}>
           <Calendar
             value={selectedDate}
             onChange={onSelectDate}
@@ -471,7 +458,7 @@ export function AccountingTab({
           u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Laba Bersih Periode
           </p>
@@ -493,7 +480,7 @@ export function AccountingTab({
             <MoneyText amount={profitLoss.cogs} />
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Total Aset (akhir periode)
           </p>
@@ -514,7 +501,7 @@ export function AccountingTab({
             Kas + Bank + Piutang + Persediaan
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Kewajiban + Ekuitas
           </p>
@@ -535,7 +522,7 @@ export function AccountingTab({
             Utang supplier + modal + laba ditahan
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Neraca Saldo
           </p>
@@ -588,7 +575,7 @@ export function AccountingTab({
               resetPageKey={periodKey}
               emptyState={
                 <EmptyState
-                  icon={<BookOpenCheck {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<BookOpenCheck {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada jurnal pada periode ini"
                   description="Penjualan, pembelian supplier, atau jurnal manual Admin akan muncul di sini."
                 />
@@ -609,7 +596,7 @@ export function AccountingTab({
               resetPageKey={periodKey}
               emptyState={
                 <EmptyState
-                  icon={<Scale {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<Scale {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada saldo akun"
                   description="Buku besar terisi setelah ada jurnal pada atau sebelum periode ini."
                 />
@@ -628,7 +615,7 @@ export function AccountingTab({
               rowKey={(row) => row.account.code}
               emptyState={
                 <EmptyState
-                  icon={<Scale {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                  icon={<Scale {...stylex.props(u.size_6)} aria-hidden="true" />}
                   title="Belum ada saldo"
                   description="Neraca saldo terisi setelah ada jurnal."
                 />

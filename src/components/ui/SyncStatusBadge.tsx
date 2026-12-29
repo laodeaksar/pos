@@ -1,33 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
-import { colors } from '../../styles/tokens.stylex';
+import { syncStatusBadgeStyles as styles } from '@/styles/controls/badge';
 import { u } from '@/styles/utilities';
 import { formatDateTimeId } from '@/lib/format';
-
-const styles = stylex.create({
-  pill: {
-    minHeight: '2.25rem',
-    paddingBlock: '0.375rem',
-    paddingInline: '0.625rem',
-    gap: '0.375rem',
-  },
-  pillInteractiveBg: {
-    backgroundColor: {
-      default: `color-mix(in oklab, ${colors.base200} 70%, transparent)`,
-      ':hover': colors.base200,
-    },
-  },
-  pillStaticBg: {
-    backgroundColor: `color-mix(in oklab, ${colors.base200} 70%, transparent)`,
-  },
-  dot: {
-    width: '0.5rem',
-    height: '0.5rem',
-    borderRadius: '9999px',
-    flexShrink: 0,
-  },
-  dotOnline: { backgroundColor: colors.success },
-  dotOffline: { backgroundColor: colors.warning },
-});
 
 export interface SyncStatusBadgeProps {
   isOnline: boolean;
@@ -94,17 +68,13 @@ export function SyncStatusBadge({
         aria-label={ariaLabel}
         title={`${ariaLabel}. Ketuk untuk melihat detail.`}
         {...stylex.props(
-          u.flex,
-          u.items_center,
+          u.flex_center_y,
           u.rounded_lg,
-          u.border,
-          u.border_base_300,
+          u.border_default,
           u.transition_colors,
           u.text_left,
           u.cursor_pointer,
-          u.focus_visible_outline_2,
-          u.focus_visible_outline_offset_2,
-          u.focus_visible_outline_primary,
+          u.focus_ring,
           styles.pill,
           styles.pillInteractiveBg,
         )}
@@ -118,11 +88,9 @@ export function SyncStatusBadge({
     <div
       aria-label={ariaLabel}
       {...stylex.props(
-        u.flex,
-        u.items_center,
+        u.flex_center_y,
         u.rounded_lg,
-        u.border,
-        u.border_base_300,
+        u.border_default,
         styles.pill,
         styles.pillStaticBg,
       )}

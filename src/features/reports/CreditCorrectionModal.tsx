@@ -105,8 +105,7 @@ export function CreditCorrectionModal({
               u.grid_cols_2,
               u.gap_2,
               u.rounded_box,
-              u.border,
-              u.border_base_300,
+              u.border_default,
               u.bg_base_200_40,
               u.p_3,
             )}

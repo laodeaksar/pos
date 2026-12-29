@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { colors } from '../../styles/tokens.stylex';
+import { catalogCardStyles as styles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { Plus } from 'lucide-react';
 import { MoneyText, StockBadge } from '@/components/ui';
@@ -8,23 +8,6 @@ import { formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
-
-const styles = stylex.create({
-  originalPriceStrike: {
-    textDecoration: 'line-through',
-  },
-  cardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 5%, transparent)`,
-  },
-  cardIdle: {
-    borderColor: {
-      default: colors.base300,
-      ':hover': `color-mix(in oklab, ${colors.primary} 50%, transparent)`,
-    },
-    backgroundColor: colors.base100,
-  },
-});
 
 export interface ProductCardProps {
   product: ProductRecord;
@@ -54,8 +37,7 @@ export function ProductCard({
       onClick={() => onAdd(product)}
       {...stylex.props(
         u.relative,
-        u.flex,
-        u.flex_col,
+        u.flex_col_box,
         u.justify_between,
         u.text_left,
         u.rounded_box,
@@ -64,22 +46,20 @@ export function ProductCard({
         u.transition_colors,
         u.cursor_pointer,
         u.active_scale_0_99,
-        u.focus_visible_outline_2,
-        u.focus_visible_outline_offset_2,
-        u.focus_visible_outline_primary,
+        u.focus_ring,
         quantityInCart > 0 ? [styles.cardSelected, u.shadow_xs] : styles.cardIdle,
         isOutOfStock && u.opacity_80,
       )}
       data-sx="group"
     >
       <div data-sx="space-y-1.5">
-        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.h_6)}>
+        <div {...stylex.props(u.flex_between, u.gap_2, u.h_6)}>
           <span {...stylex.props(u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_50, u.font_money, u.truncate)}>
             {product.sku}
             {categoryName ? ` · ${categoryName}` : ''}
           </span>
           {quantityInCart > 0 && (
-            <span {...stylex.props(u.inline_flex, u.items_center, u.justify_center, u.min_w_6, u.h_6, u.px_1_5, u.rounded_md, u.bg_primary, u.text_primary_content, u.text_xs, u.font_bold, u.font_money, u.tabular_nums, u.shrink_0)}>
+            <span {...stylex.props(u.inline_flex_center, u.min_w_6, u.h_6, u.px_1_5, u.rounded_md, u.bg_primary, u.text_primary_content, u.text_xs, u.font_bold, u.font_money, u.tabular_nums, u.shrink_0)}>
               {quantityInCart}
             </span>
           )}
@@ -105,7 +85,7 @@ export function ProductCard({
                   {containerLabel} ({packPricing.packSize} {baseUnit}) ·{' '}
                   <MoneyText
                     amount={packPricing.originalPackPrice}
-                    className={[u.text_base_content_50, styles.originalPriceStrike]}
+                    className={[u.text_base_content_50, u.line_through]}
                   />{' '}
                   <MoneyText
                     amount={packPricing.finalPackPrice}
@@ -153,10 +133,10 @@ export function ProductCard({
 
         <span
           aria-hidden="true"
-          {...stylex.props(u.flex, u.h_9, u.w_9, u.items_center, u.justify_center, u.rounded_lg, u.bg_base_200, u.text_base_content_80, u.transition_colors, u.shrink_0)}
+          {...stylex.props(u.flex_center, u.size_9, u.rounded_lg, u.bg_base_200, u.text_base_content_80, u.transition_colors, u.shrink_0)}
           data-sx="group-hover:bg-primary group-hover:text-primary-content"
         >
-          <Plus {...stylex.props(u.w_4, u.h_4)} />
+          <Plus {...stylex.props(u.size_4)} />
         </span>
       </div>
     </button>

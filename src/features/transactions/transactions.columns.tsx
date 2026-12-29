@@ -94,7 +94,7 @@ export function createTransactionColumns(deps: TransactionColumnsDeps) {
       header: 'Status',
       enableSorting: false,
       cell: ({ row }) => (
-        <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.gap_1_5)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.gap_1_5)}>
           <Badge variant={getStatusBadgeVariant(row.original.transaction.status)} size="xs">
             {formatTransactionStatusLabel(row.original.transaction.status)}
           </Badge>
@@ -128,20 +128,20 @@ export function createTransactionColumns(deps: TransactionColumnsDeps) {
         const tx = row.original.transaction;
         return (
           <div
-            {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_1)}
+            {...stylex.props(u.flex_center_y, u.flex_nowrap, u.justify_end, u.gap_1)}
             onClick={(e) => e.stopPropagation()}
           >
             <IconButton
               size="sm"
               label={`Lihat detail ${tx.receipt_number}`}
               onClick={() => deps.onShowDetail(tx.id)}
-              icon={<Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              icon={<Eye {...stylex.props(u.size_4)} aria-hidden="true" />}
             />
             <IconButton
               size="sm"
               label={`Lihat struk ${tx.receipt_number}`}
               onClick={() => deps.onOpenReceipt(tx.id)}
-              icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              icon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
             />
             {deps.canRefund && tx.status !== 'refunded' && (
               <IconButton
@@ -149,7 +149,7 @@ export function createTransactionColumns(deps: TransactionColumnsDeps) {
                 label={`Refund ${tx.receipt_number}`}
                 className={[u.text_error, u.hover_bg_error_10]}
                 onClick={() => deps.onRefund(tx.id)}
-                icon={<RotateCcw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                icon={<RotateCcw {...stylex.props(u.size_4)} aria-hidden="true" />}
               />
             )}
           </div>

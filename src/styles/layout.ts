@@ -350,4 +350,79 @@ export const layout = stylex.create({
   z_60: {
     zIndex: "60",
   },
+  center: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  flex_center: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  inline_flex_center: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  flex_between: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  flex_center_y: {
+    display: "flex",
+    alignItems: "center",
+  },
+  inline_flex_center_y: {
+    display: "inline-flex",
+    alignItems: "center",
+  },
+  flex_col_box: {
+    display: "flex",
+    flexDirection: "column",
+  },
+  size_3: {
+    width: "calc(.25rem * 3)",
+    height: "calc(.25rem * 3)",
+  },
+  size_3_5: {
+    width: "calc(.25rem * 3.5)",
+    height: "calc(.25rem * 3.5)",
+  },
+  size_4: {
+    width: "calc(.25rem * 4)",
+    height: "calc(.25rem * 4)",
+  },
+  size_5: {
+    width: "calc(.25rem * 5)",
+    height: "calc(.25rem * 5)",
+  },
+  size_6: {
+    width: "calc(.25rem * 6)",
+    height: "calc(.25rem * 6)",
+  },
+  size_7: {
+    width: "calc(.25rem * 7)",
+    height: "calc(.25rem * 7)",
+  },
+  size_8: {
+    width: "calc(.25rem * 8)",
+    height: "calc(.25rem * 8)",
+  },
+  size_9: {
+    width: "calc(.25rem * 9)",
+    height: "calc(.25rem * 9)",
+  },
+  size_10: {
+    width: "calc(.25rem * 10)",
+    height: "calc(.25rem * 10)",
+  },
+  size_11: {
+    width: "calc(.25rem * 11)",
+    height: "calc(.25rem * 11)",
+  },
+  size_12: {
+    width: "calc(.25rem * 12)",
+    height: "calc(.25rem * 12)",
+  },
 });

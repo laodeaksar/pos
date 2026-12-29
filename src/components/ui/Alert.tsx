@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { alertLayoutStyles } from '@/styles/controls/alert';
 import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
@@ -22,42 +23,11 @@ const variantClasses = {
 };
 
 const icons: Record<AlertVariant, ReactNode> = {
-  info: <Info {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_info)} aria-hidden="true" />,
-  success: <CheckCircle2 {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_success)} aria-hidden="true" />,
-  warning: <AlertTriangle {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_warning)} aria-hidden="true" />,
-  error: <AlertCircle {...stylex.props(u.w_5, u.h_5, u.shrink_0, u.text_error)} aria-hidden="true" />,
+  info: <Info {...stylex.props(u.size_5, u.shrink_0, u.text_info)} aria-hidden="true" />,
+  success: <CheckCircle2 {...stylex.props(u.size_5, u.shrink_0, u.text_success)} aria-hidden="true" />,
+  warning: <AlertTriangle {...stylex.props(u.size_5, u.shrink_0, u.text_warning)} aria-hidden="true" />,
+  error: <AlertCircle {...stylex.props(u.size_5, u.shrink_0, u.text_error)} aria-hidden="true" />,
 };
-
-const alertLayoutStyles = stylex.create({
-  contentGroup: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: '0.75rem',
-    flex: '1 1 0%',
-    minWidth: 0,
-  },
-  iconWrap: {
-    display: 'flex',
-    alignItems: 'center',
-    flexShrink: 0,
-    marginTop: '0.0625rem',
-  },
-  actions: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '0.5rem',
-    flexShrink: 0,
-    justifyContent: {
-      default: 'flex-start',
-      '@media (min-width: 40rem)': 'flex-end',
-    },
-    paddingLeft: {
-      default: '2rem',
-      '@media (min-width: 40rem)': '0',
-    },
-  },
-});
 
 export function Alert({
   variant = 'info',

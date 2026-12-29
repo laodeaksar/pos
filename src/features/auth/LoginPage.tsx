@@ -16,25 +16,11 @@ import { PIN_LENGTH } from '@/lib/db/pin.repo';
 import { getFieldError } from '@/lib/form';
 import { useOnlineStatus } from '@/lib/pwa';
 import { getAuthConfigStatusFn } from '@/server/auth.functions';
-import { colors } from '../../styles/tokens.stylex';
+import { loginPageStyles as styles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { formatUserRoleLabel } from './auth.logic';
 import { useAuth } from './AuthProvider';
 import { localPinLoginSchema, onlineLoginSchema } from './schemas';
-
-const styles = stylex.create({
-  accountSelected: {
-    borderColor: colors.primary,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, transparent)`,
-  },
-  accountIdle: {
-    borderColor: colors.base300,
-    backgroundColor: {
-      default: colors.base100,
-      ':hover': `color-mix(in oklab, ${colors.base200} 60%, transparent)`,
-    },
-  },
-});
 
 type LoginTab = 'online' | 'local';
 
@@ -225,12 +211,12 @@ export function LoginPage() {
   }, [activeUsers.length, isAuthenticated, setActiveTab]);
 
   return (
-    <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex, u.items_center, u.justify_center, u.py_6, u.px_3)}>
-      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.shadow_sm)} data-sx="space-y-5">
+    <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex_center, u.py_6, u.px_3)}>
+      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border_default, u.bg_base_100, u.p_6, u.shadow_sm)} data-sx="space-y-5">
         {/* Header Brand */}
         <div {...stylex.props(u.flex, u.items_start, u.gap_3)}>
-          <div {...stylex.props(u.h_11, u.w_11, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
-            <Store {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
+          <div {...stylex.props(u.size_11, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex_center, u.shrink_0)}>
+            <Store {...stylex.props(u.size_5)} aria-hidden="true" />
           </div>
           <div {...stylex.props(u.min_w_0)}>
             <h1 {...stylex.props(u.text_xl, u.font_bold, u.tracking_tight, u.text_base_content)}>
@@ -252,8 +238,8 @@ export function LoginPage() {
 
         {!isOnline && (
           <Alert variant="info" title="Sedang Offline">
-            <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5)}>
-              <WifiOff {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />
+            <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5)}>
+              <WifiOff {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
               Gunakan tab Masuk PIN Lokal untuk mengakses akun yang sudah tersimpan di perangkat ini.
             </span>
           </Alert>
@@ -374,7 +360,7 @@ export function LoginPage() {
               fullWidth
               loading={onlineSubmitting}
               disabled={!isOnline}
-              leftIcon={<Cloud {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Cloud {...stylex.props(u.size_4)} aria-hidden="true" />}
             >
               Masuk Online
             </Button>
@@ -414,7 +400,7 @@ export function LoginPage() {
                                 localPinInputRef.current?.focus();
                               });
                             }}
-                            {...stylex.props(u.w_full, u.text_left, u.rounded_xl, u.border, u.px_3_5, u.py_3, u.transition_colors, u.cursor_pointer, u.flex, u.items_center, u.justify_between, u.gap_3, u.focus_visible_outline_2, u.focus_visible_outline_offset_2, u.focus_visible_outline_primary, selected ? styles.accountSelected : styles.accountIdle)}
+                            {...stylex.props(u.w_full, u.text_left, u.rounded_xl, u.border, u.px_3_5, u.py_3, u.transition_colors, u.cursor_pointer, u.flex_between, u.gap_3, u.focus_ring, selected ? styles.accountSelected : styles.accountIdle)}
                           >
                             <div {...stylex.props(u.min_w_0)}>
                               <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>
@@ -483,16 +469,16 @@ export function LoginPage() {
               size="lg"
               fullWidth
               loading={localBusy}
-              leftIcon={<KeyRound {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<KeyRound {...stylex.props(u.size_4)} aria-hidden="true" />}
             >
               Masuk ke Layar Kasir
             </Button>
           </form>
         )}
 
-        <div {...stylex.props(u.pt_3, u.border_t, u.border_base_300)} data-sx="space-y-2.5">
-          <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
-            <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+        <div {...stylex.props(u.pt_3, u.border_t_default)} data-sx="space-y-2.5">
+          <div {...stylex.props(u.flex_center_y, u.gap_2, u.text_xs, u.text_base_content_65)}>
+            <ShieldCheck {...stylex.props(u.size_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
             <span>
               Kata sandi tidak disimpan di perangkat. PIN tersimpan aman di perangkat ini.
             </span>

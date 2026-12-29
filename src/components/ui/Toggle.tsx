@@ -54,13 +54,10 @@ export function ToggleField({
   return (
     <label
       {...stylex.props(
-        u.flex,
-        u.items_center,
-        u.justify_between,
+        u.flex_between,
         u.gap_3,
         u.rounded_lg,
-        u.border,
-        u.border_base_300,
+        u.border_default,
         u.bg_base_200_40,
         u.px_3_5,
         u.py_2_5,

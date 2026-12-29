@@ -65,7 +65,7 @@ interface CloseShiftFormValues {
 
 function SummaryRow({ label, amount, strong }: { label: string; amount: number; strong?: boolean }) {
   return (
-    <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.text_sm)}>
+    <div {...stylex.props(u.flex_between, u.gap_2, u.text_sm)}>
       <span {...stylex.props(u.text_base_content_75)}>{label}</span>
       <MoneyText
         amount={amount}
@@ -190,14 +190,11 @@ export function CashierShiftPanel() {
       {/* Baris status ringkas: Bayar tetap satu-satunya tombol primary di Kasir. */}
       <div
         {...stylex.props(
-          u.flex,
+          u.flex_between,
           u.flex_wrap,
-          u.items_center,
-          u.justify_between,
           u.gap_3,
           u.rounded_box,
-          u.border,
-          u.border_base_300,
+          u.border_default,
           u.bg_base_100,
           u.px_4,
           u.py_3,
@@ -219,11 +216,11 @@ export function CashierShiftPanel() {
               : 'Transaksi tetap dapat berjalan tanpa shift.'}
           </p>
         </div>
-        <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>
+        <div {...stylex.props(u.flex_center_y, u.gap_2, u.shrink_0)}>
           <Button
             variant="outline"
             size="sm"
-            leftIcon={<History {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={() => setHistoryOpen(true)}
           >
             Riwayat Shift
@@ -236,7 +233,7 @@ export function CashierShiftPanel() {
             <Button
               variant="secondary"
               size="sm"
-              leftIcon={<Clock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Clock {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => {
                 setError(null);
                 setOpenModalOpen(true);
@@ -316,14 +313,14 @@ export function CashierShiftPanel() {
           {error && <Alert variant="error">{error}</Alert>}
           {closingShift && closingSummary && (
             <div
-              {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
+              {...stylex.props(u.rounded_lg, u.border_default, u.px_3, u.py_2)}
               data-sx="space-y-1.5"
             >
               <SummaryRow label="Modal awal" amount={closingShift.opening_cash} />
               <SummaryRow label="Penjualan tunai" amount={closingSummary.cashSalesTotal} />
               <SummaryRow label="Tunai masuk laci" amount={closingSummary.cashReceivedTotal} />
               <SummaryRow label="Penjualan non-tunai" amount={closingSummary.nonCashSalesTotal} />
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.text_sm)}>
+              <div {...stylex.props(u.flex_between, u.gap_2, u.text_sm)}>
                 <span {...stylex.props(u.text_base_content_75)}>Jumlah transaksi</span>
                 <span {...stylex.props(u.font_medium, u.text_base_content)}>
                   {closingSummary.transactionCount.toLocaleString('id-ID')}
@@ -397,11 +394,11 @@ export function CashierShiftPanel() {
               return (
                 <div
                   key={shift.id}
-                  {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2_5)}
+                  {...stylex.props(u.rounded_lg, u.border_default, u.px_3, u.py_2_5)}
                   data-sx="space-y-1.5"
                 >
                   <div
-                    {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}
+                    {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}
                   >
                     <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                       {shift.cashier_name_snapshot} · {formatDateTimeId(shift.opened_at)}
@@ -415,7 +412,7 @@ export function CashierShiftPanel() {
                   <SummaryRow label="Penjualan tunai" amount={summary.cashSalesTotal} />
                   <SummaryRow label="Penjualan non-tunai" amount={summary.nonCashSalesTotal} />
                   <div
-                    {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.text_sm)}
+                    {...stylex.props(u.flex_between, u.gap_2, u.text_sm)}
                   >
                     <span {...stylex.props(u.text_base_content_75)}>
                       Transaksi · refund {formatRupiah(summary.refundTotal)}
@@ -434,7 +431,7 @@ export function CashierShiftPanel() {
                       )}
                     </>
                   ) : (
-                    <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                    <div {...stylex.props(u.flex_between, u.gap_2)}>
                       <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                         Kas seharusnya saat ini {formatRupiah(summary.expectedCash)}
                       </p>

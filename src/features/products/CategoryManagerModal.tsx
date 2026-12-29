@@ -185,14 +185,14 @@ export function CategoryManagerModal({
               variant="primary"
               loading={adding}
               disabled={busy}
-              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
             >
               Tambah
             </Button>
           </div>
         </form>
 
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100)} data-sx="divide-y divide-base-300">
           {categories.length === 0 ? (
             <p {...stylex.props(u.p_4, u.text_center, u.text_sm, u.text_base_content_65)}>
               Belum ada kategori. Tambahkan kategori pertama di atas.
@@ -203,7 +203,7 @@ export function CategoryManagerModal({
               return (
                 <div
                   key={cat.id}
-                  {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}
+                  {...stylex.props(u.flex_between, u.gap_2, u.px_3_5, u.py_2_5)}
                 >
                   {isEditing ? (
                     <form
@@ -240,7 +240,7 @@ export function CategoryManagerModal({
                         variant="success"
                         size="sm"
                         disabled={busy}
-                        icon={<Check {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<Check {...stylex.props(u.size_4)} aria-hidden="true" />}
                       />
                       <IconButton
                         label="Batal ubah"
@@ -251,7 +251,7 @@ export function CategoryManagerModal({
                           setEditDefaults(EMPTY_CATEGORY_EDIT);
                           editForm.reset(EMPTY_CATEGORY_EDIT);
                         }}
-                        icon={<X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<X {...stylex.props(u.size_4)} aria-hidden="true" />}
                       />
                     </form>
                   ) : (
@@ -259,7 +259,7 @@ export function CategoryManagerModal({
                       <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content, u.truncate)}>
                         {cat.name}
                       </span>
-                      <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                      <div {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                         <IconButton
                           label={`Ubah kategori ${cat.name}`}
                           size="sm"
@@ -271,7 +271,7 @@ export function CategoryManagerModal({
                             editForm.reset(nextDefaults);
                             setError(null);
                           }}
-                          icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                          icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                         />
                         <IconButton
                           label={`Hapus kategori ${cat.name}`}
@@ -280,7 +280,7 @@ export function CategoryManagerModal({
                           disabled={busy}
                           className={[u.text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDelete(cat)}
-                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                          icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                         />
                       </div>
                     </>

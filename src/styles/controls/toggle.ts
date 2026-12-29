@@ -93,3 +93,33 @@ export const toggleStyles = stylex.create({
     },
   },
 });
+
+export const themeToggleStyles = stylex.create({
+  optionActive: {
+    backgroundColor: {
+      default: colors.base100,
+      ":hover": colors.base100,
+    },
+    color: {
+      default: colors.primary,
+      ":hover": colors.primary,
+    },
+    fontWeight: "600",
+  },
+  optionInactive: {
+    backgroundColor: {
+      default: "transparent",
+      ":hover": `color-mix(in oklab, ${colors.baseContent} 6%, transparent)`,
+    },
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 70%, transparent)`,
+      ":hover": colors.baseContent,
+    },
+  },
+  labelResponsive: {
+    display: {
+      default: "none",
+      "@media (min-width: 48rem)": "inline",
+    },
+  },
+});

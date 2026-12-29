@@ -50,15 +50,13 @@ export function CashierCartPanel({
   onDecrementBundle,
 }: CashierCartPanelProps) {
   return (
-    <div {...stylex.props(u.flex, u.flex_col, u.h_full)}>
+    <div {...stylex.props(u.flex_col_box, u.h_full)}>
       {!hasCartEntries ? (
         <div
           {...stylex.props(
             u.flex_1,
-            u.flex,
+            u.flex_center,
             u.flex_col,
-            u.items_center,
-            u.justify_center,
             u.text_center,
             u.py_10,
             u.px_4,
@@ -66,18 +64,15 @@ export function CashierCartPanel({
         >
           <div
             {...stylex.props(
-              u.h_12,
-              u.w_12,
+              u.size_12,
               u.rounded_xl,
               u.bg_base_200,
-              u.flex,
-              u.items_center,
-              u.justify_center,
+              u.flex_center,
               u.text_base_content_50,
               u.mb_3,
             )}
           >
-            <ShoppingBag {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
+            <ShoppingBag {...stylex.props(u.size_6)} aria-hidden="true" />
           </div>
           <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
             Keranjang masih kosong
@@ -115,7 +110,7 @@ export function CashierCartPanel({
               {bundleExpansions.map((expansion) => (
                 <div
                   key={expansion.bundle.id}
-                  {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
+                  {...stylex.props(u.rounded_lg, u.border_default, u.px_3, u.py_2)}
                 >
                   <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                     <div {...stylex.props(u.min_w_0)}>
@@ -169,7 +164,7 @@ export function CashierCartPanel({
             </div>
 
             {totals.discountTotal > 0 && (
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+              <div {...stylex.props(u.flex_between, u.gap_2)}>
                 <span {...stylex.props(u.text_success, u.font_semibold)}>Diskon</span>
                 <MoneyText
                   amount={-totals.discountTotal}

@@ -116,11 +116,11 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
         void storeForm.handleSubmit();
       }}
       noValidate
-      {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.max_w_2xl)}
+      {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_5, u.max_w_2xl)}
       data-sx="space-y-5"
     >
-      <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.border_b, u.border_base_300, u.pb_3)}>
-        <Store {...stylex.props(u.w_5, u.h_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
+      <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.border_b_default, u.pb_3)}>
+        <Store {...stylex.props(u.size_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
         <div>
           <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
             Identitas Toko & Struk 58 mm
@@ -222,8 +222,7 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
             u.sm_grid_cols_2,
             u.gap_4,
             u.pt_2,
-            u.border_t,
-            u.border_base_300,
+            u.border_t_default,
             u.combo_grid_cols_1_sm_grid_cols_2,
           )}
         >
@@ -286,12 +285,12 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
         </div>
       </div>
 
-      <div {...stylex.props(u.flex, u.justify_end, u.pt_2, u.border_t, u.border_base_300)}>
+      <div {...stylex.props(u.flex, u.justify_end, u.pt_2, u.border_t_default)}>
         <Button
           type="submit"
           variant="primary"
           loading={storeSaving}
-          leftIcon={<Save {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          leftIcon={<Save {...stylex.props(u.size_4)} aria-hidden="true" />}
         >
           Simpan Pengaturan
         </Button>

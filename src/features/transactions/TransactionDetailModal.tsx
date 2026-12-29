@@ -78,7 +78,7 @@ export function TransactionDetailModal({
         <>
           <Button
             variant="outline"
-            leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={() => onOpenReceipt(transaction.id)}
           >
             Struk
@@ -86,7 +86,7 @@ export function TransactionDetailModal({
           {canRefund && transaction.status !== 'refunded' && (
             <Button
               variant="error"
-              leftIcon={<RotateCcw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<RotateCcw {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => onOpenRefund(transaction)}
             >
               Refund
@@ -98,7 +98,7 @@ export function TransactionDetailModal({
       <div data-sx="space-y-4">
         {/* Status & Metode Pembayaran */}
         <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_3)}>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Status Transaksi</p>
             <div {...stylex.props(u.mt_1_5)}>
               <Badge variant={getStatusBadgeVariant(transaction.status)} size="sm">
@@ -107,7 +107,7 @@ export function TransactionDetailModal({
             </div>
           </div>
 
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Status Sinkronisasi</p>
             <div {...stylex.props(u.mt_1_5)}>
               <Badge variant={getSyncBadgeVariant(transaction.sync_status)} size="sm">
@@ -116,7 +116,7 @@ export function TransactionDetailModal({
             </div>
           </div>
 
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Metode Pembayaran</p>
             <p {...stylex.props(u.mt_1, u.text_sm, u.font_semibold, u.text_base_content)}>
               {formatPaymentMethodLabel(transaction.payment_method)}
@@ -134,7 +134,7 @@ export function TransactionDetailModal({
           <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
             Daftar Barang ({items.length} jenis)
           </h4>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100)} data-sx="divide-y divide-base-300">
             {items.map((item) => {
               const refundedQty = refundedQtyByItemId.get(item.id) ?? 0;
               const packDisplay = resolveTransactionItemPackDisplay(item);
@@ -145,7 +145,7 @@ export function TransactionDetailModal({
                   {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_3, u.px_3_5, u.py_2_5, u.text_sm)}
                 >
                   <div {...stylex.props(u.min_w_0)}>
-                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                    <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
                       <p {...stylex.props(u.font_medium, u.text_base_content)}>{item.product_name_snapshot}</p>
                       {item.price_type === 'wholesale' && (
                         <Badge variant="info" size="xs">
@@ -177,13 +177,13 @@ export function TransactionDetailModal({
         </div>
 
         {/* Ringkasan Keuangan */}
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5, u.text_sm)} data-sx="space-y-1.5">
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_base_content_75)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3_5, u.text_sm)} data-sx="space-y-1.5">
+          <div {...stylex.props(u.flex_between, u.text_base_content_75)}>
             <span>Subtotal</span>
             <MoneyText amount={transaction.subtotal} />
           </div>
           {transaction.discount_total - (transaction.points_discount_amount ?? 0) > 0 && (
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_warning)}>
+            <div {...stylex.props(u.flex_between, u.text_warning)}>
               <span>Total Diskon</span>
               <span>
                 -
@@ -194,7 +194,7 @@ export function TransactionDetailModal({
             </div>
           )}
           {(transaction.points_discount_amount ?? 0) > 0 && (
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_success)}>
+            <div {...stylex.props(u.flex_between, u.text_success)}>
               <span>
                 Potongan Poin Member ({(transaction.points_redeemed ?? 0).toLocaleString('id-ID')}{' '}
                 poin)
@@ -205,7 +205,7 @@ export function TransactionDetailModal({
             </div>
           )}
           {transaction.member_name_snapshot && (
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_base_content_75)}>
+            <div {...stylex.props(u.flex_between, u.text_base_content_75)}>
               <span>Member</span>
               <span>
                 {transaction.member_name_snapshot} · +
@@ -214,21 +214,21 @@ export function TransactionDetailModal({
             </div>
           )}
           {transaction.tax_total > 0 && (
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_base_content_75)}>
+            <div {...stylex.props(u.flex_between, u.text_base_content_75)}>
               <span>Pajak</span>
               <MoneyText amount={transaction.tax_total} />
             </div>
           )}
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.font_bold, u.text_base, u.text_base_content, u.pt_1_5, u.border_t, u.border_base_300)}>
+          <div {...stylex.props(u.flex_between, u.font_bold, u.text_base, u.text_base_content, u.pt_1_5, u.border_t_default)}>
             <span>Total Transaksi Awal</span>
             <MoneyText amount={transaction.grand_total} />
           </div>
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_xs, u.text_base_content_70)}>
+          <div {...stylex.props(u.flex_between, u.text_xs, u.text_base_content_70)}>
             <span>Uang Diterima</span>
             <MoneyText amount={transaction.amount_received} />
           </div>
           {(transaction.credit_amount ?? 0) > 0 ? (
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_sm, u.font_semibold, u.text_warning)}>
+            <div {...stylex.props(u.flex_between, u.text_sm, u.font_semibold, u.text_warning)}>
               <span>
                 Sisa Utang {transaction.credit_customer_name_snapshot ?? 'Pelanggan'}
               </span>
@@ -236,7 +236,7 @@ export function TransactionDetailModal({
             </div>
           ) : (
             transaction.payment_method === 'cash' && (
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_xs, u.text_base_content_70)}>
+              <div {...stylex.props(u.flex_between, u.text_xs, u.text_base_content_70)}>
                 <span>Kembalian</span>
                 <MoneyText amount={transaction.change_amount} />
               </div>
@@ -244,13 +244,13 @@ export function TransactionDetailModal({
           )}
           {refundTotal > 0 && (
             <>
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_sm, u.font_semibold, u.text_error, u.pt_1_5, u.border_t, u.border_base_300)}>
+              <div {...stylex.props(u.flex_between, u.text_sm, u.font_semibold, u.text_error, u.pt_1_5, u.border_t_default)}>
                 <span>Total Refund</span>
                 <span>
                   -<MoneyText amount={refundTotal} />
                 </span>
               </div>
-              <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.text_base, u.font_bold, u.text_base_content)}>
+              <div {...stylex.props(u.flex_between, u.text_base, u.font_bold, u.text_base_content)}>
                 <span>Total Bersih Setelah Refund</span>
                 <MoneyText amount={netTotal} />
               </div>
@@ -270,11 +270,11 @@ export function TransactionDetailModal({
                   key={r.id}
                   {...stylex.props(u.rounded_box, u.border, u.border_error_30, u.bg_error_5, u.p_3, u.text_xs)} data-sx="space-y-1.5"
                 >
-                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}>
+                  <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
                     <span {...stylex.props(u.font_semibold, u.text_base_content)}>
                       {formatDateTimeId(r.created_at)}
                     </span>
-                    <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_2)}>
                       <Badge variant={getSyncBadgeVariant(r.sync_status)} size="xs">
                         {formatSyncStatusLabel(r.sync_status)}
                       </Badge>

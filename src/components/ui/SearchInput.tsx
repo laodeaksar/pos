@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { searchInputStyles as styles } from '@/styles/controls/input';
 import { u, type SxStyles } from '@/styles/utilities';
-import { colors } from '../../styles/tokens.stylex';
 import {
   forwardRef,
   startTransition,
@@ -18,59 +18,6 @@ import { IconButton } from './IconButton';
 const MAX_SUGGESTIONS = 8;
 const DEBOUNCE_IDLE_MS = 350;
 const DEBOUNCE_COMPOSING_MS = 450;
-
-const styles = stylex.create({
-  wrapper: {
-    display: 'block',
-    position: 'relative',
-    width: '100%',
-  },
-  form: {
-    margin: 0,
-    width: '100%',
-  },
-  suggestionMenu: {
-    position: 'absolute',
-    top: 'calc(100% + 0.375rem)',
-    left: 0,
-    right: 0,
-    zIndex: 70,
-    margin: 0,
-    padding: '0.25rem',
-    listStyleType: 'none',
-    maxHeight: '16rem',
-    overflowY: 'auto',
-    overscrollBehavior: 'contain',
-    backgroundColor: colors.base100,
-    color: colors.baseContent,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    borderRadius: '0.75rem',
-    boxShadow: '0 10px 25px rgb(0 0 0 / 0.15)',
-  },
-  suggestionItem: {
-    display: 'block',
-    width: '100%',
-    minHeight: '2.375rem',
-    paddingBlock: '0.45rem',
-    paddingInline: '0.625rem',
-    borderRadius: '0.5rem',
-    fontSize: '0.875rem',
-    lineHeight: '1.25rem',
-    textAlign: 'left',
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    cursor: 'pointer',
-    backgroundColor: { default: 'transparent', ':hover': colors.base200 },
-    borderWidth: 0,
-    color: 'inherit',
-  },
-  suggestionHighlighted: {
-    backgroundColor: colors.base200,
-  },
-});
 
 function normalizeSearchForSync(raw: string): string {
   return raw.trim().length > 0 ? raw : '';
@@ -257,8 +204,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           }}
           {...stylex.props(
             u.input,
-            u.flex,
-            u.items_center,
+            u.flex_center_y,
             u.gap_2,
             u.w_full,
             u.min_h_11,
@@ -268,7 +214,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           )}
         >
           <Search
-            {...stylex.props(u.w_4, u.h_4, u.text_base_content_55, u.shrink_0)}
+            {...stylex.props(u.size_4, u.text_base_content_55, u.shrink_0)}
             aria-hidden="true"
           />
           <input
@@ -356,7 +302,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
             data-search-clear=""
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}
-            icon={<X {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+            icon={<X {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
         </div>
         {listOpen && visibleSuggestions.length > 0 && (

@@ -18,26 +18,9 @@ import { formatRupiah } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { buildQuickCashSuggestions } from '@/lib/money';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { colors } from '../../styles/tokens.stylex';
+import { paymentMethodStyles as styles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { createPaymentFormSchema, type PaymentFormValues } from './schemas';
-
-const styles = stylex.create({
-  methodSelected: {
-    borderColor: colors.primary,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  methodIdle: {
-    borderColor: colors.base300,
-    backgroundColor: {
-      default: colors.base100,
-      ':hover': `color-mix(in oklab, ${colors.base200} 60%, transparent)`,
-    },
-    color: `color-mix(in oklab, ${colors.baseContent} 80%, transparent)`,
-  },
-});
 
 export interface PaymentConfirmPayload {
   paymentMethod: PaymentMethod;
@@ -202,7 +185,7 @@ export function PaymentModal({
         {errorMessage && <Alert variant="error">{errorMessage}</Alert>}
 
         {/* Total Tagihan */}
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_70, u.px_4, u.py_3, u.flex, u.items_center, u.justify_between, u.gap_3)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_70, u.px_4, u.py_3, u.flex_between, u.gap_3)}>
           <div>
             <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total yang Harus Dibayar</p>
             <p {...stylex.props(u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_primary, u.mt_0_5, u.combo_text_2xl_sm_text_3xl)}>
@@ -218,7 +201,7 @@ export function PaymentModal({
 
         {loyaltyEnabled && (
           <div
-            {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.px_3, u.py_2)}
+            {...stylex.props(u.rounded_lg, u.border_default, u.px_3, u.py_2)}
             data-sx="space-y-2"
           >
             <Select
@@ -289,9 +272,9 @@ export function PaymentModal({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => field.handleChange(opt.id)}
-                      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.rounded_box, u.border, u.p_2_5, u.min_h_76px, u.transition_colors, u.cursor_pointer, u.focus_visible_outline_2, u.focus_visible_outline_offset_2, u.focus_visible_outline_primary, selected ? styles.methodSelected : styles.methodIdle)}
+                      {...stylex.props(u.flex_center, u.flex_col, u.text_center, u.rounded_box, u.border, u.p_2_5, u.min_h_76px, u.transition_colors, u.cursor_pointer, u.focus_ring, selected ? styles.methodSelected : styles.methodIdle)}
                     >
-                      <Icon {...stylex.props(u.w_5, u.h_5, u.mb_1, u.shrink_0)} aria-hidden="true" />
+                      <Icon {...stylex.props(u.size_5, u.mb_1, u.shrink_0)} aria-hidden="true" />
                       <span {...stylex.props(u.combo_text_xs_sm_text_sm_leading_tight)}>{opt.label}</span>
                     </button>
                   );
@@ -304,7 +287,7 @@ export function PaymentModal({
         {/* Mode utang pelanggan: hanya dirender saat saklar fitur aktif */}
         {creditEnabled && (
           <div
-            {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.p_3)}
+            {...stylex.props(u.rounded_box, u.border_default, u.p_3)}
             data-sx="space-y-3"
           >
             <form.Field name="creditMode">
@@ -392,7 +375,7 @@ export function PaymentModal({
                   </form.Field>
                 )}
                 <div
-                  {...stylex.props(u.rounded_box, u.border, u.border_warning_40, u.bg_warning_15, u.px_3, u.py_2, u.flex, u.items_center, u.justify_between, u.gap_3)}
+                  {...stylex.props(u.rounded_box, u.border, u.border_warning_40, u.bg_warning_15, u.px_3, u.py_2, u.flex_between, u.gap_3)}
                 >
                   <span {...stylex.props(u.text_sm, u.font_medium)}>Sisa Jadi Utang</span>
                   <span {...stylex.props(u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
@@ -452,7 +435,7 @@ export function PaymentModal({
 
             {/* Ringkasan Kembalian */}
             <div
-              {...stylex.props(u.rounded_box, u.border, u.px_4, u.py_3, u.flex, u.items_center, u.justify_between, (isCashInsufficient) && u.border_error_40, (isCashInsufficient) && u.bg_error_10, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.border_success_40, !(isCashInsufficient) && u.bg_success_10, !(isCashInsufficient) && u.text_base_content)}
+              {...stylex.props(u.rounded_box, u.border, u.px_4, u.py_3, u.flex_between, (isCashInsufficient) && u.border_error_40, (isCashInsufficient) && u.bg_error_10, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.border_success_40, !(isCashInsufficient) && u.bg_success_10, !(isCashInsufficient) && u.text_base_content)}
             >
               <span {...stylex.props(u.text_sm, u.font_medium)}>
                 {creditMode

@@ -145,4 +145,7 @@ export const typography = stylex.create({
   whitespace_nowrap: {
     whiteSpace: "nowrap",
   },
+  line_through: {
+    textDecoration: "line-through",
+  },
 });

@@ -1,56 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { Copy } from 'lucide-react';
 import { Card, IconButton, MoneyText, useToast } from '@/components/ui';
-import { colors, radii } from '../../styles/tokens.stylex';
+import { designSystemStyles as styles } from '@/styles/controls/misc';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  sectionAnchor: { scrollMarginTop: '5.5rem' },
-  swatchBase100: { backgroundColor: colors.base100 },
-  swatchBase200: { backgroundColor: colors.base200 },
-  swatchBase300: { backgroundColor: colors.base300 },
-  swatchBaseContent: { backgroundColor: colors.baseContent },
-  swatchPrimary: { backgroundColor: colors.primary },
-  swatchSecondary: { backgroundColor: colors.secondary },
-  swatchAccent: { backgroundColor: colors.accent },
-  swatchNeutral: { backgroundColor: colors.neutral },
-  swatchInfo: { backgroundColor: colors.info },
-  swatchSuccess: { backgroundColor: colors.success },
-  swatchWarning: { backgroundColor: colors.warning },
-  swatchError: { backgroundColor: colors.error },
-  swatchBox: {
-    height: '3rem',
-    width: '100%',
-    borderRadius: radii.selector,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-  },
-  swatchGrid: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'repeat(2, minmax(0, 1fr))',
-      '@media (min-width: 40rem)': 'repeat(3, minmax(0, 1fr))',
-      '@media (min-width: 64rem)': 'repeat(4, minmax(0, 1fr))',
-    },
-    gap: '0.75rem',
-  },
-  radiusSample: {
-    height: '3.25rem',
-    width: '100%',
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base200,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radiusSelector: { borderRadius: radii.selector },
-  radiusField: { borderRadius: radii.field },
-  radiusBox: { borderRadius: radii.box },
-  radius2xl: { borderRadius: 'var(--radius-2xl)' },
-});
 
 const COLOR_TOKENS = [
   { name: 'colors.base100', role: 'Permukaan kartu & panel', swatch: styles.swatchBase100 },
@@ -95,12 +47,10 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                   key={token.name}
                   {...stylex.props(
                     u.rounded_lg,
-                    u.border,
-                    u.border_base_300,
+                    u.border_default,
                     u.bg_base_100,
                     u.p_3,
-                    u.flex,
-                    u.flex_col,
+                    u.flex_col_box,
                     u.gap_2,
                   )}
                 >
@@ -126,7 +76,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                       size="xs"
                       variant="ghost"
                       label={`Salin ${token.name}`}
-                      icon={<Copy {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                      icon={<Copy {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                       onClick={() => handleCopyToken(token.name)}
                     />
                   </div>
@@ -169,7 +119,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                     text_sm · leading_relaxed
                   </span>
                 </div>
-                <div {...stylex.props(u.py_3, u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_3)}>
+                <div {...stylex.props(u.py_3, u.flex_between, u.flex_wrap, u.gap_3)}>
                   <div {...stylex.props(u.flex, u.flex_wrap, u.items_baseline, u.gap_4)}>
                     <MoneyText amount={15000} className={[u.text_sm, u.font_semibold, u.text_base_content]} />
                     <MoneyText amount={1245000} className={[u.text_lg, u.font_bold, u.text_primary]} />

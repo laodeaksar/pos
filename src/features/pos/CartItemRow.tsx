@@ -115,8 +115,8 @@ export function CartItemRow({
         </div>
       </div>
 
-      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.flex_wrap)}>
-        <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+      <div {...stylex.props(u.flex_between, u.gap_2, u.flex_wrap)}>
+        <div {...stylex.props(u.flex_center_y, u.gap_1)}>
           <IconButton
             size="sm"
             variant="outline"
@@ -127,7 +127,7 @@ export function CartItemRow({
                 : `Kurangi jumlah ${product.name}`
             }
             onClick={onDecrement}
-            icon={<Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+            icon={<Minus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
           <span
             {...stylex.props(
@@ -152,11 +152,11 @@ export function CartItemRow({
                 : `Tambah jumlah ${product.name}`
             }
             onClick={onIncrement}
-            icon={<Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+            icon={<Plus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
         </div>
 
-        <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+        <div {...stylex.props(u.flex_center_y, u.gap_1)}>
           {packSize !== null && onToggleSaleUnit && (
             <Button
               variant={packPricing.isPackSale ? 'primary' : 'outline'}
@@ -184,7 +184,7 @@ export function CartItemRow({
             className={[u.text_base_content_50, u.hover_text_error, u.hover_bg_error_10]}
             label={`Hapus ${product.name} dari keranjang`}
             onClick={onRemove}
-            icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
           />
         </div>
       </div>

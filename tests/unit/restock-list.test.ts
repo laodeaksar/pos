@@ -156,14 +156,20 @@ describe('restock list logic', () => {
     expect(productsPage).toContain('Daftar Restok ({formatNumberId(restockItems.length)})');
     expect(productsPage).toContain('canAdjustStock={canAdjustStock}');
 
+    const modalStylesSrc = readFileSync(
+      resolve(process.cwd(), 'src/styles/controls/modal.ts'),
+      'utf8',
+    );
+
     expect(modalSource).not.toContain('window.open');
     expect(modalSource).not.toContain('window.alert');
     expect(modalSource).toContain('canAdjustStock && onAdjustStock');
-    expect(modalSource).toContain('repeat(3, minmax(0, 1fr))');
+    expect(modalSource).toContain('restockListModalStyles');
+    expect(modalStylesSrc).toContain('repeat(3, minmax(0, 1fr))');
     expect(modalSource).toContain("copied ? 'Disalin' : 'Salin'");
     expect(modalSource).toContain('<Check');
     expect(modalSource).toContain('clearTimeout');
-    expect(modalSource).toContain('prefers-reduced-motion: no-preference');
+    expect(modalStylesSrc).toContain('prefers-reduced-motion: no-preference');
     expect(modalSource).toContain('CSV');
     expect(modalSource).toContain('Tutup');
     expect(modalSource).not.toContain('Salin Daftar');

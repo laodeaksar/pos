@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useRef, useState } from 'react';
-import { colors } from '@/styles/tokens.stylex';
+import { restockListModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { Check, ClipboardCheck, Copy, Download, SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, EmptyState, Modal, useToast } from '@/components/ui';
@@ -23,56 +23,6 @@ export interface RestockListModalProps {
   canAdjustStock?: boolean;
   onAdjustStock?: (product: ProductRecord) => void;
 }
-
-const checkPop = stylex.keyframes({
-  '0%': { opacity: 0, transform: 'scale(0.65)' },
-  '65%': { opacity: 1, transform: 'scale(1.12)' },
-  '100%': { opacity: 1, transform: 'scale(1)' },
-});
-
-const styles = stylex.create({
-  listContainer: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.5rem',
-  },
-  footerRow: {
-    display: 'grid',
-    gridTemplateColumns: {
-      default: 'repeat(3, minmax(0, 1fr))',
-      '@media (min-width: 640px)': 'repeat(3, auto)',
-    },
-    justifyContent: {
-      default: 'stretch',
-      '@media (min-width: 640px)': 'end',
-    },
-    alignItems: 'center',
-    gap: '0.5rem',
-    width: '100%',
-  },
-  copyBtnTransition: {
-    transitionProperty: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': 'background-color, border-color, color',
-    },
-    transitionDuration: '200ms',
-    transitionTimingFunction: 'ease-out',
-  },
-  copyBtnSuccess: {
-    borderColor: colors.success,
-    color: colors.success,
-  },
-  checkIconAnim: {
-    display: 'inline-flex',
-    animationName: {
-      default: 'none',
-      '@media (prefers-reduced-motion: no-preference)': checkPop,
-    },
-    animationDuration: '320ms',
-    animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-    animationFillMode: 'both',
-  },
-});
 
 async function copyTextSafely(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -211,10 +161,10 @@ export function RestockListModal({
             leftIcon={
               copied ? (
                 <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
-                  <Check {...stylex.props(u.w_4, u.h_4)} />
+                  <Check {...stylex.props(u.size_4)} />
                 </span>
               ) : (
-                <Copy {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                <Copy {...stylex.props(u.size_4)} aria-hidden="true" />
               )
             }
             onClick={() => void handleCopy()}
@@ -225,7 +175,7 @@ export function RestockListModal({
             size="sm"
             variant="outline"
             disabled={items.length === 0}
-            leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={handleDownloadCsv}
           >
             CSV
@@ -239,19 +189,19 @@ export function RestockListModal({
       <div data-sx="space-y-4">
         {/* Ringkasan daftar restok */}
         <div {...stylex.props(u.grid, u.grid_cols_3, u.gap_2)}>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3, u.text_center)}>
             <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Habis</p>
             <p {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, u.text_error)}>
               {formatNumberId(summary.outCount)}
             </p>
           </div>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3, u.text_center)}>
             <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Menipis</p>
             <p {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, u.text_warning)}>
               {formatNumberId(summary.lowCount)}
             </p>
           </div>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.text_center)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3, u.text_center)}>
             <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Saran</p>
             <p {...stylex.props(u.mt_0_5, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
               {formatNumberId(summary.totalSuggestedUnits)} satuan
@@ -266,7 +216,7 @@ export function RestockListModal({
 
         {items.length === 0 ? (
           <EmptyState
-            icon={<ClipboardCheck {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+            icon={<ClipboardCheck {...stylex.props(u.size_6)} aria-hidden="true" />}
             title="Stok pada filter ini aman"
             description="Tidak ada produk aktif yang sedang habis atau di bawah batas stok menipis."
           />
@@ -277,8 +227,7 @@ export function RestockListModal({
                 key={item.product.id}
                 {...stylex.props(
                   u.rounded_box,
-                  u.border,
-                  u.border_base_300,
+                  u.border_default,
                   u.bg_base_100,
                   u.p_3,
                   u.flex,
@@ -291,7 +240,7 @@ export function RestockListModal({
                 )}
               >
                 <div {...stylex.props(u.min_w_0)}>
-                  <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+                  <div {...stylex.props(u.flex_center_y, u.gap_2)}>
                     <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.leading_snug)}>
                       {item.product.name}
                     </p>
@@ -312,7 +261,7 @@ export function RestockListModal({
                   </p>
                 </div>
 
-                <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                <div {...stylex.props(u.flex_between, u.gap_2)}>
                   <div {...stylex.props(u.text_right)}>
                     <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Saran Restok</p>
                     <p {...stylex.props(u.text_sm, u.font_bold, u.tabular_nums, u.text_primary)}>
@@ -323,7 +272,7 @@ export function RestockListModal({
                     <Button
                       size="xs"
                       variant="outline"
-                      leftIcon={<SlidersHorizontal {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                      leftIcon={<SlidersHorizontal {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                       onClick={() => onAdjustStock(item.product)}
                     >
                       Stok

@@ -97,7 +97,7 @@ export function SettingsPage() {
         actions={
           <Button
             variant="outline"
-            leftIcon={<Lock {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<Lock {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={lockScreen}
           >
             Kunci Layar
@@ -115,9 +115,9 @@ export function SettingsPage() {
           u.combo_grid_cols_1_md_grid_cols_3,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Pengguna Aktif</p>
-          <div {...stylex.props(u.mt_1, u.flex, u.items_center, u.gap_2)}>
+          <div {...stylex.props(u.mt_1, u.flex_center_y, u.gap_2)}>
             <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content, u.truncate)}>
               {user?.name}
             </span>
@@ -131,7 +131,7 @@ export function SettingsPage() {
           </p>
         </div>
 
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Sesi Offline (Maks. 7 Hari)
           </p>
@@ -157,7 +157,7 @@ export function SettingsPage() {
           </p>
         </div>
 
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Akun Perangkat</p>
           <p
             {...stylex.props(

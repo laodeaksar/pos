@@ -291,11 +291,11 @@ export function RefundModal({
             const qtyError = getFieldError(field.state.meta.errors);
             return (
               <div data-sx="space-y-2">
-                <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+                <div {...stylex.props(u.flex_between, u.gap_2)}>
                   <span {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                     Pilih Barang yang Dikembalikan
                   </span>
-                  <div {...stylex.props(u.flex, u.items_center, u.gap_1_5)}>
+                  <div {...stylex.props(u.flex_center_y, u.gap_1_5)}>
                     <Button
                       type="button"
                       size="xs"
@@ -309,7 +309,7 @@ export function RefundModal({
                       type="button"
                       size="xs"
                       variant="outline"
-                      leftIcon={<RotateCcw {...stylex.props(u.w_3, u.h_3)} aria-hidden="true" />}
+                      leftIcon={<RotateCcw {...stylex.props(u.size_3)} aria-hidden="true" />}
                       onClick={handleSelectAllRemaining}
                       disabled={submitting}
                     >
@@ -341,7 +341,7 @@ export function RefundModal({
                       >
                         <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                           <div {...stylex.props(u.min_w_0)}>
-                            <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                            <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
                               <p
                                 {...stylex.props(
                                   u.text_sm,
@@ -388,8 +388,8 @@ export function RefundModal({
                           </div>
                         </div>
 
-                        <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-                          <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+                        <div {...stylex.props(u.flex_between, u.gap_2)}>
+                          <div {...stylex.props(u.flex_center_y, u.gap_1)}>
                             <IconButton
                               size="sm"
                               variant="outline"
@@ -403,7 +403,7 @@ export function RefundModal({
                                   item.remainingQty,
                                 )
                               }
-                              icon={<Minus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                              icon={<Minus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                             />
                             <span
                               {...stylex.props(
@@ -430,7 +430,7 @@ export function RefundModal({
                                   item.remainingQty,
                                 )
                               }
-                              icon={<Plus {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                              icon={<Plus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                             />
                           </div>
 
@@ -443,7 +443,7 @@ export function RefundModal({
                             onClick={() =>
                               handleSetQty(item.transactionItemId, 0, item.remainingQty)
                             }
-                            icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                            icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                           />
                         </div>
                       </div>
@@ -462,7 +462,7 @@ export function RefundModal({
 
         {/* Ringkasan nominal refund */}
         <div
-          {...stylex.props(u.pt_3, u.border_t, u.border_base_300, u.text_sm)}
+          {...stylex.props(u.pt_3, u.border_t_default, u.text_sm)}
           data-sx="space-y-2"
         >
           <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_base_content_75)}>
@@ -529,8 +529,7 @@ export function RefundModal({
               u.justify_between,
               u.gap_2,
               u.pt_2,
-              u.border_t,
-              u.border_base_300,
+              u.border_t_default,
             )}
           >
             <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
@@ -561,8 +560,8 @@ export function RefundModal({
           )}
         </form.Field>
 
-        <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_xs, u.text_base_content_65)}>
-          <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+        <div {...stylex.props(u.flex_center_y, u.gap_2, u.text_xs, u.text_base_content_65)}>
+          <ShieldCheck {...stylex.props(u.size_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
           <span>Setelah konfirmasi refund, Admin cukup mengetik 6 digit PIN untuk langsung memproses.</span>
         </div>
       </div>

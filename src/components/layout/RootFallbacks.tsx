@@ -21,14 +21,14 @@ export function RootError({ reset }: RootErrorProps) {
   };
 
   return (
-    <main {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content, u.flex, u.items_center, u.justify_center, u.p_4)}>
+    <main {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content, u.flex_center, u.p_4)}>
       <section
         role="alert"
         aria-live="assertive"
-        {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.sm_p_7, u.shadow_sm, u.text_center, u.combo_p_6_sm_p_7)} data-sx="space-y-5"
+        {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border_default, u.bg_base_100, u.p_6, u.sm_p_7, u.shadow_sm, u.text_center, u.combo_p_6_sm_p_7)} data-sx="space-y-5"
       >
-        <div {...stylex.props(u.mx_auto, u.h_14, u.w_14, u.rounded_2xl, u.bg_error_10, u.text_error, u.flex, u.items_center, u.justify_center)}>
-          <AlertTriangle {...stylex.props(u.w_7, u.h_7)} aria-hidden="true" />
+        <div {...stylex.props(u.mx_auto, u.h_14, u.w_14, u.rounded_2xl, u.bg_error_10, u.text_error, u.flex_center)}>
+          <AlertTriangle {...stylex.props(u.size_7)} aria-hidden="true" />
         </div>
 
         <div data-sx="space-y-2">
@@ -43,7 +43,7 @@ export function RootError({ reset }: RootErrorProps) {
           <Button
             variant="primary"
             onClick={handleRetry}
-            leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<RefreshCw {...stylex.props(u.size_4)} aria-hidden="true" />}
           >
             Coba Lagi
           </Button>
@@ -52,7 +52,7 @@ export function RootError({ reset }: RootErrorProps) {
             onClick={() => reset()}
             {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap)}
           >
-            <ShoppingCart {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+            <ShoppingCart {...stylex.props(u.size_4)} aria-hidden="true" />
             <span>Kembali ke Kasir</span>
           </Link>
         </div>
@@ -66,10 +66,10 @@ export function RootError({ reset }: RootErrorProps) {
  */
 export function RootNotFound() {
   return (
-    <main {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content, u.flex, u.items_center, u.justify_center, u.p_4)}>
-      <section {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border, u.border_base_300, u.bg_base_100, u.p_6, u.sm_p_7, u.shadow_sm, u.text_center, u.combo_p_6_sm_p_7)} data-sx="space-y-5">
-        <div {...stylex.props(u.mx_auto, u.h_14, u.w_14, u.rounded_2xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center)}>
-          <Compass {...stylex.props(u.w_7, u.h_7)} aria-hidden="true" />
+    <main {...stylex.props(u.min_h_100dvh, u.bg_base_200, u.text_base_content, u.flex_center, u.p_4)}>
+      <section {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border_default, u.bg_base_100, u.p_6, u.sm_p_7, u.shadow_sm, u.text_center, u.combo_p_6_sm_p_7)} data-sx="space-y-5">
+        <div {...stylex.props(u.mx_auto, u.h_14, u.w_14, u.rounded_2xl, u.bg_primary_10, u.text_primary, u.flex_center)}>
+          <Compass {...stylex.props(u.size_7)} aria-hidden="true" />
         </div>
 
         <div data-sx="space-y-2">
@@ -85,11 +85,11 @@ export function RootNotFound() {
 
         <div {...stylex.props(u.flex, u.flex_col, u.sm_flex_row, u.items_stretch, u.sm_items_center, u.justify_center, u.gap_2_5, u.pt_1, u.combo_flex_col_sm_flex_row_items_stretch_sm_items_center)}>
           <Link to="/kasir" {...stylex.props(u.btn, u.btn_primary, u.min_h_11, u.gap_2, u.whitespace_nowrap)}>
-            <ShoppingCart {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+            <ShoppingCart {...stylex.props(u.size_4)} aria-hidden="true" />
             <span>Kembali ke Kasir</span>
           </Link>
           <Link to="/produk" {...stylex.props(u.btn, u.btn_outline, u.min_h_11, u.gap_2, u.whitespace_nowrap)}>
-            <Package {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+            <Package {...stylex.props(u.size_4)} aria-hidden="true" />
             <span>Produk &amp; Stok</span>
           </Link>
         </div>

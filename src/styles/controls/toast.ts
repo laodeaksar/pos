@@ -24,3 +24,38 @@ export const toastStyles = stylex.create({
     bottom: "auto",
   },
 });
+
+export const toastLayoutStyles = stylex.create({
+  container: {
+    width: "min(calc(100vw - 2rem), 22rem)",
+    top: "4.5rem",
+    maxWidth: "calc(100vw - 2rem)",
+    alignItems: "stretch",
+  },
+  item: {
+    width: "100%",
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr) auto",
+    gridAutoFlow: "row",
+    justifyContent: "stretch",
+    placeItems: "start",
+    alignItems: "start",
+    justifyItems: "stretch",
+    gap: "0.75rem",
+  },
+  statusIcon: {
+    marginTop: "0.125rem",
+  },
+  message: {
+    minWidth: 0,
+    overflowWrap: "anywhere",
+    textAlign: "start",
+  },
+  closeButton: {
+    justifySelf: "end",
+    alignSelf: "start",
+    marginTop: "-0.375rem",
+    marginRight: "-0.375rem",
+    marginBottom: "-0.375rem",
+  },
+});

@@ -33,8 +33,7 @@ export function CashierCartSidebar({
         u.lg_flex,
         u.flex_col,
         u.rounded_box,
-        u.border,
-        u.border_base_300,
+        u.border_default,
         u.bg_base_100,
         u.shadow_xs,
         u.sticky,
@@ -46,12 +45,9 @@ export function CashierCartSidebar({
     >
       <div
         {...stylex.props(
-          u.flex,
-          u.items_center,
-          u.justify_between,
+          u.flex_between,
           u.gap_2,
-          u.border_b,
-          u.border_base_300,
+          u.border_b_default,
           u.px_4,
           u.py_3_5,
           u.shrink_0,
@@ -66,12 +62,12 @@ export function CashierCartSidebar({
           </p>
         </div>
         {hasCartEntries && (
-          <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+          <div {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
             <Button
               size="xs"
               variant="ghost"
               title="Keranjang tertunda (F4)"
-              leftIcon={<PauseCircle {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+              leftIcon={<PauseCircle {...stylex.props(u.size_3_5)} aria-hidden="true" />}
               onClick={onOpenHeldCarts}
             >
               Tahan
@@ -80,7 +76,7 @@ export function CashierCartSidebar({
               size="xs"
               variant="ghost"
               className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
-              leftIcon={<Trash2 {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+              leftIcon={<Trash2 {...stylex.props(u.size_3_5)} aria-hidden="true" />}
               onClick={onResetCart}
             >
               Batal
@@ -93,14 +89,14 @@ export function CashierCartSidebar({
         {children}
       </div>
 
-      <div {...stylex.props(u.shrink_0, u.border_t, u.border_base_300, u.bg_base_100, u.p_4)}>
+      <div {...stylex.props(u.shrink_0, u.border_t_default, u.bg_base_100, u.p_4)}>
         <Button
           variant="primary"
           size="lg"
           fullWidth
           disabled={!hasCartEntries || checkoutBlockedBySession}
           title="Buka pembayaran (F8)"
-          leftIcon={<CreditCard {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
+          leftIcon={<CreditCard {...stylex.props(u.size_5)} aria-hidden="true" />}
           onClick={onOpenPayment}
         >
           {checkoutBlockedBySession

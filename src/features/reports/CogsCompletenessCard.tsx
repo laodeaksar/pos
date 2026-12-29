@@ -80,10 +80,8 @@ export function CogsCompletenessCard({ completeness }: { completeness: CogsCompl
                 key={row.product.id}
                 {...stylex.props(
                   u.list_item_py_2_5_flush,
-                  u.flex,
+                  u.flex_between,
                   u.flex_wrap,
-                  u.items_center,
-                  u.justify_between,
                   u.gap_3,
                 )}
               >

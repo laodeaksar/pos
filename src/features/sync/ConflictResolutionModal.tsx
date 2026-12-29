@@ -242,7 +242,7 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
 
         {!openConflicts || openConflicts.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle2 {...stylex.props(u.w_6, u.h_6, u.text_success)} aria-hidden="true" />}
+            icon={<CheckCircle2 {...stylex.props(u.size_6, u.text_success)} aria-hidden="true" />}
             title="Tidak ada konflik terbuka"
             description="Seluruh data produk, kategori, dan pengaturan sudah selaras."
           />
@@ -258,9 +258,9 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
                   key={conflict.id}
                   {...stylex.props(u.rounded_box, u.border, u.border_warning_50, u.bg_base_100, u.p_4)} data-sx="space-y-3"
                 >
-                  <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}>
-                    <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.min_w_0)}>
-                      <AlertTriangle {...stylex.props(u.w_4, u.h_4, u.text_warning, u.shrink_0)} aria-hidden="true" />
+                  <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_2, u.min_w_0)}>
+                      <AlertTriangle {...stylex.props(u.size_4, u.text_warning, u.shrink_0)} aria-hidden="true" />
                       <h4 {...stylex.props(u.font_bold, u.text_sm, u.text_base_content, u.truncate)}>
                         {conflict.entity_label}
                       </h4>
@@ -272,10 +272,10 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
 
                   <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_2)}>
                     {/* Versi Lokal Perangkat */}
-                    <div {...stylex.props(u.rounded_xl, u.border, u.border_base_300, u.bg_base_200_50, u.p_3)} data-sx="space-y-2">
-                      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-                        <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_xs, u.font_semibold, u.text_base_content)}>
-                          <Laptop {...stylex.props(u.w_3_5, u.h_3_5, u.text_primary)} aria-hidden="true" />
+                    <div {...stylex.props(u.rounded_xl, u.border_default, u.bg_base_200_50, u.p_3)} data-sx="space-y-2">
+                      <div {...stylex.props(u.flex_between, u.gap_2)}>
+                        <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5, u.text_xs, u.font_semibold, u.text_base_content)}>
+                          <Laptop {...stylex.props(u.size_3_5, u.text_primary)} aria-hidden="true" />
                           Versi Perangkat Ini
                         </span>
                         <Badge variant="info" size="xs">
@@ -307,10 +307,10 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
                     </div>
 
                     {/* Versi Server */}
-                    <div {...stylex.props(u.rounded_xl, u.border, u.border_base_300, u.bg_base_200_50, u.p_3)} data-sx="space-y-2">
-                      <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
-                        <span {...stylex.props(u.inline_flex, u.items_center, u.gap_1_5, u.text_xs, u.font_semibold, u.text_base_content)}>
-                          <Cloud {...stylex.props(u.w_3_5, u.h_3_5, u.text_success)} aria-hidden="true" />
+                    <div {...stylex.props(u.rounded_xl, u.border_default, u.bg_base_200_50, u.p_3)} data-sx="space-y-2">
+                      <div {...stylex.props(u.flex_between, u.gap_2)}>
+                        <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5, u.text_xs, u.font_semibold, u.text_base_content)}>
+                          <Cloud {...stylex.props(u.size_3_5, u.text_success)} aria-hidden="true" />
                           Versi Server
                         </span>
                         <Badge variant="success" size="xs">

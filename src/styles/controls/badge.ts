@@ -79,3 +79,81 @@ export const badgeStyles = stylex.create({
     fontSize: ".625rem",
   },
 });
+
+export const badgeWrapStyles = stylex.create({
+  wrap: {
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+    flexShrink: "1",
+    minWidth: "0",
+    maxWidth: "100%",
+    height: "auto",
+    minHeight: "var(--size)",
+    paddingBlock: "0.1875rem",
+    lineHeight: "1.35",
+    textAlign: "left",
+  },
+});
+
+export const stockBadgeStyles = stylex.create({
+  interactiveButton: {
+    display: "inline-flex",
+    alignItems: "center",
+    padding: 0,
+    borderWidth: 0,
+    borderStyle: "none",
+    backgroundColor: "transparent",
+    borderRadius: "var(--radius-field)",
+    cursor: "pointer",
+    transitionProperty: "transform, filter",
+    transitionDuration: "120ms",
+    transitionTimingFunction: "ease-out",
+    filter: {
+      default: "none",
+      ":hover": "brightness(0.94)",
+    },
+    transform: {
+      default: "none",
+      ":active": "scale(0.97)",
+    },
+    outlineWidth: {
+      default: 0,
+      ":focus-visible": "2px",
+    },
+    outlineStyle: {
+      default: "none",
+      ":focus-visible": "solid",
+    },
+    outlineColor: {
+      default: "transparent",
+      ":focus-visible": colors.primary,
+    },
+    outlineOffset: "2px",
+  },
+});
+
+export const syncStatusBadgeStyles = stylex.create({
+  pill: {
+    minHeight: "2.25rem",
+    paddingBlock: "0.375rem",
+    paddingInline: "0.625rem",
+    gap: "0.375rem",
+  },
+  pillInteractiveBg: {
+    backgroundColor: {
+      default: `color-mix(in oklab, ${colors.base200} 70%, transparent)`,
+      ":hover": colors.base200,
+    },
+  },
+  pillStaticBg: {
+    backgroundColor: `color-mix(in oklab, ${colors.base200} 70%, transparent)`,
+  },
+  dot: {
+    width: "0.5rem",
+    height: "0.5rem",
+    borderRadius: "9999px",
+    flexShrink: 0,
+  },
+  dotOnline: { backgroundColor: colors.success },
+  dotOffline: { backgroundColor: colors.warning },
+});

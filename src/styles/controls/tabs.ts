@@ -57,3 +57,20 @@ export const tabsStyles = stylex.create({
     borderColor: "transparent",
   },
 });
+
+export const tabsItemStyles = stylex.create({
+  tabActive: {
+    backgroundColor: colors.base100,
+    color: {
+      default: colors.primary,
+      ":hover": colors.primary,
+    },
+    fontWeight: "600",
+  },
+  tabInactive: {
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 75%, transparent)`,
+      ":hover": colors.baseContent,
+    },
+  },
+});

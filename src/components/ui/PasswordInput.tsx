@@ -1,19 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
-import { colors } from '../../styles/tokens.stylex';
+import { passwordInputStyles as styles } from '@/styles/controls/input';
 import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, useState, type InputHTMLAttributes } from 'react';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { IconButton } from './IconButton';
-
-const styles = stylex.create({
-  eyeBtn: {
-    color: {
-      default: `color-mix(in oklab, ${colors.baseContent} 65%, transparent)`,
-      ':hover': colors.baseContent,
-    },
-  },
-});
 
 export interface PasswordInputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size' | 'type' | 'className'> {
@@ -71,9 +62,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           htmlFor={inputId}
           data-field-input=""
           data-sx={validator ? 'validator' : undefined}
-          {...stylex.props(u.input, u.flex, u.items_center, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
+          {...stylex.props(u.input, u.flex_center_y, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
         >
-          <KeyRound {...stylex.props(u.w_4, u.h_4, u.text_base_content_55, u.shrink_0)} aria-hidden="true" />
+          <KeyRound {...stylex.props(u.size_4, u.text_base_content_55, u.shrink_0)} aria-hidden="true" />
           <input
             ref={ref}
             id={inputId}
@@ -100,9 +91,9 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             className={styles.eyeBtn}
             icon={
               visible ? (
-                <EyeOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                <EyeOff {...stylex.props(u.size_4)} aria-hidden="true" />
               ) : (
-                <Eye {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                <Eye {...stylex.props(u.size_4)} aria-hidden="true" />
               )
             }
           />

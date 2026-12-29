@@ -25,6 +25,7 @@ import { searchCustomerCreditsIndexed } from '@/lib/db/search.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
+import { customerCreditLayoutStyles as layoutStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { CreditCorrectionModal } from './CreditCorrectionModal';
 import { createCustomerCreditColumns } from './customer-credit.columns';
@@ -37,46 +38,6 @@ import {
 import { CustomerCreditDetailModal } from './CustomerCreditDetailModal';
 import { DeleteCreditModal } from './DeleteCreditModal';
 import { ManualCreditModal } from './ManualCreditModal';
-
-const layoutStyles = stylex.create({
-  sectionHeader: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.75rem',
-  },
-  filterBar: {
-    display: 'flex',
-    flexDirection: {
-      default: 'column',
-      '@media (min-width: 48rem)': 'row',
-    },
-    alignItems: {
-      default: 'stretch',
-      '@media (min-width: 48rem)': 'center',
-    },
-    justifyContent: {
-      default: 'flex-start',
-      '@media (min-width: 48rem)': 'space-between',
-    },
-    gap: '0.75rem',
-  },
-  searchBox: {
-    width: '100%',
-    maxWidth: {
-      default: '100%',
-      '@media (min-width: 48rem)': '20rem',
-    },
-  },
-  customerRowBtn: {
-    width: '100%',
-    textAlign: 'left',
-    backgroundColor: 'transparent',
-    borderWidth: '0',
-    cursor: 'pointer',
-  },
-});
 
 export interface CustomerCreditTabProps {
   manualModalOpen?: boolean;
@@ -196,7 +157,7 @@ export function CustomerCreditTab({
           u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Sisa Utang</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.text_warning, u.truncate)}>
             <MoneyText amount={summary.totalOutstanding} />
@@ -205,14 +166,14 @@ export function CustomerCreditTab({
             dari pokok <MoneyText amount={summary.totalPrincipal} />
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Belum Lunas</p>
           <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
             {formatNumberId(summary.unsettledCount)}
           </p>
           <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Sudah Lunas</p>
           <p
             {...stylex.props(
@@ -228,7 +189,7 @@ export function CustomerCreditTab({
           </p>
           <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Pelanggan Berutang
           </p>
@@ -261,9 +222,7 @@ export function CustomerCreditTab({
                   {...stylex.props(
                     layoutStyles.customerRowBtn,
                     u.list_item_py_3_flush,
-                    u.flex,
-                    u.items_center,
-                    u.justify_between,
+                    u.flex_between,
                     u.gap_3,
                     u.hover_bg_base_200_45,
                     u.transition_colors,
@@ -349,7 +308,7 @@ export function CustomerCreditTab({
             onRowClick={(credit) => setDetailCreditId(credit.id)}
             emptyState={
               <EmptyState
-                icon={<HandCoins {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+                icon={<HandCoins {...stylex.props(u.size_6)} aria-hidden="true" />}
                 title={
                   hasActiveFilter
                     ? 'Tidak ada utang yang cocok'
@@ -384,7 +343,7 @@ export function CustomerCreditTab({
         <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
           {filteredCredits.length === 0 ? (
             <EmptyState
-              icon={<HandCoins {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              icon={<HandCoins {...stylex.props(u.size_6)} aria-hidden="true" />}
               title={
                 hasActiveFilter
                   ? 'Tidak ada utang yang cocok'
@@ -416,8 +375,7 @@ export function CustomerCreditTab({
                 key={credit.id}
                 {...stylex.props(
                   u.rounded_box,
-                  u.border,
-                  u.border_base_300,
+                  u.border_default,
                   u.bg_base_100,
                   u.p_3_5,
                 )}
@@ -486,30 +444,27 @@ export function CustomerCreditTab({
                 {/* Aksi Kartu */}
                 <div
                   {...stylex.props(
-                    u.border_t,
-                    u.border_base_300,
+                    u.border_t_default,
                     u.pt_2_5,
-                    u.flex,
-                    u.items_center,
-                    u.justify_between,
+                    u.flex_between,
                     u.gap_2,
                   )}
                 >
                   <Button
                     variant={credit.outstanding_amount > 0 ? 'primary' : 'outline'}
                     size="xs"
-                    leftIcon={<History {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                    leftIcon={<History {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                     onClick={() => setDetailCreditId(credit.id)}
                   >
                     {credit.outstanding_amount > 0 ? 'Bayar & Riwayat' : 'Lihat Riwayat'}
                   </Button>
                   {isAdmin && (
-                    <div {...stylex.props(u.flex, u.items_center, u.gap_1)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_1)}>
                       <IconButton
                         size="xs"
                         variant="ghost"
                         label={`Koreksi utang ${credit.customer_name_snapshot}`}
-                        icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                         onClick={() => setCorrectCreditId(credit.id)}
                       />
                       <IconButton
@@ -518,7 +473,7 @@ export function CustomerCreditTab({
                         label={`Hapus utang ${credit.customer_name_snapshot}`}
                         icon={
                           <Trash2
-                            {...stylex.props(u.w_4, u.h_4, u.text_error)}
+                            {...stylex.props(u.size_4, u.text_error)}
                             aria-hidden="true"
                           />
                         }

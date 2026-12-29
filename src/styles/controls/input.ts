@@ -87,3 +87,83 @@ export const inputStyles = stylex.create({
     flexDirection: "column",
   },
 });
+
+export const passwordInputStyles = stylex.create({
+  eyeBtn: {
+    color: {
+      default: `color-mix(in oklab, ${colors.baseContent} 65%, transparent)`,
+      ":hover": colors.baseContent,
+    },
+  },
+});
+
+export const searchInputStyles = stylex.create({
+  wrapper: {
+    display: "block",
+    position: "relative",
+    width: "100%",
+  },
+  form: {
+    margin: 0,
+    width: "100%",
+  },
+  suggestionMenu: {
+    position: "absolute",
+    top: "calc(100% + 0.375rem)",
+    left: 0,
+    right: 0,
+    zIndex: 70,
+    margin: 0,
+    padding: "0.25rem",
+    listStyleType: "none",
+    maxHeight: "16rem",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    backgroundColor: colors.base100,
+    color: colors.baseContent,
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: colors.base300,
+    borderRadius: "0.75rem",
+    boxShadow: "0 10px 25px rgb(0 0 0 / 0.15)",
+  },
+  suggestionItem: {
+    display: "block",
+    width: "100%",
+    minHeight: "2.375rem",
+    paddingBlock: "0.45rem",
+    paddingInline: "0.625rem",
+    borderRadius: "0.5rem",
+    fontSize: "0.875rem",
+    lineHeight: "1.25rem",
+    textAlign: "left",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    cursor: "pointer",
+    backgroundColor: { default: "transparent", ":hover": colors.base200 },
+    borderWidth: 0,
+    color: "inherit",
+  },
+  suggestionHighlighted: {
+    backgroundColor: colors.base200,
+  },
+});
+
+export const textInputStyles = stylex.create({
+  trailingWrap: {
+    position: "relative",
+    width: "100%",
+  },
+  trailingInput: {
+    paddingRight: "7.5rem",
+  },
+  trailingAction: {
+    position: "absolute",
+    right: "0.375rem",
+    top: "50%",
+    transform: "translateY(-50%)",
+    display: "flex",
+    alignItems: "center",
+  },
+});

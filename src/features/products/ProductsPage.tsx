@@ -44,7 +44,7 @@ import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { formatNumberId, formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
-import { colors } from '../../styles/tokens.stylex';
+import { productListStyles as styles } from '@/styles/controls/table';
 import { CategoryManagerModal } from './CategoryManagerModal';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { BundleManagerModal } from './BundleManagerModal';
@@ -56,43 +56,6 @@ import { StockAdjustmentModal } from './StockAdjustmentModal';
 import { StockHistoryModal } from './StockHistoryModal';
 import { createProductColumns } from './products.columns';
 import { buildRestockList } from './restock.logic';
-
-const styles = stylex.create({
-  titleButton: {
-    appearance: 'none',
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-    padding: 0,
-    margin: 0,
-    font: 'inherit',
-    textAlign: 'left',
-    cursor: 'pointer',
-    maxWidth: '100%',
-    color: {
-      default: colors.baseContent,
-      ':hover': colors.primary,
-    },
-    textDecoration: {
-      default: 'none',
-      ':hover': 'underline',
-    },
-    textUnderlineOffset: '2px',
-  },
-  originalPriceStrike: {
-    textDecoration: 'line-through',
-  },
-  activeDiscountBtn: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
-    color: colors.primary,
-    backgroundColor: {
-      default: `color-mix(in oklab, ${colors.primary} 10%, transparent)`,
-      ':hover': `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
-    },
-  },
-});
 
 type StockFilter = 'all' | 'low' | 'out';
 
@@ -305,7 +268,7 @@ export function ProductsPage() {
       {
         id: 'restock',
         label: 'Daftar Restok',
-        icon: <ClipboardList {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        icon: <ClipboardList {...stylex.props(u.size_4)} aria-hidden="true" />,
         badge: formatNumberId(restockItems.length),
         onSelect: () => setRestockOpen(true),
       },
@@ -314,7 +277,7 @@ export function ProductsPage() {
       items.push({
         id: 'categories',
         label: 'Kategori',
-        icon: <FolderCog {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        icon: <FolderCog {...stylex.props(u.size_4)} aria-hidden="true" />,
         badge: formatNumberId(metrics.categoryCount),
         onSelect: () => setCategoryModalOpen(true),
       });
@@ -323,7 +286,7 @@ export function ProductsPage() {
       items.push({
         id: 'bundles',
         label: 'Paket Promo',
-        icon: <PackageOpen {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        icon: <PackageOpen {...stylex.props(u.size_4)} aria-hidden="true" />,
         onSelect: () => setBundlesOpen(true),
       });
     }
@@ -331,7 +294,7 @@ export function ProductsPage() {
       items.push({
         id: 'price-labels',
         label: 'Cetak Label',
-        icon: <Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />,
+        icon: <Printer {...stylex.props(u.size_4)} aria-hidden="true" />,
         onSelect: () => setLabelsOpen(true),
       });
     }
@@ -378,7 +341,7 @@ export function ProductsPage() {
             <>
               <Button
                 variant="primary"
-                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                 onClick={() => {
                   setEditingProduct(null);
                   setProductModalOpen(true);
@@ -395,7 +358,7 @@ export function ProductsPage() {
           ) : (
             <Button
               variant="outline"
-              leftIcon={<ClipboardList {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<ClipboardList {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => setRestockOpen(true)}
             >
               Daftar Restok ({formatNumberId(restockItems.length)})
@@ -413,25 +376,25 @@ export function ProductsPage() {
 
       {/* Ringkasan stok */}
       <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Produk Aktif</p>
           <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.font_money_large, u.tabular_nums, u.text_base_content, u.combo_text_2xl_sm_text_3xl)}>
             {formatNumberId(metrics.totalActive)}
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Menipis</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, metrics.lowCount > 0 ? u.text_warning : u.text_base_content)}>
             {formatNumberId(metrics.lowCount)}
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Habis</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, metrics.outCount > 0 ? u.text_error : u.text_base_content)}>
             {formatNumberId(metrics.outCount)}
           </p>
         </div>
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Kategori</p>
           <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(metrics.categoryCount)}
@@ -485,14 +448,14 @@ export function ProductsPage() {
           rowKey={(row) => row.id}
           emptyState={
             <EmptyState
-              icon={<Package {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+              icon={<Package {...stylex.props(u.size_6)} aria-hidden="true" />}
               title="Produk tidak ditemukan"
               description="Ubah kata kunci pencarian atau tambahkan produk baru ke toko Anda."
               action={
                 canManageProducts ? (
                   <Button
                     variant="primary"
-                    leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={() => {
                       setEditingProduct(null);
                       setProductModalOpen(true);
@@ -512,7 +475,7 @@ export function ProductsPage() {
       <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
         {filteredProducts.length === 0 ? (
           <EmptyState
-            icon={<Package {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />}
+            icon={<Package {...stylex.props(u.size_6)} aria-hidden="true" />}
             title="Produk tidak ditemukan"
             description="Coba kata kunci lain atau tambah produk baru."
           />
@@ -525,7 +488,7 @@ export function ProductsPage() {
             return (
               <div
                 key={p.id}
-                {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
+                {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
               >
                 <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>
@@ -550,8 +513,8 @@ export function ProductsPage() {
                   />
                 </div>
 
-                <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.pt_1, u.border_t, u.border_base_300_70)}>
-                  <div {...stylex.props(u.flex, u.flex_col, u.min_w_0)}>
+                <div {...stylex.props(u.flex_between, u.gap_2, u.pt_1, u.border_t, u.border_base_300_70)}>
+                  <div {...stylex.props(u.flex_col_box, u.min_w_0)}>
                     <MoneyText
                       amount={p.price}
                       className={[u.text_base, u.font_bold, u.text_base_content]}
@@ -566,7 +529,7 @@ export function ProductsPage() {
                           </span>
                           <MoneyText
                             amount={packPricing.originalPackPrice}
-                            className={[u.text_xs, u.text_base_content_55, styles.originalPriceStrike]}
+                            className={[u.text_xs, u.text_base_content_55, u.line_through]}
                           />
                           <MoneyText
                             amount={packPricing.finalPackPrice}
@@ -591,7 +554,7 @@ export function ProductsPage() {
                         </p>
                       )}
                   </div>
-                  <div {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                  <div {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                     {canManageProducts && (
                       <>
                         {packPricing.discountPercent > 0 ? (
@@ -615,7 +578,7 @@ export function ProductsPage() {
                             }
                             disabled={!packPricing.hasPack}
                             onClick={() => setDiscountingProduct(p)}
-                            icon={<Percent {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                            icon={<Percent {...stylex.props(u.size_4)} aria-hidden="true" />}
                           />
                         )}
                         <IconButton
@@ -625,14 +588,14 @@ export function ProductsPage() {
                             setEditingProduct(p);
                             setProductModalOpen(true);
                           }}
-                          icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                          icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                         />
                         <IconButton
                           size="sm"
                           label={`Hapus ${p.name}`}
                           className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDeleteProduct(p)}
-                          icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                          icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                         />
                       </>
                     )}

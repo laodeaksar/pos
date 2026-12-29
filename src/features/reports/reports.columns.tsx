@@ -61,7 +61,7 @@ export function createReportColumns(deps: ReportColumnsDeps) {
       header: 'Status',
       enableSorting: false,
       cell: ({ row }) => (
-        <div {...stylex.props(u.flex, u.flex_nowrap, u.items_center, u.gap_1)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.gap_1)}>
           <Badge
             variant={
               row.original.transaction.status === 'completed'
@@ -105,7 +105,7 @@ export function createReportColumns(deps: ReportColumnsDeps) {
           size="sm"
           label={`Lihat struk ${row.original.transaction.receipt_number}`}
           onClick={() => deps.onOpenReceipt(row.original.transaction.id)}
-          icon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          icon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
         />
       ),
     }),

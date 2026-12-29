@@ -20,10 +20,10 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div
-      {...stylex.props(u.flex, u.flex_col, u.items_center, u.justify_center, u.text_center, u.rounded_box, u.border, u.border_dashed, u.border_base_300, u.bg_base_100, u.px_6, u.py_10, className as StyleXStyles)}
+      {...stylex.props(u.flex_center, u.flex_col, u.text_center, u.rounded_box, u.border, u.border_dashed, u.border_base_300, u.bg_base_100, u.px_6, u.py_10, className as StyleXStyles)}
     >
       {icon && (
-        <div {...stylex.props(u.mb_3, u.flex, u.h_12, u.w_12, u.items_center, u.justify_center, u.rounded_xl, u.bg_base_200, u.text_base_content_60)}>
+        <div {...stylex.props(u.mb_3, u.flex_center, u.size_12, u.rounded_xl, u.bg_base_200, u.text_base_content_60)}>
           {icon}
         </div>
       )}

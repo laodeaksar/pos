@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { textInputStyles as styles } from '@/styles/controls/input';
 import { u, type SxStyles } from '@/styles/utilities';
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 
@@ -13,24 +14,6 @@ export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElemen
   /** Aksi kecil di dalam input sebelah kanan, mis. tombol pindai barcode. */
   trailingAction?: ReactNode;
 }
-
-const styles = stylex.create({
-  trailingWrap: {
-    position: 'relative',
-    width: '100%',
-  },
-  trailingInput: {
-    paddingRight: '7.5rem',
-  },
-  trailingAction: {
-    position: 'absolute',
-    right: '0.375rem',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    display: 'flex',
-    alignItems: 'center',
-  },
-});
 
 export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function TextInput(
   {

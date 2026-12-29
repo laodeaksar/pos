@@ -63,15 +63,14 @@ export function getModalBoxStyles(
   if (placement === 'center') {
     return [
       u.modal_box, u.w_calc_100vw_2rem, u.sm_w_full, centeredSizeClasses[size],
-      u.flex, u.flex_col, u.max_h_min_88dvh_760px, u.overflow_hidden, u.p_0,
-      u.bg_base_100, u.text_base_content, u.border, u.border_base_300, u.rounded_2xl, u.shadow_xl, u.combo_modal_box_width_center,
+      u.flex_col_box, u.max_h_min_88dvh_760px, u.overflow_hidden, u.p_0,
+      u.bg_base_100, u.text_base_content, u.border_default, u.rounded_2xl, u.shadow_xl, u.combo_modal_box_width_center,
     ];
   }
   return [
     u.modal_box, u.w_full, responsiveSizeClasses[size],
-    u.flex, u.flex_col, u.max_h_calc_100dvh_0_75rem, u.sm_max_h_min_88dvh_760px,
-    u.overflow_hidden, u.p_0, u.bg_base_100, u.text_base_content, u.border,
-    u.border_base_300, u.rounded_t_2xl, u.sm_rounded_2xl, u.shadow_xl,
+    u.flex_col_box, u.max_h_calc_100dvh_0_75rem, u.sm_max_h_min_88dvh_760px,
+    u.overflow_hidden, u.p_0, u.bg_base_100, u.text_base_content, u.border_default, u.rounded_t_2xl, u.sm_rounded_2xl, u.shadow_xl,
       u.combo_modal_box_max_h, u.combo_modal_box_rounded,
   ];
 }
@@ -443,7 +442,7 @@ export function Modal({
 
       {footer && (
         <div
-          {...stylex.props(u.modal_action, u.shrink_0, u.m_0, u.border_t, u.border_base_300, u.bg_base_100, u.px_5, (isCentered) && u.py_3_5, !(isCentered) && u.pt_3, !(isCentered) && u.pb_safe_action, u.flex, u.flex_nowrap, u.items_center, u.justify_end, u.gap_2)}
+          {...stylex.props(u.modal_action, u.shrink_0, u.m_0, u.border_t_default, u.bg_base_100, u.px_5, (isCentered) && u.py_3_5, !(isCentered) && u.pt_3, !(isCentered) && u.pb_safe_action, u.flex_center_y, u.flex_nowrap, u.justify_end, u.gap_2)}
         >
           {footer}
         </div>
@@ -488,7 +487,7 @@ export function Modal({
         )}
 
         {/* Sticky Modal Header */}
-        <div {...stylex.props(u.shrink_0, u.flex, u.items_start, u.justify_between, u.gap_3, u.border_b, u.border_base_300, u.px_5, u.py_3_5)}>
+        <div {...stylex.props(u.shrink_0, u.flex, u.items_start, u.justify_between, u.gap_3, u.border_b_default, u.px_5, u.py_3_5)}>
           <div {...stylex.props(u.min_w_0)}>
             <h3 id={titleId} {...stylex.props(u.font_semibold, u.text_base_content, u.combo_text_base_sm_text_lg_leading_snug)}>
               {title}
@@ -506,8 +505,8 @@ export function Modal({
               size="sm"
               label="Tutup dialog"
               onClick={onClose}
-              className={[u.h_9, u.w_9, u.min_h_9, u.min_w_9, u.neg_mr_1_5, u.neg_mt_0_5]}
-              icon={<X {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              className={[u.size_9, u.min_h_9, u.min_w_9, u.neg_mr_1_5, u.neg_mt_0_5]}
+              icon={<X {...stylex.props(u.size_4)} aria-hidden="true" />}
             />
           )}
         </div>
@@ -515,7 +514,7 @@ export function Modal({
         {renderFormWrapper ? (
           renderFormWrapper(innerContent)
         ) : (
-          <div {...stylex.props(u.flex, u.flex_col, u.flex_1, u.min_h_0)}>{innerContent}</div>
+          <div {...stylex.props(u.flex_col_box, u.flex_1, u.min_h_0)}>{innerContent}</div>
         )}
       </div>
 

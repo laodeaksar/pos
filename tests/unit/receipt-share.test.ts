@@ -252,14 +252,19 @@ describe('Salin dan kirim teks struk ke WhatsApp', () => {
       path.join(ROOT_DIR, 'src/features/pos/ReceiptModal.tsx'),
       'utf-8',
     );
+    const modalStylesSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/styles/controls/modal.ts'),
+      'utf-8',
+    );
     expect(src).toContain('useOnlineStatus()');
     expect(src).toContain('Salin Struk');
     expect(src).toContain('Share2');
     expect(src).toContain("'Bagikan'");
     expect(src).not.toContain('MessageCircle');
     expect(src).toContain('shareOrDownloadReceiptImage');
-    expect(src).toContain('stylex.keyframes');
-    expect(src).toContain('prefers-reduced-motion: no-preference');
+    expect(src).toContain('receiptModalStyles');
+    expect(modalStylesSrc).toContain('stylex.keyframes');
+    expect(modalStylesSrc).toContain('prefers-reduced-motion: no-preference');
     expect(src).toContain('role="status"');
     expect(src).toContain('Memproses...');
     expect(src).toContain('Tersimpan');

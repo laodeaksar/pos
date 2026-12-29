@@ -28,10 +28,10 @@ const variantClasses = {
 };
 
 const sizeClasses = {
-  xs: [u.btn_xs, u.h_8, u.w_8, u.min_h_8],
-  sm: [u.btn_sm, u.h_10, u.w_10, u.min_h_10],
-  md: [u.h_11, u.w_11, u.min_h_11],
-  lg: [u.btn_lg, u.h_12, u.w_12, u.min_h_12],
+  xs: [u.btn_xs, u.size_8, u.min_h_8],
+  sm: [u.btn_sm, u.size_10, u.min_h_10],
+  md: [u.size_11, u.min_h_11],
+  lg: [u.btn_lg, u.size_12, u.min_h_12],
 };
 
 const shapeClasses = {

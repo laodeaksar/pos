@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { StyleXStyles } from '@stylexjs/stylex';
+import { badgeWrapStyles } from '@/styles/controls/badge';
 import { u, type SxStyles } from '@/styles/utilities';
 import type { ReactNode } from 'react';
 
@@ -40,21 +41,6 @@ const sizeClasses = {
   sm: [u.badge_sm],
   md: [u.badge_md],
 };
-
-const badgeWrapStyles = stylex.create({
-  wrap: {
-    whiteSpace: 'normal',
-    overflowWrap: 'anywhere',
-    flexShrink: '1',
-    minWidth: '0',
-    maxWidth: '100%',
-    height: 'auto',
-    minHeight: 'var(--size)',
-    paddingBlock: '0.1875rem',
-    lineHeight: '1.35',
-    textAlign: 'left',
-  },
-});
 
 export function Badge({
   variant = 'neutral',

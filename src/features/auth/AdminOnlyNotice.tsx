@@ -17,8 +17,7 @@ export function AdminOnlyNotice({ title, description }: AdminOnlyNoticeProps) {
       <div
         {...stylex.props(
           u.rounded_2xl,
-          u.border,
-          u.border_base_300,
+          u.border_default,
           u.bg_base_100,
           u.p_6,
           u.text_center,
@@ -28,17 +27,14 @@ export function AdminOnlyNotice({ title, description }: AdminOnlyNoticeProps) {
         <div
           {...stylex.props(
             u.mx_auto,
-            u.h_12,
-            u.w_12,
+            u.size_12,
             u.rounded_xl,
             u.bg_error_10,
             u.text_error,
-            u.flex,
-            u.items_center,
-            u.justify_center,
+            u.flex_center,
           )}
         >
-          <ShieldAlert {...stylex.props(u.w_6, u.h_6)} aria-hidden="true" />
+          <ShieldAlert {...stylex.props(u.size_6)} aria-hidden="true" />
         </div>
         <div data-sx="space-y-1">
           <h1 {...stylex.props(u.text_lg, u.font_bold, u.text_base_content)}>{title}</h1>

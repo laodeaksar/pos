@@ -152,7 +152,7 @@ function AccountingLoadedView({
               <Button
                 type="button"
                 variant="primary"
-                leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                 onClick={() => setJournalModalOpen(true)}
               >
                 Tambah Jurnal

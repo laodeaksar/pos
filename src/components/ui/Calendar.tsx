@@ -502,7 +502,7 @@ export function Calendar({
           variant="ghost"
           label="Bulan sebelumnya"
           onClick={() => handleShiftMonth(-1)}
-          icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          icon={<ChevronLeft {...stylex.props(u.size_4)} aria-hidden="true" />}
         />
         <span {...stylex.props(u.calendar_month_label)}>
           {MONTH_LABELS[viewMonth]} {viewYear}
@@ -512,7 +512,7 @@ export function Calendar({
           variant="ghost"
           label="Bulan berikutnya"
           onClick={() => handleShiftMonth(1)}
-          icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          icon={<ChevronRight {...stylex.props(u.size_4)} aria-hidden="true" />}
         />
       </div>
 
@@ -588,7 +588,7 @@ export function Calendar({
               onChange(prevDayKey);
             }
           }}
-          icon={<ChevronLeft {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          icon={<ChevronLeft {...stylex.props(u.size_4)} aria-hidden="true" />}
         />
       )}
 
@@ -621,7 +621,7 @@ export function Calendar({
         )}
       >
         <CalendarIcon
-          {...stylex.props(u.w_3_5, u.h_3_5, u.text_base_content_60, u.shrink_0)}
+          {...stylex.props(u.size_3_5, u.text_base_content_60, u.shrink_0)}
           aria-hidden="true"
         />
         <span>{formatShortDateId(value)}</span>
@@ -639,7 +639,7 @@ export function Calendar({
               onChange(nextDayKey);
             }
           }}
-          icon={<ChevronRight {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+          icon={<ChevronRight {...stylex.props(u.size_4)} aria-hidden="true" />}
         />
       )}
 

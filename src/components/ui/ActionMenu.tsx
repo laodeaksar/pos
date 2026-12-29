@@ -18,7 +18,7 @@ import {
   type ViewportBounds,
 } from '@/lib/floating-anchor';
 import { useScrollLock } from '@/lib/scroll-lock';
-import { colors, radii } from '../../styles/tokens.stylex';
+import { actionMenuStyles as styles } from '@/styles/controls/menu';
 import { u } from '@/styles/utilities';
 
 export interface ActionMenuItem {
@@ -70,96 +70,6 @@ export function computeActionMenuPosition(
 
   return { top, left, width };
 }
-
-const styles = stylex.create({
-  wrapper: {
-    position: 'relative',
-    display: 'inline-flex',
-  },
-  triggerOpen: {
-    borderTopColor: colors.primary,
-    borderRightColor: colors.primary,
-    borderBottomColor: colors.primary,
-    borderLeftColor: colors.primary,
-  },
-  menu: {
-    maxWidth: 'calc(100vw - 1.5rem)',
-    padding: '0.375rem',
-    borderRadius: radii.box,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    color: colors.baseContent,
-    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.14), 0 4px 10px -4px rgba(0, 0, 0, 0.08)',
-    zIndex: 60,
-  },
-  menuFallbackFixed: {
-    position: 'fixed',
-  },
-  menuList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.125rem',
-  },
-  menuItem: {
-    width: '100%',
-    minHeight: '2.5rem',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.625rem',
-    paddingBlock: '0.4375rem',
-    paddingInline: '0.625rem',
-    borderWidth: '0',
-    borderRadius: radii.field,
-    backgroundColor: {
-      default: 'transparent',
-      ':hover': colors.base200,
-      ':focus-visible': colors.base200,
-    },
-    color: colors.baseContent,
-    textAlign: 'left',
-    cursor: 'pointer',
-    outline: 'none',
-  },
-  menuItemDisabled: {
-    opacity: 0.5,
-    cursor: 'not-allowed',
-  },
-  menuItemIcon: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '1rem',
-    height: '1rem',
-    flexShrink: 0,
-    color: colors.primary,
-  },
-  menuItemLabel: {
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    fontSize: '0.8125rem',
-    fontWeight: 500,
-    lineHeight: 1.3,
-    color: colors.baseContent,
-    whiteSpace: 'nowrap',
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-  },
-  menuItemBadge: {
-    flexShrink: 0,
-    paddingBlock: '0.125rem',
-    paddingInline: '0.4375rem',
-    borderRadius: radii.field,
-    backgroundColor: colors.base200,
-    color: colors.baseContent,
-    fontSize: '0.75rem',
-    fontWeight: 600,
-    lineHeight: 1.25,
-    fontVariantNumeric: 'tabular-nums',
-  },
-});
 
 /**
  * Menu aksi popover ringkas satu baris berbasis HTML Popover API (`popoverTarget` + `popover="auto"`),
@@ -336,14 +246,13 @@ export function ActionMenu({
           u.btn,
           u.btn_square,
           u.btn_outline,
-          u.h_11,
-          u.w_11,
+          u.size_11,
           u.min_h_11,
           u.shrink_0,
           !popoverMode && open && styles.triggerOpen,
         )}
       >
-        {triggerIcon ?? <MoreHorizontal {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
+        {triggerIcon ?? <MoreHorizontal {...stylex.props(u.size_5)} aria-hidden="true" />}
       </button>
 
       {popoverMode ? (

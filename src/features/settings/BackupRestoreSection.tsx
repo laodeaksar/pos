@@ -184,11 +184,11 @@ export function BackupRestoreSection() {
 
       <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_2, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_2)}>
         {/* Kartu 1: Unduh Cadangan Lokal */}
-        <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.flex, u.flex_col, u.justify_between, u.gap_4)}>
+        <section {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_5, u.flex_col_box, u.justify_between, u.gap_4)}>
           <div data-sx="space-y-3">
-            <div {...stylex.props(u.flex, u.items_center, u.gap_2_5)}>
-              <div {...stylex.props(u.h_10, u.w_10, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
-                <Download {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
+            <div {...stylex.props(u.flex_center_y, u.gap_2_5)}>
+              <div {...stylex.props(u.size_10, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex_center, u.shrink_0)}>
+                <Download {...stylex.props(u.size_5)} aria-hidden="true" />
               </div>
               <div>
                 <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Unduh Cadangan Lokal</h2>
@@ -238,12 +238,12 @@ export function BackupRestoreSection() {
             </div>
           </div>
 
-          <div {...stylex.props(u.pt_2, u.border_t, u.border_base_300)}>
+          <div {...stylex.props(u.pt_2, u.border_t_default)}>
             <Button
               variant="primary"
               fullWidth
               loading={exporting}
-              leftIcon={<Download {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={handleDownloadBackup}
             >
               Unduh File Cadangan (.json)
@@ -252,11 +252,11 @@ export function BackupRestoreSection() {
         </section>
 
         {/* Kartu 2: Pulihkan dari File Cadangan */}
-        <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5, u.flex, u.flex_col, u.justify_between, u.gap_4)}>
+        <section {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_5, u.flex_col_box, u.justify_between, u.gap_4)}>
           <div data-sx="space-y-3">
-            <div {...stylex.props(u.flex, u.items_center, u.gap_2_5)}>
-              <div {...stylex.props(u.h_10, u.w_10, u.rounded_xl, u.bg_warning_15, u.text_warning, u.flex, u.items_center, u.justify_center, u.shrink_0)}>
-                <Upload {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />
+            <div {...stylex.props(u.flex_center_y, u.gap_2_5)}>
+              <div {...stylex.props(u.size_10, u.rounded_xl, u.bg_warning_15, u.text_warning, u.flex_center, u.shrink_0)}>
+                <Upload {...stylex.props(u.size_5)} aria-hidden="true" />
               </div>
               <div>
                 <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Pulihkan dari Cadangan</h2>
@@ -285,8 +285,8 @@ export function BackupRestoreSection() {
               <div {...stylex.props(u.rounded_xl, u.border, u.border_warning_40, u.bg_warning_5, u.p_3_5)} data-sx="space-y-2.5">
                 <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.flex, u.items_center, u.gap_1_5, u.truncate)}>
-                      <FileJson {...stylex.props(u.w_4, u.h_4, u.text_warning, u.shrink_0)} aria-hidden="true" />
+                    <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.flex_center_y, u.gap_1_5, u.truncate)}>
+                      <FileJson {...stylex.props(u.size_4, u.text_warning, u.shrink_0)} aria-hidden="true" />
                       <span {...stylex.props(u.truncate)}>{candidate.filename}</span>
                     </p>
                     <p {...stylex.props(u.text_xs, u.text_base_content_70, u.mt_0_5)}>
@@ -300,19 +300,19 @@ export function BackupRestoreSection() {
                 </div>
 
                 <div {...stylex.props(u.grid, u.grid_cols_3, u.gap_2, u.text_xs)}>
-                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
+                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border_default)}>
                     <span {...stylex.props(u.text_base_content_60, u.block)}>Produk</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.productsCount}
                     </strong>
                   </div>
-                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
+                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border_default)}>
                     <span {...stylex.props(u.text_base_content_60, u.block)}>Transaksi</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.transactionsCount}
                     </strong>
                   </div>
-                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border, u.border_base_300)}>
+                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border_default)}>
                     <span {...stylex.props(u.text_base_content_60, u.block)}>Menunggu Sinkron</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.unsyncedOutboxCount}
@@ -320,7 +320,7 @@ export function BackupRestoreSection() {
                   </div>
                 </div>
 
-                <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_end, u.gap_2, u.pt_1)}>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.justify_end, u.gap_2, u.pt_1)}>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -336,7 +336,7 @@ export function BackupRestoreSection() {
                     size="sm"
                     variant="error"
                     loading={restoring}
-                    leftIcon={<ShieldAlert {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    leftIcon={<ShieldAlert {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={handleConfirmRestore}
                   >
                     Pulihkan Sekarang
@@ -353,12 +353,12 @@ export function BackupRestoreSection() {
             )}
           </div>
 
-          <div {...stylex.props(u.pt_2, u.border_t, u.border_base_300)}>
+          <div {...stylex.props(u.pt_2, u.border_t_default)}>
             <Button
               variant="outline"
               fullWidth
               disabled={restoring}
-              leftIcon={<Upload {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Upload {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => fileInputRef.current?.click()}
             >
               {candidate ? 'Pilih File Cadangan Lain' : 'Pilih File Cadangan (.json)'}
@@ -370,9 +370,9 @@ export function BackupRestoreSection() {
       {/* Ringkasan Setelah Pemulihan */}
       {lastRestoreResult && (
         <div {...stylex.props(u.rounded_box, u.border, u.border_success_40, u.bg_success_5, u.p_5)} data-sx="space-y-3">
-          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2)}>
-            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
-              <CheckCircle2 {...stylex.props(u.w_5, u.h_5, u.text_success, u.shrink_0)} aria-hidden="true" />
+          <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+            <div {...stylex.props(u.flex_center_y, u.gap_2)}>
+              <CheckCircle2 {...stylex.props(u.size_5, u.text_success, u.shrink_0)} aria-hidden="true" />
               <h3 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
                 Pemulihan Cadangan Berhasil
               </h3>
@@ -394,31 +394,31 @@ export function BackupRestoreSection() {
           </p>
 
           <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_5, u.gap_2, u.text_xs, u.combo_grid_cols_2_sm_grid_cols_5)}>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
               <span {...stylex.props(u.text_base_content_60, u.block)}>Kategori</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.categoriesCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
               <span {...stylex.props(u.text_base_content_60, u.block)}>Produk</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.productsCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
               <span {...stylex.props(u.text_base_content_60, u.block)}>Transaksi</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.transactionsCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
               <span {...stylex.props(u.text_base_content_60, u.block)}>Riwayat Stok</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.stockMovementsCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border, u.border_base_300, u.px_3, u.py_2)}>
+            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
               <span {...stylex.props(u.text_base_content_60, u.block)}>Refund</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.refundsCount}
@@ -432,7 +432,7 @@ export function BackupRestoreSection() {
                 size="sm"
                 variant="primary"
                 loading={isSyncing}
-                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<RefreshCw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={() => void syncNow({ retryFailed: true, silent: false })}
               >
                 Sinkronkan Sekarang
@@ -443,9 +443,9 @@ export function BackupRestoreSection() {
       )}
 
       {/* Info Versi Aplikasi & Kapasitas Penyimpanan Perangkat */}
-      <section {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.p_5)} data-sx="space-y-4">
-        <div {...stylex.props(u.flex, u.items_center, u.gap_2_5, u.border_b, u.border_base_300, u.pb_3)}>
-          <Info {...stylex.props(u.w_5, u.h_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
+      <section {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_5)} data-sx="space-y-4">
+        <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.border_b_default, u.pb_3)}>
+          <Info {...stylex.props(u.size_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
           <div>
             <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
               Versi Aplikasi & Penyimpanan Perangkat
@@ -457,7 +457,7 @@ export function BackupRestoreSection() {
         </div>
 
         <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_1_sm_grid_cols_3)}>
-          <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
+          <div {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_200_40, u.p_3_5)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Versi Aplikasi</p>
             <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.font_mono, u.text_base_content)}>v{APP_VERSION}</p>
             <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
@@ -465,9 +465,9 @@ export function BackupRestoreSection() {
             </p>
           </div>
 
-          <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.flex, u.items_center, u.gap_1)}>
-              <Database {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+          <div {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_200_40, u.p_3_5)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.flex_center_y, u.gap_1)}>
+              <Database {...stylex.props(u.size_3_5)} aria-hidden="true" />
               Database Lokal
             </p>
             <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.text_base_content)}>
@@ -480,9 +480,9 @@ export function BackupRestoreSection() {
             </p>
           </div>
 
-          <div {...stylex.props(u.rounded_lg, u.border, u.border_base_300, u.bg_base_200_40, u.p_3_5)}>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.flex, u.items_center, u.gap_1)}>
-              <HardDrive {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />
+          <div {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_200_40, u.p_3_5)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.flex_center_y, u.gap_1)}>
+              <HardDrive {...stylex.props(u.size_3_5)} aria-hidden="true" />
               Kapasitas Terpakai
             </p>
             <p

@@ -1,38 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { colors } from '../../styles/tokens.stylex';
+import { themeToggleStyles as styles } from '@/styles/controls/toggle';
 import { u } from '@/styles/utilities';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import type { ThemePreference } from '@/lib/theme';
-
-const styles = stylex.create({
-  optionActive: {
-    backgroundColor: {
-      default: colors.base100,
-      ':hover': colors.base100,
-    },
-    color: {
-      default: colors.primary,
-      ':hover': colors.primary,
-    },
-    fontWeight: '600',
-  },
-  optionInactive: {
-    backgroundColor: {
-      default: 'transparent',
-      ':hover': `color-mix(in oklab, ${colors.baseContent} 6%, transparent)`,
-    },
-    color: {
-      default: `color-mix(in oklab, ${colors.baseContent} 70%, transparent)`,
-      ':hover': colors.baseContent,
-    },
-  },
-  labelResponsive: {
-    display: {
-      default: 'none',
-      '@media (min-width: 48rem)': 'inline',
-    },
-  },
-});
 
 export interface ThemeToggleProps {
   value: ThemePreference;
@@ -77,19 +47,18 @@ export function ThemeToggle({
           u.btn,
           u.btn_sm,
           u.btn_circle,
-          u.border,
-          u.border_base_300,
+          u.border_default,
           u.bg_base_100,
           u.text_base_content_70,
           u.shadow_xs,
         )}
       >
-        <Icon {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+        <Icon {...stylex.props(u.size_4)} aria-hidden="true" />
       </button>
     );
   }
   const sizeClass = size === 'sm' ? u.btn_sm : u.btn_xs;
-  const iconClass = size === 'sm' ? [u.w_4, u.h_4] : [u.w_3_5, u.h_3_5];
+  const iconClass = size === 'sm' ? [u.size_4] : [u.size_3_5];
 
   return (
     <div
@@ -101,8 +70,7 @@ export function ThemeToggle({
         u.bg_base_200,
         u.p_0_5,
         u.rounded_lg,
-        u.border,
-        u.border_base_300,
+        u.border_default,
         fullWidth && [u.grid, u.grid_cols_3, u.w_full],
       )}
     >

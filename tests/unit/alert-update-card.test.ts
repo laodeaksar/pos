@@ -17,11 +17,12 @@ describe('Tata letak Alert responsif dan alur kartu pembaruan aplikasi', () => {
     expect(alertStyleSrc).toContain('default: "column"');
     expect(alertStyleSrc).toContain('"@media (min-width: 40rem)": "row"');
 
+    expect(alertStyleSrc).toContain('flexWrap: "wrap"');
+
     const alertSrc = readProjectFile('src/components/ui/Alert.tsx');
     expect(alertSrc).not.toContain('u.items_start');
     expect(alertSrc).toContain('alertLayoutStyles.contentGroup');
     expect(alertSrc).toContain('alertLayoutStyles.actions');
-    expect(alertSrc).toContain("flexWrap: 'wrap'");
   });
 
   it('menyediakan state swUpdating, swUpdateDismissed, dan dismissSwUpdate dengan penjaga klik ganda di AppRuntimeProvider', () => {

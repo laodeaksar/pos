@@ -26,15 +26,8 @@ import { getPosDatabase } from '@/lib/db/database';
 import type { BundleItemRecord, BundleRecord, ProductRecord } from '@/lib/db/schema';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
 import { normalizeBaseUnit } from '@/lib/unit';
-import { colors } from '@/styles/tokens.stylex';
+import { bundleManagerStyles as styles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  bundleCardActive: {
-    borderColor: colors.primary,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, transparent)`,
-  },
-});
 
 const bundleFormSchema = z.object({
   name: z.string().trim().min(2, 'Nama paket minimal 2 karakter.').max(120),
@@ -297,7 +290,7 @@ export function BundleManagerModal({
             <Button
               type="button"
               variant="outline"
-              leftIcon={<Plus {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+              leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={addComponent}
             >
               Tambah Komponen
@@ -313,9 +306,7 @@ export function BundleManagerModal({
                   <li
                     key={item.product_id}
                     {...stylex.props(
-                      u.flex,
-                      u.items_center,
-                      u.justify_between,
+                      u.flex_between,
                       u.gap_2,
                       u.text_sm,
                       u.text_base_content,
@@ -325,7 +316,7 @@ export function BundleManagerModal({
                       {product?.name ?? item.product_id} × {item.quantity} {unit}
                       {product ? ` @ Rp${product.price.toLocaleString('id-ID')}` : ''}
                     </span>
-                    <span {...stylex.props(u.flex, u.items_center, u.gap_2)}>
+                    <span {...stylex.props(u.flex_center_y, u.gap_2)}>
                       {product && <MoneyText amount={product.price * item.quantity} />}
                       <IconButton
                         size="sm"
@@ -337,7 +328,7 @@ export function BundleManagerModal({
                             prev.filter((row) => row.product_id !== item.product_id),
                           )
                         }
-                        icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                        icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                       />
                     </span>
                   </li>
@@ -378,9 +369,7 @@ export function BundleManagerModal({
                   key={bundle.id}
                   data-editing={isEditing ? 'true' : undefined}
                   {...stylex.props(
-                    u.flex,
-                    u.items_center,
-                    u.justify_between,
+                    u.flex_between,
                     u.gap_2,
                     u.rounded_lg,
                     u.border,
@@ -390,7 +379,7 @@ export function BundleManagerModal({
                   )}
                 >
                   <div {...stylex.props(u.min_w_0)}>
-                    <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.min_w_0)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_2, u.min_w_0)}>
                       <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
                         {bundle.name}
                       </p>
@@ -404,7 +393,7 @@ export function BundleManagerModal({
                       {formatBundleComponents(bundle.items, productMap)}
                     </p>
                   </div>
-                <span {...stylex.props(u.flex, u.items_center, u.gap_1, u.shrink_0)}>
+                <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                   <MoneyText
                     amount={bundle.package_price}
                     className={[u.font_bold, u.text_sm]}
@@ -413,7 +402,7 @@ export function BundleManagerModal({
                     size="sm"
                     label={`Ubah paket ${bundle.name}`}
                     onClick={() => startEdit(bundle)}
-                    icon={<Pencil {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                   <IconButton
                     size="sm"
@@ -421,7 +410,7 @@ export function BundleManagerModal({
                     className={[u.text_error]}
                     label={`Hapus paket ${bundle.name}`}
                     onClick={() => void handleDelete(bundle)}
-                    icon={<Trash2 {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                    icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                   />
                 </span>
               </div>

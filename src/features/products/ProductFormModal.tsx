@@ -320,7 +320,7 @@ export function ProductFormModal({
                       variant="ghost"
                       size="xs"
                       aria-label="Pindai barcode dengan kamera"
-                      leftIcon={<ScanBarcode {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+                      leftIcon={<ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />}
                       onClick={() => setCameraOpen(true)}
                     >
                       Pindai

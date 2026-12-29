@@ -3,29 +3,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { Button, Checkbox, Modal, MoneyText } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
+import { priceLabelsModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
-
-const styles = stylex.create({
-  labelGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
-    gap: '0.5rem',
-  },
-  labelCard: {
-    borderWidth: '1px',
-    borderStyle: 'dashed',
-    borderColor: '#9ca3af',
-    borderRadius: '0.375rem',
-    padding: '0.5rem',
-    color: '#111827',
-    backgroundColor: '#fff',
-  },
-  picker: { maxHeight: '10rem', overflowY: 'auto' },
-  barcodeText: {
-    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-    letterSpacing: '0.08em',
-  },
-});
 
 export interface PriceLabelsModalProps {
   open: boolean;
@@ -89,7 +68,7 @@ export function PriceLabelsModal({ open, onClose, products }: PriceLabelsModalPr
           <Button
             variant="primary"
             disabled={selected.length === 0}
-            leftIcon={<Printer {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />}
+            leftIcon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={handlePrint}
           >
             Cetak Label
@@ -102,7 +81,7 @@ export function PriceLabelsModal({ open, onClose, products }: PriceLabelsModalPr
           {products.map((product) => (
             <label
               key={product.id}
-              {...stylex.props(u.flex, u.items_center, u.gap_2, u.text_sm, u.text_base_content)}
+              {...stylex.props(u.flex_center_y, u.gap_2, u.text_sm, u.text_base_content)}
             >
               <Checkbox
                 checked={selectedIds.has(product.id)}

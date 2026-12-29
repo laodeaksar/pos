@@ -29,7 +29,7 @@ export function PageHeader({
         )}
       </div>
       {actions && (
-        <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_2, u.shrink_0)}>{actions}</div>
+        <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2, u.shrink_0)}>{actions}</div>
       )}
     </div>
   );

@@ -219,7 +219,7 @@ export function OfflineQueueModal({
             <Button
               variant="outline"
               loading={cachingBusy}
-              leftIcon={<RefreshCw {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+              leftIcon={<RefreshCw {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />}
               onClick={() => void handlePrepareOfflineCache()}
             >
               Cache Offline
@@ -229,7 +229,7 @@ export function OfflineQueueModal({
             variant="primary"
             loading={isSyncing}
             disabled={!isOnline}
-            leftIcon={<CloudUpload {...stylex.props(u.w_4, u.h_4, u.shrink_0)} aria-hidden="true" />}
+            leftIcon={<CloudUpload {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />}
             onClick={() => void syncNow({ retryFailed: failedCount > 0, silent: false })}
           >
             {failedCount > 0 ? 'Coba Lagi' : 'Sinkronkan'}
@@ -248,7 +248,7 @@ export function OfflineQueueModal({
                 variant="primary"
                 loading={swUpdating}
                 disabled={hasActiveCart || swUpdating}
-                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+                leftIcon={<RefreshCw {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                 onClick={applySwUpdate}
               >
                 {swUpdating ? 'Memperbarui...' : 'Perbarui Sekarang'}
@@ -309,20 +309,20 @@ export function OfflineQueueModal({
 
         {/* Ringkasan Koneksi & Status Sinkronisasi */}
         <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.gap_3, u.combo_grid_cols_2_sm_grid_cols_3)}>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Koneksi</p>
             <p
-              {...stylex.props(u.mt_1, u.inline_flex, u.items_center, u.gap_1_5, u.text_sm, u.font_bold, (isOnline) && u.text_success, !(isOnline) && u.text_warning)}
+              {...stylex.props(u.mt_1, u.inline_flex_center_y, u.gap_1_5, u.text_sm, u.font_bold, (isOnline) && u.text_success, !(isOnline) && u.text_warning)}
             >
               {isOnline ? (
-                <Wifi {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                <Wifi {...stylex.props(u.size_4)} aria-hidden="true" />
               ) : (
-                <CloudOff {...stylex.props(u.w_4, u.h_4)} aria-hidden="true" />
+                <CloudOff {...stylex.props(u.size_4)} aria-hidden="true" />
               )}
               <span>{isOnline ? 'Online' : 'Offline'}</span>
             </p>
           </div>
-          <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3)}>
+          <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Menunggu</p>
             <p
               {...stylex.props(u.mt_1, u.text_lg, u.font_bold, u.font_money, u.tabular_nums, (pendingCount > 0) && u.text_warning, !(pendingCount > 0) && u.text_success)}
@@ -330,7 +330,7 @@ export function OfflineQueueModal({
               {pendingCount} data
             </p>
           </div>
-          <div {...stylex.props(u.col_span_2, u.sm_col_span_1, u.rounded_box, u.border, u.border_base_300, u.bg_base_200_60, u.p_3, u.combo_col_span_2_sm_col_span_1)}>
+          <div {...stylex.props(u.col_span_2, u.sm_col_span_1, u.rounded_box, u.border_default, u.bg_base_200_60, u.p_3, u.combo_col_span_2_sm_col_span_1)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Sinkron Terakhir</p>
             <p {...stylex.props(u.mt_1, u.text_xs, u.font_semibold, u.text_base_content)}>
               {lastSyncedAt ? formatDateTimeId(lastSyncedAt) : 'Belum pernah'}
@@ -355,7 +355,7 @@ export function OfflineQueueModal({
         {/* Daftar Data Menunggu / Gagal Sinkronisasi */}
         {unsyncedOutboxItems.length > 0 && (
           <div data-sx="space-y-2">
-            <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2)}>
+            <div {...stylex.props(u.flex_between, u.gap_2)}>
               <h4 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
                 Data Menunggu Sinkronisasi ({unsyncedOutboxItems.length})
               </h4>
@@ -365,14 +365,14 @@ export function OfflineQueueModal({
                 </Badge>
               )}
             </div>
-            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
+            <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100)} data-sx="divide-y divide-base-300">
               {unsyncedOutboxItems.map((item) => (
                 <div
                   key={item.id}
                   {...stylex.props(u.px_3_5, u.py_2_5, u.flex, u.items_start, u.justify_between, u.gap_3, u.text_xs)}
                 >
                   <div {...stylex.props(u.min_w_0)} data-sx="space-y-0.5">
-                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                    <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
                       <span {...stylex.props(u.font_semibold, u.text_base_content)}>
                         {formatOutboxEntityLabel(item.entity_type)}
                       </span>
@@ -388,8 +388,8 @@ export function OfflineQueueModal({
                       {item.attempt_count > 0 ? ` · Percobaan ke-${item.attempt_count}` : ''}
                     </p>
                     {item.last_error && (
-                      <p {...stylex.props(u.text_error, u.inline_flex, u.items_center, u.gap_1)}>
-                        <AlertTriangle {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
+                      <p {...stylex.props(u.text_error, u.inline_flex_center_y, u.gap_1)}>
+                        <AlertTriangle {...stylex.props(u.size_3, u.shrink_0)} aria-hidden="true" />
                         <span>{item.last_error}</span>
                       </p>
                     )}
@@ -401,18 +401,18 @@ export function OfflineQueueModal({
         )}
 
         {/* Status Kesiapan PWA & Penyimpanan */}
-        <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100, u.text_sm)} data-sx="divide-y divide-base-300/80">
-          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}>
-            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
-              <ShieldCheck {...stylex.props(u.w_4, u.h_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.text_sm)} data-sx="divide-y divide-base-300/80">
+          <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2, u.px_3_5, u.py_2_5)}>
+            <div {...stylex.props(u.flex_center_y, u.gap_2)}>
+              <ShieldCheck {...stylex.props(u.size_4, u.text_primary, u.shrink_0)} aria-hidden="true" />
               <span {...stylex.props(u.font_medium)}>Mode Aplikasi (PWA)</span>
             </div>
             <PWAInstallButton showManualGuideFallback showInstalledBadge />
           </div>
 
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}>
-            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
-              <CheckCircle2 {...stylex.props(u.w_4, u.h_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
+          <div {...stylex.props(u.flex_between, u.gap_2, u.px_3_5, u.py_2_5)}>
+            <div {...stylex.props(u.flex_center_y, u.gap_2)}>
+              <CheckCircle2 {...stylex.props(u.size_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
               <span {...stylex.props(u.font_medium)}>Cache Tampilan Offline</span>
             </div>
             <Badge variant={swMeta.variant} size="sm">
@@ -420,9 +420,9 @@ export function OfflineQueueModal({
             </Badge>
           </div>
 
-          <div {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5)}>
-            <div {...stylex.props(u.flex, u.items_center, u.gap_2)}>
-              <HardDrive {...stylex.props(u.w_4, u.h_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
+          <div {...stylex.props(u.flex_between, u.gap_2, u.px_3_5, u.py_2_5)}>
+            <div {...stylex.props(u.flex_center_y, u.gap_2)}>
+              <HardDrive {...stylex.props(u.size_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
               <span {...stylex.props(u.font_medium)}>Penyimpanan Lokal</span>
             </div>
             <div {...stylex.props(u.text_right, u.text_xs)}>
@@ -435,7 +435,7 @@ export function OfflineQueueModal({
             </div>
           </div>
 
-          <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.justify_between, u.gap_2, u.px_3_5, u.py_2_5, u.text_xs, u.text_base_content_65)}>
+          <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2, u.px_3_5, u.py_2_5, u.text_xs, u.text_base_content_65)}>
             <div>
               <span>Versi Aplikasi &amp; Cache</span>
               <p {...stylex.props(u.font_money, u.font_semibold, u.text_base_content, u.mt_0_5)}>
@@ -447,7 +447,7 @@ export function OfflineQueueModal({
                 size="xs"
                 variant="outline"
                 loading={checkingUpdate}
-                leftIcon={<RefreshCw {...stylex.props(u.w_3_5, u.h_3_5, u.shrink_0)} aria-hidden="true" />}
+                leftIcon={<RefreshCw {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />}
                 onClick={() => void handleCheckUpdate()}
               >
                 Cek Pembaruan
@@ -463,19 +463,19 @@ export function OfflineQueueModal({
           </h4>
           {recentTransactions.length === 0 ? (
             <EmptyState
-              icon={<ReceiptText {...stylex.props(u.w_5, u.h_5)} aria-hidden="true" />}
+              icon={<ReceiptText {...stylex.props(u.size_5)} aria-hidden="true" />}
               title="Belum ada transaksi lokal"
               description="Selesaikan transaksi di layar Kasir (online atau offline) untuk melihat bukti penyimpanan di sini."
             />
           ) : (
-            <div {...stylex.props(u.rounded_box, u.border, u.border_base_300, u.bg_base_100)} data-sx="divide-y divide-base-300">
+            <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100)} data-sx="divide-y divide-base-300">
               {recentTransactions.map((tx) => (
                 <div
                   key={tx.id}
-                  {...stylex.props(u.flex, u.items_center, u.justify_between, u.gap_3, u.px_3_5, u.py_2_5)}
+                  {...stylex.props(u.flex_between, u.gap_3, u.px_3_5, u.py_2_5)}
                 >
                   <div {...stylex.props(u.min_w_0)}>
-                    <div {...stylex.props(u.flex, u.flex_wrap, u.items_center, u.gap_1_5)}>
+                    <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
                       <span {...stylex.props(u.text_xs, u.font_bold, u.font_money, u.truncate)}>
                         {tx.receipt_number}
                       </span>
@@ -490,7 +490,7 @@ export function OfflineQueueModal({
                       {formatDateTimeId(tx.created_at)} · {formatPaymentMethodLabel(tx.payment_method)}
                     </p>
                   </div>
-                  <div {...stylex.props(u.flex, u.items_center, u.gap_2, u.shrink_0)}>
+                  <div {...stylex.props(u.flex_center_y, u.gap_2, u.shrink_0)}>
                     <MoneyText amount={tx.grand_total} className={[u.text_sm, u.font_bold]} />
                     <Button
                       size="xs"

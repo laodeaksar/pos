@@ -25,7 +25,7 @@ export function PWAInstallButton({
     if (!showInstalledBadge) return null;
     return (
       <Badge variant="success" className={[u.gap_1]}>
-        <CheckCircle2 {...stylex.props(u.w_3, u.h_3, u.shrink_0)} aria-hidden="true" />
+        <CheckCircle2 {...stylex.props(u.size_3, u.shrink_0)} aria-hidden="true" />
         <span>Terpasang (PWA)</span>
       </Badge>
     );
@@ -36,7 +36,7 @@ export function PWAInstallButton({
       <Button
         size="sm"
         variant="primary"
-        leftIcon={<Download {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+        leftIcon={<Download {...stylex.props(u.size_3_5)} aria-hidden="true" />}
         onClick={() => {
           void install();
         }}
@@ -52,7 +52,7 @@ export function PWAInstallButton({
         <Button
           size="sm"
           variant="outline"
-          leftIcon={<Smartphone {...stylex.props(u.w_3_5, u.h_3_5)} aria-hidden="true" />}
+          leftIcon={<Smartphone {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           onClick={() => setShowGuide(true)}
         >
           {isIOS ? (compact ? 'Pasang iOS' : 'Pasang di iOS') : 'Cara Pasang PWA'}
