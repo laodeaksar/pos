@@ -1,8 +1,14 @@
 import * as stylex from '@stylexjs/stylex';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { History, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { Badge, IconButton, MoneyText, columnHelperFor } from '@/components/ui';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId } from '@/lib/format';
+import {
+  buildWhatsAppReminderUrl,
+  dueStatusLabel,
+  evaluateDueStatus,
+  formatDueDateId,
+} from '@/lib/due-date';
 import { u } from '@/styles/utilities';
 import {
   CREDIT_STATUS_BADGE_VARIANT,
@@ -11,6 +17,7 @@ import {
 
 export interface CustomerCreditColumnsActions {
   isAdmin: boolean;
+  phoneByCustomerId?: Map<string, string | null>;
   onOpenDetail: (credit: CustomerCreditRecord) => void;
   onOpenCorrect: (credit: CustomerCreditRecord) => void;
   onOpenDelete: (credit: CustomerCreditRecord) => void;
@@ -20,6 +27,7 @@ const creditHelper = columnHelperFor<CustomerCreditRecord>();
 
 export function createCustomerCreditColumns({
   isAdmin,
+  phoneByCustomerId,
   onOpenDetail,
   onOpenCorrect,
   onOpenDelete,
@@ -101,6 +109,37 @@ export function createCustomerCreditColumns({
         );
       },
     }),
+    creditHelper.accessor('due_date', {
+      header: 'Jatuh Tempo',
+      sortFn: 'text',
+      cell: ({ row }) => {
+        const credit = row.original;
+        const due = evaluateDueStatus({
+          dueDate: credit.due_date,
+          outstandingAmount: credit.outstanding_amount,
+        });
+        if (due.status === 'none' || due.status === 'settled') {
+          return (
+            <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
+              {credit.due_date ? formatDueDateId(credit.due_date) : '—'}
+            </span>
+          );
+        }
+        return (
+          <div {...stylex.props(u.whitespace_nowrap)}>
+            <Badge
+              variant={due.status === 'overdue' ? 'error' : due.status === 'due_soon' ? 'warning' : 'ghost'}
+              size="sm"
+            >
+              {dueStatusLabel(due.status, due.days)}
+            </Badge>
+            <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
+              {credit.due_date ? formatDueDateId(credit.due_date) : ''}
+            </p>
+          </div>
+        );
+      },
+    }),
     creditHelper.accessor('status', {
       header: 'Status',
       sortFn: 'text',
@@ -125,6 +164,24 @@ export function createCustomerCreditColumns({
             onClick={(event) => event.stopPropagation()}
             {...stylex.props(u.inline_flex_center_y, u.justify_end, u.gap_1)}
           >
+            {credit.outstanding_amount > 0 &&
+              (() => {
+                const url = buildWhatsAppReminderUrl({
+                  phone: phoneByCustomerId?.get(credit.customer_id),
+                  customerName: credit.customer_name_snapshot,
+                  outstandingAmount: credit.outstanding_amount,
+                  dueDate: credit.due_date,
+                });
+                return url ? (
+                  <IconButton
+                    size="xs"
+                    variant="ghost"
+                    label={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
+                    icon={<MessageCircle {...stylex.props(u.size_4, u.text_success)} aria-hidden="true" />}
+                    onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
+                  />
+                ) : null;
+              })()}
             <IconButton
               size="xs"
               variant="ghost"

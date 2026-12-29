@@ -25,6 +25,7 @@ import { searchCustomerCreditsIndexed } from '@/lib/db/search.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
+import { evaluateDueStatus } from '@/lib/due-date';
 import { customerCreditLayoutStyles as layoutStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { CreditCorrectionModal } from './CreditCorrectionModal';
@@ -132,11 +133,14 @@ export function CustomerCreditTab({
     () =>
       createCustomerCreditColumns({
         isAdmin,
+        phoneByCustomerId: new Map(
+          (data?.customers ?? []).map((customer) => [customer.id, customer.phone]),
+        ),
         onOpenDetail: (credit: CustomerCreditRecord) => setDetailCreditId(credit.id),
         onOpenCorrect: (credit: CustomerCreditRecord) => setCorrectCreditId(credit.id),
         onOpenDelete: (credit: CustomerCreditRecord) => setDeleteCreditId(credit.id),
       }),
-    [isAdmin],
+    [isAdmin, data?.customers],
   );
 
   if (!data || !summary) {
@@ -199,6 +203,47 @@ export function CustomerCreditTab({
           <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>masih punya sisa</p>
         </div>
       </div>
+
+      {(() => {
+        const overdue = data.credits.filter(
+          (credit) =>
+            evaluateDueStatus({
+              dueDate: credit.due_date,
+              outstandingAmount: credit.outstanding_amount,
+            }).status === 'overdue',
+        );
+        const dueSoon = data.credits.filter(
+          (credit) =>
+            evaluateDueStatus({
+              dueDate: credit.due_date,
+              outstandingAmount: credit.outstanding_amount,
+            }).status === 'due_soon',
+        );
+        if (overdue.length === 0 && dueSoon.length === 0) return null;
+        return (
+          <div
+            {...stylex.props(
+              u.rounded_box,
+              u.border,
+              overdue.length > 0 ? u.border_error_40 : u.border_warning_40,
+              overdue.length > 0 ? u.bg_error_5 : u.bg_warning_5,
+              u.p_4,
+            )}
+          >
+            <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
+              {overdue.length > 0
+                ? `${overdue.length} utang lewat jatuh tempo`
+                : `${dueSoon.length} utang jatuh tempo dalam 3 hari`}
+              {overdue.length > 0 && dueSoon.length > 0
+                ? ` · ${dueSoon.length} jatuh tempo dalam 3 hari`
+                : ''}
+            </p>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
+              Gunakan tombol WhatsApp pada baris utang untuk mengirim pengingat ke pelanggan.
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Ringkasan per Pelanggan */}
       <Card

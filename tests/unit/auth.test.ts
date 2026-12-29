@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MS_PER_DAY,
   assertRolePermission,
@@ -9,7 +9,12 @@ import {
   isSessionLocked,
   resolveBootLockState,
 } from '@/features/auth/auth.logic';
-import { extractBearerToken, normalizeServerRole } from '@/server/auth';
+import {
+  extractBearerToken,
+  normalizeServerRole,
+  revokeOwnServerSession,
+  setUserServerAccess,
+} from '@/server/auth';
 
 describe('evaluateOfflineSession (batas sesi offline 7 hari)', () => {
   const baseTime = new Date('2026-12-01T08:00:00.000Z').getTime();
@@ -158,3 +163,69 @@ describe('Gerbang kunci PIN fail-closed saat muat ulang', () => {
   });
 });
 
+describe('pencabutan sesi server', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_ANON_KEY;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  });
+
+  function stubConfig() {
+    process.env.SUPABASE_URL = 'https://contoh.supabase.co';
+    process.env.SUPABASE_ANON_KEY = 'anon-uji';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-uji';
+  }
+
+  it('logout mencabut refresh token di server autentikasi', async () => {
+    stubConfig();
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    expect(await revokeOwnServerSession('access-uji')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://contoh.supabase.co/auth/v1/logout?scope=local',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+
+  it('Admin memutus akses pengguna toko yang sama dan menolak toko lain', async () => {
+    stubConfig();
+    const admin = {
+      id: 'admin-1',
+      email: 'admin@uji.test',
+      name: 'Admin',
+      role: 'admin' as const,
+      storeId: '11111111-1111-4111-8111-111111111111',
+    };
+    const calls: Array<{ url: string; method: string; body?: string }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, method: init?.method ?? 'GET', body: init?.body as string });
+        if (url.includes('/rest/v1/profiles') && (init?.method ?? 'GET') === 'GET') {
+          return Response.json([
+            { id: 'kasir-1', store_id: admin.storeId, name: 'Kasir', role: 'cashier', is_active: true },
+          ]);
+        }
+        return new Response(null, { status: 204 });
+      }),
+    );
+    expect(await setUserServerAccess({ admin, userId: 'kasir-1', active: false })).toEqual({
+      ok: true,
+    });
+    expect(calls.some((c) => c.method === 'PATCH' && c.body?.includes('"is_active":false'))).toBe(true);
+    expect(calls.some((c) => c.method === 'PUT' && c.body?.includes('876000h'))).toBe(true);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json([
+          { id: 'kasir-2', store_id: '22222222-2222-4222-8222-222222222222', role: 'cashier', is_active: true },
+        ]),
+      ),
+    );
+    const rejected = await setUserServerAccess({ admin, userId: 'kasir-2', active: false });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) expect(rejected.status).toBe(403);
+  });
+});

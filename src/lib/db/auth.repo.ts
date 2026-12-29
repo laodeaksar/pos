@@ -14,6 +14,7 @@ import {
   DEFAULT_LOCAL_ADMIN_ID,
   getPosDatabase,
   hashPinWithSalt,
+  isLegacyPinHash,
   verifyPinHash,
   type PosDatabase,
 } from './database';
@@ -274,11 +275,19 @@ export async function verifyUserPinAndUnlock(
 
   if (await verifyPinHash(cleanPin, user.pin_salt, user.pin_hash)) {
     const now = nowUtcIso();
+    // Hitung di luar transaksi Dexie: await kripto di dalam transaksi
+    // membuatnya commit prematur.
+    const upgradedPinHash =
+      user.pin_hash && user.pin_salt && isLegacyPinHash(user.pin_hash)
+        ? await hashPinWithSalt(cleanPin, user.pin_salt)
+        : null;
     await database.transaction('rw', [database.users_cache, database.session_meta], async () => {
       await database.users_cache.update(user.id, {
         pin_failed_attempts: 0,
         pin_locked_until: null,
         updated_at: now,
+        // Naikkan hash lama ke PBKDF2 diam-diam; PIN tidak berubah.
+        ...(upgradedPinHash ? { pin_hash: upgradedPinHash } : {}),
       });
 
       const currentSession = await database.session_meta.get('current');

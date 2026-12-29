@@ -68,6 +68,7 @@ export const manualCreditSchema = z
     }).refine((val) => toIntegerOrDefault(val, 0) > 0, {
       message: 'Nominal utang harus lebih dari 0.',
     }),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Jatuh tempo tidak valid.'),
     note: z.string().trim().max(200, 'Catatan maksimal 200 karakter.'),
   })
   .superRefine((data, ctx) => {
@@ -131,6 +132,7 @@ export interface ManualCreditFormValues {
   newName: string;
   newPhone: string;
   amount: NumberFieldValue;
+  dueDate: string;
   note: string;
 }
 

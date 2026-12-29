@@ -13,7 +13,7 @@ import {
   ShieldAlert,
   Upload,
 } from 'lucide-react';
-import { Alert, Badge, Button, useConfirm, useToast } from '@/components/ui';
+import { Alert, Badge, Button, PasswordInput, useConfirm, useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useSync } from '@/features/sync/SyncProvider';
 import {
@@ -23,6 +23,12 @@ import {
   type BackupRestoreResult,
 } from '@/lib/db/backup.repo';
 import { getPosDatabase } from '@/lib/db/database';
+import {
+  decryptBackupJson,
+  encryptBackupJson,
+  parseEncryptedBackupEnvelope,
+  type EncryptedBackupEnvelope,
+} from '@/lib/backup-crypto';
 import { formatDateTimeId } from '@/lib/format';
 import {
   formatStorageBytes,
@@ -58,6 +64,14 @@ export function BackupRestoreSection() {
   const [candidate, setCandidate] = useState<ParsedCandidate | null>(null);
   const [lastRestoreResult, setLastRestoreResult] = useState<BackupRestoreResult | null>(null);
   const [storageInfo, setStorageInfo] = useState<StorageStatusInfo | null>(null);
+  const [backupPassword, setBackupPassword] = useState('');
+  const [backupPasswordConfirm, setBackupPasswordConfirm] = useState('');
+  const [encryptedCandidate, setEncryptedCandidate] = useState<{
+    filename: string;
+    envelope: EncryptedBackupEnvelope;
+  } | null>(null);
+  const [restorePassword, setRestorePassword] = useState('');
+  const [decrypting, setDecrypting] = useState(false);
 
   const counts = useLiveQuery(async () => getLocalDatabaseCounts(db), []);
 
@@ -72,10 +86,19 @@ export function BackupRestoreSection() {
   }, [lastRestoreResult]);
 
   const handleDownloadBackup = async () => {
+    if (backupPassword.length < 8) {
+      showToast('Kata sandi cadangan minimal 8 karakter.', 'error');
+      return;
+    }
+    if (backupPassword !== backupPasswordConfirm) {
+      showToast('Konfirmasi kata sandi cadangan tidak sama.', 'error');
+      return;
+    }
     setExporting(true);
     try {
       const exported = await exportLocalBackup({ actorRole: user?.role }, db);
-      const blob = new Blob([exported.jsonString], { type: 'application/json;charset=utf-8' });
+      const encrypted = await encryptBackupJson(exported.jsonString, backupPassword);
+      const blob = new Blob([encrypted], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
@@ -85,8 +108,10 @@ export function BackupRestoreSection() {
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
+      setBackupPassword('');
+      setBackupPasswordConfirm('');
       showToast(
-        `Cadangan berhasil diunduh (${exported.summary.productsCount} produk, ${exported.summary.transactionsCount} transaksi).`,
+        `Cadangan terenkripsi berhasil diunduh (${exported.summary.productsCount} produk, ${exported.summary.transactionsCount} transaksi). Simpan kata sandinya terpisah dari file.`,
         'success',
       );
     } catch (err) {
@@ -103,6 +128,7 @@ export function BackupRestoreSection() {
     const file = event.target.files?.[0];
     setParseError(null);
     setCandidate(null);
+    setEncryptedCandidate(null);
     setLastRestoreResult(null);
 
     if (!file) return;
@@ -115,6 +141,12 @@ export function BackupRestoreSection() {
 
     try {
       const text = await file.text();
+      const envelope = parseEncryptedBackupEnvelope(text);
+      if (envelope) {
+        setEncryptedCandidate({ filename: file.name, envelope });
+        setRestorePassword('');
+        return;
+      }
       const validated = parseAndValidateBackupJson(text);
       if (!validated.ok) {
         setParseError(validated.message);
@@ -131,6 +163,31 @@ export function BackupRestoreSection() {
       setParseError('File cadangan gagal dibaca. Pastikan file JSON tidak rusak.');
     } finally {
       event.target.value = '';
+    }
+  };
+
+  const handleDecryptCandidate = async () => {
+    if (!encryptedCandidate) return;
+    setDecrypting(true);
+    setParseError(null);
+    try {
+      const plain = await decryptBackupJson(encryptedCandidate.envelope, restorePassword);
+      const validated = parseAndValidateBackupJson(plain);
+      if (!validated.ok) {
+        setParseError(validated.message);
+        return;
+      }
+      setCandidate({
+        filename: encryptedCandidate.filename,
+        payload: validated.payload,
+        summary: validated.summary,
+      });
+      setEncryptedCandidate(null);
+      setRestorePassword('');
+    } catch (err) {
+      setParseError(err instanceof Error ? err.message : 'Gagal membuka cadangan terenkripsi.');
+    } finally {
+      setDecrypting(false);
     }
   };
 
@@ -176,10 +233,10 @@ export function BackupRestoreSection() {
     <div data-sx="space-y-5">
       {/* Peringatan keamanan file cadangan */}
       <Alert variant="warning" title="Simpan File Cadangan di Tempat Aman">
-        File cadangan JSON berisi data usaha toko (produk, harga, riwayat stok, dan transaksi).
-        Simpan di penyimpanan aman (misalnya Google Drive pribadi atau flashdisk toko) dan jangan
-        bagikan sembarangan. Demi keamanan, kata sandi, token login, dan PIN perangkat tidak pernah
-        disertakan di dalam file cadangan.
+        File cadangan kini terenkripsi dengan kata sandi yang Anda buat di bawah, jadi isinya tidak
+        terbaca tanpa kata sandi itu. Simpan kata sandinya terpisah dari file (misalnya di pengelola
+        kata sandi), karena cadangan tidak dapat dibuka bila kata sandinya hilang. Kata sandi akun,
+        token login, dan PIN perangkat tidak pernah disertakan di dalam file cadangan.
       </Alert>
 
       <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_2, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_2)}>
@@ -238,6 +295,23 @@ export function BackupRestoreSection() {
             </div>
           </div>
 
+          <div data-sx="space-y-3">
+            <PasswordInput
+              label="Kata Sandi Cadangan"
+              required
+              value={backupPassword}
+              onChange={(event) => setBackupPassword(event.target.value)}
+              autoComplete="new-password"
+              helperText="Minimal 8 karakter. Wajib untuk membuka cadangan ini nanti."
+            />
+            <PasswordInput
+              label="Ulangi Kata Sandi Cadangan"
+              required
+              value={backupPasswordConfirm}
+              onChange={(event) => setBackupPasswordConfirm(event.target.value)}
+              autoComplete="new-password"
+            />
+          </div>
           <div {...stylex.props(u.pt_2, u.border_t_default)}>
             <Button
               variant="primary"
@@ -246,7 +320,7 @@ export function BackupRestoreSection() {
               leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={handleDownloadBackup}
             >
-              Unduh File Cadangan (.json)
+              Unduh Cadangan Terenkripsi (.json)
             </Button>
           </div>
         </section>
@@ -281,7 +355,46 @@ export function BackupRestoreSection() {
               </Alert>
             )}
 
-            {candidate ? (
+            {encryptedCandidate ? (
+              <div {...stylex.props(u.rounded_xl, u.border, u.border_warning_40, u.bg_warning_5, u.p_3_5)} data-sx="space-y-3">
+                <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
+                  {encryptedCandidate.filename}
+                </p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_70)}>
+                  File ini terenkripsi. Masukkan kata sandi cadangannya untuk memeriksa isi
+                  sebelum memulihkan.
+                </p>
+                <PasswordInput
+                  label="Kata Sandi Cadangan"
+                  required
+                  value={restorePassword}
+                  onChange={(event) => setRestorePassword(event.target.value)}
+                  autoComplete="current-password"
+                />
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.justify_end, u.gap_2)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setEncryptedCandidate(null);
+                      setRestorePassword('');
+                      setParseError(null);
+                    }}
+                    disabled={decrypting}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    loading={decrypting}
+                    onClick={handleDecryptCandidate}
+                  >
+                    Buka Cadangan
+                  </Button>
+                </div>
+              </div>
+            ) : candidate ? (
               <div {...stylex.props(u.rounded_xl, u.border, u.border_warning_40, u.bg_warning_5, u.p_3_5)} data-sx="space-y-2.5">
                 <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>

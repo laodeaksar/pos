@@ -5,6 +5,11 @@ import {
   parseAndValidateBackupJson,
   type BackupPayload,
 } from '@/features/settings/backup.schema';
+import {
+  decryptBackupJson,
+  encryptBackupJson,
+  parseEncryptedBackupEnvelope,
+} from '@/lib/backup-crypto';
 
 function createMinimalValidBackup(): BackupPayload {
   return {
@@ -194,5 +199,24 @@ describe('Validasi Skema File Cadangan JSON (Tahap 7)', () => {
   it('membuat nama file cadangan yang aman dan rapi', () => {
     const name = buildBackupFilename('Toko Sembako & Berkah #1!', '2026-12-17T10:30:00.000Z');
     expect(name).toMatch(/^cadangan-pos-toko-sembako-berkah-1-\d{8}-\d{4}\.json$/);
+  });
+});
+
+describe('enkripsi cadangan dengan kata sandi', () => {
+  it('amplop tidak memuat data terbaca dan hanya terbuka dengan kata sandi benar', async () => {
+    const plain = JSON.stringify({ store_name: 'Toko Sembako Berkah', total: 123456 });
+    const encrypted = await encryptBackupJson(plain, 'kata-sandi-kuat');
+    expect(encrypted).not.toContain('Toko Sembako Berkah');
+    const envelope = parseEncryptedBackupEnvelope(encrypted);
+    expect(envelope).not.toBeNull();
+    expect(await decryptBackupJson(envelope!, 'kata-sandi-kuat')).toBe(plain);
+    await expect(decryptBackupJson(envelope!, 'kata-sandi-salah')).rejects.toThrow(
+      /Kata sandi cadangan salah/,
+    );
+  });
+
+  it('menolak kata sandi pendek dan mengenali cadangan lama tanpa enkripsi', async () => {
+    await expect(encryptBackupJson('{}', 'pendek')).rejects.toThrow(/minimal 8 karakter/);
+    expect(parseEncryptedBackupEnvelope('{"format":"pos-kasir-offline-backup"}')).toBeNull();
   });
 });

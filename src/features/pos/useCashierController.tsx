@@ -44,6 +44,7 @@ import {
   evaluateStockViolations,
   removeCartItem,
   toggleCartItemSaleUnit,
+  updateCartItemQuantity,
 } from './cart.logic';
 import {
   addHeldCart,
@@ -480,6 +481,23 @@ export function useCashierController({
     setCartItems(result.items);
   };
 
+  const handleSetQuantity = (product: ProductRecord, quantity: number) => {
+    const result = updateCartItemQuantity(
+      cartItems,
+      product,
+      quantity,
+      stockOverrideReason !== null,
+    );
+    if (result.exceededStock) {
+      showToast(
+        `Stok ${product.name} hanya ${result.availableStock}. Minta override Admin bila tetap dijual.`,
+        'warning',
+      );
+      return;
+    }
+    setCartItems(result.items);
+  };
+
   const handleRemove = (productId: string) => {
     setCartItems((prev) => removeCartItem(prev, productId));
   };
@@ -837,6 +855,7 @@ export function useCashierController({
     handleCameraDetected,
     handleIncrement,
     handleDecrement,
+    handleSetQuantity,
     handleRemove,
     handleToggleSaleUnit,
     handleSelectMember,

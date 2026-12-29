@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { useEffect, useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
@@ -6,6 +7,7 @@ import { formatRupiah } from '@/lib/format';
 import { calculateLineTotal } from '@/lib/money';
 import { formatQuantityAsContainer, hasPackUnit } from '@/lib/pack';
 import { baseUnitButtonLabel, packContainerLabel, productBaseUnit } from '@/lib/unit';
+import { formatQuantity, isDecimalUnit } from '@/lib/quantity';
 import { u } from '@/styles/utilities';
 import {
   cartItemEffectivePackPricing,
@@ -19,6 +21,7 @@ export interface CartItemRowProps {
   onIncrement: () => void;
   onDecrement: () => void;
   onRemove: () => void;
+  onSetQuantity?: (quantity: number) => void;
   wholesaleEnabled?: boolean;
   onToggleSaleUnit?: (nextUnit: SaleUnit) => void;
 }
@@ -29,6 +32,7 @@ export function CartItemRow({
   onIncrement,
   onDecrement,
   onRemove,
+  onSetQuantity,
   wholesaleEnabled = false,
   onToggleSaleUnit,
 }: CartItemRowProps) {
@@ -51,6 +55,18 @@ export function CartItemRow({
   });
 
   const isExceedingStock = item.quantity > product.stock_on_hand;
+  const [quantityText, setQuantityText] = useState(formatQuantity(item.quantity));
+  useEffect(() => {
+    setQuantityText(formatQuantity(item.quantity));
+  }, [item.quantity]);
+  const commitQuantityText = () => {
+    const parsed = Number(quantityText.replace(',', '.'));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      onSetQuantity?.(parsed);
+    } else {
+      setQuantityText(formatQuantity(item.quantity));
+    }
+  };
 
   return (
     <div {...stylex.props(u.list_item_py_3_tight)} data-sx="space-y-2">
@@ -63,7 +79,7 @@ export function CartItemRow({
             {packPricing.isPackSale && packPricing.packPrice != null ? (
               <>
                 <MoneyText amount={packPricing.packPrice} /> × {packPricing.packCount}{' '}
-                {containerLabelLower} ({item.quantity} {baseUnit})
+                {containerLabelLower} ({formatQuantity(item.quantity)} {baseUnit})
                 {packPricing.isCustomPackPrice ? ` (Harga ${containerLabel})` : ''}
                 {packPricing.isWholesale && (
                   <span {...stylex.props(u.text_primary, u.font_medium)}> (Grosir)</span>
@@ -71,7 +87,7 @@ export function CartItemRow({
               </>
             ) : (
               <>
-                <MoneyText amount={unitPrice} /> × {item.quantity} {baseUnit}
+                <MoneyText amount={unitPrice} /> × {formatQuantity(item.quantity)} {baseUnit}
                 {packSize !== null && item.quantity >= packSize
                   ? ` (${formatQuantityAsContainer(item.quantity, packSize, baseUnit)})`
                   : ''}
@@ -102,7 +118,7 @@ export function CartItemRow({
           )}
           {isExceedingStock && (
             <p {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.mt_0_5)}>
-              Melebihi stok tercatat ({product.stock_on_hand} {baseUnit}) — override Admin aktif
+              Melebihi stok tercatat ({formatQuantity(product.stock_on_hand)} {baseUnit}) — override Admin aktif
             </p>
           )}
         </div>
@@ -129,19 +145,50 @@ export function CartItemRow({
             onClick={onDecrement}
             icon={<Minus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
-          <span
-            {...stylex.props(
-              u.min_w_9,
-              u.px_1,
-              u.text_center,
-              u.text_sm,
-              u.font_bold,
-              u.font_money,
-              u.tabular_nums,
-            )}
-          >
-            {packPricing.isPackSale ? `${packPricing.packCount} ${containerLabelLower}` : item.quantity}
-          </span>
+          {isDecimalUnit(baseUnit) && !packPricing.isPackSale && onSetQuantity ? (
+            <input
+              aria-label={`Jumlah ${product.name} dalam ${baseUnit}`}
+              inputMode="decimal"
+              value={quantityText}
+              onChange={(event) => setQuantityText(event.target.value)}
+              onBlur={commitQuantityText}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.currentTarget.blur();
+                }
+              }}
+              {...stylex.props(
+                u.min_w_9,
+                u.px_1,
+                u.py_1,
+                u.text_center,
+                u.text_sm,
+                u.font_bold,
+                u.font_money,
+                u.tabular_nums,
+                u.rounded_md,
+                u.border_default,
+                u.bg_base_100,
+                u.text_base_content,
+              )}
+            />
+          ) : (
+            <span
+              {...stylex.props(
+                u.min_w_9,
+                u.px_1,
+                u.text_center,
+                u.text_sm,
+                u.font_bold,
+                u.font_money,
+                u.tabular_nums,
+              )}
+            >
+              {packPricing.isPackSale
+                ? `${packPricing.packCount} ${containerLabelLower}`
+                : formatQuantity(item.quantity)}
+            </span>
+          )}
           <IconButton
             size="sm"
             variant="outline"

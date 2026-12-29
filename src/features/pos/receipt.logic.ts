@@ -50,7 +50,7 @@ export function computeReceiptRefundSummary(
     for (const ri of refund.items ?? []) {
       qtyByItemId.set(
         ri.transaction_item_id,
-        (qtyByItemId.get(ri.transaction_item_id) ?? 0) + Math.max(0, Math.trunc(ri.quantity)),
+        (qtyByItemId.get(ri.transaction_item_id) ?? 0) + Math.max(0, ri.quantity),
       );
       amountByItemId.set(
         ri.transaction_item_id,

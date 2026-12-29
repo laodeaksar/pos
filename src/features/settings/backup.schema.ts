@@ -50,7 +50,7 @@ const productBackupSchema = z.object({
   wholesale_min_qty: z.number().int().min(1).nullable().optional().default(null),
   base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']).optional().default('pcs'),
   last_purchase_cost: z.number().int().min(0).nullable().optional().default(null),
-  stock_on_hand: z.number().int(),
+  stock_on_hand: z.number(),
   low_stock_threshold: z.number().int().min(0),
   is_active: z.boolean(),
   version: z.number().int().min(1),
@@ -125,6 +125,7 @@ const customerCreditBackupSchema = z.object({
   principal_amount: z.number().int().min(0),
   outstanding_amount: z.number().int().min(0),
   status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
   note: z.string().max(400).nullable(),
   created_by: z.string().min(1),
   version: z.number().int().min(1),
@@ -170,6 +171,7 @@ const supplierPurchaseBackupSchema = z.object({
   paid_amount: z.number().int().min(0),
   outstanding_amount: z.number().int().min(0),
   status: z.enum(['unpaid', 'partially_paid', 'settled']),
+  due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
   note: z.string().max(400).nullable(),
   created_by: z.string().min(1),
   version: z.number().int().min(1),
@@ -184,7 +186,7 @@ const supplierPurchaseItemBackupSchema = z.object({
   product_id: z.string().min(1),
   product_name_snapshot: z.string().min(1).max(200),
   sku_snapshot: z.string().min(1).max(80),
-  quantity: z.number().int().min(1),
+  quantity: z.number().positive(),
   unit_cost: z.number().int().min(0),
   line_total: z.number().int().min(0),
 });
@@ -249,8 +251,8 @@ const journalEntryBackupSchema = z
 const stockMovementBackupSchema = z.object({
   id: z.string().min(1),
   product_id: z.string().min(1),
-  delta: z.number().int().refine((n) => n !== 0, 'Delta stok tidak boleh 0.'),
-  balance_after: z.number().int(),
+  delta: z.number().refine((n) => n !== 0, 'Delta stok tidak boleh 0.'),
+  balance_after: z.number(),
   reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale', 'purchase']),
   transaction_id: z.string().min(1).nullable(),
   purchase_id: z.string().min(1).nullable().optional().default(null),
@@ -297,7 +299,7 @@ const transactionItemBackupSchema = z.object({
   unit_price_snapshot: z.number().int().min(0),
   price_type: z.enum(['retail', 'wholesale']).optional().default('retail'),
   bundle_id: z.string().nullable().optional().default(null),
-  quantity: z.number().int().min(1),
+  quantity: z.number().positive(),
   discount_amount: z.number().int().min(0),
   line_total: z.number().int().min(0),
 });
@@ -307,7 +309,7 @@ const refundItemBackupSchema = z.object({
   product_id: z.string().min(1),
   product_name_snapshot: z.string().min(1),
   sku_snapshot: z.string().min(1),
-  quantity: z.number().int().min(1),
+  quantity: z.number().positive(),
   refund_amount: z.number().int().min(0),
 });
 

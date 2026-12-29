@@ -121,6 +121,7 @@ export function CashierPage() {
       stockOverrideReason={cashier.stockOverrideReason}
       onIncrementItem={cashier.handleIncrement}
       onDecrementItem={cashier.handleDecrement}
+      onSetItemQuantity={cashier.handleSetQuantity}
       onRemoveItem={cashier.handleRemove}
       onToggleSaleUnit={cashier.handleToggleSaleUnit}
       onAddBundle={cashier.handleAddBundle}

@@ -99,18 +99,25 @@ export function calculateProductDiscountedPrice(
 
 export function calculateLineTotal(input: LineItemCalcInput): LineItemCalcResult {
   const unitPrice = assertNonNegativeRupiah(input.unitPrice, 'Harga satuan');
-  if (!Number.isSafeInteger(input.quantity) || input.quantity <= 0) {
-    throw new Error('Jumlah barang harus bilangan bulat minimal 1.');
+  // Jumlah boleh desimal (0,5 kg) dengan ketelitian 3 angka di belakang koma.
+  if (
+    !Number.isFinite(input.quantity) ||
+    input.quantity <= 0 ||
+    Math.abs(input.quantity - Math.round(input.quantity * 1000) / 1000) > 1e-9
+  ) {
+    throw new Error('Jumlah barang harus lebih dari 0 (maksimal 3 angka di belakang koma).');
   }
   let grossTotal: number;
   if (input.packSize != null && input.packSize > 1 && input.packPrice != null) {
     const packPrice = assertNonNegativeRupiah(input.packPrice, 'Harga per pack');
-    if (!Number.isSafeInteger(input.packSize) || input.quantity % input.packSize !== 0) {
-      throw new Error('Jumlah pcs penjualan pack harus kelipatan isi per pack.');
+    const packCount = input.quantity / input.packSize;
+    if (!Number.isFinite(input.packSize) || Math.abs(packCount - Math.round(packCount)) > 1e-9) {
+      throw new Error('Jumlah penjualan pack harus kelipatan isi per pack.');
     }
-    grossTotal = packPrice * (input.quantity / input.packSize);
+    grossTotal = packPrice * Math.round(packCount);
   } else {
-    grossTotal = unitPrice * input.quantity;
+    // Uang tetap bilangan bulat Rupiah: hasil kali dibulatkan terdekat.
+    grossTotal = Math.round(unitPrice * input.quantity);
   }
   const discountAmount = calculateDiscountAmount(
     grossTotal,

@@ -405,7 +405,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     id: string,
   ): Promise<CustomerCreditRecord | null> {
     const rows = await this.getJson<CustomerCreditRecord[]>(
-      `customer_credits?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at,deleted_at&limit=1`,
+      `customer_credits?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,due_date,note,created_by,version,created_at,updated_at,deleted_at&limit=1`,
     );
     return rows[0] ? this.mapCreditRow(rows[0]) : null;
   }
@@ -415,7 +415,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     transactionId: string,
   ): Promise<CustomerCreditRecord | null> {
     const rows = await this.getJson<CustomerCreditRecord[]>(
-      `customer_credits?store_id=eq.${encodeURIComponent(storeId)}&transaction_id=eq.${encodeURIComponent(transactionId)}&deleted_at=is.null&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at,deleted_at&limit=1`,
+      `customer_credits?store_id=eq.${encodeURIComponent(storeId)}&transaction_id=eq.${encodeURIComponent(transactionId)}&deleted_at=is.null&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,due_date,note,created_by,version,created_at,updated_at,deleted_at&limit=1`,
     );
     return rows[0] ? this.mapCreditRow(rows[0]) : null;
   }
@@ -501,7 +501,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     id: string,
   ): Promise<SupplierPurchaseRecord | null> {
     const rows = await this.getJson<SupplierPurchaseRecord[]>(
-      `supplier_purchases?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,supplier_id,supplier_name_snapshot,purchase_date,total_amount,paid_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at&limit=1`,
+      `supplier_purchases?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,supplier_id,supplier_name_snapshot,purchase_date,total_amount,paid_amount,outstanding_amount,status,due_date,note,created_by,version,created_at,updated_at&limit=1`,
     );
     return rows[0] ? this.mapSupplierPurchaseRow(rows[0]) : null;
   }
@@ -546,6 +546,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         paid_amount: purchase.paid_amount,
         outstanding_amount: purchase.outstanding_amount,
         status: purchase.status,
+        due_date: purchase.due_date ?? null,
         note: purchase.note,
         created_by: purchase.created_by,
         version: purchase.version,
@@ -1067,7 +1068,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
           `credit_customers?${storeFilter}${updatedFilter}&select=id,name,phone,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<CustomerCreditRecord[]>(
-          `customer_credits?${storeFilter}${updatedFilter}&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+          `customer_credits?${storeFilter}${updatedFilter}&select=id,customer_id,customer_name_snapshot,transaction_id,source,principal_amount,outstanding_amount,status,due_date,note,created_by,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<Array<Omit<CreditPaymentRecord, 'sync_status'> & { synced_at: string }>>(
           `credit_payments?${storeFilter}${syncedFilter}&select=id,credit_id,customer_id,kind,amount,excess_amount,outstanding_after,payment_method,refund_id,actor_id,note,created_at,synced_at&order=synced_at.asc`,
@@ -1076,7 +1077,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
           `suppliers?${storeFilter}${updatedFilter}&select=id,name,phone,address,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<SupplierPurchaseRecord[]>(
-          `supplier_purchases?${storeFilter}${updatedFilter}&select=id,supplier_id,supplier_name_snapshot,purchase_date,total_amount,paid_amount,outstanding_amount,status,note,created_by,version,created_at,updated_at&order=updated_at.asc`,
+          `supplier_purchases?${storeFilter}${updatedFilter}&select=id,supplier_id,supplier_name_snapshot,purchase_date,total_amount,paid_amount,outstanding_amount,status,due_date,note,created_by,version,created_at,updated_at&order=updated_at.asc`,
         ),
         this.getJson<
           Array<Omit<SupplierPaymentRecord, 'sync_status'> & { synced_at: string }>

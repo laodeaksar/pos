@@ -150,8 +150,7 @@ export function ProductFormModal({
       setSubmitError(null);
       try {
         const price = toIntegerOrDefault(value.price, 0);
-        const packSize =
-          value.pack_size === '' ? null : toIntegerOrDefault(value.pack_size, 1);
+        const packSize = value.pack_size === '' ? null : Number(value.pack_size);
         const packPrice =
           hasPackUnit(packSize) && value.pack_price !== ''
             ? toIntegerOrDefault(value.pack_price, 0)
@@ -168,7 +167,7 @@ export function ProductFormModal({
           hasPackUnit(packSize) && value.discount_percent !== ''
             ? toIntegerOrDefault(value.discount_percent, 0)
             : null;
-        const initialStock = toIntegerOrDefault(value.initial_stock, 0);
+        const initialStock = value.initial_stock === '' ? 0 : Number(value.initial_stock);
         const lowStockThreshold = toIntegerOrDefault(
           value.low_stock_threshold,
           defaultLowStockThreshold,
@@ -367,6 +366,7 @@ export function ProductFormModal({
                 <NumberInput
                   label="Stok Awal"
                   required
+                  allowDecimal={currentBaseUnit === 'kg' || currentBaseUnit === 'liter'}
                   suffixText={currentBaseUnit}
                   placeholder="0"
                   value={field.state.value}
@@ -388,6 +388,7 @@ export function ProductFormModal({
             {(field) => (
               <NumberInput
                 label={`Isi per ${containerLabel}`}
+                allowDecimal={currentBaseUnit === 'kg' || currentBaseUnit === 'liter'}
                 suffixAction={
                   <form.Field name="base_unit">
                     {(unitField) => {

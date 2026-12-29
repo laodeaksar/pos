@@ -155,8 +155,8 @@ export async function createProduct(
     baseUnit: normalizedBaseUnit,
   });
 
-  if (!Number.isSafeInteger(input.initial_stock) || input.initial_stock < 0) {
-    throw new Error('Stok awal harus bilangan bulat 0 atau lebih.');
+  if (!Number.isFinite(input.initial_stock) || input.initial_stock < 0) {
+    throw new Error('Stok awal harus angka 0 atau lebih.');
   }
   if (!Number.isSafeInteger(input.low_stock_threshold) || input.low_stock_threshold < 0) {
     throw new Error('Batas stok menipis harus bilangan bulat 0 atau lebih.');
@@ -608,8 +608,8 @@ export async function adjustProductStock(
     'Akses ditolak: hanya Admin yang dapat mengubah stok manual.',
   );
 
-  if (!Number.isSafeInteger(input.delta) || input.delta === 0) {
-    throw new Error('Perubahan stok harus bilangan bulat dan tidak boleh 0.');
+  if (!Number.isFinite(input.delta) || input.delta === 0) {
+    throw new Error('Perubahan stok harus angka dan tidak boleh 0.');
   }
   const note = input.note.trim();
   if (!note) {
@@ -630,7 +630,7 @@ export async function adjustProductStock(
         throw new Error('Produk tidak ditemukan.');
       }
 
-      const nextBalance = current.stock_on_hand + input.delta;
+      const nextBalance = Math.round((current.stock_on_hand + input.delta) * 1000) / 1000;
       if (nextBalance < 0) {
         throw new Error(
           `Stok tidak boleh menjadi negatif. Stok saat ini ${current.stock_on_hand}, pengurangan diminta ${Math.abs(input.delta)}.`,

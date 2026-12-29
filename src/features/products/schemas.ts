@@ -67,8 +67,8 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
       pack_size: z
         .union([z.number(), z.literal('')])
         .refine(
-          (v) => v === '' || (Number.isSafeInteger(v) && v >= 1 && v <= 10000),
-          'Isi per kemasan harus bilangan bulat 1 atau lebih, atau kosongkan.',
+          (v) => v === '' || (Number.isFinite(v) && v > 1 && v <= 10000),
+          'Isi per kemasan harus lebih dari 1, atau kosongkan.',
         ),
       pack_price: z
         .union([z.number(), z.literal('')])
@@ -82,14 +82,12 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
           (v) => v === '' || (Number.isSafeInteger(v) && v >= 0 && v <= 100),
           'Diskon produk harus 0-100 persen, atau kosongkan.',
         ),
-      initial_stock: isEdit
-        ? z.union([z.number(), z.literal('')])
-        : integerFieldSchema({
-            requiredMessage: 'Stok awal wajib diisi dengan angka bulat.',
-            integerMessage: 'Stok awal harus bilangan bulat.',
-            min: 0,
-            minMessage: 'Stok awal tidak boleh negatif.',
-          }),
+      initial_stock: z
+        .union([z.number(), z.literal('')])
+        .refine(
+          (v) => v === '' || (Number.isFinite(v) && v >= 0),
+          'Stok awal harus angka 0 atau lebih (boleh desimal untuk kg/liter).',
+        ),
       low_stock_threshold: integerFieldSchema({
         requiredMessage: 'Batas stok menipis wajib diisi.',
         integerMessage: 'Batas stok menipis harus bilangan bulat.',
@@ -134,12 +132,12 @@ export function createStockAdjustmentSchema(currentStock: number) {
   return z
     .object({
       direction: z.enum(['in', 'out']),
-      quantity: integerFieldSchema({
-        requiredMessage: 'Jumlah perubahan stok wajib diisi.',
-        integerMessage: 'Jumlah harus bilangan bulat.',
-        min: 1,
-        minMessage: 'Jumlah perubahan minimal 1.',
-      }),
+      quantity: z
+        .union([z.number(), z.literal('')])
+        .refine(
+          (v) => typeof v === 'number' && Number.isFinite(v) && v > 0,
+          'Jumlah perubahan stok harus lebih dari 0 (boleh desimal untuk kg/liter).',
+        ),
       note: z
         .string()
         .trim()

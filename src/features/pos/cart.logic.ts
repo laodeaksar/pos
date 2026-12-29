@@ -2,6 +2,8 @@ import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateCartTotals, type CartTotalsResult, type DiscountType } from '@/lib/money';
 import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
 import { evaluateCartItemWholesale } from '@/lib/wholesale';
+import { normalizeQuantity, quantityStep } from '@/lib/quantity';
+import { productBaseUnit } from '@/lib/unit';
 
 export interface StockViolation {
   productId: string;
@@ -134,8 +136,10 @@ export function addProductToCart(
 ): AddToCartResult {
   const existing = currentItems.find((i) => i.product_id === product.id);
   const step =
-    existing?.sale_unit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
-  const nextQty = (existing?.quantity ?? 0) + step;
+    existing?.sale_unit === 'pack' && hasPackUnit(product.pack_size)
+      ? product.pack_size
+      : quantityStep(productBaseUnit(product));
+  const nextQty = normalizeQuantity((existing?.quantity ?? 0) + step, productBaseUnit(product));
 
   if (!allowExceedStock && nextQty > product.stock_on_hand) {
     return {
@@ -160,7 +164,7 @@ export function addProductToCart(
       ...currentItems,
       {
         product_id: product.id,
-        quantity: 1,
+        quantity: product.stock_on_hand >= 1 || allowExceedStock ? 1 : quantityStep(productBaseUnit(product)),
         sale_unit: 'pcs',
         discount_type: 'none' as const,
         discount_value: 0,
@@ -186,8 +190,15 @@ export function decrementProductInCart(
   }
 
   const step =
-    existing.sale_unit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
-  return updateCartItemQuantity(currentItems, product, existing.quantity - step, allowExceedStock);
+    existing.sale_unit === 'pack' && hasPackUnit(product.pack_size)
+      ? product.pack_size
+      : quantityStep(productBaseUnit(product));
+  return updateCartItemQuantity(
+    currentItems,
+    product,
+    normalizeQuantity(existing.quantity - step, productBaseUnit(product)),
+    allowExceedStock,
+  );
 }
 
 export function toggleCartItemSaleUnit(
@@ -278,6 +289,7 @@ export function updateCartItemQuantity(
   nextQuantity: number,
   allowExceedStock = false,
 ): AddToCartResult {
+  nextQuantity = normalizeQuantity(nextQuantity, productBaseUnit(product));
   if (nextQuantity <= 0) {
     return {
       items: currentItems.filter((item) => item.product_id !== product.id),

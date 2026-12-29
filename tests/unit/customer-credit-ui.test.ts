@@ -99,6 +99,7 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
         newName: 'A',
         newPhone: '',
         amount: 10000,
+        dueDate: '2027-01-06',
         note: '',
       }).success,
     ).toBe(false);
@@ -108,6 +109,7 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
         newName: 'Ibu Rina',
         newPhone: '08123456789',
         amount: 15000,
+        dueDate: '2027-01-06',
         note: 'Utang awal',
       }).success,
     ).toBe(true);

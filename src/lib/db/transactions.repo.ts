@@ -19,6 +19,7 @@ import {
 import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateCartItemWholesale } from '@/lib/wholesale';
+import { defaultCreditDueDate } from '@/lib/due-date';
 import {
   DEFAULT_LOCAL_ADMIN_ID,
   DEFAULT_LOCAL_CASHIER_ID,
@@ -278,8 +279,8 @@ export async function completeOfflineTransaction(
         // Gabungkan kuantitas per productId untuk validasi stok yang akurat
         const totalQtyByProduct = new Map<string, number>();
         for (const item of effectiveItems) {
-          if (!Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
-            throw new Error('Jumlah item harus minimal 1.');
+          if (!Number.isFinite(item.quantity) || item.quantity <= 0) {
+            throw new Error('Jumlah item harus lebih dari 0.');
           }
           totalQtyByProduct.set(
             item.productId,
@@ -329,7 +330,7 @@ export async function completeOfflineTransaction(
                 `Produk ${prod.name} tidak memiliki isi per ${containerLower} (> 1) untuk dijual per ${containerLower}.`,
               );
             }
-            if (item.quantity % prod.pack_size !== 0) {
+            if (Math.abs(item.quantity / prod.pack_size - Math.round(item.quantity / prod.pack_size)) > 1e-9) {
               throw new Error(
                 `Jumlah ${prod.name} (${item.quantity} ${baseUnit}) harus kelipatan isi per ${containerLower} (${prod.pack_size} ${baseUnit}).`,
               );
@@ -562,7 +563,7 @@ export async function completeOfflineTransaction(
         savedMovements = [];
         for (const [productId, requestedQty] of totalQtyByProduct.entries()) {
           const prod = loadedProducts.get(productId)!;
-          const nextStock = prod.stock_on_hand - requestedQty;
+          const nextStock = Math.round((prod.stock_on_hand - requestedQty) * 1000) / 1000;
           const usedOverrideForThisProduct = nextStock < 0;
 
           await database.products.update(productId, {
@@ -609,6 +610,7 @@ export async function completeOfflineTransaction(
             principal_amount: creditAmount,
             outstanding_amount: creditAmount,
             status: 'unpaid',
+            due_date: defaultCreditDueDate(),
             note: creditInput?.note?.trim() || `Utang transaksi ${receiptNumber}`,
             created_by: cashierId,
             version: 1,

@@ -127,7 +127,7 @@ export function evaluateCartItemWholesale(params: {
     params.saleUnit === 'pack' &&
     config.packSize !== null &&
     params.quantity > 0 &&
-    params.quantity % config.packSize === 0;
+    Math.abs(params.quantity / config.packSize - Math.round(params.quantity / config.packSize)) < 1e-9;
   const packCount = isPackMode && config.packSize !== null ? params.quantity / config.packSize : 0;
   const meetsMinQty =
     isPackMode && config.configured && config.wholesaleMinQty !== null && packCount >= config.wholesaleMinQty;

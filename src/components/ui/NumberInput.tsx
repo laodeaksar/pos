@@ -5,6 +5,7 @@ import {
   forwardRef,
   useId,
   useRef,
+  useState,
   type ChangeEvent,
   type InputHTMLAttributes,
   type ReactNode,
@@ -29,6 +30,8 @@ export interface NumberInputProps
   /** Aksi kecil di kanan input menggantikan suffixText, mis. popover pilih satuan. */
   suffixAction?: ReactNode;
   allowNegative?: boolean;
+  /** Izinkan desimal koma (0,5) maksimal 3 angka di belakang koma, mis. jumlah kg/liter. */
+  allowDecimal?: boolean;
   value: number | '';
   onValueChange: (value: number | '') => void;
 }
@@ -45,10 +48,12 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     suffixText,
     suffixAction,
     allowNegative = false,
+    allowDecimal = false,
     value,
     onValueChange,
     id,
     className,
+    onBlur,
     ...rest
   },
   ref,
@@ -56,9 +61,25 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const innerRef = useRef<HTMLInputElement | null>(null);
+  const [decimalDraft, setDecimalDraft] = useState<string | null>(null);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
+    if (allowDecimal) {
+      const draft = raw.replace(/[^\d.,-]/g, '');
+      setDecimalDraft(draft);
+      const trimmedDraft = draft.trim();
+      if (trimmedDraft === '' || trimmedDraft === '-') {
+        onValueChange('');
+        return;
+      }
+      // Titik = pemisah ribuan, koma = pemisah desimal (format Indonesia).
+      const parsed = Number(trimmedDraft.replace(/\./g, '').replace(',', '.'));
+      if (Number.isFinite(parsed)) {
+        onValueChange(Math.round(parsed * 1000) / 1000);
+      }
+      return;
+    }
     // Jaga posisi kursor berdasarkan jumlah digit di kiri kursor, karena
     // titik ribuan yang muncul/hilang menggeser teks.
     const caret = e.target.selectionStart ?? raw.length;
@@ -128,13 +149,24 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
           }}
           id={inputId}
           type="text"
-          inputMode={allowNegative ? 'text' : 'numeric'}
-          pattern={allowNegative ? '-?[0-9.]+' : '[0-9.]+'}
+          inputMode={allowDecimal ? 'decimal' : allowNegative ? 'text' : 'numeric'}
+          pattern={allowDecimal ? '-?[0-9.,]+' : allowNegative ? '-?[0-9.]+' : '[0-9.]+'}
           aria-invalid={error ? true : undefined}
           required={required}
           aria-required={required ? true : undefined}
-          value={formatThousands(value)}
+          value={
+            allowDecimal
+              ? (decimalDraft ??
+                (value === ''
+                  ? ''
+                  : new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 }).format(value)))
+              : formatThousands(value)
+          }
           onChange={handleChange}
+          onBlur={(event) => {
+            setDecimalDraft(null);
+            onBlur?.(event);
+          }}
           {...stylex.props(u.grow, u.min_w_0, u.font_money, u.tabular_nums)} data-sx="input-inner"
           {...rest}
         />

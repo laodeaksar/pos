@@ -144,13 +144,17 @@ export function StockAdjustmentModal({
             <NumberInput
               label="Jumlah Satuan"
               required
+              allowDecimal={
+                product !== null &&
+                (productBaseUnit(product) === 'kg' || productBaseUnit(product) === 'liter')
+              }
               suffixText={product ? productBaseUnit(product) : 'pcs'}
               placeholder="Contoh: 10"
               value={field.state.value}
               onBlur={field.handleBlur}
               onValueChange={field.handleChange}
               data-autofocus
-              validatorHint="Masukkan jumlah satuan minimal 1."
+              validatorHint="Masukkan jumlah satuan lebih dari 0."
               error={
                 getFieldError(field.state.meta.errors) ??
                 (projectedStock < 0 ? 'Pengurangan melebihi stok yang tersedia.' : undefined)
