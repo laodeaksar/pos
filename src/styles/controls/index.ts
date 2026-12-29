@@ -45,14 +45,14 @@ import {
   cameraBarcodeModalStyles,
   cogsCompletenessModalStyles,
   customerCreditDetailStyles,
-  guideModalStyles,
+  guidePopoverStyles,
   heldCartsModalStyles,
   modalStyles,
   priceLabelsModalStyles,
   receiptModalStyles,
   restockListModalStyles,
 } from "./modal";
-import { ghostPopoverSelectStyles, selectStyles } from "./select";
+import { selectStyles, unitPopoverStyles } from "./select";
 import { productListStyles, tablePaginationStyles, tableStyles } from "./table";
 import { tabsItemStyles, tabsStyles } from "./tabs";
 import { toastLayoutStyles, toastStyles } from "./toast";
@@ -80,8 +80,7 @@ export {
   customerCreditDetailStyles,
   customerCreditLayoutStyles,
   designSystemStyles,
-  ghostPopoverSelectStyles,
-  guideModalStyles,
+  guidePopoverStyles,
   heldCartsModalStyles,
   inputStyles,
   joinStyles,
@@ -112,6 +111,7 @@ export {
   toastLayoutStyles,
   toastStyles,
   toggleStyles,
+  unitPopoverStyles,
   workspaceShellStyles,
 };
 

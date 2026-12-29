@@ -1,13 +1,22 @@
 import * as stylex from '@stylexjs/stylex';
+import { unitPopoverStyles } from '@/styles/controls/select';
 import { u } from '@/styles/utilities';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ToggleEvent,
+} from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import {
   Alert,
   Button,
   CameraBarcodeModal,
   FormModal,
-  GhostPopoverSelect,
   NumberInput,
   Select,
   TextInput,
@@ -17,6 +26,7 @@ import { ScanBarcode } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { createProduct, updateProduct } from '@/lib/db/products.repo';
 import type { CategoryRecord, ProductRecord } from '@/lib/db/schema';
+import { positionPopoverFallback, supportsCssAnchorPositioning } from '@/lib/floating-anchor';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { formatRupiah } from '@/lib/format';
 import { hasPackUnit } from '@/lib/pack';
@@ -103,6 +113,28 @@ export function ProductFormModal({
   const isEdit = editingProduct !== null;
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
+  const rawUnitId = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const unitPopoverId = `product-unit-popover-${rawUnitId}`;
+  const unitAnchorName = `--pu-${rawUnitId}`;
+  const [cssAnchor, setCssAnchor] = useState(false);
+  const [unitPopoverOpen, setUnitPopoverOpen] = useState(false);
+  const unitHostRef = useRef<HTMLSpanElement | null>(null);
+  const unitPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setCssAnchor(supportsCssAnchorPositioning());
+  }, []);
+
+  const unitTriggerStyle: CSSProperties | undefined = cssAnchor
+    ? ({ '--anchor-name': unitAnchorName } as CSSProperties)
+    : undefined;
+  const unitMenuStylex = stylex.props(
+    unitPopoverStyles.menu,
+    !cssAnchor && unitPopoverStyles.menuFallbackFixed,
+  );
+  const unitMenuStyle: CSSProperties | undefined = cssAnchor
+    ? ({ ...unitMenuStylex.style, '--anchor-name': unitAnchorName } as CSSProperties)
+    : unitMenuStylex.style;
 
   const lastPurchaseCost = editingProduct?.last_purchase_cost ?? null;
   const schema = useMemo(
@@ -393,17 +425,90 @@ export function ProductFormModal({
                 label={`Isi per ${containerLabel}`}
                 suffixAction={
                   <form.Field name="base_unit">
-                    {(unitField) => (
-                      <GhostPopoverSelect
-                        aria-label="Satuan dasar produk"
-                        value={unitField.state.value}
-                        onBlur={unitField.handleBlur}
-                        onChange={(nextValue) =>
-                          unitField.handleChange(normalizeBaseUnit(nextValue))
-                        }
-                        options={BASE_UNIT_OPTIONS}
-                      />
-                    )}
+                    {(unitField) => {
+                      const selectedUnitLabel =
+                        BASE_UNIT_OPTIONS.find((opt) => opt.value === unitField.state.value)
+                          ?.label ?? unitField.state.value;
+                      return (
+                        <span
+                          ref={unitHostRef}
+                          data-popover-host=""
+                          {...stylex.props(unitPopoverStyles.wrapper)}
+                        >
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            popoverTarget={unitPopoverId}
+                            popoverTargetAction="toggle"
+                            data-popover-trigger="ghost"
+                            data-anchor-trigger={cssAnchor ? '' : undefined}
+                            style={unitTriggerStyle}
+                            aria-label="Satuan dasar produk"
+                            aria-haspopup="listbox"
+                            aria-expanded={unitPopoverOpen}
+                            aria-controls={unitPopoverId}
+                            onClick={(e) => e.stopPropagation()}
+                            className={[unitPopoverStyles.trigger]}
+                          >
+                            {selectedUnitLabel}
+                          </Button>
+                          <div
+                            ref={unitPopoverRef}
+                            id={unitPopoverId}
+                            role="listbox"
+                            popover="auto"
+                            aria-label="Satuan dasar produk"
+                            data-popover-menu=""
+                            data-anchor-menu={cssAnchor ? 'align-end' : undefined}
+                            onClick={(e) => e.stopPropagation()}
+                            onToggle={(e: ToggleEvent<HTMLDivElement>) => {
+                              const nextOpen = e.newState === 'open';
+                              setUnitPopoverOpen(nextOpen);
+                              if (nextOpen) {
+                                if (!cssAnchor && unitHostRef.current && unitPopoverRef.current) {
+                                  positionPopoverFallback(
+                                    unitHostRef.current,
+                                    unitPopoverRef.current,
+                                    { align: 'end' },
+                                  );
+                                }
+                              } else {
+                                unitField.handleBlur();
+                              }
+                            }}
+                            {...unitMenuStylex}
+                            style={unitMenuStyle}
+                          >
+                            <div {...stylex.props(unitPopoverStyles.optionList)}>
+                              {BASE_UNIT_OPTIONS.map((opt) => {
+                                const isSelected = opt.value === unitField.state.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSelected}
+                                    popoverTarget={unitPopoverId}
+                                    popoverTargetAction="hide"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      unitField.handleChange(normalizeBaseUnit(opt.value));
+                                    }}
+                                    {...stylex.props(
+                                      unitPopoverStyles.optionButton,
+                                      isSelected && unitPopoverStyles.optionSelected,
+                                    )}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </span>
+                      );
+                    }}
                   </form.Field>
                 }
                 placeholder={packSizeExamplePlaceholder(currentBaseUnit)}

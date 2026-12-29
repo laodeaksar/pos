@@ -37,7 +37,7 @@ describe('Konvensi penulisan properti StyleX (global longhand vs lokal ringkas)'
 
     // ActionMenu triggerOpen menimpa u.btn yang memakai borderTopColor..borderLeftColor
     expect(menuStylesSrc).toMatch(/triggerOpen:\s*\{\s*borderTopColor:\s*colors\.primary/);
-    // GhostPopoverSelect trigger menimpa u.btn yang memakai paddingLeft/paddingRight
+    // unitPopoverStyles trigger menimpa u.btn yang memakai paddingLeft/paddingRight
     expect(selectStylesSrc).toMatch(/trigger:\s*\{\s*paddingLeft:\s*"0\.5rem",\s*paddingRight:\s*"0\.5rem"/);
     // SuppliersTab compactAlert menimpa u.alert yang memakai paddingTop..paddingLeft
     expect(cardStylesSrc).toMatch(/compactAlert:\s*\{\s*paddingTop:\s*"0\.5rem"/);

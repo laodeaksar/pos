@@ -9,6 +9,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  GuideButton,
   MoneyText,
   Tabs,
   useConfirm,
@@ -57,6 +58,13 @@ import { CogsCompletenessModal } from './CogsCompletenessModal';
 import { ManualJournalModal } from './ManualJournalModal';
 import { YearEndClosingCard } from './YearEndClosingCard';
 import { getLocalDateKey } from './reports.logic';
+
+const ACCOUNTING_GUIDE_ITEMS = [
+  'Jurnal otomatis diturunkan dari penjualan, refund, utang pelanggan dari transaksi, dan pembelian supplier di perangkat ini.',
+  'HPP memakai harga beli terakhir produk, bukan FIFO. Pembelian supplier berikutnya memperbarui harga beli secara otomatis.',
+  'Persediaan awal dan modal awal tidak dicatat otomatis; catat lewat jurnal manual (khusus Admin).',
+  'Pajak belum dijurnal terpisah. Fitur ini adalah alat bantu pencatatan harian, bukan pengganti akuntan.',
+] as const;
 
 export type AccountingPeriodPreset = '1' | '7' | '30' | 'all';
 
@@ -469,9 +477,43 @@ export function AccountingTab({
             ]}
           />
         </div>
-        <Badge variant="neutral" size="sm" wrap title={`Periode: ${fullPeriodLabel}`}>
-          Periode: {shortPeriodLabel}
-        </Badge>
+        <div {...stylex.props(u.flex_center_y, u.gap_1_5)}>
+          <Badge variant="neutral" size="sm" wrap title={`Periode: ${fullPeriodLabel}`}>
+            Periode: {shortPeriodLabel}
+          </Badge>
+          <GuideButton
+            label="Info panduan akuntansi"
+            title="Panduan Akuntansi Lengkap"
+            description="Ringkasan cara kerja pencatatan otomatis dan batasan fitur akuntansi lokal."
+            items={ACCOUNTING_GUIDE_ITEMS}
+            extraContent={
+              cogsCompleteness.productsWithoutCost.length > 0
+                ? (closeGuide) => (
+                    <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+                      <span>
+                        Masih ada{' '}
+                        <strong>
+                          {formatNumberId(cogsCompleteness.productsWithoutCost.length)} produk
+                        </strong>{' '}
+                        di katalog yang belum memiliki harga beli tercatat.
+                      </span>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={() => {
+                          closeGuide();
+                          onCogsModalScopeChange('period');
+                        }}
+                      >
+                        {isAdmin ? 'Lengkapi HPP' : 'Lihat Daftar HPP'}
+                      </Button>
+                    </div>
+                  )
+                : undefined
+            }
+          />
+        </div>
       </div>
 
       <div

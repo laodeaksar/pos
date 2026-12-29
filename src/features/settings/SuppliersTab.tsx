@@ -18,6 +18,7 @@ import {
   Card,
   EmptyState,
   FormModal,
+  GuideButton,
   IconButton,
   Modal,
   MoneyText,
@@ -95,6 +96,13 @@ export interface SuppliersTabProps {
   onSectionChange?: (section: SupplierSection) => void;
   actionRequest?: SupplierHeaderActionRequest | null;
 }
+
+const SUPPLIER_GUIDE_ITEMS = [
+  'Pembelian tercatat otomatis menambah stok produk dan menyimpan harga beli per item (harga beli terakhir produk ikut diperbarui).',
+  'Sisa pembelian yang belum dibayar menjadi utang supplier dan dilunasi melalui cicilan tercatat.',
+  'Pembelian yang sudah tercatat bersifat permanen (tidak dapat diubah atau dihapus); koreksi stok dilakukan melalui penyesuaian stok manual beralasan.',
+  'Seluruh pengelolaan supplier, pembelian, dan pembayaran utang hanya dapat diakses oleh Admin.',
+] as const;
 
 const PAYMENT_METHOD_OPTIONS = [
   { value: 'cash', label: 'Tunai' },
@@ -446,17 +454,25 @@ export function SuppliersTab({
     <div data-sx="space-y-4">
       {pageError && <Alert variant="error">{pageError}</Alert>}
 
-      <Tabs
-        ariaLabel="Bagian supplier dan pembelian"
-        size="sm"
-        value={section}
-        onChange={setSection}
-        items={[
-          { value: 'suppliers', label: 'Supplier', count: data?.suppliers.length ?? 0 },
-          { value: 'purchases', label: 'Pembelian', count: data?.purchases.length ?? 0 },
-          { value: 'debt', label: 'Utang Supplier', count: summary.unsettledCount },
-        ]}
-      />
+      <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+        <Tabs
+          ariaLabel="Bagian supplier dan pembelian"
+          size="sm"
+          value={section}
+          onChange={setSection}
+          items={[
+            { value: 'suppliers', label: 'Supplier', count: data?.suppliers.length ?? 0 },
+            { value: 'purchases', label: 'Pembelian', count: data?.purchases.length ?? 0 },
+            { value: 'debt', label: 'Utang Supplier', count: summary.unsettledCount },
+          ]}
+        />
+        <GuideButton
+          label="Info panduan pembelian dan utang supplier"
+          title="Panduan Pembelian & Utang Supplier"
+          description="Aturan pencatatan pembelian stok, harga beli, dan cicilan utang supplier."
+          items={SUPPLIER_GUIDE_ITEMS}
+        />
+      </div>
 
       {section === 'suppliers' && (
         <Card>

@@ -11,6 +11,7 @@ import {
   Card,
   EmptyState,
   FormModal,
+  GuideButton,
   Modal,
   IconButton,
   MoneyText,
@@ -94,6 +95,12 @@ const POINT_REASON_LABELS: Record<PointLedgerReason, string> = {
   refund_redeem_return: 'Refund: poin tukar dikembalikan',
   manual_adjustment: 'Penyesuaian Admin',
 };
+
+const MEMBER_POINTS_GUIDE_ITEMS = [
+  'Poin bertambah otomatis 1 poin per Rp10.000 total bersih transaksi selesai yang terhubung ke member.',
+  'Poin dapat ditukar kasir menjadi potongan transaksi dengan nilai 1 poin = Rp100.',
+  'Penukaran poin maksimal sebesar total belanja dan saldo poin member yang tersedia.',
+] as const;
 
 const EMPTY_MEMBER_FORM: MemberFormValues = {
   name: '',
@@ -312,7 +319,15 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
           </p>
         </Card>
         <Card bodyClassName={[u.p_4]}>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Estimasi Nilai Tukar</p>
+          <div {...stylex.props(u.flex_between, u.gap_2)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Estimasi Nilai Tukar</p>
+            <GuideButton
+              label="Info aturan poin member"
+              title="Aturan Poin Member"
+              description="Cara kerja perolehan dan penukaran poin loyalitas pelanggan."
+              items={MEMBER_POINTS_GUIDE_ITEMS}
+            />
+          </div>
           <p {...stylex.props(u.text_xl, u.font_bold, u.text_primary)}>
             <MoneyText amount={summary.estimatedValue} />
           </p>

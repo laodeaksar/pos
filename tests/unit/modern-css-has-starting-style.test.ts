@@ -91,10 +91,13 @@ describe('Optimasi CSS modern :has() dan @starting-style untuk meminimalkan JS',
     expect(calendarSrc).toContain('data-popover-trigger="field"');
     expect(calendarSrc).toContain('!popoverMode && open && u.calendar_trigger_open');
 
-    const ghostSrc = readSource('src/components/ui/GhostPopoverSelect.tsx');
-    expect(ghostSrc).toContain('data-popover-host');
-    expect(ghostSrc).toContain('data-popover-trigger="ghost"');
-    expect(ghostSrc).toContain('!popoverMode && open && styles.triggerOpen');
+    const productFormSrc = readSource('src/features/products/ProductFormModal.tsx');
+    expect(productFormSrc).toContain('data-popover-host');
+    expect(productFormSrc).toContain('data-popover-trigger="ghost"');
+
+    const guideBtnSrc = readSource('src/components/ui/GuideButton.tsx');
+    expect(guideBtnSrc).toContain('data-popover-host');
+    expect(guideBtnSrc).toContain('data-popover-trigger="ghost"');
 
     const exportMenuSrc = readSource('src/features/reports/AccountingExportMenu.tsx');
     expect(exportMenuSrc).toContain('data-popover-host');

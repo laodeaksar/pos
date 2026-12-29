@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { computeGhostPopoverPosition } from '@/components/ui/GhostPopoverSelect';
 import { formatQuantityAsContainer } from '@/lib/pack';
 import {
   baseUnitButtonLabel,
@@ -15,7 +14,7 @@ function readFile(relativePath: string): string {
   return fs.readFileSync(path.join(ROOT_DIR, relativePath), 'utf-8');
 }
 
-describe('GhostPopoverSelect & label kemasan dinamis Produk & Stok', () => {
+describe('Popover satuan ProductFormModal & label kemasan dinamis Produk & Stok', () => {
   it('memetakan satuan dasar ke nama kemasan, label tombol kapital awal, dan contoh isi', () => {
     expect(packContainerLabel('pcs')).toBe('Pack');
     expect(packContainerLabel('kg')).toBe('Karung');
@@ -43,50 +42,20 @@ describe('GhostPopoverSelect & label kemasan dinamis Produk & Stok', () => {
     expect(formatQuantityAsContainer(5, null, 'butir')).toBe('5 butir');
   });
 
-  it('menghitung posisi popover rata kanan terhadap pemicu dan membalik ke atas bila ruang bawah sempit', () => {
-    const below = computeGhostPopoverPosition({
-      triggerRect: { top: 200, bottom: 232, left: 300, width: 48 },
-      viewportHeight: 700,
-      viewportWidth: 400,
-      optionCount: 4,
-    });
-    expect(below.placement).toBe('bottom');
-    expect(below.top).toBe(238);
-    expect(below.width).toBe(96);
-    expect(below.left).toBe(252);
-
-    const above = computeGhostPopoverPosition({
-      triggerRect: { top: 620, bottom: 652, left: 300, width: 48 },
-      viewportHeight: 700,
-      viewportWidth: 400,
-      optionCount: 4,
-    });
-    expect(above.placement).toBe('top');
-    expect(above.bottom).toBeGreaterThan(0);
-  });
-
-  it('GhostPopoverSelect memakai button ghost popoverTarget tanpa ikon chevron maupun centang', () => {
-    const code = readFile('src/components/ui/GhostPopoverSelect.tsx');
-
-    expect(code).toContain('popoverTarget={canInvokePopover ? popoverId : undefined}');
-    expect(code).toContain("popoverTargetAction={canInvokePopover ? 'toggle' : undefined}");
-    expect(code).toContain("popover={popoverMode ? 'auto' : undefined}");
-    expect(code).toContain("data-anchor-menu={cssAnchor ? 'align-end' : undefined}");
-    expect(code).toContain('u.btn_ghost');
-    expect(code).toContain('useScrollLock(open, menuRef)');
-    expect(code).toContain('useFloatingAnchor');
-
-    // Sesuai keputusan PO: tombol hanya teks satuan aktif tanpa ikon panah, daftar tanpa centang
-    expect(code).not.toContain('ChevronDown');
-    expect(code).not.toContain('Check');
-    expect(code).not.toMatch(/\bborder\s*:/);
-    expect(code).not.toContain('@/lib/db');
-  });
-
-  it('ProductFormModal mengganti Select satuan dengan GhostPopoverSelect dan melabeli kemasan secara dinamis', () => {
+  it('ProductFormModal memakai Button ghost + popoverTarget native di dalam NumberInput dan menghapus GhostPopoverSelect', () => {
     const formCode = readFile('src/features/products/ProductFormModal.tsx');
 
-    expect(formCode).toContain('<GhostPopoverSelect');
+    expect(
+      fs.existsSync(path.join(ROOT_DIR, 'src/components/ui/GhostPopoverSelect.tsx')),
+    ).toBe(false);
+    expect(formCode).not.toContain('GhostPopoverSelect');
+    expect(formCode).toContain('variant="ghost"');
+    expect(formCode).toContain('popoverTarget={unitPopoverId}');
+    expect(formCode).toContain('popoverTargetAction="toggle"');
+    expect(formCode).toContain('popoverTargetAction="hide"');
+    expect(formCode).toContain('popover="auto"');
+    expect(formCode).toContain('data-popover-trigger="ghost"');
+    expect(formCode).toContain("data-anchor-menu={cssAnchor ? 'align-end' : undefined}");
     expect(formCode).toContain('packContainerLabel(currentBaseUnit)');
     expect(formCode).toContain('label={`Isi per ${containerLabel}`}');
     expect(formCode).toContain('label={`Harga per ${containerLabel}`}');

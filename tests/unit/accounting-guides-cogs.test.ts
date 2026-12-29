@@ -8,20 +8,26 @@ function readProjectFile(relativePath: string): string {
   return fs.readFileSync(path.join(ROOT_DIR, relativePath), 'utf-8');
 }
 
-describe('Tombol Panduan reusable & Modal Kelengkapan HPP massal', () => {
-  it('menyediakan komponen GuideButton murni UI yang diekspor dari barrel UI', () => {
+describe('Tombol Info GuideButton popover & Modal Kelengkapan HPP massal', () => {
+  it('menyediakan komponen GuideButton murni UI berbasis IconButton ghost + popoverTarget native', () => {
     const guideSrc = readProjectFile('src/components/ui/GuideButton.tsx');
     const barrelSrc = readProjectFile('src/components/ui/index.ts');
 
     expect(barrelSrc).toContain("export { GuideButton, type GuideButtonProps } from './GuideButton'");
-    expect(guideSrc).toContain('<Button');
-    expect(guideSrc).toContain('<Modal');
+    expect(guideSrc).toContain('<IconButton');
+    expect(guideSrc).toContain('variant="ghost"');
+    expect(guideSrc).toContain('popoverTarget={popoverId}');
+    expect(guideSrc).toContain('popoverTargetAction="toggle"');
+    expect(guideSrc).toContain('popover="auto"');
+    expect(guideSrc).toContain('data-popover-host');
+    expect(guideSrc).toContain('data-popover-trigger="ghost"');
+    expect(guideSrc).not.toContain('<Modal');
     expect(guideSrc).not.toContain('@/lib/db');
     expect(guideSrc).not.toContain('supabase');
     expect(guideSrc).not.toContain('useLiveQuery');
   });
 
-  it('memindahkan seluruh 5 Alert info panduan statis ke tombol Panduan tanpa mengubah Laporan Harian MVP', () => {
+  it('menempatkan GuideButton secara kontekstual di luar PageHeader pada seluruh 5 lokasi tanpa mengubah Laporan Harian MVP', () => {
     const accountingPage = readProjectFile('src/features/reports/AccountingPage.tsx');
     const accountingTab = readProjectFile('src/features/reports/AccountingTab.tsx');
     const yearEndCard = readProjectFile('src/features/reports/YearEndClosingCard.tsx');
@@ -32,31 +38,37 @@ describe('Tombol Panduan reusable & Modal Kelengkapan HPP massal', () => {
     const membersPage = readProjectFile('src/features/settings/MembersPage.tsx');
     const membersTab = readProjectFile('src/features/settings/MembersTab.tsx');
 
-    // 1. Akuntansi Lengkap
-    expect(accountingPage).toContain('<GuideButton');
-    expect(accountingPage).toContain('title="Panduan Akuntansi Lengkap"');
+    // Tidak ada GuideButton di PageHeader halaman mana pun
+    expect(accountingPage).not.toContain('<GuideButton');
+    expect(reportsPage).not.toContain('<GuideButton');
+    expect(suppliersPage).not.toContain('<GuideButton');
+    expect(membersPage).not.toContain('<GuideButton');
+
+    // 1. Akuntansi Lengkap -> toolbar periode AccountingTab
+    expect(accountingTab).toContain('<GuideButton');
+    expect(accountingTab).toContain('title="Panduan Akuntansi Lengkap"');
     expect(accountingTab).not.toContain('title="Akuntansi lengkap"');
 
-    // 2. Pratinjau Tutup Buku
+    // 2. Pratinjau Tutup Buku -> header kartu Snapshot Neraca
     expect(yearEndCard).toContain('<GuideButton');
     expect(yearEndCard).toContain('title={`Panduan Tutup Buku ${year}`}');
     expect(yearEndCard).not.toContain('title={`Pratinjau tutup buku ${year}`}');
 
-    // 3. Laporan Lanjutan (header hanya saat tab lanjutan aktif; tab penjualan MVP tetap Ekspor CSV & PDF)
-    expect(reportsPage).toContain("activeTab === 'lanjutan' ? (");
-    expect(reportsPage).toContain('<GuideButton');
-    expect(reportsPage).toContain('title="Panduan Laporan Lanjutan"');
+    // 3. Laporan Lanjutan -> toolbar periode AdvancedReportsTab (tab penjualan MVP tetap Ekspor CSV & PDF)
+    expect(reportsPage).toContain("activeTab === 'lanjutan' ? undefined : (");
+    expect(advReportsTab).toContain('<GuideButton');
+    expect(advReportsTab).toContain('title="Panduan Laporan Lanjutan"');
     expect(advReportsTab).not.toContain('<Alert');
 
-    // 4. Supplier & Pembelian
-    expect(suppliersPage).toContain('<GuideButton');
-    expect(suppliersPage).toContain('title="Panduan Pembelian & Utang Supplier"');
+    // 4. Supplier & Pembelian -> baris tab SuppliersTab
+    expect(suppliersTab).toContain('<GuideButton');
+    expect(suppliersTab).toContain('title="Panduan Pembelian & Utang Supplier"');
     expect(suppliersTab).not.toContain('title="Pembelian & Utang Supplier (Khusus Admin)"');
 
-    // 5. Aturan Poin Member
-    expect(membersPage).toContain('<GuideButton');
-    expect(membersPage).toContain('title="Aturan Poin Member"');
-    expect(membersTab).not.toContain('title="Aturan Poin Member"');
+    // 5. Aturan Poin Member -> kartu Estimasi Nilai Tukar di MembersTab
+    expect(membersTab).toContain('<GuideButton');
+    expect(membersTab).toContain('title="Aturan Poin Member"');
+    expect(membersTab).not.toContain('<Alert variant="info"');
   });
 
   it('menggabungkan Kelengkapan HPP menjadi satu Alert warning kondisional dan Modal pengisian massal berfilter prioritas', () => {

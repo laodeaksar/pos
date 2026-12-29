@@ -7,6 +7,7 @@ import {
   Card,
   DataTable,
   EmptyState,
+  GuideButton,
   MoneyText,
   Tabs,
 } from '@/components/ui';
@@ -134,14 +135,27 @@ export function AdvancedReportsTab({
             ]}
           />
         </div>
-        <Badge
-          variant="neutral"
-          size="sm"
-          wrap
-          title={`Periode: ${fullPeriodLabel} (${formatNumberId(report.dayCount)} hari)`}
-        >
-          Periode: {shortPeriodLabel} ({formatNumberId(report.dayCount)} hari)
-        </Badge>
+        <div {...stylex.props(u.flex_center_y, u.gap_1_5)}>
+          <Badge
+            variant="neutral"
+            size="sm"
+            wrap
+            title={`Periode: ${fullPeriodLabel} (${formatNumberId(report.dayCount)} hari)`}
+          >
+            Periode: {shortPeriodLabel} ({formatNumberId(report.dayCount)} hari)
+          </Badge>
+          <GuideButton
+            label="Info panduan laporan lanjutan"
+            title="Panduan Laporan Lanjutan"
+            description="Ringkasan sumber data dan metode perhitungan laporan lanjutan."
+            items={[
+              'Seluruh angka dihitung dari data lokal perangkat ini untuk rentang periode terpilih.',
+              'Jumlah item, omzet, dan total per kasir/jam sudah bersih setelah dikurangi refund atas transaksi periode tersebut.',
+              'Margin memakai harga beli terakhir produk dari pembelian supplier atau daftar Kelengkapan HPP; bila belum tercatat tampil "tidak tersedia".',
+              'Prediksi stok dihitung dari rata-rata penjualan harian pada periode terpilih; produk tanpa penjualan ditandai tidak ada data.',
+            ]}
+          />
+        </div>
       </div>
 
       <div

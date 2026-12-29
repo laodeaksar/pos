@@ -271,7 +271,7 @@ export const selectStyles = stylex.create({
   },
 });
 
-export const ghostPopoverSelectStyles = stylex.create({
+export const unitPopoverStyles = stylex.create({
   wrapper: {
     display: "inline-flex",
     alignItems: "center",
@@ -285,10 +285,6 @@ export const ghostPopoverSelectStyles = stylex.create({
       default: colors.baseContent,
       ":hover": colors.primary,
     },
-  },
-  triggerOpen: {
-    backgroundColor: colors.base200,
-    color: colors.primary,
   },
   menu: {
     minWidth: "5.75rem",
@@ -335,21 +331,9 @@ export const ghostPopoverSelectStyles = stylex.create({
     cursor: "pointer",
     outline: "none",
   },
-  optionHighlighted: {
-    backgroundColor: colors.base200,
-  },
   optionSelected: {
     backgroundColor: `color-mix(in oklab, ${colors.primary} 12%, transparent)`,
     color: colors.primary,
     fontWeight: 600,
-  },
-  optionSelectedHighlighted: {
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 18%, transparent)`,
-    color: colors.primary,
-    fontWeight: 600,
-  },
-  optionDisabled: {
-    opacity: 0.45,
-    cursor: "not-allowed",
   },
 });

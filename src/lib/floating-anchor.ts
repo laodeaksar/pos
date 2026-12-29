@@ -212,3 +212,50 @@ export function supportsCssAnchorPositioning(): boolean {
     CSS.supports('position-area: bottom')
   );
 }
+
+/**
+ * Cadangan penempatan posisi popover native pada browser yang belum mendukung
+ * CSS Anchor Positioning (`position-anchor` / `position-area`).
+ */
+export function positionPopoverFallback(
+  anchorEl: HTMLElement,
+  popoverEl: HTMLElement,
+  options?: { align?: 'end' | 'start'; offset?: number; padding?: number },
+): void {
+  const align = options?.align ?? 'end';
+  const offset = options?.offset ?? 6;
+  const padding = options?.padding ?? 12;
+
+  const anchorRect = anchorEl.getBoundingClientRect();
+  const popRect = popoverEl.getBoundingClientRect();
+  const viewport = readViewportBounds();
+
+  const width = Math.min(
+    Math.max(popRect.width, anchorRect.width),
+    Math.max(96, viewport.width - padding * 2),
+  );
+  const rawLeft =
+    align === 'end' ? anchorRect.left + anchorRect.width - width : anchorRect.left;
+  const left = Math.max(
+    viewport.offsetLeft + padding,
+    Math.min(rawLeft, viewport.offsetLeft + viewport.width - padding - width),
+  );
+
+  const visibleTop = viewport.offsetTop;
+  const visibleBottom = viewport.offsetTop + viewport.height;
+  const spaceBelow = Math.max(0, visibleBottom - anchorRect.bottom - offset - padding);
+  const spaceAbove = Math.max(0, anchorRect.top - visibleTop - offset - padding);
+  const openUpward = popRect.height > spaceBelow && spaceAbove > spaceBelow;
+
+  popoverEl.dataset.placement = openUpward ? 'top' : 'bottom';
+  popoverEl.style.left = `${left}px`;
+  if (openUpward) {
+    const minBottom = Math.max(padding, viewport.layoutHeight - visibleBottom + padding);
+    popoverEl.style.top = 'auto';
+    popoverEl.style.bottom = `${Math.max(minBottom, viewport.layoutHeight - anchorRect.top + offset)}px`;
+  } else {
+    popoverEl.style.bottom = 'auto';
+    popoverEl.style.top = `${Math.max(visibleTop + padding, anchorRect.bottom + offset)}px`;
+  }
+}
+

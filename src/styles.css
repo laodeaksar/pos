@@ -713,7 +713,7 @@ dialog::backdrop {
   }
 }
 
-/* Native Popover API (Select, Calendar, GhostPopoverSelect, AccountingExportMenu):
+/* Native Popover API (Select, Calendar, GuideButton, Pemilih Satuan Produk, AccountingExportMenu):
    reset inset/margin bawaan UA, sorotan pemicu via :has(:popover-open), dan
    transisi @starting-style 150ms + allow-discrete tanpa timer JS. */
 [popover][data-popover-menu] {
