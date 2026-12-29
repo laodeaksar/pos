@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
@@ -8,6 +8,7 @@ import { calculateLineTotal } from '@/lib/money';
 import { formatQuantityAsContainer, hasPackUnit } from '@/lib/pack';
 import { baseUnitButtonLabel, packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { formatQuantity, isDecimalUnit } from '@/lib/quantity';
+import { cartQuantityInputStyles } from '@/styles/controls';
 import { u } from '@/styles/utilities';
 import {
   cartItemEffectivePackPricing,
@@ -55,16 +56,21 @@ export function CartItemRow({
   });
 
   const isExceedingStock = item.quantity > product.stock_on_hand;
-  const [quantityText, setQuantityText] = useState(formatQuantity(item.quantity));
-  useEffect(() => {
-    setQuantityText(formatQuantity(item.quantity));
-  }, [item.quantity]);
+  const formattedQuantity = formatQuantity(item.quantity);
+  const [editing, setEditing] = useState(false);
+  const [quantityText, setQuantityText] = useState(formattedQuantity);
+  const cancelEditRef = useRef(false);
+  const displayQuantityText = editing ? quantityText : formattedQuantity;
+
   const commitQuantityText = () => {
-    const parsed = Number(quantityText.replace(',', '.'));
+    setEditing(false);
+    if (cancelEditRef.current) {
+      cancelEditRef.current = false;
+      return;
+    }
+    const parsed = Number(quantityText.trim().replace(',', '.'));
     if (Number.isFinite(parsed) && parsed > 0) {
       onSetQuantity?.(parsed);
-    } else {
-      setQuantityText(formatQuantity(item.quantity));
     }
   };
 
@@ -146,32 +152,41 @@ export function CartItemRow({
             icon={<Minus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
           {isDecimalUnit(baseUnit) && !packPricing.isPackSale && onSetQuantity ? (
-            <input
-              aria-label={`Jumlah ${product.name} dalam ${baseUnit}`}
-              inputMode="decimal"
-              value={quantityText}
-              onChange={(event) => setQuantityText(event.target.value)}
-              onBlur={commitQuantityText}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.currentTarget.blur();
-                }
-              }}
-              {...stylex.props(
-                u.min_w_9,
-                u.px_1,
-                u.py_1,
-                u.text_center,
-                u.text_sm,
-                u.font_bold,
-                u.font_money,
-                u.tabular_nums,
-                u.rounded_md,
-                u.border_default,
-                u.bg_base_100,
-                u.text_base_content,
-              )}
-            />
+            <span {...stylex.props(cartQuantityInputStyles.wrap)}>
+              <span
+                aria-hidden="true"
+                {...stylex.props(cartQuantityInputStyles.mirror, u.font_money)}
+              >
+                {displayQuantityText || '0'}
+              </span>
+              <input
+                size={1}
+                aria-label={`Jumlah ${product.name} dalam ${baseUnit}`}
+                title="Klik untuk ketik jumlah"
+                inputMode="decimal"
+                value={displayQuantityText}
+                onFocus={(event) => {
+                  cancelEditRef.current = false;
+                  setQuantityText(formattedQuantity);
+                  setEditing(true);
+                  event.currentTarget.select();
+                }}
+                onChange={(event) => setQuantityText(event.target.value)}
+                onBlur={commitQuantityText}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    cancelEditRef.current = true;
+                    setEditing(false);
+                    event.currentTarget.blur();
+                  }
+                }}
+                {...stylex.props(cartQuantityInputStyles.input, u.font_money)}
+              />
+            </span>
           ) : (
             <span
               {...stylex.props(

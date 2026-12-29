@@ -25,6 +25,7 @@ import {
 } from "./card";
 import { checkboxStyles } from "./checkbox";
 import {
+  cartQuantityInputStyles,
   inputStyles,
   passwordInputStyles,
   searchInputStyles,
@@ -73,6 +74,7 @@ export {
   calendarStyles,
   cameraBarcodeModalStyles,
   cardStyles,
+  cartQuantityInputStyles,
   cashierMobileCartStyles,
   catalogCardStyles,
   checkboxStyles,

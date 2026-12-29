@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   formatQuantity,
@@ -77,5 +79,28 @@ describe('kuantitas desimal kg/liter', () => {
     const over = updateCartItemQuantity(result.items, minyak, 0.75);
     expect(over.exceededStock).toBe(true);
     expect(over.items[0]?.quantity).toBe(0.25);
+  });
+
+  it('indikator nilai +/- keranjang desimal tampil ringkas otomatis (grid mirror + size=1) dan bisa diketik langsung saat diklik', () => {
+    const rootDir = process.cwd();
+    const rowSrc = fs.readFileSync(path.join(rootDir, 'src/features/pos/CartItemRow.tsx'), 'utf8');
+    const inputStylesSrc = fs.readFileSync(
+      path.join(rootDir, 'src/styles/controls/input.ts'),
+      'utf8',
+    );
+
+    expect(rowSrc).toContain('cartQuantityInputStyles.wrap');
+    expect(rowSrc).toContain('cartQuantityInputStyles.mirror');
+    expect(rowSrc).toContain('cartQuantityInputStyles.input');
+    expect(rowSrc).toContain('size={1}');
+    expect(rowSrc).toContain('event.currentTarget.select()');
+    expect(rowSrc).toContain("event.key === 'Escape'");
+    expect(rowSrc).not.toContain('u.border_default');
+
+    expect(inputStylesSrc).toContain('export const cartQuantityInputStyles');
+    expect(inputStylesSrc).toContain('display: "inline-grid"');
+    expect(inputStylesSrc).toContain('minWidth: "2.25rem"');
+    expect(inputStylesSrc).toContain('default: "transparent"');
+    expect(inputStylesSrc).toContain('":focus": colors.primary');
   });
 });
