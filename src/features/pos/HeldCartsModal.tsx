@@ -15,6 +15,7 @@ import { getFieldError } from '@/lib/form';
 import { formatDateTimeId } from '@/lib/format';
 import { heldCartsModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
+import { formatQuantity } from '@/lib/quantity';
 import {
   MAX_HELD_CART_LABEL_LENGTH,
   MAX_HELD_CARTS,
@@ -161,7 +162,7 @@ export function HeldCartsModal({
                           {displayLabel}
                         </span>
                         <Badge variant="neutral" size="xs">
-                          {entry.item_count} barang
+                          {formatQuantity(entry.item_count)} barang
                         </Badge>
                       </div>
                       <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
@@ -185,7 +186,7 @@ export function HeldCartsModal({
                         size="xs"
                         variant="ghost"
                         label={`Hapus ${displayLabel}`}
-                        className={[u.text_base_content_50, u.hover_text_error, u.hover_bg_error_10]}
+                        className={[u.text_base_content_65, u.hover_text_error, u.hover_bg_error_10]}
                         icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                         onClick={() => onDeleteCart(entry.id)}
                       />

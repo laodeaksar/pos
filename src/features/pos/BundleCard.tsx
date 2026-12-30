@@ -46,7 +46,7 @@ export function BundleCard({
               u.min_w_0,
               u.flex_1,
               u.text_xs,
-              u.text_base_content_60,
+              u.text_base_content_65,
               u.truncate,
             )}
           >

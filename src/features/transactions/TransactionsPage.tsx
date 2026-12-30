@@ -377,29 +377,32 @@ export function TransactionsPage() {
       </div>
 
       {/* Ringkasan KPI Ringkas */}
-      <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
+      <div {...stylex.props(u.grid, u.grid_cols_3, u.lg_grid_cols_5, u.gap_3, u.combo_grid_cols_3_lg_grid_cols_5)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4, u.combo_col_span_3_lg_col_span_2)}>
+          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_base_content, u.truncate, u.combo_text_2xl_sm_text_3xl)}>
+            <MoneyText variant="large" amount={summary.netTotal} />
+          </p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+            dari {formatNumberId(summary.count)} transaksi
+          </p>
+        </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Jumlah Transaksi</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
             {formatNumberId(summary.count)}
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_primary, u.truncate, u.combo_text_xl_sm_text_2xl)}>
-            <MoneyText amount={summary.netTotal} />
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Refund</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.sm_text_2xl, u.font_bold, u.text_error, u.truncate, u.combo_text_xl_sm_text_2xl)}>
+          <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, summary.refundTotal > 0 ? u.text_error : u.text_base_content, u.truncate, u.combo_text_base_sm_text_xl)}>
             <MoneyText amount={summary.refundTotal} />
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Menunggu Sinkronisasi</p>
           <p
-            {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums, (summary.pendingSyncCount > 0) && u.text_warning, !(summary.pendingSyncCount > 0) && u.text_success)}
+            {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, summary.pendingSyncCount > 0 ? u.text_warning : u.text_base_content)}
           >
             {formatNumberId(summary.pendingSyncCount)}
           </p>

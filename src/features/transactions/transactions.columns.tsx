@@ -80,7 +80,7 @@ export function createTransactionColumns(deps: TransactionColumnsDeps) {
             {tx.payment_reference && (
               <p
                 title={`Ref: ${tx.payment_reference}`}
-                {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.truncate)}
+                {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money, u.truncate)}
               >
                 Ref: {tx.payment_reference}
               </p>

@@ -92,12 +92,13 @@ describe('DataTable TanStack Table', () => {
     expect(cols).toHaveLength(1);
   });
 
-  it('menyatukan footer pagination DataTable di dalam bingkai tabel dengan Select xs ringkas', () => {
+  it('menyatukan footer pagination DataTable di dalam bingkai tabel dengan target sentuh 44px', () => {
     const tableSrc = readProjectFile('src/components/ui/DataTable.tsx');
     expect(tableSrc).toContain('u.overflow_hidden');
     expect(tableSrc).toContain('u.border_t');
     expect(tableSrc).toContain('u.bg_base_200_40');
-    expect(tableSrc).toContain('size="xs"');
+    expect(tableSrc).toContain('u.min_h_11');
+    expect(tableSrc).not.toContain('size="xs"');
     expect(tableSrc).toContain('fullWidth={false}');
     expect(tableSrc).toContain('iconOnlyOnMobile');
   });

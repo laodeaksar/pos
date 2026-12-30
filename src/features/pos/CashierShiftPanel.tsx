@@ -219,20 +219,20 @@ export function CashierShiftPanel() {
         <div {...stylex.props(u.flex_center_y, u.gap_2, u.shrink_0)}>
           <Button
             variant="outline"
-            size="sm"
+            size="md"
             leftIcon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={() => setHistoryOpen(true)}
           >
             Riwayat Shift
           </Button>
           {ownOpenShift ? (
-            <Button variant="secondary" size="sm" onClick={() => startClose(ownOpenShift)}>
+            <Button variant="secondary" size="md" onClick={() => startClose(ownOpenShift)}>
               Tutup Shift
             </Button>
           ) : (
             <Button
               variant="secondary"
-              size="sm"
+              size="md"
               leftIcon={<Clock {...stylex.props(u.size_4)} aria-hidden="true" />}
               onClick={() => {
                 setError(null);

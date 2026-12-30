@@ -25,7 +25,7 @@ import { searchCustomerCreditsIndexed } from '@/lib/db/search.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
-import { evaluateDueStatus } from '@/lib/due-date';
+import { evaluateDueStatus, isDueUrgent } from '@/lib/due-date';
 import { customerCreditLayoutStyles as layoutStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { CreditCorrectionModal } from './CreditCorrectionModal';
@@ -155,52 +155,52 @@ export function CustomerCreditTab({
       <div
         {...stylex.props(
           u.grid,
-          u.grid_cols_2,
-          u.lg_grid_cols_4,
+          u.grid_cols_3,
+          u.lg_grid_cols_5,
           u.gap_3,
-          u.combo_grid_cols_2_lg_grid_cols_4,
+          u.combo_grid_cols_3_lg_grid_cols_5,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4, u.combo_col_span_3_lg_col_span_2)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Sisa Utang</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.text_warning, u.truncate)}>
-            <MoneyText amount={summary.totalOutstanding} />
+          <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_base_content, u.truncate, u.combo_text_2xl_sm_text_3xl)}>
+            <MoneyText variant="large" amount={summary.totalOutstanding} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
             dari pokok <MoneyText amount={summary.totalPrincipal} />
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Belum Lunas</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums)}>
             {formatNumberId(summary.unsettledCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>catatan utang</p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Sudah Lunas</p>
           <p
             {...stylex.props(
               u.mt_1,
-              u.text_2xl,
+              u.text_xl,
               u.font_bold,
               u.font_money,
               u.tabular_nums,
-              u.text_success,
+              summary.settledCount > 0 ? u.text_success : u.text_base_content,
             )}
           >
             {formatNumberId(summary.settledCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>catatan utang</p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Pelanggan Berutang
           </p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
+          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums)}>
             {formatNumberId(summary.perCustomer.filter((row) => row.outstandingTotal > 0).length)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>masih punya sisa</p>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>masih punya sisa</p>
         </div>
       </div>
 
@@ -294,7 +294,7 @@ export function CustomerCreditTab({
                       u.text_base,
                       u.font_bold,
                       u.shrink_0,
-                      row.outstandingTotal > 0 ? u.text_warning : u.text_success,
+                      row.outstandingTotal > 0 ? u.text_base_content : u.text_success,
                     ]}
                   />
                 </button>
@@ -439,7 +439,7 @@ export function CustomerCreditTab({
                     >
                       {credit.customer_name_snapshot}
                     </p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
                       {credit.source === 'transaction' ? 'Dari transaksi' : 'Manual Admin'} ·{' '}
                       {formatDateTimeId(credit.created_at)}
                     </p>
@@ -461,20 +461,29 @@ export function CustomerCreditTab({
                   )}
                 >
                   <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Pokok Utang</p>
                     <MoneyText
                       amount={credit.principal_amount}
                       className={[u.text_sm, u.font_semibold, u.text_base_content]}
                     />
                   </div>
                   <div {...stylex.props(u.min_w_0, u.text_right)}>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Sisa Utang</p>
                     <MoneyText
                       amount={credit.outstanding_amount}
                       className={[
                         u.text_sm,
                         u.font_bold,
-                        credit.outstanding_amount > 0 ? u.text_warning : u.text_success,
+                        credit.outstanding_amount <= 0
+                          ? u.text_success
+                          : isDueUrgent(
+                                evaluateDueStatus({
+                                  dueDate: credit.due_date,
+                                  outstandingAmount: credit.outstanding_amount,
+                                }).status,
+                              )
+                            ? u.text_warning
+                            : u.text_base_content,
                       ]}
                     />
                   </div>

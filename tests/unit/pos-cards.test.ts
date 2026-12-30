@@ -13,7 +13,7 @@ describe('Kartu katalog & pemecahan modular layar Kasir', () => {
     const src = readProjectFile('src/features/pos/ProductCard.tsx');
 
     expect(src).toContain('u.flex_between, u.gap_2, u.h_6');
-    expect(src).toContain('u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_50');
+    expect(src).toContain('u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_65');
     expect(src).toContain('quantityInCart > 0 && (');
   });
 

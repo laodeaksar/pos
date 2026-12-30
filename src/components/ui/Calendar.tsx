@@ -552,7 +552,7 @@ export function Calendar({
       </div>
 
       <div {...stylex.props(u.calendar_footer)}>
-        <span {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money)}>
+        <span {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
           {formatShortDateId(value)}
         </span>
         <Button
@@ -621,7 +621,7 @@ export function Calendar({
         )}
       >
         <CalendarIcon
-          {...stylex.props(u.size_3_5, u.text_base_content_60, u.shrink_0)}
+          {...stylex.props(u.size_3_5, u.text_base_content_65, u.shrink_0)}
           aria-hidden="true"
         />
         <span>{formatShortDateId(value)}</span>

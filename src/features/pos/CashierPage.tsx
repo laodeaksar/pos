@@ -131,6 +131,7 @@ export function CashierPage() {
 
   return (
     <div data-sx="space-y-4">
+      <h1 {...stylex.props(u.sr_only)}>Kasir</h1>
       {/* Peringatan ramah saat offline (kasir tetap lanjut tanpa hambatan) */}
       {!cashier.isOnline && (
         <Alert variant="warning" title="Mode Offline Aktif">

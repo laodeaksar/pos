@@ -38,7 +38,7 @@ export function DailyReportPrintSheet({ summary, settings }: DailyReportPrintShe
         {/* Header Toko */}
         <div {...stylex.props(u.border_b, u.border_gray_300, u.pb_3, u.flex, u.items_start, u.justify_between, u.gap_4)}>
           <div>
-            <h1 {...stylex.props(u.text_lg, u.font_bold, u.text_gray_900)}>{storeName}</h1>
+            <p {...stylex.props(u.text_lg, u.font_bold, u.text_gray_900)}>{storeName}</p>
             {storeAddress && <p {...stylex.props(u.text_xs, u.text_gray_600)}>{storeAddress}</p>}
             {storePhone && <p {...stylex.props(u.text_xs, u.text_gray_600)}>Telp: {storePhone}</p>}
           </div>

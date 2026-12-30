@@ -171,7 +171,7 @@ export function AppShell({
           >
             {/* Daftar Menu Halaman */}
             <div data-sx="space-y-1">
-              <p {...stylex.props(u.px_2_5, u.pt_0_5, u.text_xs, u.font_medium, u.text_base_content_55)}>
+              <p {...stylex.props(u.px_2_5, u.pt_0_5, u.text_xs, u.font_medium, u.text_base_content_65)}>
                 Menu Halaman
               </p>
               <ul {...stylex.props(u.menu, u.w_full, u.p_0, u.gap_0_5)}>
@@ -211,7 +211,7 @@ export function AppShell({
 
             {/* Pengalih Tema */}
             <div {...stylex.props(u.pt_2, u.border_t_default, u.px_1)} data-sx="space-y-1.5">
-              <p {...stylex.props(u.px_1_5, u.text_xs, u.font_medium, u.text_base_content_55)}>Tema Tampilan</p>
+              <p {...stylex.props(u.px_1_5, u.text_xs, u.font_medium, u.text_base_content_65)}>Tema Tampilan</p>
               <ThemeToggle
                 value={theme}
                 onChange={onThemeChange}
@@ -275,7 +275,7 @@ export function AppShell({
             >
               {/* Navigasi Halaman Lain */}
               <div data-sx="space-y-1">
-                <p {...stylex.props(u.px_2_5, u.pt_0_5, u.text_xs, u.font_medium, u.text_base_content_55)}>
+                <p {...stylex.props(u.px_2_5, u.pt_0_5, u.text_xs, u.font_medium, u.text_base_content_65)}>
                   Menu Halaman
                 </p>
                 <ul {...stylex.props(u.menu, u.w_full, u.p_0, u.gap_0_5)}>
@@ -315,7 +315,7 @@ export function AppShell({
 
               {/* Pengalih Tema */}
               <div {...stylex.props(u.pt_2, u.border_t_default, u.px_1)} data-sx="space-y-1.5">
-                <p {...stylex.props(u.px_1_5, u.text_xs, u.font_medium, u.text_base_content_55)}>Tema Tampilan</p>
+                <p {...stylex.props(u.px_1_5, u.text_xs, u.font_medium, u.text_base_content_65)}>Tema Tampilan</p>
                 <ThemeToggle
                   value={theme}
                   onChange={onThemeChange}

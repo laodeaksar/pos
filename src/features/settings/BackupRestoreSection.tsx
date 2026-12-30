@@ -256,37 +256,37 @@ export function BackupRestoreSection() {
             </div>
 
             <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_3, u.gap_2, u.pt_1, u.combo_grid_cols_2_sm_grid_cols_3)}>
-              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+              <div {...stylex.props(u.border_t_default, u.pt_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Produk</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.productsCount ?? 0}
                 </p>
               </div>
-              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+              <div {...stylex.props(u.border_t_default, u.pt_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Kategori</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.categoriesCount ?? 0}
                 </p>
               </div>
-              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+              <div {...stylex.props(u.border_t_default, u.pt_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Transaksi</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.transactionsCount ?? 0}
                 </p>
               </div>
-              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+              <div {...stylex.props(u.border_t_default, u.pt_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Riwayat Stok</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.stockMovementsCount ?? 0}
                 </p>
               </div>
-              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+              <div {...stylex.props(u.border_t_default, u.pt_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Refund</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.refundsCount ?? 0}
                 </p>
               </div>
-              <div {...stylex.props(u.rounded_lg, u.bg_base_200_70, u.px_3, u.py_2)}>
+              <div {...stylex.props(u.border_t_default, u.pt_2)}>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Menunggu Sinkron</p>
                 <p {...stylex.props(u.text_base, u.font_bold, u.font_money, u.tabular_nums)}>
                   {counts?.unsyncedOutboxCount ?? 0}
@@ -413,20 +413,20 @@ export function BackupRestoreSection() {
                 </div>
 
                 <div {...stylex.props(u.grid, u.grid_cols_3, u.gap_2, u.text_xs)}>
-                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border_default)}>
-                    <span {...stylex.props(u.text_base_content_60, u.block)}>Produk</span>
+                  <div {...stylex.props(u.border_t_default, u.pt_1_5)}>
+                    <span {...stylex.props(u.text_base_content_65, u.block)}>Produk</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.productsCount}
                     </strong>
                   </div>
-                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border_default)}>
-                    <span {...stylex.props(u.text_base_content_60, u.block)}>Transaksi</span>
+                  <div {...stylex.props(u.border_t_default, u.pt_1_5)}>
+                    <span {...stylex.props(u.text_base_content_65, u.block)}>Transaksi</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.transactionsCount}
                     </strong>
                   </div>
-                  <div {...stylex.props(u.rounded_md, u.bg_base_100, u.px_2_5, u.py_1_5, u.border_default)}>
-                    <span {...stylex.props(u.text_base_content_60, u.block)}>Menunggu Sinkron</span>
+                  <div {...stylex.props(u.border_t_default, u.pt_1_5)}>
+                    <span {...stylex.props(u.text_base_content_65, u.block)}>Menunggu Sinkron</span>
                     <strong {...stylex.props(u.font_money, u.tabular_nums)}>
                       {candidate.summary.unsyncedOutboxCount}
                     </strong>
@@ -507,32 +507,32 @@ export function BackupRestoreSection() {
           </p>
 
           <div {...stylex.props(u.grid, u.grid_cols_2, u.sm_grid_cols_5, u.gap_2, u.text_xs, u.combo_grid_cols_2_sm_grid_cols_5)}>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
-              <span {...stylex.props(u.text_base_content_60, u.block)}>Kategori</span>
+            <div {...stylex.props(u.border_t_default, u.pt_2)}>
+              <span {...stylex.props(u.text_base_content_65, u.block)}>Kategori</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.categoriesCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
-              <span {...stylex.props(u.text_base_content_60, u.block)}>Produk</span>
+            <div {...stylex.props(u.border_t_default, u.pt_2)}>
+              <span {...stylex.props(u.text_base_content_65, u.block)}>Produk</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.productsCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
-              <span {...stylex.props(u.text_base_content_60, u.block)}>Transaksi</span>
+            <div {...stylex.props(u.border_t_default, u.pt_2)}>
+              <span {...stylex.props(u.text_base_content_65, u.block)}>Transaksi</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.transactionsCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
-              <span {...stylex.props(u.text_base_content_60, u.block)}>Riwayat Stok</span>
+            <div {...stylex.props(u.border_t_default, u.pt_2)}>
+              <span {...stylex.props(u.text_base_content_65, u.block)}>Riwayat Stok</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.stockMovementsCount}
               </strong>
             </div>
-            <div {...stylex.props(u.rounded_lg, u.bg_base_100, u.border_default, u.px_3, u.py_2)}>
-              <span {...stylex.props(u.text_base_content_60, u.block)}>Refund</span>
+            <div {...stylex.props(u.border_t_default, u.pt_2)}>
+              <span {...stylex.props(u.text_base_content_65, u.block)}>Refund</span>
               <strong {...stylex.props(u.text_sm, u.font_money, u.tabular_nums)}>
                 {lastRestoreResult.summary.refundsCount}
               </strong>
@@ -573,7 +573,7 @@ export function BackupRestoreSection() {
           <div {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_200_40, u.p_3_5)}>
             <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Versi Aplikasi</p>
             <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.font_mono, u.text_base_content)}>v{APP_VERSION}</p>
-            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
+            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
               Cache offline: {SW_CACHE_VERSION}
             </p>
           </div>
@@ -586,7 +586,7 @@ export function BackupRestoreSection() {
             <p {...stylex.props(u.mt_1, u.text_base, u.font_bold, u.text_base_content)}>
               IndexedDB (Dexie v{db.verno})
             </p>
-            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
+            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
               {storageInfo?.isPersistent
                 ? 'Penyimpanan persisten aktif'
                 : 'Penyimpanan standar browser'}
@@ -605,7 +605,7 @@ export function BackupRestoreSection() {
                 ? `${formatStorageBytes(storageInfo.usageBytes)} / ${formatStorageBytes(storageInfo.quotaBytes)}`
                 : 'Memeriksa...'}
             </p>
-            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
+            <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
               {storageInfo?.isCritical
                 ? 'Hampir penuh — segera unduh cadangan'
                 : 'Kapasitas aman untuk transaksi offline'}

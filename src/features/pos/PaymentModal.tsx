@@ -21,6 +21,7 @@ import { formatPhoneDisplay } from '@/lib/phone';
 import { paymentMethodStyles as styles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { createPaymentFormSchema, type PaymentFormValues } from './schemas';
+import { formatQuantity } from '@/lib/quantity';
 
 export interface PaymentConfirmPayload {
   paymentMethod: PaymentMethod;
@@ -171,7 +172,7 @@ export function PaymentModal({
       onClose={onClose}
       onSubmit={() => form.handleSubmit()}
       title="Pembayaran Transaksi"
-      description={`${itemCount} item · ${
+      description={`${formatQuantity(itemCount)} item · ${
         isOnline ? 'Tersimpan lokal lalu siap sinkron' : 'Mode Offline — tersimpan aman di perangkat'
       }`}
       size="md"
@@ -201,7 +202,7 @@ export function PaymentModal({
 
         {loyaltyEnabled && (
           <div
-            {...stylex.props(u.rounded_lg, u.border_default, u.px_3, u.py_2)}
+            {...stylex.props(u.border_t_default, u.pt_3)}
             data-sx="space-y-2"
           >
             <Select
@@ -287,7 +288,7 @@ export function PaymentModal({
         {/* Mode utang pelanggan: hanya dirender saat saklar fitur aktif */}
         {creditEnabled && (
           <div
-            {...stylex.props(u.rounded_box, u.border_default, u.p_3)}
+            {...stylex.props(u.border_t_default, u.pt_3)}
             data-sx="space-y-3"
           >
             <form.Field name="creditMode">
@@ -375,7 +376,7 @@ export function PaymentModal({
                   </form.Field>
                 )}
                 <div
-                  {...stylex.props(u.rounded_box, u.border, u.border_warning_40, u.bg_warning_15, u.px_3, u.py_2, u.flex_between, u.gap_3)}
+                  {...stylex.props(u.border_t_default, u.pt_2, u.flex_between, u.gap_3)}
                 >
                   <span {...stylex.props(u.text_sm, u.font_medium)}>Sisa Jadi Utang</span>
                   <span {...stylex.props(u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
@@ -435,7 +436,7 @@ export function PaymentModal({
 
             {/* Ringkasan Kembalian */}
             <div
-              {...stylex.props(u.rounded_box, u.border, u.px_4, u.py_3, u.flex_between, (isCashInsufficient) && u.border_error_40, (isCashInsufficient) && u.bg_error_10, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.border_success_40, !(isCashInsufficient) && u.bg_success_10, !(isCashInsufficient) && u.text_base_content)}
+              {...stylex.props(u.border_t_default, u.pt_3, u.flex_between, (isCashInsufficient) && u.text_error, !(isCashInsufficient) && u.text_base_content)}
             >
               <span {...stylex.props(u.text_sm, u.font_medium)}>
                 {creditMode

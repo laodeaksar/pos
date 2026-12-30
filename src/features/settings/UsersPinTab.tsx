@@ -138,7 +138,7 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
                 <p
                   {...stylex.props(
                     u.text_xs,
-                    u.text_base_content_60,
+                    u.text_base_content_65,
                     u.mt_1,
                     u.inline_flex_center_y,
                     u.gap_1,

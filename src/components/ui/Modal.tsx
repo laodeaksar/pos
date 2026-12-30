@@ -505,7 +505,7 @@ export function Modal({
               size="sm"
               label="Tutup dialog"
               onClick={onClose}
-              className={[u.size_9, u.min_h_9, u.min_w_9, u.neg_mr_1_5, u.neg_mt_0_5]}
+              className={[u.size_11, u.min_h_11, u.min_w_11, u.cursor_pointer, u.neg_mr_1_5, u.neg_mt_0_5]}
               icon={<X {...stylex.props(u.size_4)} aria-hidden="true" />}
             />
           )}

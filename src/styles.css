@@ -620,8 +620,21 @@ dialog::backdrop {
   -webkit-text-security: disc;
 }
 
+/* Tepi sobekan perforasi struk layar (antislop tahap 3): segitiga kertas
+   putih di kaki pratinjau struk. Hanya layar; cetak 58 mm tidak berubah. */
+.receipt-tear-edge {
+  height: 8px;
+  margin: 12px -14px -16px;
+  background:
+    linear-gradient(-45deg, transparent 6px, #e8eaed 0) 0 0 / 12px 12px repeat-x,
+    linear-gradient(45deg, transparent 6px, #e8eaed 0) 6px 0 / 12px 12px repeat-x;
+}
+
 /* Aturan Cetak: Struk Termal 58 mm (default) & Laporan Harian PDF/A4 */
 @media print {
+  .receipt-tear-edge {
+    display: none !important;
+  }
   html,
   body {
     color-scheme: light !important;

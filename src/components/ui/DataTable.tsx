@@ -281,7 +281,6 @@ export function DataTable<TData extends RowData>({
             >
               <span {...stylex.props(paginationStyles.desktopOnlyInline)}>Baris:</span>
               <Select
-                size="xs"
                 fullWidth={false}
                 className={u.tabular_nums}
                 aria-label="Jumlah baris per halaman"
@@ -310,7 +309,8 @@ export function DataTable<TData extends RowData>({
             <div {...stylex.props(u.flex_center_y, u.gap_1_5)}>
               <Button
                 variant="outline"
-                size="xs"
+                size="sm"
+                className={[u.min_h_11, u.min_w_11]}
                 iconOnlyOnMobile
                 disabled={!table.getCanPreviousPage()}
                 onClick={() => table.previousPage()}
@@ -321,7 +321,8 @@ export function DataTable<TData extends RowData>({
               </Button>
               <Button
                 variant="outline"
-                size="xs"
+                size="sm"
+                className={[u.min_h_11, u.min_w_11]}
                 iconOnlyOnMobile
                 disabled={!table.getCanNextPage()}
                 onClick={() => table.nextPage()}

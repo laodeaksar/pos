@@ -214,7 +214,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(functi
           )}
         >
           <Search
-            {...stylex.props(u.size_4, u.text_base_content_55, u.shrink_0)}
+            {...stylex.props(u.size_4, u.text_base_content_65, u.shrink_0)}
             aria-hidden="true"
           />
           <input
