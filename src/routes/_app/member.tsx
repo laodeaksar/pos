@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { MembersPage } from '@/features/settings/MembersPage';
+import { MembersPage } from '@/features/members/MembersPage';
 import { validateMemberSearch } from '@/lib/route-search';
 
 export const Route = createFileRoute('/_app/member')({

@@ -156,7 +156,7 @@ describe('DataTable TanStack Table', () => {
     expect(tableSrc).toContain('syncedPropPageSize !== normalizedPropPageSize');
     expect(tableSrc).toContain('computePaginationRange');
 
-    const accountingSrc = readProjectFile('src/features/reports/AccountingTab.tsx');
+    const accountingSrc = readProjectFile('src/features/accounting/AccountingStatementPanels.tsx');
     expect(accountingSrc).toContain('key="jurnal"');
     expect(accountingSrc).toContain('key="buku-besar"');
     expect(accountingSrc).toContain('key="neraca-saldo"');

@@ -99,7 +99,7 @@ describe('Optimasi CSS modern :has() dan @starting-style untuk meminimalkan JS',
     expect(guideBtnSrc).toContain('data-popover-host');
     expect(guideBtnSrc).toContain('data-popover-trigger="ghost"');
 
-    const exportMenuSrc = readSource('src/features/reports/AccountingExportMenu.tsx');
+    const exportMenuSrc = readSource('src/features/accounting/AccountingExportMenu.tsx');
     expect(exportMenuSrc).toContain('data-popover-host');
     expect(exportMenuSrc).toContain('data-popover-trigger="button"');
     expect(exportMenuSrc).toContain('data-popover-chevron');

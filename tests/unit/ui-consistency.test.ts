@@ -6,11 +6,11 @@ import {
   createAuditLogColumns,
   formatAuditActionLabel,
 } from '@/features/settings/audit-log.columns';
-import { createMemberColumns } from '@/features/settings/members.columns';
+import { createMemberColumns } from '@/features/members/members.columns';
 import {
   createSupplierColumns,
   createSupplierPurchaseColumns,
-} from '@/features/settings/suppliers.columns';
+} from '@/features/suppliers/suppliers.columns';
 import type { AuditLogRecord } from '@/lib/db/schema';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
@@ -101,10 +101,10 @@ describe('Konsistensi tampilan seluruh aplikasi', () => {
       'src/features/transactions/TransactionsPage.tsx',
       'src/features/reports/ReportsPage.tsx',
       'src/features/reports/AdvancedReportsTab.tsx',
-      'src/features/reports/AccountingTab.tsx',
-      'src/features/reports/CustomerCreditTab.tsx',
-      'src/features/settings/MembersTab.tsx',
-      'src/features/settings/SuppliersTab.tsx',
+      'src/features/accounting/AccountingTab.tsx',
+      'src/features/customer-credit/CustomerCreditTab.tsx',
+      'src/features/members/MembersTab.tsx',
+      'src/features/suppliers/SuppliersTab.tsx',
       'src/features/settings/SettingsPage.tsx',
     ];
 
@@ -125,7 +125,7 @@ describe('Konsistensi tampilan seluruh aplikasi', () => {
     expect(auditLog).toContain('<DataTable');
     expect(auditLog).not.toContain("from 'lucide-react';\nimport { Users }");
 
-    const creditTab = readProjectFile('src/features/reports/CustomerCreditTab.tsx');
+    const creditTab = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
     expect(creditTab).toContain('<Alert variant={overdue.length > 0 ? \'error\' : \'warning\'}');
     expect(creditTab).toContain('title="Belum ada utang pelanggan tercatat"');
 

@@ -12,7 +12,7 @@ import {
   normalizeStoredPhone,
 } from '@/lib/phone';
 import { storeSettingsFormSchema } from '@/features/settings/schemas';
-import { manualCreditSchema } from '@/features/reports/customer-credit.schemas';
+import { manualCreditSchema } from '@/features/customer-credit/customer-credit.schemas';
 import { createPaymentFormSchema } from '@/features/pos/schemas';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
@@ -151,9 +151,9 @@ describe('Format dan validasi nomor telepon Indonesia', () => {
   it('memakai komponen PhoneInput dan formatPhoneDisplay di seluruh layar input dan tampilan', () => {
     for (const inputFile of [
       'src/features/settings/StoreProfileTab.tsx',
-      'src/features/settings/MembersTab.tsx',
-      'src/features/settings/SuppliersTab.tsx',
-      'src/features/reports/ManualCreditModal.tsx',
+      'src/features/members/MemberFormModal.tsx',
+      'src/features/suppliers/SupplierFormModal.tsx',
+      'src/features/customer-credit/ManualCreditModal.tsx',
       'src/features/pos/PaymentModal.tsx',
     ]) {
       expect(readProjectFile(inputFile), inputFile).toContain('<PhoneInput');
@@ -162,9 +162,11 @@ describe('Format dan validasi nomor telepon Indonesia', () => {
     for (const displayFile of [
       'src/features/pos/ReceiptPreview.tsx',
       'src/features/reports/DailyReportPrintSheet.tsx',
-      'src/features/settings/MembersTab.tsx',
-      'src/features/settings/SuppliersTab.tsx',
-      'src/features/reports/ManualCreditModal.tsx',
+      'src/features/members/MembersTab.tsx',
+      'src/features/members/MemberDetailModal.tsx',
+      'src/features/suppliers/SupplierMobileCards.tsx',
+      'src/features/suppliers/SupplierDetailModal.tsx',
+      'src/features/customer-credit/ManualCreditModal.tsx',
       'src/features/pos/PaymentModal.tsx',
       'src/features/sync/ConflictResolutionModal.tsx',
     ]) {

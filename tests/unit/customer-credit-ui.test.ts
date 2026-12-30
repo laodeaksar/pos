@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createCustomerCreditColumns } from '@/features/reports/customer-credit.columns';
+import { createCustomerCreditColumns } from '@/features/customer-credit/customer-credit.columns';
 import {
   correctionCreditSchema,
   deleteCreditSchema,
   filterCustomerCredits,
   installmentSchema,
   manualCreditSchema,
-} from '@/features/reports/customer-credit.schemas';
+} from '@/features/customer-credit/customer-credit.schemas';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
@@ -145,7 +145,7 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
   });
 
   it('menggunakan DataTable desktop, kartu mobile, filter/pencarian, dan 4 modal aksi terpisah', () => {
-    const pageSrc = readProjectFile('src/features/reports/CustomerCreditPage.tsx');
+    const pageSrc = readProjectFile('src/features/customer-credit/CustomerCreditPage.tsx');
     expect(pageSrc).toContain('<PageHeader');
     expect(pageSrc).toContain('actions={');
     expect(pageSrc).toContain('isAdmin ?');
@@ -153,7 +153,7 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
     expect(pageSrc).toContain('manualModalOpen={manualModalOpen}');
     expect(pageSrc).toContain('onManualModalOpenChange={setManualModalOpen}');
 
-    const tabSrc = readProjectFile('src/features/reports/CustomerCreditTab.tsx');
+    const tabSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
     expect(tabSrc).not.toContain('setManualModalOpen(true)');
     expect(tabSrc).toContain('Reset Filter');
     expect(tabSrc).toContain('<DataTable');
@@ -166,11 +166,11 @@ describe('CustomerCreditTab UI, filter, schemas & modals', () => {
     expect(tabSrc).toContain('u.combo_hidden_md_block');
     expect(tabSrc).toContain('u.md_hidden');
 
-    const detailSrc = readProjectFile('src/features/reports/CustomerCreditDetailModal.tsx');
+    const detailSrc = readProjectFile('src/features/customer-credit/CustomerCreditDetailModal.tsx');
     expect(detailSrc).toContain('<Modal');
     expect(detailSrc).toContain('Lunasi Penuh');
 
-    const deleteSrc = readProjectFile('src/features/reports/DeleteCreditModal.tsx');
+    const deleteSrc = readProjectFile('src/features/customer-credit/DeleteCreditModal.tsx');
     expect(deleteSrc).toContain('<FormModal');
     expect(deleteSrc).toContain('submitVariant="error"');
   });

@@ -6,7 +6,7 @@ import { Plus, Wallet } from 'lucide-react';
 import { Button, PageHeader } from '@/components/ui';
 import { AdminOnlyNotice } from '@/features/auth/AdminOnlyNotice';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { FeatureRouteGuard } from '@/features/reports/FeatureRouteGuard';
+import { FeatureRouteGuard } from '@/components/layout/FeatureRouteGuard';
 import { getPosDatabase } from '@/lib/db/database';
 import { listSupplierPurchases } from '@/lib/db/suppliers.repo';
 import { u } from '@/styles/utilities';

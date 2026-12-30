@@ -264,10 +264,14 @@ describe('enkripsi cadangan dengan kata sandi', () => {
       }),
     ).toBe(100);
 
-    const backupSrc = fs.readFileSync(
-      path.join(process.cwd(), 'src/features/settings/BackupRestoreSection.tsx'),
-      'utf8',
-    );
+    const backupSrc = [
+      'src/features/settings/BackupRestoreSection.tsx',
+      'src/features/settings/BackupDownloadCard.tsx',
+      'src/features/settings/BackupRestoreCard.tsx',
+      'src/features/settings/BackupDeviceInfoCard.tsx',
+    ]
+      .map((relPath) => fs.readFileSync(path.join(process.cwd(), relPath), 'utf8'))
+      .join('\n');
     expect(backupSrc).toContain('title="Ringkasan Data Lokal"');
     expect(backupSrc).toContain('title="Panduan Keamanan Cadangan"');
     expect(backupSrc).toContain('<GuideButton');

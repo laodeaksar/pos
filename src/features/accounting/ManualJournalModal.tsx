@@ -20,7 +20,7 @@ import {
   toIntegerOrDefault,
   type NumberFieldValue,
 } from '@/lib/form';
-import { getLocalDateKey } from './reports.logic';
+import { getLocalDateKey } from '@/features/reports/reports.logic';
 
 const manualJournalSchema = z
   .object({

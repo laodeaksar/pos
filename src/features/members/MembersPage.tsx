@@ -4,7 +4,7 @@ import { Plus } from 'lucide-react';
 import { Button, PageHeader } from '@/components/ui';
 import { AdminOnlyNotice } from '@/features/auth/AdminOnlyNotice';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { FeatureRouteGuard } from '@/features/reports/FeatureRouteGuard';
+import { FeatureRouteGuard } from '@/components/layout/FeatureRouteGuard';
 import { u } from '@/styles/utilities';
 import { MembersTab } from './MembersTab';
 

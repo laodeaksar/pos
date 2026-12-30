@@ -9,7 +9,7 @@ import { loadLocalAccountingSnapshot } from '@/lib/db/journal.repo';
 import { listProducts } from '@/lib/db/products.repo';
 import { listOpenSyncConflicts } from '@/lib/db/sync.repo';
 import { buildReceiptShareText } from '@/features/pos/receipt.logic';
-import { formatAccountingDeltaSummary } from '@/features/reports/accounting.columns';
+import { formatAccountingDeltaSummary } from '@/features/accounting/accounting.columns';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -255,13 +255,13 @@ describe('Konsistensi lintas aplikasi', () => {
   });
 
   it('guard statis: layar AdminOnly seragam, tabel akuntansi pakai DataTable, dan Modal Bundle pakai combo grid', () => {
-    expect(readProjectFile('src/features/settings/MembersPage.tsx')).toContain('AdminOnlyNotice');
-    expect(readProjectFile('src/features/settings/SuppliersPage.tsx')).toContain('AdminOnlyNotice');
+    expect(readProjectFile('src/features/members/MembersPage.tsx')).toContain('AdminOnlyNotice');
+    expect(readProjectFile('src/features/suppliers/SuppliersPage.tsx')).toContain('AdminOnlyNotice');
     expect(readProjectFile('src/features/settings/SettingsPage.tsx')).toContain('AdminOnlyNotice');
-    expect(readProjectFile('src/features/reports/AccountingAnalysisPanel.tsx')).toContain(
+    expect(readProjectFile('src/features/accounting/AccountingAnalysisPanel.tsx')).toContain(
       '<DataTable',
     );
-    expect(readProjectFile('src/features/reports/AccountingAnalysisPanel.tsx')).not.toContain(
+    expect(readProjectFile('src/features/accounting/AccountingAnalysisPanel.tsx')).not.toContain(
       '<table',
     );
     expect(readProjectFile('src/features/products/BundleManagerModal.tsx')).toContain(

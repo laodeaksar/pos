@@ -11,8 +11,8 @@ function readProjectFile(relativePath: string): string {
 
 describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supplier (Modal)', () => {
   it('Utang Pelanggan hanya menampilkan tombol Catat Utang Manual di PageHeader', () => {
-    const pageSrc = readProjectFile('src/features/reports/CustomerCreditPage.tsx');
-    const tabSrc = readProjectFile('src/features/reports/CustomerCreditTab.tsx');
+    const pageSrc = readProjectFile('src/features/customer-credit/CustomerCreditPage.tsx');
+    const tabSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
 
     expect(pageSrc).toContain('<PageHeader');
     expect(pageSrc).toContain('Catat Utang Manual');
@@ -21,10 +21,10 @@ describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supp
   });
 
   it('Akuntansi memindahkan Tambah Jurnal dan menu Ekspor CSV popoverTarget ke PageHeader', () => {
-    const pageSrc = readProjectFile('src/features/reports/AccountingPage.tsx');
-    const menuSrc = readProjectFile('src/features/reports/AccountingExportMenu.tsx');
-    const tabSrc = readProjectFile('src/features/reports/AccountingTab.tsx');
-    const analysisSrc = readProjectFile('src/features/reports/AccountingAnalysisPanel.tsx');
+    const pageSrc = readProjectFile('src/features/accounting/AccountingPage.tsx');
+    const menuSrc = readProjectFile('src/features/accounting/AccountingExportMenu.tsx');
+    const tabSrc = readProjectFile('src/features/accounting/AccountingTab.tsx');
+    const analysisSrc = readProjectFile('src/features/accounting/AccountingAnalysisPanel.tsx');
 
     expect(pageSrc).toContain('<PageHeader');
     expect(pageSrc).toContain('<AccountingExportMenu');
@@ -51,10 +51,16 @@ describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supp
   });
 
   it('Supplier & Pembelian berada di route /supplier, menu navigasi Admin, dan memakai Modal dengan tombol dinamis di PageHeader', () => {
-    const pageSrc = readProjectFile('src/features/settings/SuppliersPage.tsx');
+    const pageSrc = readProjectFile('src/features/suppliers/SuppliersPage.tsx');
     const settingsSrc = readProjectFile('src/features/settings/SettingsPage.tsx');
     const shellSrc = readProjectFile('src/components/layout/WorkspaceShell.tsx');
-    const suppliersSrc = readProjectFile('src/features/settings/SuppliersTab.tsx');
+    const suppliersSrc = readProjectFile('src/features/suppliers/SuppliersTab.tsx');
+    const supplierFormSrc = readProjectFile('src/features/suppliers/SupplierFormModal.tsx');
+    const purchaseFormSrc = readProjectFile('src/features/suppliers/SupplierPurchaseFormModal.tsx');
+    const paymentFormSrc = readProjectFile('src/features/suppliers/SupplierPaymentModal.tsx');
+    const purchaseDetailSrc = readProjectFile(
+      'src/features/suppliers/SupplierPurchaseDetailModal.tsx',
+    );
 
     expect(pageSrc).toContain('<FeatureRouteGuard');
     expect(pageSrc).toContain('featureKey="supplier_purchases"');
@@ -72,14 +78,17 @@ describe('Aksi PageHeader: Utang Pelanggan, Akuntansi (popoverTarget CSV) & Supp
     expect(settingsSrc).toContain('legacyPengaturanRedirect');
     expect(settingsSrc).not.toContain('SuppliersTab');
 
-    const formModalMatches = suppliersSrc.match(/<FormModal/g) ?? [];
-    expect(formModalMatches.length).toBe(3);
-    expect(suppliersSrc).toContain('<Modal');
     expect(suppliersSrc).not.toContain('<form');
-    expect(suppliersSrc).toContain("title={editingId ? 'Ubah Supplier' : 'Tambah Supplier'}");
-    expect(suppliersSrc).toContain('title="Catat Pembelian Supplier"');
-    expect(suppliersSrc).toContain('title="Bayar Utang Supplier"');
-    expect(suppliersSrc).toContain('Detail Pembelian');
+    expect(supplierFormSrc).toContain('<FormModal');
+    expect(supplierFormSrc).toContain(
+      "title={editingSupplier ? 'Ubah Supplier' : 'Tambah Supplier'}",
+    );
+    expect(purchaseFormSrc).toContain('<FormModal');
+    expect(purchaseFormSrc).toContain('title="Catat Pembelian Supplier"');
+    expect(paymentFormSrc).toContain('<FormModal');
+    expect(paymentFormSrc).toContain('title="Bayar Utang Supplier"');
+    expect(purchaseDetailSrc).toContain('<Modal');
+    expect(purchaseDetailSrc).toContain('Detail Pembelian');
   });
 
   it('Produk & Stok menyatukan 4 aksi sekunder Admin ke ActionMenu popover (2 tombol total) dan menampilkan tombol langsung Daftar Restok untuk Kasir', () => {

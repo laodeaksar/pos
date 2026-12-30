@@ -117,10 +117,10 @@ describe('Utilitas indeks pencarian (search-index) & migrasi SQL 0021', () => {
     expect(readProjectFile('src/features/transactions/TransactionsPage.tsx')).toContain(
       'searchTransactionIdsIndexed(',
     );
-    expect(readProjectFile('src/features/settings/MembersTab.tsx')).toContain(
+    expect(readProjectFile('src/features/members/MembersTab.tsx')).toContain(
       'searchMembersIndexed(',
     );
-    expect(readProjectFile('src/features/reports/CustomerCreditTab.tsx')).toContain(
+    expect(readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx')).toContain(
       'searchCustomerCreditsIndexed(',
     );
   });

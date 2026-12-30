@@ -117,6 +117,7 @@ describe('Diskon pack, barcode di menu titik 3, & judul produk -> riwayat stok p
     const stockBadgeSrc = readProjectFile('src/components/ui/StockBadge.tsx');
     const columnsSrc = readProjectFile('src/features/products/products.columns.tsx');
     const pageSrc = readProjectFile('src/features/products/ProductsPage.tsx');
+    const mobileCardSrc = readProjectFile('src/features/products/ProductMobileCardList.tsx');
     const productFormSrc = readProjectFile('src/features/products/ProductFormModal.tsx');
     const barcodeModalSrc = readProjectFile('src/features/products/ProductBarcodeModal.tsx');
     const discountModalSrc = readProjectFile('src/features/products/ProductDiscountModal.tsx');
@@ -151,24 +152,25 @@ describe('Diskon pack, barcode di menu titik 3, & judul produk -> riwayat stok p
     expect(columnsSrc).not.toContain('ArrowUpDown');
 
     // Kartu mobile & halaman: menu titik 3 ghost (Atur Barcode & Atur Diskon + badge), info kartu memuat barcode & badge diskon
-    expect(pageSrc).toContain('onClick={() => setHistoryProduct(p)}');
-    expect(pageSrc).not.toContain('<History');
-    expect(pageSrc).toContain('onClick={canAdjustStock ? () => setAdjustingProduct(p) : undefined}');
-    expect(pageSrc).toContain('<ActionMenu');
-    expect(pageSrc).toContain('variant="ghost"');
-    expect(pageSrc).toContain('size="sm"');
-    expect(pageSrc).toContain('MoreVertical');
-    expect(pageSrc).toContain("label: 'Atur Barcode'");
-    expect(pageSrc).toContain('onSelect: () => setBarcodingProduct(p)');
-    expect(pageSrc).toContain('onSelect: () => setDiscountingProduct(p)');
-    expect(pageSrc).toContain('disabled: !packPricing.hasPack');
-    expect(pageSrc).toContain('-{packPricing.discountPercent}%');
-    expect(pageSrc).toContain("p.barcode ? ` · ${p.barcode}` : ''");
-    expect(pageSrc).not.toContain('Tambah Diskon');
+    expect(mobileCardSrc).toContain('onClick={() => onShowHistory(p)}');
+    expect(mobileCardSrc).not.toContain('<History');
+    expect(mobileCardSrc).toContain('onClick={canAdjustStock ? () => onAdjustStock(p) : undefined}');
+    expect(mobileCardSrc).toContain('<ActionMenu');
+    expect(mobileCardSrc).toContain('variant="ghost"');
+    expect(mobileCardSrc).toContain('size="sm"');
+    expect(mobileCardSrc).toContain('MoreVertical');
+    expect(mobileCardSrc).toContain("label: 'Atur Barcode'");
+    expect(mobileCardSrc).toContain('onSelect: () => onEditBarcode(p)');
+    expect(mobileCardSrc).toContain('onSelect: () => onEditDiscount(p)');
+    expect(mobileCardSrc).toContain('disabled: !packPricing.hasPack');
+    expect(mobileCardSrc).toContain('-{packPricing.discountPercent}%');
+    expect(mobileCardSrc).toContain("p.barcode ? ` · ${p.barcode}` : ''");
+    expect(mobileCardSrc).not.toContain('Tambah Diskon');
+    expect(mobileCardSrc).toContain('resolvePackDiscountedPricing');
+    expect(mobileCardSrc).toContain('u.line_through');
+    expect(pageSrc).toContain('<ProductMobileCardList');
     expect(pageSrc).toContain('<ProductBarcodeModal');
     expect(pageSrc).toContain('<ProductDiscountModal');
-    expect(pageSrc).toContain('resolvePackDiscountedPricing');
-    expect(pageSrc).toContain('u.line_through');
 
     // Modal Atur Barcode memakai FormModal + TanStack Form + useSelector + opsi Pindai kamera & Hapus Barcode
     expect(barcodeModalSrc).toContain('<FormModal');

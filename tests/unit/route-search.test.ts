@@ -198,7 +198,7 @@ describe('Validasi URL Search Params (validateSearch)', () => {
       'src/features/transactions/TransactionsPage.tsx',
       'src/features/reports/ReportsPage.tsx',
       'src/features/settings/SettingsPage.tsx',
-      'src/features/settings/SuppliersPage.tsx',
+      'src/features/suppliers/SuppliersPage.tsx',
       'src/features/auth/LoginPage.tsx',
     ]) {
       const content = read(pageFile);

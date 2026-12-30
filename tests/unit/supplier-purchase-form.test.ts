@@ -11,7 +11,7 @@ import {
   purchaseFormSchema,
   toSupplierPurchaseItemInput,
   type PurchaseProductRef,
-} from '@/features/settings/supplier-purchase-form.logic';
+} from '@/features/suppliers/supplier-purchase-form.logic';
 
 const RICE_PACK_PRODUCT: PurchaseProductRef = {
   id: 'prod-beras',

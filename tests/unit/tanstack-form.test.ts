@@ -339,9 +339,14 @@ describe('Skema Zod seluruh form aplikasi', () => {
       'src/features/pos/AdminPinModal.tsx',
       'src/features/transactions/RefundModal.tsx',
       'src/features/settings/StoreProfileTab.tsx',
-      'src/features/settings/BackupRestoreSection.tsx',
+      'src/features/settings/BackupDownloadCard.tsx',
+      'src/features/settings/BackupRestoreCard.tsx',
       'src/features/settings/UserFormModal.tsx',
       'src/features/settings/UserPinModal.tsx',
+      'src/features/members/MemberFormModal.tsx',
+      'src/features/suppliers/SupplierFormModal.tsx',
+      'src/features/suppliers/SupplierPurchaseFormModal.tsx',
+      'src/features/suppliers/SupplierPaymentModal.tsx',
     ];
 
     for (const relPath of formFiles) {
@@ -511,20 +516,25 @@ describe('Skema Zod seluruh form aplikasi', () => {
     expect(categorySrc).toContain('setEditDefaults(nextDefaults)');
 
     const membersSrc = fs.readFileSync(
-      path.join(ROOT_DIR, 'src/features/settings/MembersTab.tsx'),
+      path.join(ROOT_DIR, 'src/features/members/MemberFormModal.tsx'),
       'utf-8',
     );
     expect(membersSrc).toContain('defaultValues: formDefaults');
     expect(membersSrc).toContain('setFormDefaults(nextDefaults)');
 
-    const suppliersSrc = fs.readFileSync(
-      path.join(ROOT_DIR, 'src/features/settings/SuppliersTab.tsx'),
+    const supplierFormSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/suppliers/SupplierFormModal.tsx'),
       'utf-8',
     );
-    expect(suppliersSrc).toContain('defaultValues: supplierDefaults');
-    expect(suppliersSrc).toContain('setSupplierDefaults(nextDefaults)');
-    expect(suppliersSrc).toContain('defaultValues: paymentDefaults');
-    expect(suppliersSrc).toContain('setPaymentDefaults(nextDefaults)');
+    expect(supplierFormSrc).toContain('defaultValues: supplierDefaults');
+    expect(supplierFormSrc).toContain('setSupplierDefaults(nextDefaults)');
+
+    const paymentFormSrc = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/features/suppliers/SupplierPaymentModal.tsx'),
+      'utf-8',
+    );
+    expect(paymentFormSrc).toContain('defaultValues: paymentDefaults');
+    expect(paymentFormSrc).toContain('setPaymentDefaults(nextDefaults)');
   });
 });
 

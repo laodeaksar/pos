@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createSupplierColumns } from '@/features/settings/suppliers.columns';
+import { createSupplierColumns } from '@/features/suppliers/suppliers.columns';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -13,9 +13,10 @@ describe('Konsistensi modal detail dan kartu HP di 5 alur utama', () => {
   it('seluruh 5 modal detail memakai komponen tata letak detail bersama (DetailSummaryGrid, DetailSection, DetailFooter)', () => {
     const files = [
       'src/features/transactions/TransactionDetailModal.tsx',
-      'src/features/reports/CustomerCreditDetailModal.tsx',
-      'src/features/settings/MembersTab.tsx',
-      'src/features/settings/SuppliersTab.tsx',
+      'src/features/customer-credit/CustomerCreditDetailModal.tsx',
+      'src/features/members/MemberDetailModal.tsx',
+      'src/features/suppliers/SupplierDetailModal.tsx',
+      'src/features/suppliers/SupplierPurchaseDetailModal.tsx',
     ];
 
     for (const file of files) {
@@ -28,21 +29,26 @@ describe('Konsistensi modal detail dan kartu HP di 5 alur utama', () => {
   });
 
   it('DataTable Member, Supplier, Pembelian, dan Pembelian Belum Lunas mendukung klik baris langsung buka detail', () => {
-    const membersSrc = readProjectFile('src/features/settings/MembersTab.tsx');
+    const membersSrc = readProjectFile('src/features/members/MembersTab.tsx');
+    const memberDetailSrc = readProjectFile('src/features/members/MemberDetailModal.tsx');
     expect(membersSrc).toContain('onRowClick={(member) => setHistoryMemberId(member.id)}');
-    expect(membersSrc).toContain('Detail Member ·');
-    expect(membersSrc).toContain('Nilai Tukar');
+    expect(memberDetailSrc).toContain('Detail Member ·');
+    expect(memberDetailSrc).toContain('Nilai Tukar');
 
-    const suppliersSrc = readProjectFile('src/features/settings/SuppliersTab.tsx');
+    const suppliersSrc = readProjectFile('src/features/suppliers/SuppliersTab.tsx');
+    const supplierDetailSrc = readProjectFile('src/features/suppliers/SupplierDetailModal.tsx');
+    const purchaseDetailSrc = readProjectFile(
+      'src/features/suppliers/SupplierPurchaseDetailModal.tsx',
+    );
     expect(suppliersSrc).toContain('onRowClick={(row) => setDetailSupplierId(row.supplier.id)}');
     expect(suppliersSrc).toContain('onRowClick={(purchase) => setDetailPurchaseId(purchase.id)}');
-    expect(suppliersSrc).toContain('Detail Supplier ·');
-    expect(suppliersSrc).toContain('Detail Pembelian ·');
-    expect(suppliersSrc).toContain('renderPurchaseMobileCard');
+    expect(supplierDetailSrc).toContain('Detail Supplier ·');
+    expect(purchaseDetailSrc).toContain('Detail Pembelian ·');
+    expect(suppliersSrc).toContain('SupplierPurchaseMobileCard');
   });
 
   it('kartu HP Utang Pelanggan menampilkan jatuh tempo, tombol WhatsApp, dan area ketuk buka detail', () => {
-    const creditTabSrc = readProjectFile('src/features/reports/CustomerCreditTab.tsx');
+    const creditTabSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
     expect(creditTabSrc).toContain('detailModalStyles.cardTapArea');
     expect(creditTabSrc).toContain('buildWhatsAppReminderUrl');
     expect(creditTabSrc).toContain('dueStatusLabel');

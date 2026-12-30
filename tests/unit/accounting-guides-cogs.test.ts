@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createYearEndClosingColumns } from '@/features/reports/accounting.columns';
+import { createYearEndClosingColumns } from '@/features/accounting/accounting.columns';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -29,15 +29,15 @@ describe('Tombol Info GuideButton popover & Modal Kelengkapan HPP massal', () =>
   });
 
   it('menempatkan GuideButton secara kontekstual di luar PageHeader pada seluruh 5 lokasi tanpa mengubah Laporan Harian MVP', () => {
-    const accountingPage = readProjectFile('src/features/reports/AccountingPage.tsx');
-    const accountingTab = readProjectFile('src/features/reports/AccountingTab.tsx');
-    const yearEndCard = readProjectFile('src/features/reports/YearEndClosingCard.tsx');
+    const accountingPage = readProjectFile('src/features/accounting/AccountingPage.tsx');
+    const accountingTab = readProjectFile('src/features/accounting/AccountingTab.tsx');
+    const yearEndCard = readProjectFile('src/features/accounting/YearEndClosingCard.tsx');
     const reportsPage = readProjectFile('src/features/reports/ReportsPage.tsx');
     const advReportsTab = readProjectFile('src/features/reports/AdvancedReportsTab.tsx');
-    const suppliersPage = readProjectFile('src/features/settings/SuppliersPage.tsx');
-    const suppliersTab = readProjectFile('src/features/settings/SuppliersTab.tsx');
-    const membersPage = readProjectFile('src/features/settings/MembersPage.tsx');
-    const membersTab = readProjectFile('src/features/settings/MembersTab.tsx');
+    const suppliersPage = readProjectFile('src/features/suppliers/SuppliersPage.tsx');
+    const suppliersTab = readProjectFile('src/features/suppliers/SuppliersTab.tsx');
+    const membersPage = readProjectFile('src/features/members/MembersPage.tsx');
+    const membersTab = readProjectFile('src/features/members/MembersTab.tsx');
 
     // Tidak ada GuideButton di PageHeader halaman mana pun
     expect(accountingPage).not.toContain('<GuideButton');
@@ -73,13 +73,13 @@ describe('Tombol Info GuideButton popover & Modal Kelengkapan HPP massal', () =>
   });
 
   it('menggabungkan Kelengkapan HPP menjadi satu Alert warning kondisional dan Modal pengisian massal berfilter prioritas', () => {
-    const accountingTab = readProjectFile('src/features/reports/AccountingTab.tsx');
-    const yearEndCard = readProjectFile('src/features/reports/YearEndClosingCard.tsx');
-    const cogsModal = readProjectFile('src/features/reports/CogsCompletenessModal.tsx');
+    const accountingTab = readProjectFile('src/features/accounting/AccountingTab.tsx');
+    const yearEndCard = readProjectFile('src/features/accounting/YearEndClosingCard.tsx');
+    const cogsModal = readProjectFile('src/features/accounting/CogsCompletenessModal.tsx');
 
     // Tidak ada lagi kartu daftar panjang CogsCompletenessCard
     expect(
-      fs.existsSync(path.join(ROOT_DIR, 'src/features/reports/CogsCompletenessCard.tsx')),
+      fs.existsSync(path.join(ROOT_DIR, 'src/features/accounting/CogsCompletenessCard.tsx')),
     ).toBe(false);
     expect(accountingTab).not.toContain('CogsCompletenessCard');
     expect(accountingTab).toContain('{cogsCompleteness.periodIncomplete && (');
@@ -105,7 +105,7 @@ describe('Tombol Info GuideButton popover & Modal Kelengkapan HPP massal', () =>
     const columns = createYearEndClosingColumns(2026);
     expect(columns.map((col) => col.header)).toEqual(['Akun', 'Jurnal', 'Akhir 2026', 'Awal 2027']);
 
-    const yearEndCard = readProjectFile('src/features/reports/YearEndClosingCard.tsx');
+    const yearEndCard = readProjectFile('src/features/accounting/YearEndClosingCard.tsx');
     expect(yearEndCard).toContain('styles.kpiGrid');
     expect(yearEndCard).toContain('styles.kpiCard');
     expect(yearEndCard).toContain('<DataTable');

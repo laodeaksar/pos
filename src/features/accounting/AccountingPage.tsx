@@ -34,8 +34,8 @@ import {
   type AccountingSection,
   type CogsModalScope,
 } from './AccountingTab';
-import { FeatureRouteGuard } from './FeatureRouteGuard';
-import { getLocalDateKey } from './reports.logic';
+import { FeatureRouteGuard } from '@/components/layout/FeatureRouteGuard';
+import { getLocalDateKey } from '@/features/reports/reports.logic';
 
 function downloadCsv(filename: string, content: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });

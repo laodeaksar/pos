@@ -5,7 +5,7 @@ import { Button, PageHeader } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { u } from '@/styles/utilities';
 import { CustomerCreditTab } from './CustomerCreditTab';
-import { FeatureRouteGuard } from './FeatureRouteGuard';
+import { FeatureRouteGuard } from '@/components/layout/FeatureRouteGuard';
 
 export function CustomerCreditPage() {
   const { isAdmin } = useAuth();
