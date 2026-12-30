@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type {
+  AuditLogRecord,
   BundleRecord,
   CashierShiftRecord,
   CategoryRecord,
@@ -19,6 +20,7 @@ import type {
   TransactionRecord,
 } from '@/lib/db/schema';
 import {
+  auditLogPayloadSchema,
   cashierShiftPayloadSchema,
   creditCustomerPayloadSchema,
   creditPaymentPayloadSchema,
@@ -1756,6 +1758,31 @@ export async function processSyncPushBatch(
             // Audit gagal tidak membatalkan jurnal yang sudah tersimpan.
           }
         }
+      } else if (item.entity_type === 'audit_log') {
+        // Audit log perangkat append-only; Kasir maupun Admin boleh
+        // mengirim jejak tindakannya sendiri. ID sama tidak digandakan.
+        const parsed = auditLogPayloadSchema.safeParse(item.payload);
+        if (!parsed.success) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: parsed.error.issues[0]?.message ?? 'Format audit log tidak valid.',
+          });
+          continue;
+        }
+        if (parsed.data.id !== item.entity_id || item.operation !== 'create') {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Audit log tidak dapat diubah atau dihapus.',
+          });
+          continue;
+        }
+        const entry: AuditLogRecord = {
+          ...parsed.data,
+          action: parsed.data.action as AuditLogRecord['action'],
+        };
+        await store.appendAuditLogRecord(user.storeId, entry);
       } else if (item.entity_type === 'stock_movement') {
         const parsed = stockMovementPayloadSchema.safeParse(item.payload);
         if (!parsed.success) {

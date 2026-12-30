@@ -106,6 +106,8 @@ function formatOutboxEntityLabel(entityType: OutboxRecord['entity_type']): strin
       return 'Shift Kasir';
     case 'journal_entry':
       return 'Jurnal Akuntansi';
+    case 'audit_log':
+      return 'Audit Log';
   }
 }
 

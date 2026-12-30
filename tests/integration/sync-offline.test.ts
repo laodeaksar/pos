@@ -285,7 +285,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
     });
 
     expect(secondCycle.ok).toBe(true);
-    expect(secondCycle.pushedAccepted).toBe(1);
+    expect(secondCycle.pushedAccepted).toBe(2); // versi produk + audit log resolusi konflik
     expect((await serverStore.getProduct(ADMIN_USER.storeId, minyak.id))?.price).toBe(19500);
     expect((await serverStore.getProduct(ADMIN_USER.storeId, minyak.id))?.version).toBe(3);
 

@@ -202,6 +202,7 @@ describe('IndexedDB atomic offline checkout & browser reopen persistence', () =>
         amountReceived: 5000,
         stockOverrideApproved: true,
         stockOverrideReason: 'Barang baru datang dari agen belum sempat input',
+        stockOverrideProductIds: [garam.id],
       },
       db,
     );
@@ -211,6 +212,29 @@ describe('IndexedDB atomic offline checkout & browser reopen persistence', () =>
 
     const audits = await db.audit_logs.where('entity_id').equals(result.transaction.id).toArray();
     expect(audits.some((a) => a.action === 'stock_override')).toBe(true);
+  });
+
+  it('override satu produk tidak membuka produk lain yang juga melewati stok', async () => {
+    const products = await listProducts({ includeInactive: false }, db);
+    const garam = products.find((p) => p.sku === 'SMB-005')!; // stok 0
+    const air = products.find((p) => p.sku === 'SMB-004')!;
+
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [
+            { productId: garam.id, quantity: 1 },
+            { productId: air.id, quantity: 999 },
+          ],
+          paymentMethod: 'cash',
+          amountReceived: 9999999,
+          stockOverrideApproved: true,
+          stockOverrideReason: 'Hanya garam yang disetujui',
+          stockOverrideProductIds: [garam.id],
+        },
+        db,
+      ),
+    ).rejects.toThrow(/stok tidak cukup/i);
   });
 
   it('menyimpan penjualan mode pack dengan harga khusus pack, mengurangi stok dalam pcs, dan lolos verifikasi total server', async () => {

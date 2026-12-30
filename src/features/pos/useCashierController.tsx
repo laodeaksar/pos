@@ -107,7 +107,13 @@ export function useCashierController({
   const [discountAuthorized, setDiscountAuthorized] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [pointsRedeemedInput, setPointsRedeemedInput] = useState<number | ''>(0);
-  const [stockOverrideReason, setStockOverrideReason] = useState<string | null>(null);
+  // Override stok per produk: productId -> alasan Admin. Persetujuan untuk
+  // satu produk tidak membuka produk lain di keranjang yang sama.
+  const [stockOverrides, setStockOverrides] = useState<Record<string, string>>({});
+  const stockOverrideReason =
+    Object.keys(stockOverrides).length > 0
+      ? Object.values(stockOverrides).join('; ')
+      : null;
 
   // Modals
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
@@ -356,7 +362,7 @@ export function useCashierController({
   }, [cartItems, productMap, quantityByProductId]);
 
   const handleAddProduct = (product: ProductRecord) => {
-    const hasOverride = stockOverrideReason !== null;
+    const hasOverride = product.id in stockOverrides;
     const result = addProductToCart(cartItems, product, hasOverride);
 
     if (result.exceededStock) {
@@ -370,7 +376,7 @@ export function useCashierController({
         availableStock: product.stock_on_hand,
         requestedQty: nextRequested,
         onApproved: (reason) => {
-          setStockOverrideReason(reason);
+          setStockOverrides((prev) => ({ ...prev, [product.id]: reason }));
           setCartItems((prev) => addProductToCart(prev, product, true).items);
           showToast(`Override stok disetujui Admin untuk ${product.name}.`, 'warning');
         },
@@ -441,7 +447,7 @@ export function useCashierController({
     );
 
     if (exactMatch) {
-      const check = addProductToCart(cartItems, exactMatch, stockOverrideReason !== null);
+      const check = addProductToCart(cartItems, exactMatch, exactMatch.id in stockOverrides);
       if (check.exceededStock) {
         setCameraOpen(false);
         handleAddProduct(exactMatch);
@@ -477,7 +483,7 @@ export function useCashierController({
   };
 
   const handleDecrement = (product: ProductRecord) => {
-    const result = decrementProductInCart(cartItems, product, stockOverrideReason !== null);
+    const result = decrementProductInCart(cartItems, product, product.id in stockOverrides);
     setCartItems(result.items);
   };
 
@@ -486,7 +492,7 @@ export function useCashierController({
       cartItems,
       product,
       quantity,
-      stockOverrideReason !== null,
+      product.id in stockOverrides,
     );
     if (result.exceededStock) {
       showToast(
@@ -503,7 +509,7 @@ export function useCashierController({
   };
 
   const handleToggleSaleUnit = (product: ProductRecord, nextUnit: SaleUnit) => {
-    const hasOverride = stockOverrideReason !== null;
+    const hasOverride = product.id in stockOverrides;
     const result = toggleCartItemSaleUnit(cartItems, product, nextUnit, hasOverride);
 
     if (result.exceededStock && hasPackUnit(product.pack_size)) {
@@ -516,7 +522,7 @@ export function useCashierController({
         availableStock: product.stock_on_hand,
         requestedQty: targetQty,
         onApproved: (reason) => {
-          setStockOverrideReason(reason);
+          setStockOverrides((prev) => ({ ...prev, [product.id]: reason }));
           setCartItems((prev) => toggleCartItemSaleUnit(prev, product, nextUnit, true).items);
           showToast(`Override stok disetujui Admin untuk ${product.name}.`, 'warning');
         },
@@ -554,7 +560,7 @@ export function useCashierController({
     setDiscountAuthorized(false);
     setSelectedMemberId('');
     setPointsRedeemedInput(0);
-    setStockOverrideReason(null);
+    setStockOverrides({});
     setMobileCartOpen(false);
     await clearCartDraft(db);
     showToast('Keranjang belanja dikosongkan.', 'info');
@@ -569,7 +575,7 @@ export function useCashierController({
     setDiscountAuthorized(false);
     setSelectedMemberId('');
     setPointsRedeemedInput(0);
-    setStockOverrideReason(null);
+    setStockOverrides({});
     setMobileCartOpen(false);
     await clearCartDraft(db);
   };
@@ -645,7 +651,7 @@ export function useCashierController({
     setSelectedMemberId(entry.member_id ?? '');
     setPointsRedeemedInput(entry.points_redeemed ?? 0);
     // Wajib evaluasi ulang override stok bila stok berubah saat keranjang ditahan.
-    setStockOverrideReason(null);
+    setStockOverrides({});
 
     const nextHeld = removeHeldCart(heldCarts, id);
     setHeldCarts(nextHeld);
@@ -696,18 +702,33 @@ export function useCashierController({
       return;
     }
 
-    if (stockViolations.length > 0 && !stockOverrideReason) {
-      const first = stockViolations[0]!;
+    const uncoveredViolations = stockViolations.filter(
+      (violation) => !(violation.productId in stockOverrides),
+    );
+    if (uncoveredViolations.length > 0) {
+      const first = uncoveredViolations[0]!;
       setAdminPinMode({
         kind: 'stock_override',
         productName: first.productName,
         availableStock: first.available,
         requestedQty: first.requested,
         onApproved: (reason) => {
-          setStockOverrideReason(reason);
-          setMobileCartOpen(false);
+          const nextOverrides = { ...stockOverrides, [first.productId]: reason };
+          setStockOverrides(nextOverrides);
           setCheckoutError(null);
-          setPaymentModalOpen(true);
+          // Produk lain yang juga melewati stok tetap butuh PIN sendiri.
+          const remaining = stockViolations.filter(
+            (violation) => !(violation.productId in nextOverrides),
+          );
+          if (remaining.length === 0) {
+            setMobileCartOpen(false);
+            setPaymentModalOpen(true);
+          } else {
+            showToast(
+              `Override ${first.productName} disetujui. Masih ada ${remaining.length} produk melewati stok yang butuh persetujuan Admin.`,
+              'warning',
+            );
+          }
         },
       });
       return;
@@ -739,8 +760,9 @@ export function useCashierController({
           transactionDiscountValue: txDiscountValue,
           discountReason,
           discountAuthorizedByAdmin: discountAuthorized,
-          stockOverrideApproved: stockOverrideReason !== null,
+          stockOverrideApproved: Object.keys(stockOverrides).length > 0,
           stockOverrideReason: stockOverrideReason ?? undefined,
+          stockOverrideProductIds: Object.keys(stockOverrides),
           paymentMethod: payload.paymentMethod,
           amountReceived: payload.amountReceived,
           paymentProofChecked: payload.paymentProofChecked,
@@ -761,7 +783,7 @@ export function useCashierController({
       setDiscountAuthorized(false);
       setSelectedMemberId('');
       setPointsRedeemedInput(0);
-      setStockOverrideReason(null);
+      setStockOverrides({});
       setPaymentModalOpen(false);
 
       setIsNewCheckoutReceipt(true);

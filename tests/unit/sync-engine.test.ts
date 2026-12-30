@@ -528,3 +528,42 @@ describe('Ringkasan total data hasil pull sinkronisasi', () => {
     expect(total).toBe(32);
   });
 });
+
+describe('Audit log tersinkron', () => {
+  it('kasir dapat mengirim audit log, tidak digandakan, dan ikut pull', async () => {
+    const store = new InMemorySyncStore();
+    const item: OutboxPushItem = {
+      outbox_id: 'ob-audit-1',
+      entity_type: 'audit_log',
+      entity_id: 'audit-1',
+      operation: 'create',
+      idempotency_key: 'audit_log:create:audit-1',
+      created_at: '2026-12-30T01:00:00.000Z',
+      payload: {
+        id: 'audit-1',
+        action: 'stock_override',
+        actor_id: 'admin-local',
+        entity_type: 'transaction',
+        entity_id: 'tx-1',
+        reason: 'Stok fisik ada, belum diinput',
+        metadata: { affected_product_ids: ['prod-1'] },
+        created_at: '2026-12-30T01:00:00.000Z',
+      },
+    };
+    const first = await processSyncPushBatch(store, CASHIER_USER, {
+      device_id: 'dev-a',
+      items: [item],
+    });
+    expect(first.results[0]!.status).toBe('accepted');
+    const second = await processSyncPushBatch(store, CASHIER_USER, {
+      device_id: 'dev-a',
+      items: [{ ...item, outbox_id: 'ob-audit-2', idempotency_key: 'audit_log:retry:audit-1' }],
+    });
+    expect(second.results[0]!.status).toBe('accepted');
+    expect(store.auditLogRecords.get(CASHIER_USER.storeId)?.size).toBe(1);
+
+    const pull = await processSyncPull(store, CASHIER_USER, null);
+    expect(pull.changes.audit_logs).toHaveLength(1);
+    expect(pull.changes.audit_logs?.[0]?.reason).toContain('Stok fisik');
+  });
+});

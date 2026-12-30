@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type {
+  AuditLogRecord,
   BundleRecord,
   CashierShiftRecord,
   CategoryRecord,
@@ -39,6 +40,7 @@ export const outboxPushItemSchema = z.object({
     'supplier_payment',
     'cashier_shift',
     'journal_entry',
+    'audit_log',
     'stock_movement',
     'transaction',
     'refund',
@@ -104,6 +106,7 @@ export interface SyncPullChanges {
   supplier_payments?: SupplierPaymentRecord[];
   cashier_shifts?: CashierShiftRecord[];
   journal_entries?: JournalEntryRecord[];
+  audit_logs?: AuditLogRecord[];
   stock_movements: StockMovementRecord[];
   transactions: TransactionRecord[];
   transaction_items: TransactionItemRecord[];
@@ -504,6 +507,17 @@ export function isOutboxReadyForRetry(item: OutboxRecord, nowMs = Date.now()): b
   return !Number.isFinite(retryMs) || retryMs <= nowMs;
 }
 
+
+export const auditLogPayloadSchema = z.object({
+  id: z.string().min(1),
+  action: z.string().min(1).max(60),
+  actor_id: z.string().min(1).max(120),
+  entity_type: z.string().min(1).max(60),
+  entity_id: z.string().min(1).max(120),
+  reason: z.string().max(500),
+  metadata: z.record(z.string(), z.unknown()).default({}),
+  created_at: z.string().min(1),
+});
 
 export const journalEntryPayloadSchema = z
   .object({
