@@ -87,13 +87,15 @@ export async function listOpenSyncConflicts(
 export async function enqueueUnsyncedAuditLogs(
   database: PosDatabase = getPosDatabase(),
 ): Promise<number> {
-  const pending = (await database.audit_logs.orderBy('created_at').toArray())
-    .filter((entry) => !entry.sync_enqueued)
-    .slice(0, 100);
+  const pending = await database.audit_logs
+    .where('[sync_status+created_at]')
+    .between(['pending', Dexie.minKey], ['pending', Dexie.maxKey])
+    .limit(100)
+    .toArray();
   if (pending.length === 0) return 0;
   await database.transaction('rw', [database.audit_logs, database.outbox], async () => {
     for (const entry of pending) {
-      const { sync_enqueued: _enqueued, ...payload } = entry;
+      const { sync_enqueued: _enqueued, sync_status: _syncStatus, ...payload } = entry;
       await database.outbox.add({
         id: generateId(),
         entity_type: 'audit_log',
@@ -107,7 +109,10 @@ export async function enqueueUnsyncedAuditLogs(
         created_at: entry.created_at,
         status: 'pending',
       });
-      await database.audit_logs.update(entry.id, { sync_enqueued: true });
+      await database.audit_logs.update(entry.id, {
+        sync_enqueued: true,
+        sync_status: 'synced',
+      });
     }
   });
   return pending.length;
@@ -1090,10 +1095,17 @@ export async function applySyncPullChanges(
       for (const remoteAudit of pull.changes.audit_logs ?? []) {
         const localAudit = await database.audit_logs.get(remoteAudit.id);
         if (!localAudit) {
-          await database.audit_logs.add({ ...remoteAudit, sync_enqueued: true });
+          await database.audit_logs.add({
+            ...remoteAudit,
+            sync_enqueued: true,
+            sync_status: 'synced',
+          });
           appliedAuditLogs += 1;
-        } else if (!localAudit.sync_enqueued) {
-          await database.audit_logs.update(localAudit.id, { sync_enqueued: true });
+        } else if (!localAudit.sync_enqueued || localAudit.sync_status !== 'synced') {
+          await database.audit_logs.update(localAudit.id, {
+            sync_enqueued: true,
+            sync_status: 'synced',
+          });
         }
       }
 

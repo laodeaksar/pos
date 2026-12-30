@@ -709,7 +709,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
   }
 
   async appendAuditLogRecord(storeId: string, entry: AuditLogRecord): Promise<void> {
-    const { sync_enqueued: _enqueued, ...row } = entry;
+    const { sync_enqueued: _enqueued, sync_status: _syncStatus, ...row } = entry;
     await this.postJson(
       'audit_logs',
       { ...row, store_id: storeId },
@@ -1057,6 +1057,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     const storeFilter = `store_id=eq.${encodeURIComponent(storeId)}`;
     const updatedFilter = cursor ? `&updated_at=gt.${encodeURIComponent(cursor)}` : '';
     const syncedFilter = cursor ? `&synced_at=gt.${encodeURIComponent(cursor)}` : '';
+    const createdFilter = cursor ? `&created_at=gt.${encodeURIComponent(cursor)}` : '';
     const pageLimit = PULL_HISTORY_PAGE_SIZE + 1;
 
     const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, cashierShifts, rawJournalEntries, rawAuditLogs, rawMovements, settings, rawTransactions, rawRefunds] =
@@ -1103,7 +1104,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
           `journal_entries?${storeFilter}${syncedFilter}&select=${this.journalEntrySelect},synced_at&order=synced_at.asc`,
         ),
         this.getJson<AuditLogRecord[]>(
-          `audit_logs?${storeFilter}&select=id,action,actor_id,entity_type,entity_id,reason,metadata,created_at&order=created_at.desc&limit=500`,
+          `audit_logs?${storeFilter}${createdFilter}&select=id,action,actor_id,entity_type,entity_id,reason,metadata,created_at&order=created_at.desc&limit=500`,
         ),
         this.getJson<Array<Omit<StockMovementRecord, 'sync_status'>>>(
           `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,purchase_id,actor_id,note,created_at&order=synced_at.asc`,
@@ -1150,44 +1151,55 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       }),
     );
 
-    // Item mengikuti transaksi pada halaman ini agar struk tidak tampil tanpa item.
-    const transaction_items: TransactionItemRecord[] = [];
+    // Item mengikuti transaksi & pembelian pada pull ini; potongan 100 ID diambil paralel.
+    const txIdChunks: string[][] = [];
     for (let i = 0; i < transactions.length; i += 100) {
-      const ids = transactions.slice(i, i + 100).map((tx) => tx.id);
-      const rows = await this.getJson<TransactionItemRecord[]>(
-        `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,base_unit_snapshot,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
-      );
-      transaction_items.push(
-        ...rows.map((item) => ({
-          ...item,
-          unit_price_snapshot: Number(item.unit_price_snapshot),
-          sale_unit: (item.sale_unit === 'pack' ? 'pack' : 'pcs') as 'pcs' | 'pack',
-          base_unit_snapshot: normalizeBaseUnit(item.base_unit_snapshot),
-          pack_size_snapshot:
-            item.pack_size_snapshot == null ? null : Number(item.pack_size_snapshot),
-          pack_price_snapshot:
-            item.pack_price_snapshot == null ? null : Number(item.pack_price_snapshot),
-          discount_amount: Number(item.discount_amount),
-          line_total: Number(item.line_total),
-        })),
-      );
+      txIdChunks.push(transactions.slice(i, i + 100).map((tx) => tx.id));
+    }
+    const purchaseIdChunks: string[][] = [];
+    for (let i = 0; i < supplierPurchases.length; i += 100) {
+      purchaseIdChunks.push(supplierPurchases.slice(i, i + 100).map((purchase) => purchase.id));
     }
 
-    // Item mengikuti pembelian pada pull ini agar detail pembelian utuh.
-    const supplier_purchase_items: SupplierPurchaseItemRecord[] = [];
-    for (let i = 0; i < supplierPurchases.length; i += 100) {
-      const ids = supplierPurchases.slice(i, i + 100).map((purchase) => purchase.id);
-      const rows = await this.getJson<SupplierPurchaseItemRecord[]>(
-        `supplier_purchase_items?${storeFilter}&purchase_id=in.(${ids.join(',')})&select=id,purchase_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
-      );
-      supplier_purchase_items.push(
-        ...rows.map((item) => ({
-          ...item,
-          unit_cost: Number(item.unit_cost),
-          line_total: Number(item.line_total),
-        })),
-      );
-    }
+    const [txItemChunks, purchaseItemChunks] = await Promise.all([
+      Promise.all(
+        txIdChunks.map((ids) =>
+          this.getJson<TransactionItemRecord[]>(
+            `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,base_unit_snapshot,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
+          ),
+        ),
+      ),
+      Promise.all(
+        purchaseIdChunks.map((ids) =>
+          this.getJson<SupplierPurchaseItemRecord[]>(
+            `supplier_purchase_items?${storeFilter}&purchase_id=in.(${ids.join(',')})&select=id,purchase_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
+          ),
+        ),
+      ),
+    ]);
+
+    const transaction_items: TransactionItemRecord[] = txItemChunks.flatMap((rows) =>
+      rows.map((item) => ({
+        ...item,
+        unit_price_snapshot: Number(item.unit_price_snapshot),
+        sale_unit: (item.sale_unit === 'pack' ? 'pack' : 'pcs') as 'pcs' | 'pack',
+        base_unit_snapshot: normalizeBaseUnit(item.base_unit_snapshot),
+        pack_size_snapshot:
+          item.pack_size_snapshot == null ? null : Number(item.pack_size_snapshot),
+        pack_price_snapshot:
+          item.pack_price_snapshot == null ? null : Number(item.pack_price_snapshot),
+        discount_amount: Number(item.discount_amount),
+        line_total: Number(item.line_total),
+      })),
+    );
+
+    const supplier_purchase_items: SupplierPurchaseItemRecord[] = purchaseItemChunks.flatMap((rows) =>
+      rows.map((item) => ({
+        ...item,
+        unit_cost: Number(item.unit_cost),
+        line_total: Number(item.line_total),
+      })),
+    );
 
     const stock_movements: StockMovementRecord[] = rawMovements.map((m) => ({
       ...m,
@@ -2033,6 +2045,7 @@ export class InMemorySyncStore implements SyncPersistenceStore {
         sync_status: 'synced' as const,
       })),
       audit_logs: Array.from(this.getMap(this.auditLogRecords, storeId).values())
+        .filter((log) => !cursor || log.created_at > cursor)
         .sort((a, b) => b.created_at.localeCompare(a.created_at))
         .slice(0, 500),
       stock_movements: moves.sort((a, b) => {

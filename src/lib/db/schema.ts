@@ -617,6 +617,8 @@ export interface AuditLogRecord {
   created_at: string;
   /** Lokal saja: sudah diantrekan ke outbox sinkronisasi audit. */
   sync_enqueued?: boolean;
+  /** Indeks turunan lokal IndexedDB (`pending` | `synced`) agar antre audit tidak full-scan. */
+  sync_status?: 'pending' | 'synced';
 }
 
 export interface CartDraftItem {

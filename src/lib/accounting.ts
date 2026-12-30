@@ -361,10 +361,18 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
     });
   }
 
-  for (const purchase of input.supplierPurchases ?? []) {
-    const initialPayment = (input.supplierPayments ?? []).find(
-      (payment) => payment.purchase_id === purchase.id && payment.kind === 'initial',
-    );
+  const supplierPurchases = input.supplierPurchases ?? [];
+  const supplierPayments = input.supplierPayments ?? [];
+  const purchaseById = new Map(supplierPurchases.map((purchase) => [purchase.id, purchase]));
+  const initialPaymentByPurchaseId = new Map<string, SupplierPaymentRecord>();
+  for (const payment of supplierPayments) {
+    if (payment.kind === 'initial' && !initialPaymentByPurchaseId.has(payment.purchase_id)) {
+      initialPaymentByPurchaseId.set(payment.purchase_id, payment);
+    }
+  }
+
+  for (const purchase of supplierPurchases) {
+    const initialPayment = initialPaymentByPurchaseId.get(purchase.id);
     const paidAccount = paymentAccount(initialPayment?.payment_method ?? 'cash');
     entries.push({
       id: `auto:supplier-purchase:${purchase.id}`,
@@ -384,12 +392,10 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
     });
   }
 
-  for (const payment of input.supplierPayments ?? []) {
+  for (const payment of supplierPayments) {
     // Pembayaran awal sudah dijurnal pada entri pembelian.
     if (payment.kind !== 'installment') continue;
-    const purchase = (input.supplierPurchases ?? []).find(
-      (row) => row.id === payment.purchase_id,
-    );
+    const purchase = purchaseById.get(payment.purchase_id);
     entries.push({
       id: `auto:supplier-payment:${payment.id}`,
       dateKey: localDateKey(payment.created_at),

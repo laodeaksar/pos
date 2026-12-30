@@ -1,4 +1,9 @@
+import Dexie from 'dexie';
 import { evaluateOfflineSession } from '@/features/auth/auth.logic';
+import {
+  localDateLowerBoundUtcIso,
+  localDateUpperBoundUtcIso,
+} from '@/lib/date-range';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import {
   computePointsDiscountAmount,
@@ -40,6 +45,7 @@ import type {
   SyncStateRecord,
   TransactionItemRecord,
   TransactionRecord,
+  TransactionStatus,
 } from './schema';
 
 export interface CheckoutItemInput {
@@ -871,9 +877,10 @@ export async function getStoreSettings(
 export async function getSyncStateSummary(
   database: PosDatabase = getPosDatabase(),
 ): Promise<SyncStateRecord> {
-  const allOutbox = await database.outbox.toArray();
-  const pendingCount = allOutbox.filter((item) => item.status !== 'done').length;
-  const existing = await database.sync_state.get('current');
+  const [pendingCount, existing] = await Promise.all([
+    database.outbox.where('status').anyOf(['pending', 'sending', 'failed']).count(),
+    database.sync_state.get('current'),
+  ]);
   return {
     id: 'current',
     last_synced_at: existing?.last_synced_at ?? null,
@@ -886,7 +893,105 @@ export async function getSyncStateSummary(
 export interface LocalHistorySnapshot {
   transactions: TransactionRecord[];
   items: TransactionItemRecord[];
-  refunds: import('./schema').RefundRecord[];
+  refunds: RefundRecord[];
+}
+
+export interface HistoryDateRangeFilter {
+  /** Tanggal lokal awal (inklusif) `YYYY-MM-DD`. */
+  startDateKey?: string;
+  /** Tanggal lokal akhir (inklusif) `YYYY-MM-DD`. */
+  endDateKey?: string;
+  paymentMethod?: PaymentMethod;
+  status?: TransactionStatus;
+}
+
+async function fetchSnapshotChildrenForTransactions(
+  transactions: TransactionRecord[],
+  database: PosDatabase,
+): Promise<LocalHistorySnapshot> {
+  if (transactions.length === 0) {
+    return { transactions: [], items: [], refunds: [] };
+  }
+  const txIds = transactions.map((tx) => tx.id);
+  const [items, refundsRaw] = await Promise.all([
+    database.transaction_items.where('transaction_id').anyOf(txIds).toArray(),
+    database.refunds.where('transaction_id').anyOf(txIds).toArray(),
+  ]);
+  const refunds = refundsRaw.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return { transactions, items, refunds };
+}
+
+/**
+ * Membaca snapshot transaksi beserta item & refund menggunakan indeks Dexie
+ * (`created_at`, `[payment_method+created_at]`, `[status+created_at]`, dan
+ * `transaction_id`) tanpa full-table scan pada tabel `transaction_items` atau `refunds`.
+ */
+export async function listHistorySnapshotByDateRange(
+  filter: HistoryDateRangeFilter = {},
+  database: PosDatabase = getPosDatabase(),
+): Promise<LocalHistorySnapshot> {
+  const lowerBound = filter.startDateKey
+    ? localDateLowerBoundUtcIso(filter.startDateKey)
+    : Dexie.minKey;
+  const hasUpperDate = Boolean(filter.endDateKey);
+  const upperBound = filter.endDateKey
+    ? localDateUpperBoundUtcIso(filter.endDateKey)
+    : Dexie.maxKey;
+  const includeUpper = !hasUpperDate;
+
+  let transactions: TransactionRecord[];
+  if (filter.paymentMethod) {
+    transactions = await database.transactions
+      .where('[payment_method+created_at]')
+      .between([filter.paymentMethod, lowerBound], [filter.paymentMethod, upperBound], true, includeUpper)
+      .reverse()
+      .toArray();
+    if (filter.status) {
+      transactions = transactions.filter((tx) => tx.status === filter.status);
+    }
+  } else if (filter.status) {
+    transactions = await database.transactions
+      .where('[status+created_at]')
+      .between([filter.status, lowerBound], [filter.status, upperBound], true, includeUpper)
+      .reverse()
+      .toArray();
+  } else if (filter.startDateKey || filter.endDateKey) {
+    transactions = await database.transactions
+      .where('created_at')
+      .between(lowerBound, upperBound, true, includeUpper)
+      .reverse()
+      .toArray();
+  } else {
+    transactions = await database.transactions.orderBy('created_at').reverse().toArray();
+  }
+
+  return fetchSnapshotChildrenForTransactions(transactions, database);
+}
+
+/**
+ * Membaca snapshot transaksi hanya untuk himpunan ID hasil pencarian terindeks
+ * (`*search_terms`), sehingga mode "Semua Hari" + cari juga bebas full-table scan.
+ */
+export async function listHistorySnapshotByTransactionIds(
+  transactionIds: Iterable<string>,
+  filter: Pick<HistoryDateRangeFilter, 'paymentMethod' | 'status'> = {},
+  database: PosDatabase = getPosDatabase(),
+): Promise<LocalHistorySnapshot> {
+  const ids = Array.from(new Set(transactionIds));
+  if (ids.length === 0) {
+    return { transactions: [], items: [], refunds: [] };
+  }
+  const fetched = await database.transactions.bulkGet(ids);
+  const transactions = fetched
+    .filter((tx): tx is TransactionRecord => {
+      if (!tx) return false;
+      if (filter.paymentMethod && tx.payment_method !== filter.paymentMethod) return false;
+      if (filter.status && tx.status !== filter.status) return false;
+      return true;
+    })
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+  return fetchSnapshotChildrenForTransactions(transactions, database);
 }
 
 export async function listLocalHistorySnapshot(

@@ -38,7 +38,7 @@ import type {
 import {
   getStoreSettings,
   getTransactionDetail,
-  listLocalHistorySnapshot,
+  listHistorySnapshotByDateRange,
   type CompletedTransactionDetail,
 } from '@/lib/db/transactions.repo';
 import {
@@ -50,13 +50,18 @@ import {
   LAPORAN_LANJUTAN_SECTION_VALUES,
   legacyLaporanRedirect,
 } from '@/lib/route-search';
-import { AdvancedReportsTab, type AdvancedReportSection } from './AdvancedReportsTab';
+import {
+  AdvancedReportsTab,
+  type AdvancedReportPeriodPreset,
+  type AdvancedReportSection,
+} from './AdvancedReportsTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
 import { createReportColumns } from './reports.columns';
 import {
   buildDailyReportSummary,
   generateDailyReportCsv,
   getLocalDateKey,
+  shiftLocalDateKey,
 } from './reports.logic';
 
 function getPaymentIcon(method: PaymentMethod) {
@@ -103,17 +108,26 @@ export function ReportsPage() {
     [navigate, routeSearch.section, routeSearch.tab, todayKey],
   );
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
+  const [advancedPreset, setAdvancedPreset] = useState<AdvancedReportPeriodPreset>('7');
 
   const { data, error: dataError } = usePosLiveQueryState(async () => {
-    const [snapshot, settings] = await Promise.all([
-      listLocalHistorySnapshot(db),
-      getStoreSettings(db),
-    ]);
+    const settings = await getStoreSettings(db);
+    const advancedEnabledNow = isFeatureEnabled(settings, 'advanced_reports');
+    const isAdvancedView = advancedEnabledNow && routeSearch.tab === 'lanjutan';
+    const startDateKey = isAdvancedView
+      ? shiftLocalDateKey(selectedDate, -(Number(advancedPreset) - 1))
+      : selectedDate;
+
+    const snapshot = await listHistorySnapshotByDateRange(
+      { startDateKey, endDateKey: selectedDate },
+      db,
+    );
+
     // Data tambahan hanya dibaca bila Laporan Lanjutan aktif; selama
     // saklar mati jalur data halaman persis seperti MVP.
     let products: ProductRecord[] = [];
     let cashiers: UserCacheRecord[] = [];
-    if (isFeatureEnabled(settings, 'advanced_reports')) {
+    if (advancedEnabledNow) {
       [products, cashiers] = await Promise.all([
         listProducts({ includeInactive: true, includeDeleted: true }, db),
         listCachedUsers(db),
@@ -125,7 +139,7 @@ export function ReportsPage() {
       products,
       cashiers,
     };
-  }, []);
+  }, [selectedDate, routeSearch.tab, advancedPreset]);
 
   const summary = useMemo(() => {
     if (!data) return null;
@@ -304,6 +318,8 @@ export function ReportsPage() {
           selectedDate={selectedDate}
           todayKey={todayKey}
           onSelectDate={setSelectedDate}
+          preset={advancedPreset}
+          onSelectPreset={setAdvancedPreset}
           activeSection={activeAdvancedSection}
           onSelectSection={setAdvancedSection}
         />

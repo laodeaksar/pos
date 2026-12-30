@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import {
   buildAccountingJournal,
@@ -7,6 +8,7 @@ import {
   validateManualJournalInput,
   type YearEndClosingPreview,
 } from '@/lib/accounting';
+import { localDateUpperBoundUtcIso } from '@/lib/date-range';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
@@ -22,7 +24,6 @@ import type {
   TransactionRecord,
   UserRole,
 } from './schema';
-import { listLocalHistorySnapshot } from './transactions.repo';
 
 export interface JournalActorInput {
   actor_role?: UserRole;
@@ -276,7 +277,9 @@ export async function approveYearEndClosing(
       `Periode s.d. ${settings.accounting_locked_through} sudah dikunci sebelumnya.`,
     );
   }
-  const snapshot = await loadLocalAccountingSnapshot(database);
+  const snapshot = await loadLocalAccountingSnapshot(database, {
+    upToDateKey: closingDateKey,
+  });
   // HPP dihitung ulang dari harga beli terakhir saat dibaca, jadi
   // mengunci periode yang HPP-nya belum lengkap akan membiarkan
   // snapshot bergeser begitu harga beli diisi sesudahnya.
@@ -374,28 +377,95 @@ export interface LocalAccountingSnapshot {
   manualEntries: JournalEntryRecord[];
 }
 
+export interface LocalAccountingSnapshotOptions {
+  /**
+   * Batas atas tanggal lokal inklusif (`YYYY-MM-DD`). Transaksi, refund,
+   * pembayaran, pembelian, dan jurnal sesudah tanggal ini tidak perlu dibaca.
+   */
+  upToDateKey?: string;
+}
+
 export async function loadLocalAccountingSnapshot(
   database: PosDatabase = getPosDatabase(),
+  options: LocalAccountingSnapshotOptions = {},
 ): Promise<LocalAccountingSnapshot> {
+  const upToDateKey = options.upToDateKey;
+  const upperIsoExclusive = upToDateKey ? localDateUpperBoundUtcIso(upToDateKey) : null;
+
   const [
-    snapshot,
+    transactions,
+    refunds,
     products,
     customerCredits,
     creditPayments,
     supplierPurchases,
-    supplierPayments,
+    installmentSupplierPayments,
     manualEntries,
   ] = await Promise.all([
-    listLocalHistorySnapshot(database),
+    upperIsoExclusive
+      ? database.transactions.where('created_at').below(upperIsoExclusive).reverse().toArray()
+      : database.transactions.orderBy('created_at').reverse().toArray(),
+    upperIsoExclusive
+      ? database.refunds.where('created_at').below(upperIsoExclusive).reverse().toArray()
+      : database.refunds.orderBy('created_at').reverse().toArray(),
     database.products.toArray(),
-    database.customer_credits.toArray(),
-    database.credit_payments.toArray(),
-    database.supplier_purchases.toArray(),
-    database.supplier_payments.toArray(),
-    database.journal_entries.toArray(),
+    upperIsoExclusive
+      ? database.customer_credits.where('created_at').below(upperIsoExclusive).toArray()
+      : database.customer_credits.orderBy('created_at').toArray(),
+    database.credit_payments
+      .where('[kind+created_at]')
+      .between(
+        ['installment', Dexie.minKey],
+        ['installment', upperIsoExclusive ?? Dexie.maxKey],
+        true,
+        !upperIsoExclusive,
+      )
+      .toArray(),
+    upToDateKey
+      ? database.supplier_purchases.where('purchase_date').belowOrEqual(upToDateKey).toArray()
+      : database.supplier_purchases.orderBy('purchase_date').toArray(),
+    database.supplier_payments
+      .where('[kind+created_at]')
+      .between(
+        ['installment', Dexie.minKey],
+        ['installment', upperIsoExclusive ?? Dexie.maxKey],
+        true,
+        !upperIsoExclusive,
+      )
+      .toArray(),
+    upToDateKey
+      ? database.journal_entries.where('entry_date').belowOrEqual(upToDateKey).toArray()
+      : database.journal_entries.orderBy('entry_date').toArray(),
   ]);
+
+  const txIds = transactions.map((tx) => tx.id);
+  const purchaseIds = supplierPurchases.map((purchase) => purchase.id);
+
+  const [items, purchasePaymentsForLoaded] = await Promise.all([
+    txIds.length === 0
+      ? Promise.resolve<TransactionItemRecord[]>([])
+      : database.transaction_items.where('transaction_id').anyOf(txIds).toArray(),
+    purchaseIds.length === 0
+      ? Promise.resolve<SupplierPaymentRecord[]>([])
+      : database.supplier_payments.where('purchase_id').anyOf(purchaseIds).toArray(),
+  ]);
+
+  // Gabungkan pembayaran awal pembelian dalam periode (untuk metode kas/bank) + cicilan terindeks
+  const supplierPaymentMap = new Map<string, SupplierPaymentRecord>();
+  for (const payment of purchasePaymentsForLoaded) {
+    if (payment.kind === 'initial') {
+      supplierPaymentMap.set(payment.id, payment);
+    }
+  }
+  for (const payment of installmentSupplierPayments) {
+    supplierPaymentMap.set(payment.id, payment);
+  }
+  const supplierPayments = Array.from(supplierPaymentMap.values());
+
   return {
-    ...snapshot,
+    transactions,
+    items,
+    refunds,
     products,
     customerCredits,
     creditPayments,

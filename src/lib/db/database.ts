@@ -629,6 +629,60 @@ export class PosDatabase extends Dexie {
         await backfill<JournalEntryRecord>('journal_entries', buildJournalEntrySearchTerms);
       });
 
+    // Migrasi v17: indeks komposit non-destruktif untuk menghilangkan full-table scan
+    // pada Riwayat, Laporan, Akuntansi, Shift Kasir, jatuh tempo utang, dan antrean audit log.
+    // Seluruh transaksi, outbox, stok, dan data lama tetap utuh.
+    this.version(17)
+      .stores({
+        categories: 'id, name, is_active, deleted_at, updated_at, *search_terms',
+        products:
+          'id, &sku, barcode, name, category_id, is_active, deleted_at, updated_at, *search_terms',
+        stock_movements:
+          'id, product_id, transaction_id, purchase_id, reason, sync_status, created_at, [product_id+created_at]',
+        transactions:
+          'id, &receipt_number, cashier_id, status, payment_method, payment_reference, sync_status, created_at, member_id, credit_customer_id, shift_id, [sync_status+created_at], [cashier_id+created_at], [payment_method+created_at], [status+created_at], *search_terms',
+        transaction_items:
+          'id, transaction_id, product_id, product_name_snapshot, sku_snapshot, *search_terms',
+        refunds: 'id, transaction_id, sync_status, created_at',
+        outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at, [status+created_at]',
+        settings: 'id',
+        users_cache: 'id, role, is_active',
+        session_meta: 'id',
+        sync_state: 'id',
+        sync_conflicts:
+          'id, entity_type, entity_id, status, detected_at, [status+detected_at], [entity_type+entity_id+status]',
+        audit_logs: 'id, action, entity_id, sync_status, created_at, [sync_status+created_at]',
+        cart_draft: 'id',
+        bundles: 'id, name, is_active, deleted_at, updated_at, *search_terms',
+        members: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+        point_ledger: 'id, member_id, transaction_id, refund_id, reason, sync_status, created_at',
+        credit_customers: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+        customer_credits:
+          'id, customer_id, customer_name_snapshot, transaction_id, source, status, due_date, deleted_at, updated_at, created_at, [status+due_date], [source+created_at], *search_terms',
+        credit_payments:
+          'id, credit_id, customer_id, kind, refund_id, sync_status, created_at, [kind+created_at]',
+        suppliers: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+        supplier_purchases:
+          'id, supplier_id, supplier_name_snapshot, purchase_date, status, due_date, sync_status, updated_at, created_at, [status+due_date], [supplier_id+purchase_date], *search_terms',
+        supplier_purchase_items: 'id, purchase_id, product_id',
+        supplier_payments:
+          'id, purchase_id, supplier_id, kind, sync_status, created_at, [kind+created_at]',
+        cashier_shifts:
+          'id, cashier_id, status, sync_status, opened_at, updated_at, [cashier_id+status], [cashier_id+opened_at]',
+        journal_entries:
+          'id, entry_date, debit_account, credit_account, reversal_of_id, sync_status, created_at, *search_terms',
+      })
+      .upgrade(async (tx) => {
+        const auditTable = tx.table('audit_logs');
+        const rows = (await auditTable.toArray()) as AuditLogRecord[];
+        for (const row of rows) {
+          const nextStatus: 'pending' | 'synced' = row.sync_enqueued === true ? 'synced' : 'pending';
+          if (row.sync_status !== nextStatus) {
+            await auditTable.update(row.id, { sync_status: nextStatus });
+          }
+        }
+      });
+
     this.attachSearchIndexHooks();
   }
 
@@ -681,6 +735,20 @@ export class PosDatabase extends Dexie {
       buildJournalEntrySearchTerms,
     );
 
+    // Pastikan kolom indeks lokal `sync_status` pada audit_logs selalu sinkron dengan `sync_enqueued`
+    this.audit_logs.hook('creating', (_primKey, obj) => {
+      if (obj.sync_status === undefined) {
+        obj.sync_status = obj.sync_enqueued === true ? 'synced' : 'pending';
+      }
+    });
+    this.audit_logs.hook('updating', (modifications) => {
+      const mods = modifications as Partial<AuditLogRecord>;
+      if ('sync_enqueued' in mods && !('sync_status' in mods)) {
+        return { sync_status: mods.sync_enqueued === true ? 'synced' : 'pending' };
+      }
+      return undefined;
+    });
+
     // Pastikan kolom turunan lokal `search_terms` tidak pernah masuk payload outbox ke server
     this.outbox.hook('creating', (_primKey, obj) => {
       if (obj.payload && typeof obj.payload === 'object') {
@@ -697,7 +765,7 @@ export class PosDatabase extends Dexie {
   }
 }
 
-export const POS_DB_SCHEMA_VERSION = 16;
+export const POS_DB_SCHEMA_VERSION = 17;
 
 export type PosDbLifecycleEvent = 'versionchange' | 'blocked';
 

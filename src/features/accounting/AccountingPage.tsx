@@ -232,9 +232,12 @@ function AccountingPageContent() {
     [navigate, selectedDate, todayKey],
   );
 
+  const selectedYearEnd = `${selectedDate.slice(0, 4)}-12-31`;
+  const accountingUpperDateKey = selectedYearEnd > todayKey ? todayKey : selectedYearEnd;
+
   const { data, error: dataError } = usePosLiveQueryState(
-    () => loadLocalAccountingSnapshot(db),
-    [],
+    () => loadLocalAccountingSnapshot(db, { upToDateKey: accountingUpperDateKey }),
+    [accountingUpperDateKey],
   );
 
   if (dataError && !data) {

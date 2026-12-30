@@ -33,7 +33,7 @@ import {
   createStockForecastColumns,
 } from './advanced-reports.columns';
 
-type PeriodPreset = '1' | '7' | '30';
+export type AdvancedReportPeriodPreset = '1' | '7' | '30';
 
 export type AdvancedReportSection = 'produk' | 'jam' | 'kasir' | 'stok';
 
@@ -47,6 +47,8 @@ export interface AdvancedReportsTabProps {
   selectedDate: string;
   todayKey: string;
   onSelectDate: (dateKey: string) => void;
+  preset?: AdvancedReportPeriodPreset;
+  onSelectPreset?: (preset: AdvancedReportPeriodPreset) => void;
   activeSection?: AdvancedReportSection;
   onSelectSection?: (section: AdvancedReportSection) => void;
 }
@@ -65,11 +67,21 @@ export function AdvancedReportsTab({
   selectedDate,
   todayKey,
   onSelectDate,
+  preset: controlledPreset,
+  onSelectPreset,
   activeSection: controlledSection,
   onSelectSection,
 }: AdvancedReportsTabProps) {
-  const [preset, setPreset] = useState<PeriodPreset>('7');
+  const [localPreset, setLocalPreset] = useState<AdvancedReportPeriodPreset>('7');
   const [localSection, setLocalSection] = useState<AdvancedReportSection>('produk');
+  const preset = controlledPreset ?? localPreset;
+  const setPreset = (next: AdvancedReportPeriodPreset) => {
+    if (onSelectPreset) {
+      onSelectPreset(next);
+    } else {
+      setLocalPreset(next);
+    }
+  };
   const activeSection = controlledSection ?? localSection;
   const handleSelectSection = (next: AdvancedReportSection) => {
     if (onSelectSection) {

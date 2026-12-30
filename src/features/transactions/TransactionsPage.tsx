@@ -43,7 +43,8 @@ import type {
 import {
   getStoreSettings,
   getTransactionDetail,
-  listLocalHistorySnapshot,
+  listHistorySnapshotByDateRange,
+  listHistorySnapshotByTransactionIds,
   type CompletedTransactionDetail,
 } from '@/lib/db/transactions.repo';
 import {
@@ -160,13 +161,38 @@ export function TransactionsPage() {
   const [refundTargetId, setRefundTargetId] = useState<string | null>(null);
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
+  const trimmedSearch = search.trim();
   const { data, error: dataError } = usePosLiveQueryState(async () => {
+    const activePayment = paymentFilter !== 'all' ? paymentFilter : undefined;
+    const activeStatus = statusFilter !== 'all' ? statusFilter : undefined;
+
     const [snapshot, settings] = await Promise.all([
-      listLocalHistorySnapshot(db),
+      dateScope === 'day'
+        ? listHistorySnapshotByDateRange(
+            {
+              startDateKey: selectedDate,
+              endDateKey: selectedDate,
+              paymentMethod: activePayment,
+              status: activeStatus,
+            },
+            db,
+          )
+        : trimmedSearch
+          ? searchTransactionIdsIndexed(trimmedSearch, db).then((matchedIds) =>
+              listHistorySnapshotByTransactionIds(
+                matchedIds,
+                { paymentMethod: activePayment, status: activeStatus },
+                db,
+              ),
+            )
+          : listHistorySnapshotByDateRange(
+              { paymentMethod: activePayment, status: activeStatus },
+              db,
+            ),
       getStoreSettings(db),
     ]);
     return { ...snapshot, settings };
-  }, []);
+  }, [dateScope, selectedDate, paymentFilter, statusFilter, dateScope === 'all' ? trimmedSearch : '']);
 
   const enrichedRows = useMemo<EnrichedTransactionRow[]>(() => {
     if (!data) return [];
@@ -216,10 +242,10 @@ export function TransactionsPage() {
   );
 
   const indexedTxIds = useLiveQuery(async () => {
-    const q = search.trim();
-    if (!q) return null;
-    return searchTransactionIdsIndexed(q, db);
-  }, [search]);
+    if (dateScope === 'all') return null;
+    if (!trimmedSearch) return null;
+    return searchTransactionIdsIndexed(trimmedSearch, db);
+  }, [dateScope, trimmedSearch]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim();

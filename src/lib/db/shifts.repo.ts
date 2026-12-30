@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import {
   computeShiftSummary,
@@ -7,7 +8,12 @@ import {
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
-import type { CashierShiftRecord, UserRole } from './schema';
+import type {
+  CashierShiftRecord,
+  RefundRecord,
+  TransactionRecord,
+  UserRole,
+} from './schema';
 
 export interface ShiftActorInput {
   actor_role?: UserRole;
@@ -212,10 +218,10 @@ export async function closeCashierShift(
       if (actor.role !== 'admin' && shift.cashier_id !== actor.actorId) {
         throw new Error('Kasir hanya dapat menutup shift miliknya sendiri.');
       }
-      const [transactions, refunds] = await Promise.all([
-        database.transactions.toArray(),
-        database.refunds.toArray(),
-      ]);
+      const { transactions, refunds } = await loadShiftWindowTransactionsAndRefunds(
+        [{ ...shift, closed_at: now }],
+        database,
+      );
       summary = computeShiftSummary({ ...shift, closed_at: now }, transactions, refunds);
       closed = {
         ...shift,
@@ -266,42 +272,123 @@ export async function closeCashierShift(
 }
 
 /**
+ * Mengambil transaksi dan refund yang relevan untuk satu atau beberapa shift
+ * memakai indeks (`shift_id`, `[cashier_id+created_at]`, dan `refunds.created_at`)
+ * tanpa full-table scan. Bila refund dalam jendela shift merujuk transaksi dari
+ * shift sebelumnya, transaksi asal ditarik tepat sasaran lewat `bulkGet`.
+ */
+async function loadShiftWindowTransactionsAndRefunds(
+  targetShifts: ReadonlyArray<
+    Pick<CashierShiftRecord, 'id' | 'cashier_id' | 'opened_at' | 'closed_at'>
+  >,
+  database: PosDatabase,
+): Promise<{ transactions: TransactionRecord[]; refunds: RefundRecord[] }> {
+  if (targetShifts.length === 0) {
+    return { transactions: [], refunds: [] };
+  }
+
+  let minOpenedAt = targetShifts[0]!.opened_at;
+  let hasOpenEnd = false;
+  let maxClosedAt = targetShifts[0]!.closed_at ?? '';
+  for (const shift of targetShifts) {
+    if (shift.opened_at < minOpenedAt) minOpenedAt = shift.opened_at;
+    if (shift.closed_at === null) {
+      hasOpenEnd = true;
+    } else if (!hasOpenEnd && shift.closed_at > maxClosedAt) {
+      maxClosedAt = shift.closed_at;
+    }
+  }
+
+  const [txBatches, refunds] = await Promise.all([
+    Promise.all(
+      targetShifts.flatMap((shift) => [
+        database.transactions.where('shift_id').equals(shift.id).toArray(),
+        database.transactions
+          .where('[cashier_id+created_at]')
+          .between(
+            [shift.cashier_id, shift.opened_at],
+            [shift.cashier_id, shift.closed_at ?? Dexie.maxKey],
+            true,
+            true,
+          )
+          .toArray(),
+      ]),
+    ),
+    database.refunds
+      .where('created_at')
+      .between(minOpenedAt, hasOpenEnd ? Dexie.maxKey : maxClosedAt, true, true)
+      .toArray(),
+  ]);
+
+  const txById = new Map<string, TransactionRecord>();
+  for (const batch of txBatches) {
+    for (const tx of batch) {
+      txById.set(tx.id, tx);
+    }
+  }
+
+  const missingRefundTxIds = Array.from(
+    new Set(
+      refunds
+        .map((refund) => refund.transaction_id)
+        .filter((txId) => !txById.has(txId)),
+    ),
+  );
+  if (missingRefundTxIds.length > 0) {
+    const missingTxs = await database.transactions.bulkGet(missingRefundTxIds);
+    for (const tx of missingTxs) {
+      if (tx) txById.set(tx.id, tx);
+    }
+  }
+
+  return {
+    transactions: Array.from(txById.values()),
+    refunds,
+  };
+}
+
+/**
  * Riwayat shift: kasir hanya melihat shift miliknya, Admin melihat
- * semua shift. Terbaru lebih dulu.
+ * semua shift. Terbaru lebih dulu (terindeks).
  */
 export async function listCashierShifts(
   input: ShiftActorInput = {},
   database: PosDatabase = getPosDatabase(),
 ): Promise<CashierShiftRecord[]> {
   const actor = await assertShiftUsable(input, database);
-  const all = await database.cashier_shifts.toArray();
-  return all
-    .filter((shift) => actor.role === 'admin' || shift.cashier_id === actor.actorId)
-    .sort((a, b) => b.opened_at.localeCompare(a.opened_at));
+  if (actor.role === 'admin') {
+    return database.cashier_shifts.orderBy('opened_at').reverse().toArray();
+  }
+  return database.cashier_shifts
+    .where('[cashier_id+opened_at]')
+    .between([actor.actorId, Dexie.minKey], [actor.actorId, Dexie.maxKey])
+    .reverse()
+    .toArray();
 }
 
 export async function listCashierShiftWorkspace(
   input: ShiftActorInput = {},
   database: PosDatabase = getPosDatabase(),
 ) {
-  const [shifts, transactions, refunds] = await Promise.all([
-    listCashierShifts(input, database),
-    database.transactions.toArray(),
-    database.refunds.toArray(),
-  ]);
+  const shifts = await listCashierShifts(input, database);
+  // Hanya shift terbuka yang membutuhkan ringkasan berjalan; shift tertutup memakai snapshot resmi.
+  const openShifts = shifts.filter((shift) => shift.status === 'open');
+  const { transactions, refunds } = await loadShiftWindowTransactionsAndRefunds(
+    openShifts,
+    database,
+  );
   return { shifts, transactions, refunds };
 }
 
-/** Shift terbuka milik aktor saat ini, bila ada. */
+/** Shift terbuka milik aktor saat ini, bila ada (memakai indeks komposit `[cashier_id+status]`). */
 export async function getOpenCashierShift(
   input: ShiftActorInput = {},
   database: PosDatabase = getPosDatabase(),
 ): Promise<CashierShiftRecord | null> {
   const actor = await assertShiftUsable(input, database);
   const open = await database.cashier_shifts
-    .where('cashier_id')
-    .equals(actor.actorId)
-    .filter((shift) => shift.status === 'open')
+    .where('[cashier_id+status]')
+    .equals([actor.actorId, 'open'])
     .toArray();
   open.sort((a, b) => b.opened_at.localeCompare(a.opened_at));
   return open[0] ?? null;
@@ -326,9 +413,9 @@ export async function getCashierShiftSummary(
   if (shift.status === 'closed') {
     return { shift, summary: snapshotShiftSummary(shift) };
   }
-  const [transactions, refunds] = await Promise.all([
-    database.transactions.toArray(),
-    database.refunds.toArray(),
-  ]);
+  const { transactions, refunds } = await loadShiftWindowTransactionsAndRefunds(
+    [shift],
+    database,
+  );
   return { shift, summary: computeShiftSummary(shift, transactions, refunds) };
 }

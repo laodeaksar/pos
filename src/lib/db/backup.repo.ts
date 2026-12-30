@@ -57,7 +57,7 @@ export async function getLocalDatabaseCounts(
     stockMovementsCount,
     transactionsCount,
     refundsCount,
-    allOutbox,
+    unsyncedOutboxCount,
     openConflictCount,
     auditLogsCount,
   ] = await Promise.all([
@@ -66,7 +66,7 @@ export async function getLocalDatabaseCounts(
     database.stock_movements.count(),
     database.transactions.count(),
     database.refunds.count(),
-    database.outbox.toArray(),
+    database.outbox.where('status').anyOf(['pending', 'sending', 'failed']).count(),
     database.sync_conflicts.where('status').equals('open').count(),
     database.audit_logs.count(),
   ]);
@@ -77,7 +77,7 @@ export async function getLocalDatabaseCounts(
     stockMovementsCount,
     transactionsCount,
     refundsCount,
-    unsyncedOutboxCount: allOutbox.filter((item) => item.status !== 'done').length,
+    unsyncedOutboxCount,
     openConflictCount,
     auditLogsCount,
   };
@@ -159,10 +159,13 @@ export async function exportLocalBackup(
       status: row.status === 'sending' ? 'pending' : row.status,
     }));
 
-  const safeAuditLogs: AuditLogRecord[] = rawAuditLogs.map((log) => ({
-    ...log,
-    metadata: sanitizeRecordMetadata(log.metadata ?? {}),
-  }));
+  const safeAuditLogs: AuditLogRecord[] = rawAuditLogs.map((log) => {
+    const { sync_status: _localSyncStatus, ...rest } = log;
+    return {
+      ...rest,
+      metadata: sanitizeRecordMetadata(log.metadata ?? {}),
+    };
+  });
 
   const storeName = settings?.store_name ?? 'Toko Sembako';
 
