@@ -48,10 +48,6 @@ export function evaluateDueStatus(input: {
   return { status: 'scheduled', days };
 }
 
-export function isDueUrgent(status: DueStatus): boolean {
-  return status === 'overdue' || status === 'due_soon';
-}
-
 export function dueStatusLabel(status: DueStatus, days: number | null): string {
   switch (status) {
     case 'overdue':

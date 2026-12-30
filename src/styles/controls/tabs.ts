@@ -22,15 +22,14 @@ export const tabsStyles = stylex.create({
     paddingBottom: ".25rem",
     paddingLeft: ".25rem",
   },
-  // Target sentuh tab minimal 44px di semua ukuran (audit antislop 1B).
   tabs_md: {
-    "--tab-height": "calc(.25rem * 11)",
+    "--tab-height": "calc(.25rem * 10)",
   },
   tabs_sm: {
-    "--tab-height": "calc(.25rem * 11)",
+    "--tab-height": "calc(.25rem * 8)",
   },
   tabs_xs: {
-    "--tab-height": "calc(.25rem * 11)",
+    "--tab-height": "calc(.25rem * 6)",
   },
   tab: {
     cursor: "pointer",

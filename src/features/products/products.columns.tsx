@@ -52,7 +52,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                 </Badge>
               )}
             </div>
-            <p title={skuLine} {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money, u.truncate)}>
+            <p title={skuLine} {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.truncate)}>
               {skuLine}
             </p>
           </div>
@@ -98,10 +98,10 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                 packPricing.originalPackPrice != null &&
                 packPricing.finalPackPrice != null && (
                   <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_baseline, u.justify_end, u.gap_1)}>
-                    <span {...stylex.props(u.text_xs, u.text_base_content_65)}>{containerLabel}</span>
+                    <span {...stylex.props(u.text_xs, u.text_base_content_60)}>{containerLabel}</span>
                     <MoneyText
                       amount={packPricing.originalPackPrice}
-                      className={[u.text_xs, u.text_base_content_65, u.line_through]}
+                      className={[u.text_xs, u.text_base_content_55, u.line_through]}
                     />
                     <MoneyText
                       amount={packPricing.finalPackPrice}
@@ -209,7 +209,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                 <IconButton
                   size="sm"
                   label={`Hapus produk ${p.name}`}
-                  className={[u.text_base_content_65, u.hover_text_error, u.hover_bg_error_10]}
+                  className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                   onClick={() => deps.onDelete(p)}
                   icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                 />

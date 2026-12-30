@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { ShoppingBag } from 'lucide-react';
-import { Alert, Button, MoneyText, PerforationDivider } from '@/components/ui';
+import { Alert, Button, MoneyText } from '@/components/ui';
 import type { BundleExpansion } from '@/lib/db/bundles.repo';
 import type {
   CartDraftItem,
@@ -11,7 +11,6 @@ import type {
 import type { CartTotalsResult } from '@/lib/money';
 import { u } from '@/styles/utilities';
 import { CartItemRow } from './CartItemRow';
-import { formatQuantity } from '@/lib/quantity';
 
 export interface CashierCartPanelProps {
   cartItems: CartDraftItem[];
@@ -71,7 +70,7 @@ export function CashierCartPanel({
               u.rounded_xl,
               u.bg_base_200,
               u.flex_center,
-              u.text_base_content_65,
+              u.text_base_content_50,
               u.mb_3,
             )}
           >
@@ -163,7 +162,7 @@ export function CashierCartPanel({
             data-sx="space-y-2"
           >
             <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
-              <span>Subtotal ({formatQuantity(totalItemUnits)} barang)</span>
+              <span>Subtotal ({totalItemUnits} barang)</span>
               <MoneyText amount={totals.grossSubtotal} />
             </div>
 
@@ -184,9 +183,15 @@ export function CashierCartPanel({
               </div>
             )}
 
-            <PerforationDivider className={[u.pt_1]} />
             <div
-              {...stylex.props(u.flex, u.items_baseline, u.justify_between, u.pt_1)}
+              {...stylex.props(
+                u.flex,
+                u.items_baseline,
+                u.justify_between,
+                u.pt_2,
+                u.border_t_dashed,
+                u.border_base_300,
+              )}
             >
               <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>Total</span>
               <MoneyText

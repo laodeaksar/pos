@@ -64,7 +64,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           data-sx={validator ? 'validator' : undefined}
           {...stylex.props(u.input, u.flex_center_y, u.gap_2, u.w_full, u.min_h_11, u.bg_base_100, u.text_base_content, className as StyleXStyles)}
         >
-          <KeyRound {...stylex.props(u.size_4, u.text_base_content_65, u.shrink_0)} aria-hidden="true" />
+          <KeyRound {...stylex.props(u.size_4, u.text_base_content_55, u.shrink_0)} aria-hidden="true" />
           <input
             ref={ref}
             id={inputId}
@@ -84,11 +84,11 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           <IconButton
             shape="circle"
             variant="ghost"
-            size="sm"
+            size="xs"
             disabled={disabled}
             onClick={() => setVisible((prev) => !prev)}
             label={visible ? 'Sembunyikan' : 'Tampilkan'}
-            className={[styles.eyeBtn, u.size_11, u.min_h_11, u.min_w_11]}
+            className={styles.eyeBtn}
             icon={
               visible ? (
                 <EyeOff {...stylex.props(u.size_4)} aria-hidden="true" />

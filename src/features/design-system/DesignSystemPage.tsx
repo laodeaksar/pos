@@ -140,7 +140,7 @@ export function DesignSystemPage({ theme, onThemeChange }: DesignSystemPageProps
                     u.px_2_5,
                     u.text_xs,
                     u.font_semibold,
-                    u.text_base_content_65,
+                    u.text_base_content_60,
                   )}
                 >
                   {group.label}
@@ -186,7 +186,7 @@ export function DesignSystemPage({ theme, onThemeChange }: DesignSystemPageProps
               placeholder="Cari komponen atau token (mis. warna, modal, struk, toggle, productcard)..."
               suggestions={searchSuggestions}
             />
-            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money, u.tabular_nums)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.tabular_nums)}>
               Menampilkan {matchingSections.length} dari {DESIGN_SYSTEM_SECTIONS.length} bagian ·
               Akses publik tanpa login · Data contoh terisolasi
             </p>

@@ -307,7 +307,7 @@ export const surfaces = stylex.create({
     textWrap: "balance",
   },
   text_error: {
-    color: `${colors.errorText}`,
+    color: `${colors.error}`,
   },
   text_gray_500: {
     color: `var(--color-gray-500)`,
@@ -322,7 +322,7 @@ export const surfaces = stylex.create({
     color: `var(--color-gray-900)`,
   },
   text_info: {
-    color: `${colors.infoText}`,
+    color: `${colors.info}`,
   },
   text_neutral_500: {
     color: `var(--color-neutral-500)`,
@@ -337,10 +337,10 @@ export const surfaces = stylex.create({
     color: `${colors.primaryContent}`,
   },
   text_success: {
-    color: `${colors.successText}`,
+    color: `${colors.success}`,
   },
   text_warning: {
-    color: `${colors.warningText}`,
+    color: `${colors.warning}`,
   },
   transition_colors: {
     transitionProperty: "color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to",

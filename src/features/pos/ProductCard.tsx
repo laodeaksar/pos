@@ -8,7 +8,6 @@ import { formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
-import { formatQuantity } from '@/lib/quantity';
 
 export interface ProductCardProps {
   product: ProductRecord;
@@ -55,13 +54,13 @@ export function ProductCard({
     >
       <div data-sx="space-y-1.5">
         <div {...stylex.props(u.flex_between, u.gap_2, u.h_6)}>
-          <span {...stylex.props(u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_65, u.font_money, u.truncate)}>
+          <span {...stylex.props(u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_50, u.font_money, u.truncate)}>
             {product.sku}
             {categoryName ? ` · ${categoryName}` : ''}
           </span>
           {quantityInCart > 0 && (
             <span {...stylex.props(u.inline_flex_center, u.min_w_6, u.h_6, u.px_1_5, u.rounded_md, u.bg_primary, u.text_primary_content, u.text_xs, u.font_bold, u.font_money, u.tabular_nums, u.shrink_0)}>
-              {formatQuantity(quantityInCart)}
+              {quantityInCart}
             </span>
           )}
         </div>
@@ -78,7 +77,7 @@ export function ProductCard({
             className={[u.block, u.text_sm, u.sm_text_base, u.font_bold, u.text_base_content]}
           />
           {packPricing.hasPack && (
-            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.leading_snug)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
               {packPricing.discountPercent > 0 &&
               packPricing.originalPackPrice != null &&
               packPricing.finalPackPrice != null ? (
@@ -86,7 +85,7 @@ export function ProductCard({
                   {containerLabel} ({packPricing.packSize} {baseUnit}) ·{' '}
                   <MoneyText
                     amount={packPricing.originalPackPrice}
-                    className={[u.text_base_content_65, u.line_through]}
+                    className={[u.text_base_content_50, u.line_through]}
                   />{' '}
                   <MoneyText
                     amount={packPricing.finalPackPrice}
@@ -110,7 +109,7 @@ export function ProductCard({
             wholesaleEval.wholesaleMinQty !== null &&
             wholesaleEval.wholesalePrice !== null && (
               <p
-                {...stylex.props(u.text_xs, u.text_primary, u.font_medium, u.leading_snug)}
+                {...stylex.props(u.text_xs, u.text_primary, u.font_medium, u.truncate)}
                 title={`Harga grosir otomatis mulai ${wholesaleEval.wholesaleMinQty} ${containerLower}: ${formatRupiah(wholesaleEval.wholesalePrice)}/${containerLower}`}
               >
                 Grosir ≥ {wholesaleEval.wholesaleMinQty} {containerLower} ·{' '}
@@ -119,7 +118,7 @@ export function ProductCard({
             )}
           {wholesaleEval?.blockedByPurchaseCost && (
             <p
-              {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.leading_snug)}
+              {...stylex.props(u.text_xs, u.text_warning, u.font_medium, u.truncate)}
               title="Harga grosir tidak aktif karena kurang atau sama dengan harga beli kemasan"
             >
               Grosir nonaktif (≤ modal)

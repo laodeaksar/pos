@@ -4,7 +4,6 @@ import { CreditCard, PauseCircle, ShoppingBag } from 'lucide-react';
 import { Button, Modal, MoneyText } from '@/components/ui';
 import { cashierMobileCartStyles as styles } from '@/styles/controls/menu';
 import { u } from '@/styles/utilities';
-import { formatQuantity } from '@/lib/quantity';
 
 export interface CashierMobileCartProps {
   open: boolean;
@@ -67,7 +66,7 @@ export function CashierMobileCart({
                 )}
               >
                 <ShoppingBag {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
-                <span>{formatQuantity(totalItemUnits)} barang</span>
+                <span>{totalItemUnits} barang</span>
               </span>
             }
             className={[
@@ -94,7 +93,7 @@ export function CashierMobileCart({
       <Modal
         open={open}
         onClose={onClose}
-        title={`Keranjang (${formatQuantity(totalItemUnits)} barang)`}
+        title={`Keranjang (${totalItemUnits} barang)`}
         description="Periksa item belanja sebelum melanjutkan ke pembayaran."
         size="md"
         footer={

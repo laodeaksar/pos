@@ -8,7 +8,6 @@ import {
   dueStatusLabel,
   evaluateDueStatus,
   formatDueDateId,
-  isDueUrgent,
 } from '@/lib/due-date';
 import { u } from '@/styles/utilities';
 import {
@@ -55,7 +54,7 @@ export function createCustomerCreditColumns({
             </p>
             <p
               title={subline}
-              {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}
+              {...stylex.props(u.text_xs, u.text_base_content_60, u.truncate)}
             >
               {subline}
             </p>
@@ -73,7 +72,7 @@ export function createCustomerCreditColumns({
             <p {...stylex.props(u.text_sm, u.text_base_content)}>
               {formatDateTimeId(credit.created_at)}
             </p>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
               {credit.source === 'transaction' ? 'Transaksi' : 'Manual Admin'}
             </p>
           </div>
@@ -103,16 +102,7 @@ export function createCustomerCreditColumns({
               className={[
                 u.text_sm,
                 u.font_bold,
-                amount <= 0
-                  ? u.text_success
-                  : isDueUrgent(
-                        evaluateDueStatus({
-                          dueDate: row.original.due_date,
-                          outstandingAmount: amount,
-                        }).status,
-                      )
-                    ? u.text_warning
-                    : u.text_base_content,
+                amount > 0 ? u.text_warning : u.text_success,
               ]}
             />
           </div>
@@ -130,7 +120,7 @@ export function createCustomerCreditColumns({
         });
         if (due.status === 'none' || due.status === 'settled') {
           return (
-            <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
+            <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
               {credit.due_date ? formatDueDateId(credit.due_date) : '—'}
             </span>
           );
@@ -143,7 +133,7 @@ export function createCustomerCreditColumns({
             >
               {dueStatusLabel(due.status, due.days)}
             </Badge>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
+            <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
               {credit.due_date ? formatDueDateId(credit.due_date) : ''}
             </p>
           </div>

@@ -20,10 +20,7 @@ export const selectStyles = stylex.create({
     position: "relative",
     width: "clamp(3rem,20rem,100%)",
     height: "var(--size)",
-    fontSize: {
-      default: "max(var(--font-size,0rem), var(--font-size-min,1rem))",
-      "@media (min-width: 40rem)": "max(var(--font-size,0rem), var(--font-size-min,.875rem))",
-    },
+    fontSize: "max(var(--font-size,0rem), var(--font-size-min,.875rem))",
     touchAction: "manipulation",
     whiteSpace: "nowrap",
     textOverflow: "ellipsis",
@@ -72,10 +69,7 @@ export const selectStyles = stylex.create({
     paddingRight: "0.75rem",
     backgroundColor: colors.base100,
     color: colors.baseContent,
-    fontSize: {
-      default: "1rem",
-      "@media (min-width: 40rem)": "0.875rem",
-    },
+    fontSize: "0.875rem",
     lineHeight: "1.25rem",
     textAlign: "left",
     cursor: "pointer",

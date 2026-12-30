@@ -46,12 +46,6 @@ export const responsive = stylex.create({
       "@media (min-width: 64rem)": "repeat(4,minmax(0,1fr))",
     },
   },
-  lg_grid_cols_5: {
-    gridTemplateColumns: {
-      default: null,
-      "@media (min-width: 64rem)": "repeat(5,minmax(0,1fr))",
-    },
-  },
   lg_grid_cols_1fr_390px: {
     gridTemplateColumns: {
       default: null,
@@ -426,17 +420,6 @@ export const responsive = stylex.create({
   },
   combo_grid_cols_2_lg_grid_cols_4: {
     gridTemplateColumns: { default: "repeat(2,minmax(0,1fr))", "@media (min-width: 64rem)": "repeat(4,minmax(0,1fr))" },
-  },
-  // Antislop tahap 3: baris stat hierarki — kartu utama lebar, pendukung ramping.
-  combo_grid_cols_3_lg_grid_cols_5: {
-    gridTemplateColumns: { default: "repeat(3,minmax(0,1fr))", "@media (min-width: 64rem)": "repeat(5,minmax(0,1fr))" },
-  },
-  combo_col_span_3_lg_col_span_2: {
-    gridColumn: { default: "span 3/span 3", "@media (min-width: 64rem)": "span 2/span 2" },
-  },
-  combo_text_base_sm_text_xl: {
-    fontSize: { default: "var(--text-base)", "@media (min-width: 40rem)": "var(--text-xl)" },
-    lineHeight: { default: "var(--tw-leading,var(--text-base--line-height))", "@media (min-width: 40rem)": "var(--tw-leading,var(--text-xl--line-height))" },
   },
   combo_hidden_print_block: {
     display: { default: "none", "@media print": "block" },

@@ -265,7 +265,7 @@ export function ConflictResolutionModal({ open, onClose }: ConflictResolutionMod
                         {conflict.entity_label}
                       </h4>
                     </div>
-                    <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                    <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
                       Terdeteksi {formatDateTimeId(conflict.detected_at)}
                     </span>
                   </div>

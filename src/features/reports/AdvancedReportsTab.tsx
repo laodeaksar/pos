@@ -161,13 +161,13 @@ export function AdvancedReportsTab({
       <div
         {...stylex.props(
           u.grid,
-          u.grid_cols_3,
-          u.lg_grid_cols_5,
+          u.grid_cols_2,
+          u.lg_grid_cols_4,
           u.gap_3,
-          u.combo_grid_cols_3_lg_grid_cols_5,
+          u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4, u.combo_col_span_3_lg_col_span_2)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Penjualan Bersih Periode
           </p>
@@ -184,7 +184,7 @@ export function AdvancedReportsTab({
           >
             <MoneyText amount={report.netSales} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Kotor: <MoneyText amount={report.grossSales} /> · Refund:{' '}
             <MoneyText amount={report.refundTotal} />
           </p>
@@ -196,7 +196,7 @@ export function AdvancedReportsTab({
           <p
             {...stylex.props(
               u.mt_1,
-              u.text_xl,
+              u.text_2xl,
               u.font_bold,
               u.font_money,
               u.tabular_nums,
@@ -205,7 +205,7 @@ export function AdvancedReportsTab({
           >
             {formatNumberId(report.transactionCount)}
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             {formatNumberId(report.products.length)} produk terjual bersih
           </p>
         </div>
@@ -216,7 +216,7 @@ export function AdvancedReportsTab({
           <p
             {...stylex.props(
               u.mt_1,
-              u.text_xl,
+              u.text_2xl,
               u.font_bold,
               u.font_money,
               u.tabular_nums,
@@ -225,7 +225,7 @@ export function AdvancedReportsTab({
           >
             {formatNumberId(report.runsOutSoonCount)} produk
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Dari rata-rata penjualan harian periode ini
           </p>
         </div>
@@ -236,7 +236,7 @@ export function AdvancedReportsTab({
           <p
             {...stylex.props(
               u.mt_1,
-              u.text_xl,
+              u.text_2xl,
               u.font_bold,
               u.font_money,
               u.tabular_nums,
@@ -248,7 +248,7 @@ export function AdvancedReportsTab({
             )}{' '}
             produk
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Tidak terjual bersih pada periode ini
           </p>
         </div>
@@ -350,7 +350,7 @@ export function AdvancedReportsTab({
         )}
       </div>
 
-      <p {...stylex.props(u.flex_center_y, u.gap_2, u.text_xs, u.text_base_content_65)}>
+      <p {...stylex.props(u.flex_center_y, u.gap_2, u.text_xs, u.text_base_content_60)}>
         <BarChart3 {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
         Angka hanya dari transaksi yang sudah ada di perangkat ini; transaksi perangkat lain yang
         belum tersinkron ke sini tidak ikut terhitung.

@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { recordCreditPayment, updateCreditDueDate } from '@/lib/db/credits.repo';
-import { dueStatusLabel, evaluateDueStatus, formatDueDateId, isDueUrgent } from '@/lib/due-date';
+import { dueStatusLabel, evaluateDueStatus, formatDueDateId } from '@/lib/due-date';
 import { getPosDatabase } from '@/lib/db/database';
 import type {
   CreditPaymentRecord,
@@ -158,14 +158,14 @@ export function CustomerCreditDetailModal({
         <div data-sx="space-y-4">
           <div {...stylex.props(detailStyles.summaryGrid)}>
             <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Pokok Utang</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
               <MoneyText
                 amount={credit.principal_amount}
                 className={[u.text_base, u.font_bold, u.text_base_content, u.mt_0_5, u.block]}
               />
             </div>
             <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Sudah Dibayar</p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sudah Dibayar</p>
               <MoneyText
                 amount={paidAmount}
                 className={[u.text_base, u.font_bold, u.text_success, u.mt_0_5, u.block]}
@@ -181,7 +181,7 @@ export function CustomerCreditDetailModal({
               )}
             >
               <div {...stylex.props(u.flex_between, u.gap_2)}>
-                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Sisa Utang</p>
+                <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
                 <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="xs">
                   {CREDIT_STATUS_LABELS[credit.status]}
                 </Badge>
@@ -191,16 +191,7 @@ export function CustomerCreditDetailModal({
                 className={[
                   u.text_base,
                   u.font_bold,
-                  credit.outstanding_amount <= 0
-                    ? u.text_success
-                    : isDueUrgent(
-                          evaluateDueStatus({
-                            dueDate: credit.due_date,
-                            outstandingAmount: credit.outstanding_amount,
-                          }).status,
-                        )
-                      ? u.text_warning
-                      : u.text_base_content,
+                  credit.outstanding_amount > 0 ? u.text_warning : u.text_success,
                   u.mt_0_5,
                   u.block,
                 ]}
@@ -383,7 +374,7 @@ export function CustomerCreditDetailModal({
                         amount={payment.amount}
                         className={[u.text_sm, u.font_semibold, u.text_success]}
                       />
-                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
                         Sisa <MoneyText amount={payment.outstanding_after} />
                       </p>
                     </div>
