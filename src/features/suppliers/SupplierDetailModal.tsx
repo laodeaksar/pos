@@ -1,9 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { ShoppingBag } from 'lucide-react';
 import {
   Badge,
   Button,
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
@@ -54,47 +53,51 @@ export function SupplierDetailModal({
       }
       size="lg"
       footer={
-        <DetailFooter
-          left={
-            supplierRow ? (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                  onClick={() => {
-                    const target = supplierRow.supplier;
-                    onClose();
-                    onEdit(target);
-                  }}
-                >
-                  Ubah
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={
-                    <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
-                  }
-                  onClick={() => {
-                    const target = supplierRow.supplier;
-                    onClose();
-                    onDelete(target);
-                  }}
-                >
-                  Hapus
-                </Button>
-              </>
-            ) : undefined
-          }
-          right={
+        <>
+          {supplierRow && (
             <>
-              <Button variant="ghost" size="sm" onClick={onClose}>
-                Tutup
+              <Button
+                variant="ghost"
+                className={u.text_error}
+                onClick={() => {
+                  const target = supplierRow.supplier;
+                  onClose();
+                  onDelete(target);
+                }}
+              >
+                Hapus
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  const target = supplierRow.supplier;
+                  onClose();
+                  onEdit(target);
+                }}
+              >
+                Ubah
               </Button>
             </>
-          }
-        />
+          )}
+          <Button
+            variant={supplierRow?.supplier.is_active ? 'ghost' : 'primary'}
+            onClick={onClose}
+          >
+            Tutup
+          </Button>
+          {supplierRow?.supplier.is_active && (
+            <Button
+              variant="primary"
+              onClick={() => {
+                const supplierId = supplierRow.supplier.id;
+                onClose();
+                onCreatePurchase(supplierId);
+              }}
+            >
+              Beli
+            </Button>
+          )}
+        </>
       }
     >
       {supplierRow && (

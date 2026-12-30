@@ -84,7 +84,7 @@ export const calendarStyles = stylex.create({
   calendar_popover: {
     position: "fixed",
     zIndex: "75",
-    width: "18rem",
+    width: "clamp(16.5rem, calc(100vw - 1.5rem), 18rem)",
     overscrollBehavior: "contain",
     paddingTop: "0.75rem",
     paddingRight: "0.75rem",

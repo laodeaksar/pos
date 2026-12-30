@@ -23,14 +23,12 @@ describe('Optimasi CSS modern :has() dan @starting-style untuk meminimalkan JS',
   it('menyediakan aturan :has() untuk tombol hapus SearchInput, kunci scroll, dan status popover', () => {
     expect(stylesCss).toContain('[data-search-box]:has(input:placeholder-shown) [data-search-clear]');
     expect(stylesCss).toContain(
-      'html:has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"])',
+      ':is(html, body):has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"])',
     );
     expect(stylesCss).toContain(
-      'body:has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"])',
+      '[data-popover-host]:has([popover]:popover-open) :is([data-popover-trigger="field"], [data-popover-trigger="button"])',
     );
-    expect(stylesCss).toContain('[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="field"]');
     expect(stylesCss).toContain('[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="ghost"]');
-    expect(stylesCss).toContain('[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="button"]');
     expect(stylesCss).toContain('[data-popover-host]:has([popover]:popover-open) [data-popover-chevron]');
   });
 

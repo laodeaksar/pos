@@ -1,13 +1,12 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { History } from 'lucide-react';
 import {
   Alert,
   Badge,
   Button,
   Calendar,
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
@@ -133,43 +132,30 @@ export function CustomerCreditDetailModal({
       }
       preventClose={isSubmitting}
       footer={
-        <DetailFooter
-          left={
-            isAdmin && credit ? (
-              <>
-                {onRequestCorrect && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                    onClick={() => onRequestCorrect(credit)}
-                    disabled={isSubmitting}
-                  >
-                    Koreksi Pokok
-                  </Button>
-                )}
-                {onRequestDelete && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    leftIcon={
-                      <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
-                    }
-                    onClick={() => onRequestDelete(credit)}
-                    disabled={isSubmitting}
-                  >
-                    Hapus
-                  </Button>
-                )}
-              </>
-            ) : undefined
-          }
-          right={
-            <Button variant="ghost" size="sm" onClick={onClose} disabled={isSubmitting}>
-              Tutup
+        <>
+          {isAdmin && credit && onRequestDelete && (
+            <Button
+              variant="ghost"
+              className={u.text_error}
+              onClick={() => onRequestDelete(credit)}
+              disabled={isSubmitting}
+            >
+              Hapus
             </Button>
-          }
-        />
+          )}
+          {isAdmin && credit && onRequestCorrect && (
+            <Button
+              variant="outline"
+              onClick={() => onRequestCorrect(credit)}
+              disabled={isSubmitting}
+            >
+              Koreksi
+            </Button>
+          )}
+          <Button variant="primary" onClick={onClose} disabled={isSubmitting}>
+            Tutup
+          </Button>
+        </>
       }
     >
       {credit && (

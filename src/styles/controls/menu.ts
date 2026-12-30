@@ -28,14 +28,8 @@ export const appShellStyles = stylex.create({
     },
   },
   mainContent: {
-    paddingInline: {
-      default: "0.75rem",
-      "@media (min-width: 40rem)": "1.5rem",
-    },
-    paddingTop: {
-      default: "1rem",
-      "@media (min-width: 40rem)": "1.25rem",
-    },
+    paddingInline: "clamp(0.75rem, 0.3rem + 1.875vw, 1.5rem)",
+    paddingTop: "clamp(0.875rem, 0.725rem + 0.625vw, 1.25rem)",
     paddingBottom: {
       default: "9rem",
       "@media (min-width: 40rem)": "1.5rem",
@@ -250,7 +244,7 @@ export const accountingExportMenuStyles = stylex.create({
     transform: "rotate(180deg)",
   },
   menu: {
-    width: "248px",
+    width: "clamp(13.5rem, calc(100vw - 1.5rem), 15.5rem)",
     maxWidth: "calc(100vw - 1.5rem)",
     padding: "0.375rem",
     borderRadius: radii.box,

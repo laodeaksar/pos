@@ -279,4 +279,12 @@ export const spacing = stylex.create({
       ":last-child": "0.25rem",
     },
   },
+  modal_px_fluid: {
+    paddingLeft: "clamp(1rem, 0.85rem + 0.625vw, 1.25rem)",
+    paddingRight: "clamp(1rem, 0.85rem + 0.625vw, 1.25rem)",
+  },
+  modal_py_fluid: {
+    paddingTop: "clamp(0.875rem, 0.8rem + 0.3125vw, 1rem)",
+    paddingBottom: "clamp(0.875rem, 0.8rem + 0.3125vw, 1rem)",
+  },
 });

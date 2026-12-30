@@ -14,7 +14,7 @@ describe('Toast close button & consistent width layout', () => {
     );
     expect(source).toContain('toastLayoutStyles.container');
     expect(source).toContain('toastLayoutStyles.item');
-    expect(toastStylesSource).toContain('width: "min(calc(100vw - 2rem), 22rem)"');
+    expect(toastStylesSource).toContain('width: "clamp(16rem, calc(100vw - 2rem), 22rem)"');
     expect(toastStylesSource).toContain('gridTemplateColumns: "auto minmax(0, 1fr) auto"');
     expect(toastStylesSource).toContain('alignItems: "start"');
     expect(toastStylesSource).toContain('justifySelf: "end"');

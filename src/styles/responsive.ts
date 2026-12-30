@@ -348,10 +348,10 @@ export const responsive = stylex.create({
     paddingRight: { default: "calc(.25rem * 3)", "@media (min-width: 40rem)": "calc(.25rem * 6)" },
   },
   combo_card_body_p_4_sm_p_5: {
-    paddingTop: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 5)" },
-    paddingRight: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 5)" },
-    paddingBottom: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 5)" },
-    paddingLeft: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 5)" },
+    paddingTop: "clamp(1rem, 0.85rem + 0.625vw, 1.25rem)",
+    paddingRight: "clamp(1rem, 0.85rem + 0.625vw, 1.25rem)",
+    paddingBottom: "clamp(1rem, 0.85rem + 0.625vw, 1.25rem)",
+    paddingLeft: "clamp(1rem, 0.85rem + 0.625vw, 1.25rem)",
   },
   combo_px_4_sm_px_5: {
     paddingLeft: { default: "calc(.25rem * 4)", "@media (min-width: 40rem)": "calc(.25rem * 5)" },
@@ -365,12 +365,12 @@ export const responsive = stylex.create({
     lineHeight: { default: "var(--tw-leading,var(--text-xs--line-height))", "@media (min-width: 40rem)": "var(--tw-leading,var(--text-sm--line-height))" },
   },
   combo_text_base_sm_text_lg_leading_snug: {
-    fontSize: { default: "var(--text-base)", "@media (min-width: 40rem)": "var(--text-lg)" },
-    lineHeight: { default: "var(--leading-snug)", "@media (min-width: 40rem)": "var(--tw-leading,var(--text-lg--line-height))" },
+    fontSize: "clamp(1rem, 0.925rem + 0.3125vw, 1.125rem)",
+    lineHeight: "var(--leading-snug)",
   },
   combo_text_xl_sm_text_2xl: {
-    fontSize: { default: "var(--text-xl)", "@media (min-width: 40rem)": "var(--text-2xl)" },
-    lineHeight: { default: "var(--tw-leading,var(--text-xl--line-height))", "@media (min-width: 40rem)": "var(--tw-leading,var(--text-2xl--line-height))" },
+    fontSize: "clamp(1.25rem, 1.1rem + 0.625vw, 1.5rem)",
+    lineHeight: "var(--tw-leading, 1.3)",
   },
   combo_flex_col_sm_flex_row: {
     flexDirection: { default: "column", "@media (min-width: 40rem)": "row" },
@@ -449,7 +449,7 @@ export const responsive = stylex.create({
     width: { default: "calc(100vw - 2rem)", "@media (min-width: 40rem)": "100%" },
   },
   combo_modal_box_max_h: {
-    maxHeight: { default: "calc(100dvh - 0.75rem)", "@media (min-width: 40rem)": "min(88dvh,760px)" },
+    maxHeight: { default: "calc(100dvh - 0.75rem)", "@media (min-width: 40rem)": "clamp(20rem, 88dvh, 47.5rem)" },
   },
   combo_modal_box_rounded: {
     borderTopLeftRadius: {

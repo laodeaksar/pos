@@ -1,10 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { Printer, RotateCcw } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import {
   Badge,
   Button,
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
@@ -85,30 +84,23 @@ export function TransactionDetailModal({
       description={formatDateTimeId(transaction.created_at)}
       size="lg"
       footer={
-        <DetailFooter
-          left={
-            canRefund && transaction.status !== 'refunded' ? (
-              <Button
-                variant="error"
-                size="sm"
-                leftIcon={<RotateCcw {...stylex.props(u.size_4)} aria-hidden="true" />}
-                onClick={() => onOpenRefund(transaction)}
-              >
-                Refund
-              </Button>
-            ) : undefined
-          }
-          right={
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
-              onClick={() => onOpenReceipt(transaction.id)}
-            >
-              Struk
+        <>
+          {canRefund && transaction.status !== 'refunded' && (
+            <Button variant="error" onClick={() => onOpenRefund(transaction)}>
+              Refund
             </Button>
-          }
-        />
+          )}
+          <Button variant="ghost" onClick={onClose}>
+            Tutup
+          </Button>
+          <Button
+            variant="primary"
+            leftIcon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
+            onClick={() => onOpenReceipt(transaction.id)}
+          >
+            Struk
+          </Button>
+        </>
       }
     >
       <div data-sx="space-y-4">

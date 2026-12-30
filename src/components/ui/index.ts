@@ -39,11 +39,9 @@ export {
   type DataTableProps,
 } from './DataTable';
 export {
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
-  type DetailFooterProps,
   type DetailMetricTone,
   type DetailSectionProps,
   type DetailSummaryGridProps,

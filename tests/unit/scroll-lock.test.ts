@@ -214,8 +214,7 @@ describe('Scroll Lock Manager (stack-based & scroll-chaining guard)', () => {
     expect(selectSource).toContain('useScrollLock(open, menuRef)');
     expect(calendarSource).toContain('useScrollLock(open, popoverRef)');
 
-    expect(stylesCss).toContain('html[data-scroll-locked="true"]');
-    expect(stylesCss).toContain('body[data-scroll-locked="true"]');
+    expect(stylesCss).toContain(':is(html, body)[data-scroll-locked="true"]');
     expect(stylesCss).toContain('overscroll-behavior: contain');
   });
 });

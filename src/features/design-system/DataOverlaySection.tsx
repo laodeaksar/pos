@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   DataTable,
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
@@ -377,34 +376,26 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
             description="Anatomi standar: pita ringkasan atas, daftar bersekat rapi, dan aksi bawah."
             size="lg"
             footer={
-              <DetailFooter
-                left={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => showToast('Aksi sekunder dijalankan.', 'info')}
-                  >
-                    Ubah
-                  </Button>
-                }
-                right={
-                  <>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => {
-                        setDetailModalOpen(false);
-                        showToast('Aksi utama detail dijalankan.', 'success');
-                      }}
-                    >
-                      Aksi Utama
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setDetailModalOpen(false)}>
-                      Tutup
-                    </Button>
-                  </>
-                }
-              />
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => showToast('Aksi sekunder dijalankan.', 'info')}
+                >
+                  Ubah
+                </Button>
+                <Button variant="ghost" onClick={() => setDetailModalOpen(false)}>
+                  Tutup
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setDetailModalOpen(false);
+                    showToast('Aksi utama detail dijalankan.', 'success');
+                  }}
+                >
+                  Aksi Utama
+                </Button>
+              </>
             }
           >
             <div data-sx="space-y-4">

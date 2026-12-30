@@ -183,20 +183,27 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
     );
     expect(formModalSource).not.toContain('extraFooterActions');
 
-    const modalFilesWithFooters = [
-      'src/components/ui/FormModal.tsx',
-      'src/components/ui/ConfirmProvider.tsx',
-      'src/components/layout/PWAInstallButton.tsx',
-      'src/features/pos/OfflineQueueModal.tsx',
-      'src/features/pos/ReceiptModal.tsx',
-      'src/features/pos/CashierMobileCart.tsx',
-      'src/features/sync/ConflictResolutionModal.tsx',
-      'src/features/products/StockHistoryModal.tsx',
-      'src/features/products/CategoryManagerModal.tsx',
-      'src/features/transactions/TransactionDetailModal.tsx',
+    const modalFilesWithFooters: Array<[string, number]> = [
+      ['src/components/ui/FormModal.tsx', 2],
+      ['src/components/ui/ConfirmProvider.tsx', 2],
+      ['src/components/layout/PWAInstallButton.tsx', 2],
+      ['src/features/pos/OfflineQueueModal.tsx', 2],
+      ['src/features/pos/ReceiptModal.tsx', 2],
+      // Keranjang mobile: 3 tombol ringkas (Kosongkan + Tahan + Bayar) atas keputusan owner 2026-12-25.
+      ['src/features/pos/CashierMobileCart.tsx', 3],
+      ['src/features/sync/ConflictResolutionModal.tsx', 2],
+      ['src/features/products/StockHistoryModal.tsx', 2],
+      ['src/features/products/CategoryManagerModal.tsx', 2],
+      // Modal detail memakai footer bawaan Modal 1 baris dengan tombol Tutup seragam & label ringkas
+      // atas keputusan owner 2026-12-30 (tanpa DetailFooter).
+      ['src/features/transactions/TransactionDetailModal.tsx', 3],
+      ['src/features/customer-credit/CustomerCreditDetailModal.tsx', 3],
+      ['src/features/members/MemberDetailModal.tsx', 3],
+      ['src/features/suppliers/SupplierDetailModal.tsx', 4],
+      ['src/features/suppliers/SupplierPurchaseDetailModal.tsx', 2],
     ];
 
-    for (const rel of modalFilesWithFooters) {
+    for (const [rel, maxButtons] of modalFilesWithFooters) {
       const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf-8');
       const footerIdx = src.indexOf('footer={');
       expect(footerIdx, `${rel} harus memiliki footer={`).toBeGreaterThan(-1);
@@ -205,9 +212,6 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
       const endMatch = afterFooter.match(/\n\s*\}\n\s*>/);
       const footerSnippet = endMatch ? afterFooter.slice(0, endMatch.index) : afterFooter.slice(0, 700);
       const buttonCount = footerSnippet.match(/<Button\b/g)?.length ?? 0;
-      // Pengecualian: keranjang mobile boleh 3 tombol ringkas
-      // (Kosongkan + Tahan + Bayar) atas keputusan owner 2026-12-25.
-      const maxButtons = rel === 'src/features/pos/CashierMobileCart.tsx' ? 3 : 2;
       expect(buttonCount, `${rel} footer maksimal ${maxButtons} tombol`).toBeGreaterThanOrEqual(1);
       expect(buttonCount, `${rel} footer maksimal ${maxButtons} tombol`).toBeLessThanOrEqual(
         maxButtons,
@@ -222,6 +226,6 @@ describe('Modal placement & ConfirmProvider / useConfirm', () => {
       txDetailSrc.indexOf('footer={'),
       txDetailSrc.indexOf('>\n      <div data-sx="space-y-4">'),
     );
-    expect(txFooter).not.toContain('Tutup');
+    expect(txFooter).toContain('Tutup');
   });
 });

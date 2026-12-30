@@ -166,21 +166,3 @@ export function DetailSection({
   );
 }
 
-export interface DetailFooterProps {
-  /** Aksi sekunder/destruktif di sisi kiri (mis. Ubah, Hapus, Koreksi). */
-  left?: ReactNode;
-  /** Aksi utama dan tombol Tutup di sisi kanan. */
-  right: ReactNode;
-}
-
-/**
- * Baris aksi bawah standar untuk seluruh modal detail.
- */
-export function DetailFooter({ left, right }: DetailFooterProps) {
-  return (
-    <div {...stylex.props(styles.footerRow)}>
-      {left ? <div {...stylex.props(styles.footerGroup)}>{left}</div> : null}
-      <div {...stylex.props(styles.footerRight)}>{right}</div>
-    </div>
-  );
-}

@@ -3,7 +3,6 @@ import { History } from 'lucide-react';
 import {
   Badge,
   Button,
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
@@ -62,27 +61,25 @@ export function SupplierPurchaseDetailModal({
       }
       size="lg"
       footer={
-        <DetailFooter
-          right={
-            <>
-              {purchase && purchase.outstanding_amount > 0 && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    onClose();
-                    onStartPayment(purchase);
-                  }}
-                >
-                  Bayar Utang
-                </Button>
-              )}
-              <Button variant="ghost" size="sm" onClick={onClose}>
-                Tutup
-              </Button>
-            </>
-          }
-        />
+        <>
+          <Button
+            variant={purchase && purchase.outstanding_amount > 0 ? 'ghost' : 'primary'}
+            onClick={onClose}
+          >
+            Tutup
+          </Button>
+          {purchase && purchase.outstanding_amount > 0 && (
+            <Button
+              variant="primary"
+              onClick={() => {
+                onClose();
+                onStartPayment(purchase);
+              }}
+            >
+              Bayar Utang
+            </Button>
+          )}
+        </>
       }
     >
       {purchase && (

@@ -141,12 +141,7 @@
     text-decoration: underline dotted;
   }
 
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
+  :where(h1, h2, h3, h4, h5, h6) {
     font-size: inherit;
     font-weight: inherit;
   }
@@ -156,15 +151,11 @@
     text-decoration: inherit;
   }
 
-  b,
-  strong {
+  :where(b, strong) {
     font-weight: bolder;
   }
 
-  code,
-  kbd,
-  samp,
-  pre {
+  :where(code, kbd, samp, pre) {
     font-family: var(--font-mono);
     font-size: 1em;
   }
@@ -173,8 +164,7 @@
     font-size: 80%;
   }
 
-  sub,
-  sup {
+  :where(sub, sup) {
     vertical-align: baseline;
     font-size: 75%;
     line-height: 0;
@@ -207,35 +197,21 @@
     display: list-item;
   }
 
-  ol,
-  ul,
-  menu {
+  :where(ol, ul, menu) {
     list-style: none;
   }
 
-  img,
-  svg,
-  video,
-  canvas,
-  audio,
-  iframe,
-  embed,
-  object {
+  :where(img, svg, video, canvas, audio, iframe, embed, object) {
     vertical-align: middle;
     display: block;
   }
 
-  img,
-  video {
+  :where(img, video) {
     max-width: 100%;
     height: auto;
   }
 
-  button,
-  input,
-  select,
-  optgroup,
-  textarea,
+  :where(button, input, select, optgroup, textarea),
   ::file-selector-button {
     font: inherit;
     font-feature-settings: inherit;
@@ -325,39 +301,33 @@
     display: none !important;
   }
 
-  /* Tabel data standar (terbatas ke DataTable agar tidak bocor ke tabel cetak) */
-  [data-sx~="data-table"] th,
-  [data-sx~="data-table"] td {
+  /* Tabel data standar (terbatas ke DataTable dengan :where() berspesifisitas 0 agar mudah ditimpa) */
+  [data-sx~="data-table"] :where(th, td) {
     vertical-align: middle;
     padding-block: 0.75rem;
     padding-inline: 1rem;
   }
 
-  [data-sx~="data-table"] thead,
-  [data-sx~="data-table"] tfoot {
+  [data-sx~="data-table"] :where(thead, tfoot) {
     white-space: nowrap;
     font-size: 0.875rem;
     font-weight: 600;
   }
 
-  [data-sx~="data-table"] thead tr :is(td, th),
-  [data-sx~="data-table"] tbody tr:not(:last-child) :is(td, th) {
+  [data-sx~="data-table"] :where(thead tr, tbody tr:not(:last-child)) > :where(td, th) {
     border-bottom: 1px solid
       color-mix(in oklab, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 8%, transparent);
   }
 
   @media (max-width: 39.999rem) {
-    [data-sx~="data-table"] th,
-    [data-sx~="data-table"] td {
+    [data-sx~="data-table"] :where(th, td) {
       padding-block: 0.5rem;
       padding-inline: 0.75rem;
     }
   }
 
   /* Kontrol formulir non-aktif */
-  input:disabled,
-  select:disabled,
-  textarea:disabled {
+  :where(input, select, textarea):disabled {
     cursor: not-allowed;
     color: color-mix(in oklab, light-dark(oklch(27% 0.03 257), oklch(92% 0.01 257)) 45%, transparent);
   }
@@ -376,49 +346,49 @@ html[data-theme-switching="true"] *::after {
   animation: none !important;
 }
 
-/* Selector turunan & relasi saudara (tidak dapat dinyatakan langsung di StyleX) */
-[data-sx~="space-y-0.5"] > :not([hidden]) ~ :not([hidden]) {
+/* Selector turunan & relasi saudara (dibungkus :where() agar spesifisitas tetap ringan) */
+[data-sx~="space-y-0.5"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.125rem;
 }
-[data-sx~="space-y-1"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-1"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.25rem;
 }
-[data-sx~="space-y-1.5"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-1.5"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.375rem;
 }
-[data-sx~="space-y-2"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-2"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.5rem;
 }
-[data-sx~="space-y-2.5"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-2.5"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.625rem;
 }
-[data-sx~="space-y-3"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-3"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.75rem;
 }
-[data-sx~="space-y-3.5"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-3.5"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 0.875rem;
 }
-[data-sx~="space-y-4"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-4"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 1rem;
 }
-[data-sx~="space-y-5"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="space-y-5"] > :where(:not([hidden]) ~ :not([hidden])) {
   margin-top: 1.25rem;
 }
 
-[data-sx~="divide-y"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="divide-y"] > :where(:not([hidden]) ~ :not([hidden])) {
   border-top: 1px solid light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257));
 }
-[data-sx~="divide-base-300"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="divide-base-300"] > :where(:not([hidden]) ~ :not([hidden])) {
   border-top-color: light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257));
 }
-[data-sx~="divide-base-300/70"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="divide-base-300/70"] > :where(:not([hidden]) ~ :not([hidden])) {
   border-top-color: color-mix(
     in oklab,
     light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257)) 70%,
     transparent
   );
 }
-[data-sx~="divide-base-300/80"] > :not([hidden]) ~ :not([hidden]) {
+[data-sx~="divide-base-300/80"] > :where(:not([hidden]) ~ :not([hidden])) {
   border-top-color: color-mix(
     in oklab,
     light-dark(oklch(93% 0.006 250), oklch(29% 0.02 257)) 80%,
@@ -467,15 +437,19 @@ html[data-theme-switching="true"] *::after {
   clip-path: polygon(20% 100%, 20% 80%, 50% 80%, 50% 0%, 70% 0%, 70% 100%);
 }
 
-/* Validator form & input error berbasis :has() (validasi HTML native + error Zod aria-invalid) */
-[data-sx~="validator"]:user-valid:not(:placeholder-shown),
-[data-sx~="validator"]:has(:user-valid:not(:placeholder-shown)):not(:has([aria-invalid="true"])) {
+/* Validator form & input error berbasis :is() + :has() (validasi HTML native + error Zod aria-invalid) */
+[data-sx~="validator"]:is(
+  :user-valid:not(:placeholder-shown),
+  :has(:user-valid:not(:placeholder-shown)):not(:has([aria-invalid="true"]))
+) {
   --input-color: light-dark(oklch(64% 0.17 155), oklch(72% 0.16 155));
 }
-[data-sx~="validator"]:user-invalid,
-[data-sx~="validator"]:has(:user-invalid),
-[data-sx~="validator"][aria-invalid]:not([aria-invalid="false"]),
-[data-sx~="validator"]:has([aria-invalid="true"]),
+[data-sx~="validator"]:is(
+  :user-invalid,
+  :has(:user-invalid),
+  [aria-invalid]:not([aria-invalid="false"]),
+  :has([aria-invalid="true"])
+),
 [data-field-control]:has(:user-invalid, [aria-invalid="true"]) [data-field-input] {
   --input-color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
   border-color: light-dark(oklch(60% 0.22 25), oklch(70% 0.2 25));
@@ -486,8 +460,7 @@ html[data-theme-switching="true"] *::after {
 [data-sx~="validator-hint"] {
   visibility: hidden;
 }
-[data-sx~="validator"]:user-invalid ~ [data-sx~="validator-hint"],
-[data-sx~="validator"]:has(:user-invalid) ~ [data-sx~="validator-hint"],
+[data-sx~="validator"]:is(:user-invalid, :has(:user-invalid)) ~ [data-sx~="validator-hint"],
 [data-field-control]:has([data-sx~="validator"]:user-invalid, [data-sx~="validator"] :user-invalid) [data-sx~="validator-hint"] {
   visibility: visible;
   display: block;
@@ -506,11 +479,9 @@ html[data-theme-switching="true"] *::after {
   pointer-events: none;
 }
 
-/* Kunci scroll dokumen utama secara deklaratif lewat :has() + fallback atribut JS */
-html[data-scroll-locked="true"],
-body[data-scroll-locked="true"],
-html:has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"]),
-body:has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"]) {
+/* Kunci scroll dokumen utama secara deklaratif lewat :is() + :has() + fallback atribut JS */
+:is(html, body)[data-scroll-locked="true"],
+:is(html, body):has(dialog[open], [popover][data-popover-menu]:popover-open, [data-overlay-lock="true"]) {
   overflow: hidden !important;
   overscroll-behavior: none !important;
 }
@@ -529,8 +500,7 @@ dialog {
   background-color: transparent;
   overscroll-behavior: contain;
 }
-dialog:focus,
-dialog:focus-visible {
+dialog:is(:focus, :focus-visible) {
   outline: none;
 }
 dialog:not([open]) {
@@ -622,32 +592,30 @@ dialog::backdrop {
 
 /* Aturan Cetak: Struk Termal 58 mm (default) & Laporan Harian PDF/A4 */
 @media print {
-  html,
-  body {
+  :is(html, body) {
     color-scheme: light !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
   /* Mode Struk Termal 58 mm */
-  body:not([data-print-mode="report"]):not([data-print-mode="labels"]) {
+  body:not(:is([data-print-mode="report"], [data-print-mode="labels"])) {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 58mm !important;
   }
-  body:not([data-print-mode="report"]):not([data-print-mode="labels"]) * {
+  body:not(:is([data-print-mode="report"], [data-print-mode="labels"])) * {
     visibility: hidden !important;
   }
-  body:not([data-print-mode="report"]):not([data-print-mode="labels"]) #thermal-receipt-print-area,
-  body:not([data-print-mode="report"]):not([data-print-mode="labels"]) #thermal-receipt-print-area * {
+  body:not(:is([data-print-mode="report"], [data-print-mode="labels"])) :is(#thermal-receipt-print-area, #thermal-receipt-print-area *) {
     visibility: visible !important;
     color: #000000 !important;
     background: #ffffff !important;
     border-color: #404040 !important;
   }
-  body:not([data-print-mode="report"]):not([data-print-mode="labels"]) #thermal-receipt-print-area {
+  body:not(:is([data-print-mode="report"], [data-print-mode="labels"])) #thermal-receipt-print-area {
     position: fixed !important;
     left: 0 !important;
     top: 0 !important;
@@ -669,8 +637,7 @@ dialog::backdrop {
   body[data-print-mode="labels"] * {
     visibility: hidden !important;
   }
-  body[data-print-mode="labels"] #price-labels-print-area,
-  body[data-print-mode="labels"] #price-labels-print-area * {
+  body[data-print-mode="labels"] :is(#price-labels-print-area, #price-labels-print-area *) {
     visibility: visible !important;
     color: #111827 !important;
   }
@@ -693,8 +660,7 @@ dialog::backdrop {
   body[data-print-mode="report"] * {
     visibility: hidden !important;
   }
-  body[data-print-mode="report"] #daily-report-print-area,
-  body[data-print-mode="report"] #daily-report-print-area * {
+  body[data-print-mode="report"] :is(#daily-report-print-area, #daily-report-print-area *) {
     visibility: visible !important;
     color: #111827 !important;
     border-color: #d1d5db !important;
@@ -721,15 +687,12 @@ dialog::backdrop {
   margin: 0;
 }
 
-[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="field"] {
+[data-popover-host]:has([popover]:popover-open) :is([data-popover-trigger="field"], [data-popover-trigger="button"]) {
   border-color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
 }
 [data-popover-host]:has([popover]:popover-open) [data-popover-trigger="ghost"] {
   background-color: light-dark(oklch(97% 0.004 250), oklch(22% 0.018 257));
   color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
-}
-[data-popover-host]:has([popover]:popover-open) [data-popover-trigger="button"] {
-  border-color: light-dark(oklch(54% 0.21 262), oklch(68% 0.19 262));
 }
 [data-popover-host]:has([popover]:popover-open) [data-popover-chevron] {
   transform: rotate(180deg);
@@ -767,11 +730,13 @@ dialog::backdrop {
   [data-search-box] [data-search-clear] {
     transition: opacity 150ms ease-out, visibility 150ms ease-out;
   }
-  [data-field-error],
-  [data-field-control]:has([data-sx~="validator"]:user-invalid, [data-sx~="validator"] :user-invalid) [data-sx~="validator-hint"],
-  [data-toast-item="true"],
-  [data-floating-panel="down"],
-  [data-floating-panel="up"] {
+  :is(
+    [data-field-error],
+    [data-toast-item="true"],
+    [data-floating-panel="down"],
+    [data-floating-panel="up"]
+  ),
+  [data-field-control]:has([data-sx~="validator"]:user-invalid, [data-sx~="validator"] :user-invalid) [data-sx~="validator-hint"] {
     opacity: 1;
     transform: translateY(0);
     transition: opacity 150ms ease-out, transform 150ms ease-out;
@@ -786,8 +751,7 @@ dialog::backdrop {
       opacity: 0;
       transform: translateY(-4px);
     }
-    [data-toast-item="true"],
-    [data-floating-panel="down"] {
+    :is([data-toast-item="true"], [data-floating-panel="down"]) {
       opacity: 0;
       transform: translateY(-6px);
     }
@@ -816,8 +780,8 @@ dialog::backdrop {
     max-width: calc(100vw - 1.5rem);
   }
   [data-anchor-menu="match-width"] {
-    width: max(anchor-size(width), 5.5rem);
-    max-height: min(16rem, calc(100dvh - 1.5rem));
+    width: clamp(5.5rem, anchor-size(width), calc(100vw - 1.5rem));
+    max-height: clamp(10rem, calc(100dvh - 1.5rem), 16rem);
   }
   [data-anchor-menu="align-end"] {
     position-area: bottom span-left;

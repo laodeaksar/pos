@@ -27,7 +27,7 @@ export const toastStyles = stylex.create({
 
 export const toastLayoutStyles = stylex.create({
   container: {
-    width: "min(calc(100vw - 2rem), 22rem)",
+    width: "clamp(16rem, calc(100vw - 2rem), 22rem)",
     top: "4.5rem",
     maxWidth: "calc(100vw - 2rem)",
     alignItems: "stretch",

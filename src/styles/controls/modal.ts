@@ -96,12 +96,12 @@ export const modalStyles = stylex.create({
     placeItems: "center",
   },
   max_h_min_88dvh_760px: {
-    maxHeight: "min(88dvh,760px)",
+    maxHeight: "clamp(20rem, 88dvh, 47.5rem)",
   },
   sm_max_h_min_88dvh_760px: {
     maxHeight: {
       default: null,
-      "@media (min-width: 40rem)": "min(88dvh,760px)",
+      "@media (min-width: 40rem)": "clamp(20rem, 88dvh, 47.5rem)",
     },
   },
 });
@@ -513,27 +513,6 @@ export const detailModalStyles = stylex.create({
       "@media (min-width: 40rem)": "auto",
     },
   },
-  footerRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: "0.5rem",
-    width: "100%",
-  },
-  footerGroup: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.5rem",
-  },
-  footerRight: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "0.5rem",
-    marginInlineStart: "auto",
-  },
   cardTapArea: {
     display: "block",
     width: "100%",
@@ -574,8 +553,8 @@ export const guidePopoverStyles = stylex.create({
     position: "relative",
   },
   panel: {
-    width: "min(calc(100vw - 1.5rem), 22rem)",
-    maxHeight: "min(24rem, calc(100dvh - 2rem))",
+    width: "clamp(16rem, calc(100vw - 1.5rem), 22rem)",
+    maxHeight: "clamp(12rem, calc(100dvh - 2rem), 24rem)",
     overflowY: "auto",
     overscrollBehavior: "contain",
     paddingBlock: "0.875rem",

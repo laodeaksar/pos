@@ -21,7 +21,7 @@ export function PageHeader({
       {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row, className as StyleXStyles)}
     >
       <div {...stylex.props(u.min_w_0)}>
-        <h1 {...stylex.props(u.text_xl, u.sm_text_2xl, u.font_bold, u.tracking_tight, u.text_base_content, u.text_balance, u.combo_text_xl_sm_text_2xl)}>
+        <h1 {...stylex.props(u.font_bold, u.tracking_tight, u.text_base_content, u.text_balance, u.combo_text_xl_sm_text_2xl)}>
           {title}
         </h1>
         {description && (

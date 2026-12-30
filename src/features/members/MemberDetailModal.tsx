@@ -1,9 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { History } from 'lucide-react';
 import {
   Badge,
   Button,
-  DetailFooter,
   DetailSection,
   DetailSummaryGrid,
   DetailSummaryItem,
@@ -52,43 +51,34 @@ export function MemberDetailModal({
       }
       size="lg"
       footer={
-        <DetailFooter
-          left={
-            member ? (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                  onClick={() => {
-                    onClose();
-                    onEdit(member);
-                  }}
-                >
-                  Ubah
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  leftIcon={
-                    <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
-                  }
-                  onClick={() => {
-                    onClose();
-                    onDelete(member);
-                  }}
-                >
-                  Hapus
-                </Button>
-              </>
-            ) : undefined
-          }
-          right={
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Tutup
-            </Button>
-          }
-        />
+        <>
+          {member && (
+            <>
+              <Button
+                variant="ghost"
+                className={u.text_error}
+                onClick={() => {
+                  onClose();
+                  onDelete(member);
+                }}
+              >
+                Hapus
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onClose();
+                  onEdit(member);
+                }}
+              >
+                Ubah
+              </Button>
+            </>
+          )}
+          <Button variant="primary" onClick={onClose}>
+            Tutup
+          </Button>
+        </>
       }
     >
       {member && (
