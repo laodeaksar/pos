@@ -89,20 +89,6 @@ export function SupplierDetailModal({
           }
           right={
             <>
-              {supplierRow?.supplier.is_active && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  leftIcon={<Plus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                  onClick={() => {
-                    const supplierId = supplierRow.supplier.id;
-                    onClose();
-                    onCreatePurchase(supplierId);
-                  }}
-                >
-                  Catat Pembelian
-                </Button>
-              )}
               <Button variant="ghost" size="sm" onClick={onClose}>
                 Tutup
               </Button>
