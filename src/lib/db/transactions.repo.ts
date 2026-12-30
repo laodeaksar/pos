@@ -65,6 +65,8 @@ export interface CompleteOfflineTransactionInput {
   discountAuthorizedByAdmin?: boolean;
   stockOverrideApproved?: boolean;
   stockOverrideReason?: string;
+  /** Produk yang disetujui Admin melewati stok; persetujuan per produk. */
+  stockOverrideProductIds?: string[];
   paymentMethod: PaymentMethod;
   amountReceived?: number;
   paymentProofChecked?: boolean;
@@ -289,20 +291,28 @@ export async function completeOfflineTransaction(
         }
 
         const insufficientList: string[] = [];
+        const insufficientProductIds: string[] = [];
         for (const [productId, requestedQty] of totalQtyByProduct.entries()) {
           const product = loadedProducts.get(productId)!;
           if (requestedQty > product.stock_on_hand) {
             insufficientList.push(
               `${product.name} (stok ${product.stock_on_hand}, diminta ${requestedQty})`,
             );
+            insufficientProductIds.push(productId);
           }
         }
 
         const isStockOverrideUsed = insufficientList.length > 0;
         if (isStockOverrideUsed) {
-          if (!input.stockOverrideApproved || !input.stockOverrideReason?.trim()) {
+          const approvedIds = new Set(input.stockOverrideProductIds ?? []);
+          const uncovered = insufficientProductIds.filter((id) => !approvedIds.has(id));
+          if (
+            !input.stockOverrideApproved ||
+            !input.stockOverrideReason?.trim() ||
+            uncovered.length > 0
+          ) {
             throw new Error(
-              `Stok tidak cukup untuk: ${insufficientList.join(', ')}. Diperlukan PIN Admin dan alasan pengecualian stok.`,
+              `Stok tidak cukup untuk: ${insufficientList.join(', ')}. Diperlukan PIN Admin dan alasan pengecualian stok untuk setiap produk tersebut.`,
             );
           }
         }
@@ -759,6 +769,7 @@ export async function completeOfflineTransaction(
             reason: input.stockOverrideReason!.trim(),
             metadata: {
               affected_products: insufficientList,
+              affected_product_ids: insufficientProductIds,
               receipt_number: receiptNumber,
             },
             created_at: now,

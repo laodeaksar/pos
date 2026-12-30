@@ -135,7 +135,7 @@ describe('Keranjang tertunda (Hold Cart)', () => {
     expect(readProjectFile('src/features/pos/CashierMobileCart.tsx')).toContain('Tahan');
     expect(readProjectFile('src/features/pos/CashierModals.tsx')).toContain('<HeldCartsModal');
     expect(readProjectFile('src/features/pos/useCashierController.tsx')).toContain(
-      'setStockOverrideReason(null)',
+      'setStockOverrides({})',
     );
   });
 });

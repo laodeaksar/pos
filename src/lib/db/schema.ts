@@ -473,6 +473,7 @@ export interface OutboxRecord {
     | 'supplier_payment'
     | 'cashier_shift'
     | 'journal_entry'
+    | 'audit_log'
     | 'stock_movement'
     | 'transaction'
     | 'refund'
@@ -614,6 +615,8 @@ export interface AuditLogRecord {
   reason: string;
   metadata: Record<string, unknown>;
   created_at: string;
+  /** Lokal saja: sudah diantrekan ke outbox sinkronisasi audit. */
+  sync_enqueued?: boolean;
 }
 
 export interface CartDraftItem {

@@ -81,6 +81,39 @@ export async function listOpenSyncConflicts(
 }
 
 /**
+ * Audit log ditulis lokal di banyak tempat; antrekan yang belum pernah
+ * diantrekan ke outbox agar ikut tersinkron (append-only, idempoten).
+ */
+export async function enqueueUnsyncedAuditLogs(
+  database: PosDatabase = getPosDatabase(),
+): Promise<number> {
+  const pending = (await database.audit_logs.orderBy('created_at').toArray())
+    .filter((entry) => !entry.sync_enqueued)
+    .slice(0, 100);
+  if (pending.length === 0) return 0;
+  await database.transaction('rw', [database.audit_logs, database.outbox], async () => {
+    for (const entry of pending) {
+      const { sync_enqueued: _enqueued, ...payload } = entry;
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'audit_log',
+        entity_id: entry.id,
+        operation: 'create',
+        payload: { ...payload },
+        idempotency_key: `audit_log:create:${entry.id}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: entry.created_at,
+        status: 'pending',
+      });
+      await database.audit_logs.update(entry.id, { sync_enqueued: true });
+    }
+  });
+  return pending.length;
+}
+
+/**
  * Mengambil batch outbox tertua yang siap dikirim (`pending`, atau `failed` yang jeda retry-nya sudah tiba).
  */
 export async function getNextOutboxBatch(
@@ -88,6 +121,7 @@ export async function getNextOutboxBatch(
   nowMs = Date.now(),
   database: PosDatabase = getPosDatabase(),
 ): Promise<OutboxRecord[]> {
+  await enqueueUnsyncedAuditLogs(database);
   const candidates = await database.outbox.where('status').anyOf(['pending', 'failed']).toArray();
   const ready = candidates.filter((item) => isOutboxReadyForRetry(item, nowMs));
   // Urutan ketergantungan: pengaturan/kategori -> produk -> stok awal -> transaksi -> refund.
@@ -112,6 +146,7 @@ export async function getNextOutboxBatch(
     supplier_payment: 14,
     refund: 15,
     journal_entry: 17,
+    audit_log: 18,
   };
   const priorityFor = (item: OutboxRecord): number =>
     item.entity_type === 'cashier_shift' && item.operation !== 'create'
@@ -465,6 +500,7 @@ export async function applySyncPullChanges(
   appliedSupplierPayments: number;
   appliedCashierShifts: number;
   appliedJournalEntries: number;
+  appliedAuditLogs: number;
   detectedConflicts: number;
   appliedSettings: boolean;
 }> {
@@ -484,6 +520,7 @@ export async function applySyncPullChanges(
   let appliedSupplierPayments = 0;
   let appliedCashierShifts = 0;
   let appliedJournalEntries = 0;
+  let appliedAuditLogs = 0;
   let detectedConflicts = 0;
   let appliedSettings = false;
 
@@ -504,6 +541,7 @@ export async function applySyncPullChanges(
       database.supplier_payments,
       database.cashier_shifts,
       database.journal_entries,
+      database.audit_logs,
       database.stock_movements,
       database.transactions,
       database.transaction_items,
@@ -1047,6 +1085,18 @@ export async function applySyncPullChanges(
         }
       }
 
+      // 2i. Audit log append-only dari server (pemulihan jejak setelah
+      // ganti perangkat/cache bersih): gabung berdasarkan ID.
+      for (const remoteAudit of pull.changes.audit_logs ?? []) {
+        const localAudit = await database.audit_logs.get(remoteAudit.id);
+        if (!localAudit) {
+          await database.audit_logs.add({ ...remoteAudit, sync_enqueued: true });
+          appliedAuditLogs += 1;
+        } else if (!localAudit.sync_enqueued) {
+          await database.audit_logs.update(localAudit.id, { sync_enqueued: true });
+        }
+      }
+
       // 3. Riwayat movement stok — gabungkan tanpa menimpa, lalu jumlahkan ulang delta per produk
       for (const remoteMove of pull.changes.stock_movements) {
         const existingMove = await database.stock_movements.get(remoteMove.id);
@@ -1185,6 +1235,7 @@ export async function applySyncPullChanges(
     appliedSupplierPayments,
     appliedCashierShifts,
     appliedJournalEntries,
+    appliedAuditLogs,
     detectedConflicts,
     appliedSettings,
   };

@@ -1,4 +1,5 @@
 import type {
+  AuditLogRecord,
   BundleRecord,
   CashierShiftRecord,
   CategoryRecord,
@@ -117,6 +118,8 @@ export interface SyncPersistenceStore {
   getJournalReversal(storeId: string, originalId: string): Promise<JournalEntryRecord | null>;
   /** Catat jurnal manual append-only; ID yang sama tidak digandakan. */
   appendJournalEntry(storeId: string, entry: JournalEntryRecord): Promise<void>;
+  /** Catat audit log perangkat append-only; ID yang sama tidak digandakan. */
+  appendAuditLogRecord(storeId: string, entry: AuditLogRecord): Promise<void>;
 
   getSettings(storeId: string): Promise<StoreSettingsRecord | null>;
   upsertSettings(storeId: string, settings: StoreSettingsRecord): Promise<void>;
@@ -705,6 +708,15 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     );
   }
 
+  async appendAuditLogRecord(storeId: string, entry: AuditLogRecord): Promise<void> {
+    const { sync_enqueued: _enqueued, ...row } = entry;
+    await this.postJson(
+      'audit_logs',
+      { ...row, store_id: storeId },
+      'resolution=ignore-duplicates,return=minimal',
+    );
+  }
+
   async getSettings(storeId: string): Promise<StoreSettingsRecord | null> {
     const rows = await this.getJson<
       Array<{
@@ -1047,7 +1059,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     const syncedFilter = cursor ? `&synced_at=gt.${encodeURIComponent(cursor)}` : '';
     const pageLimit = PULL_HISTORY_PAGE_SIZE + 1;
 
-    const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, cashierShifts, rawJournalEntries, rawMovements, settings, rawTransactions, rawRefunds] =
+    const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, cashierShifts, rawJournalEntries, rawAuditLogs, rawMovements, settings, rawTransactions, rawRefunds] =
       await Promise.all([
         this.getJson<CategoryRecord[]>(
           `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
@@ -1089,6 +1101,9 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         ),
         this.getJson<Array<Omit<JournalEntryRecord, 'sync_status'> & { synced_at: string }>>(
           `journal_entries?${storeFilter}${syncedFilter}&select=${this.journalEntrySelect},synced_at&order=synced_at.asc`,
+        ),
+        this.getJson<AuditLogRecord[]>(
+          `audit_logs?${storeFilter}&select=id,action,actor_id,entity_type,entity_id,reason,metadata,created_at&order=created_at.desc&limit=500`,
         ),
         this.getJson<Array<Omit<StockMovementRecord, 'sync_status'>>>(
           `stock_movements?${storeFilter}${syncedFilter}&select=id,product_id,delta,balance_after,reason,transaction_id,purchase_id,actor_id,note,created_at&order=synced_at.asc`,
@@ -1216,6 +1231,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       journal_entries: rawJournalEntries.map(({ synced_at: _syncedAt, ...entry }) =>
         this.mapJournalEntryRow(entry as JournalEntryRecord),
       ),
+      audit_logs: rawAuditLogs,
       products: products.map((prod) => ({
         ...prod,
         price: Number(prod.price),
@@ -1287,6 +1303,7 @@ export class InMemorySyncStore implements SyncPersistenceStore {
   public readonly transactionItems = new Map<string, TransactionItemRecord[]>();
   public readonly refunds = new Map<string, Map<string, RefundRecord>>();
   public readonly auditLogs: Array<Record<string, unknown>> = [];
+  public readonly auditLogRecords = new Map<string, Map<string, AuditLogRecord>>();
   private lastTickMs = 0;
 
   private nextMonotonicIso(): string {
@@ -1865,6 +1882,11 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     this.auditLogs.push({ ...input, created_at: new Date().toISOString() });
   }
 
+  async appendAuditLogRecord(storeId: string, entry: AuditLogRecord): Promise<void> {
+    const map = this.getMap(this.auditLogRecords, storeId);
+    if (!map.has(entry.id)) map.set(entry.id, { ...entry });
+  }
+
   async pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges> {
     this.lastTickMs = Math.max(this.lastTickMs, Date.now());
     const cats = Array.from(this.getMap(this.categories, storeId).values()).filter(
@@ -2010,6 +2032,9 @@ export class InMemorySyncStore implements SyncPersistenceStore {
         ...entry,
         sync_status: 'synced' as const,
       })),
+      audit_logs: Array.from(this.getMap(this.auditLogRecords, storeId).values())
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .slice(0, 500),
       stock_movements: moves.sort((a, b) => {
         const ra = this.stockMovementReceivedAt.get(a.id) ?? a.created_at;
         const rb = this.stockMovementReceivedAt.get(b.id) ?? b.created_at;

@@ -209,7 +209,7 @@ describe('Pengujian End-to-End Siklus MVP Offline-First (PRD §8 & ARCHITECTURE 
       deviceId: 'kasir-utama',
     });
     expect(syncSummary.ok).toBe(true);
-    expect(syncSummary.pushedAccepted).toBe(32); // 28 bootstrap + 3 transaksi + 1 refund
+    expect(syncSummary.pushedAccepted).toBe(33); // 28 bootstrap + 3 transaksi + 1 refund + 1 audit log
     expect((await getSyncStateSummary(db)).pending_count).toBe(0);
     expect(serverStore.transactions.get(ADMIN_SERVER_USER.storeId)?.size).toBe(3);
     expect(serverStore.refunds.get(ADMIN_SERVER_USER.storeId)?.size).toBe(1);
