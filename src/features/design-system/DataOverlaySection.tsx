@@ -6,6 +6,10 @@ import {
   Button,
   Card,
   DataTable,
+  DetailFooter,
+  DetailSection,
+  DetailSummaryGrid,
+  DetailSummaryItem,
   EmptyState,
   FormModal,
   LoadingState,
@@ -36,6 +40,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
   const [activeTab, setActiveTab] = useState('semua');
   const [modalOpen, setModalOpen] = useState(false);
   const [modalSize, setModalSize] = useState<ModalSize>('md');
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [draftNote, setDraftNote] = useState('');
   const [draftError, setDraftError] = useState<string | undefined>(undefined);
@@ -234,6 +239,13 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
                     Modal Sedang (md)
                   </Button>
                   <Button
+                    variant="outline"
+                    leftIcon={<Layers {...stylex.props(u.size_4)} aria-hidden="true" />}
+                    onClick={() => setDetailModalOpen(true)}
+                  >
+                    Modal Detail Standar
+                  </Button>
+                  <Button
                     variant="primary"
                     leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
                     onClick={() => {
@@ -357,6 +369,91 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
               error={draftError}
             />
           </FormModal>
+
+          <Modal
+            open={detailModalOpen}
+            onClose={() => setDetailModalOpen(false)}
+            title="Contoh Modal Detail"
+            description="Anatomi standar: pita ringkasan atas, daftar bersekat rapi, dan aksi bawah."
+            size="lg"
+            footer={
+              <DetailFooter
+                left={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => showToast('Aksi sekunder dijalankan.', 'info')}
+                  >
+                    Ubah
+                  </Button>
+                }
+                right={
+                  <>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setDetailModalOpen(false);
+                        showToast('Aksi utama detail dijalankan.', 'success');
+                      }}
+                    >
+                      Aksi Utama
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={() => setDetailModalOpen(false)}>
+                      Tutup
+                    </Button>
+                  </>
+                }
+              />
+            }
+          >
+            <div data-sx="space-y-4">
+              <DetailSummaryGrid columns={3}>
+                <DetailSummaryItem
+                  label="Total"
+                  value={<MoneyText amount={250000} />}
+                  sublabel="2 item"
+                />
+                <DetailSummaryItem
+                  label="Sudah Dibayar"
+                  tone="success"
+                  value={<MoneyText amount={150000} />}
+                />
+                <DetailSummaryItem
+                  label="Sisa"
+                  tone="warning"
+                  fullSpanOnMobile
+                  badge={
+                    <Badge variant="warning" size="xs">
+                      Sebagian
+                    </Badge>
+                  }
+                  value={<MoneyText amount={100000} />}
+                />
+              </DetailSummaryGrid>
+
+              <DetailSection title="Daftar Contoh Item" count={2}>
+                <div {...stylex.props(u.flex_between, u.gap_3, u.px_3_5, u.py_2_5, u.text_sm)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.font_medium, u.text_base_content)}>Beras Ramos 5 kg</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
+                      BRS-05 · 2 × <MoneyText amount={75000} />
+                    </p>
+                  </div>
+                  <MoneyText amount={150000} className={[u.font_semibold, u.shrink_0]} />
+                </div>
+                <div {...stylex.props(u.flex_between, u.gap_3, u.px_3_5, u.py_2_5, u.text_sm)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.font_medium, u.text_base_content)}>Minyak Goreng 2 L</p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
+                      MYK-02 · 3 × <MoneyText amount={33333} />
+                    </p>
+                  </div>
+                  <MoneyText amount={100000} className={[u.font_semibold, u.shrink_0]} />
+                </div>
+              </DetailSection>
+            </div>
+          </Modal>
         </div>
       )}
     </>

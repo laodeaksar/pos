@@ -86,7 +86,7 @@ export function createMemberColumns({
             <IconButton
               size="sm"
               variant="ghost"
-              label={`Riwayat poin ${member.name}`}
+              label={`Detail & riwayat poin ${member.name}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onShowHistory(member);

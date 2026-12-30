@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { HandCoins, History, Pencil, Trash2 } from 'lucide-react';
+import { HandCoins, History, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -27,8 +27,14 @@ import { searchCustomerCreditsIndexed } from '@/lib/db/search.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
-import { evaluateDueStatus } from '@/lib/due-date';
+import {
+  buildWhatsAppReminderUrl,
+  dueStatusLabel,
+  evaluateDueStatus,
+  formatDueDateId,
+} from '@/lib/due-date';
 import { customerCreditLayoutStyles as layoutStyles } from '@/styles/controls/card';
+import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { CreditCorrectionModal } from './CreditCorrectionModal';
 import { createCustomerCreditColumns } from './customer-credit.columns';
@@ -131,18 +137,21 @@ export function CustomerCreditTab({
     [data, deleteCreditId],
   );
 
+  const phoneByCustomerId = useMemo(
+    () => new Map((data?.customers ?? []).map((customer) => [customer.id, customer.phone])),
+    [data?.customers],
+  );
+
   const columns = useMemo(
     () =>
       createCustomerCreditColumns({
         isAdmin,
-        phoneByCustomerId: new Map(
-          (data?.customers ?? []).map((customer) => [customer.id, customer.phone]),
-        ),
+        phoneByCustomerId,
         onOpenDetail: (credit: CustomerCreditRecord) => setDetailCreditId(credit.id),
         onOpenCorrect: (credit: CustomerCreditRecord) => setCorrectCreditId(credit.id),
         onOpenDelete: (credit: CustomerCreditRecord) => setDeleteCreditId(credit.id),
       }),
-    [isAdmin, data?.customers],
+    [isAdmin, phoneByCustomerId],
   );
 
   if (!data || !summary) {
@@ -267,7 +276,8 @@ export function CustomerCreditTab({
                       {row.customerName}
                     </p>
                     <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                      {row.unsettledCount} belum lunas · {row.settledCount} lunas
+                      {formatNumberId(row.unsettledCount)} belum lunas ·{' '}
+                      {formatNumberId(row.settledCount)} lunas
                     </p>
                   </div>
                   <MoneyText
@@ -397,120 +407,168 @@ export function CustomerCreditTab({
               }
             />
           ) : (
-            filteredCredits.map((credit) => (
-              <div
-                key={credit.id}
-                {...stylex.props(
-                  u.rounded_box,
-                  u.border_default,
-                  u.bg_base_100,
-                  u.p_3_5,
-                )}
-                data-sx="space-y-2.5"
-              >
-                {/* Header Kartu */}
-                <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
-                  <div {...stylex.props(u.min_w_0, u.flex_1)}>
-                    <p
+            filteredCredits.map((credit) => {
+              const due = evaluateDueStatus({
+                dueDate: credit.due_date,
+                outstandingAmount: credit.outstanding_amount,
+              });
+              const whatsappUrl =
+                credit.outstanding_amount > 0
+                  ? buildWhatsAppReminderUrl({
+                      phone: phoneByCustomerId.get(credit.customer_id),
+                      customerName: credit.customer_name_snapshot,
+                      outstandingAmount: credit.outstanding_amount,
+                      dueDate: credit.due_date,
+                    })
+                  : null;
+              return (
+                <div
+                  key={credit.id}
+                  {...stylex.props(
+                    u.rounded_box,
+                    u.border_default,
+                    u.bg_base_100,
+                    u.p_3_5,
+                  )}
+                  data-sx="space-y-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDetailCreditId(credit.id)}
+                    {...stylex.props(detailModalStyles.cardTapArea)}
+                    data-sx="space-y-2.5"
+                  >
+                    {/* Header Kartu */}
+                    <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                      <div {...stylex.props(u.min_w_0, u.flex_1)}>
+                        <p
+                          {...stylex.props(
+                            u.text_sm,
+                            u.font_semibold,
+                            u.text_base_content,
+                            u.truncate,
+                          )}
+                        >
+                          {credit.customer_name_snapshot}
+                        </p>
+                        <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
+                          {credit.source === 'transaction' ? 'Dari transaksi' : 'Manual Admin'} ·{' '}
+                          {formatDateTimeId(credit.created_at)}
+                        </p>
+                      </div>
+                      <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="xs">
+                        {CREDIT_STATUS_LABELS[credit.status]}
+                      </Badge>
+                    </div>
+
+                    {/* Ringkasan Pokok & Sisa */}
+                    <div
                       {...stylex.props(
-                        u.text_sm,
-                        u.font_semibold,
-                        u.text_base_content,
-                        u.truncate,
+                        u.grid,
+                        u.grid_cols_2,
+                        u.gap_2,
+                        u.rounded_box,
+                        u.bg_base_200_40,
+                        u.p_2_5,
                       )}
                     >
-                      {credit.customer_name_snapshot}
-                    </p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5)}>
-                      {credit.source === 'transaction' ? 'Dari transaksi' : 'Manual Admin'} ·{' '}
-                      {formatDateTimeId(credit.created_at)}
-                    </p>
-                  </div>
-                  <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="sm">
-                    {CREDIT_STATUS_LABELS[credit.status]}
-                  </Badge>
-                </div>
-
-                {/* Ringkasan Pokok & Sisa */}
-                <div
-                  {...stylex.props(
-                    u.grid,
-                    u.grid_cols_2,
-                    u.gap_2,
-                    u.rounded_box,
-                    u.bg_base_200_40,
-                    u.p_2_5,
-                  )}
-                >
-                  <div {...stylex.props(u.min_w_0)}>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
-                    <MoneyText
-                      amount={credit.principal_amount}
-                      className={[u.text_sm, u.font_semibold, u.text_base_content]}
-                    />
-                  </div>
-                  <div {...stylex.props(u.min_w_0, u.text_right)}>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
-                    <MoneyText
-                      amount={credit.outstanding_amount}
-                      className={[
-                        u.text_sm,
-                        u.font_bold,
-                        credit.outstanding_amount > 0 ? u.text_warning : u.text_success,
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                {credit.note && (
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
-                    Catatan: {credit.note}
-                  </p>
-                )}
-
-                {/* Aksi Kartu */}
-                <div
-                  {...stylex.props(
-                    u.border_t_default,
-                    u.pt_2_5,
-                    u.flex_between,
-                    u.gap_2,
-                  )}
-                >
-                  <Button
-                    variant={credit.outstanding_amount > 0 ? 'primary' : 'outline'}
-                    size="xs"
-                    leftIcon={<History {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                    onClick={() => setDetailCreditId(credit.id)}
-                  >
-                    {credit.outstanding_amount > 0 ? 'Bayar & Riwayat' : 'Lihat Riwayat'}
-                  </Button>
-                  {isAdmin && (
-                    <div {...stylex.props(u.flex_center_y, u.gap_1)}>
-                      <IconButton
-                        size="xs"
-                        variant="ghost"
-                        label={`Koreksi utang ${credit.customer_name_snapshot}`}
-                        icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
-                        onClick={() => setCorrectCreditId(credit.id)}
-                      />
-                      <IconButton
-                        size="xs"
-                        variant="ghost"
-                        label={`Hapus utang ${credit.customer_name_snapshot}`}
-                        icon={
-                          <Trash2
-                            {...stylex.props(u.size_4, u.text_error)}
-                            aria-hidden="true"
-                          />
-                        }
-                        onClick={() => setDeleteCreditId(credit.id)}
-                      />
+                      <div {...stylex.props(u.min_w_0)}>
+                        <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
+                        <MoneyText
+                          amount={credit.principal_amount}
+                          className={[u.text_sm, u.font_semibold, u.text_base_content]}
+                        />
+                      </div>
+                      <div {...stylex.props(u.min_w_0, u.text_right)}>
+                        <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
+                        <MoneyText
+                          amount={credit.outstanding_amount}
+                          className={[
+                            u.text_sm,
+                            u.font_bold,
+                            credit.outstanding_amount > 0 ? u.text_warning : u.text_success,
+                          ]}
+                        />
+                      </div>
                     </div>
-                  )}
+
+                    {(due.status === 'overdue' || due.status === 'due_soon' || credit.note) && (
+                      <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+                        {(due.status === 'overdue' || due.status === 'due_soon') && (
+                          <Badge variant={due.status === 'overdue' ? 'error' : 'warning'} size="xs">
+                            {dueStatusLabel(due.status, due.days)}
+                            {credit.due_date ? ` · ${formatDueDateId(credit.due_date)}` : ''}
+                          </Badge>
+                        )}
+                        {credit.note && (
+                          <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+                            Catatan: {credit.note}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </button>
+
+                  {/* Aksi Kartu */}
+                  <div
+                    {...stylex.props(
+                      u.border_t_default,
+                      u.pt_2_5,
+                      u.flex_between,
+                      u.gap_2,
+                    )}
+                  >
+                    <Button
+                      variant={credit.outstanding_amount > 0 ? 'primary' : 'outline'}
+                      size="xs"
+                      leftIcon={<History {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                      onClick={() => setDetailCreditId(credit.id)}
+                    >
+                      {credit.outstanding_amount > 0 ? 'Bayar & Detail' : 'Detail'}
+                    </Button>
+                    <div {...stylex.props(u.flex_center_y, u.gap_1)}>
+                      {whatsappUrl && (
+                        <IconButton
+                          size="xs"
+                          variant="ghost"
+                          label={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
+                          icon={
+                            <MessageCircle
+                              {...stylex.props(u.size_4, u.text_success)}
+                              aria-hidden="true"
+                            />
+                          }
+                          onClick={() => window.open(whatsappUrl, '_blank', 'noopener,noreferrer')}
+                        />
+                      )}
+                      {isAdmin && (
+                        <>
+                          <IconButton
+                            size="xs"
+                            variant="ghost"
+                            label={`Koreksi utang ${credit.customer_name_snapshot}`}
+                            icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
+                            onClick={() => setCorrectCreditId(credit.id)}
+                          />
+                          <IconButton
+                            size="xs"
+                            variant="ghost"
+                            label={`Hapus utang ${credit.customer_name_snapshot}`}
+                            icon={
+                              <Trash2
+                                {...stylex.props(u.size_4, u.text_error)}
+                                aria-hidden="true"
+                              />
+                            }
+                            onClick={() => setDeleteCreditId(credit.id)}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>

@@ -17,6 +17,10 @@ import {
   Calendar,
   Card,
   DataTable,
+  DetailFooter,
+  DetailSection,
+  DetailSummaryGrid,
+  DetailSummaryItem,
   EmptyState,
   FormModal,
   GuideButton,
@@ -78,6 +82,7 @@ import {
   isValidIndonesianPhone,
 } from '@/lib/phone';
 import { supplierPurchaseFormStyles as purchaseFormStyles } from '@/styles/controls/card';
+import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import {
   applyModeChangeToPurchaseItem,
@@ -206,6 +211,7 @@ export function SuppliersTab({
   const [supplierModalOpen, setSupplierModalOpen] = useState(false);
   const [purchaseModalOpen, setPurchaseModalOpen] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [detailSupplierId, setDetailSupplierId] = useState<string | null>(null);
   const [detailPurchaseId, setDetailPurchaseId] = useState<string | null>(null);
 
   const [pageError, setPageError] = useState<string | null>(null);
@@ -388,11 +394,18 @@ export function SuppliersTab({
     supplierForm.reset(EMPTY_SUPPLIER_FORM);
   };
 
-  const openNewPurchaseModal = useCallback(() => {
-    setPurchaseModalError(null);
-    purchaseForm.reset(createEmptyPurchaseForm(getLocalTodayDateKey()));
-    setPurchaseModalOpen(true);
-  }, [purchaseForm]);
+  const openNewPurchaseModal = useCallback(
+    (preselectedSupplierId?: string) => {
+      setPurchaseModalError(null);
+      const initial = createEmptyPurchaseForm(getLocalTodayDateKey());
+      if (preselectedSupplierId) {
+        initial.supplierId = preselectedSupplierId;
+      }
+      purchaseForm.reset(initial);
+      setPurchaseModalOpen(true);
+    },
+    [purchaseForm],
+  );
 
   const closePurchaseModal = () => {
     setPurchaseModalOpen(false);
@@ -459,18 +472,36 @@ export function SuppliersTab({
   };
 
   const supplierRows = useMemo<SupplierRow[]>(() => {
-    const debtBySupplier = new Map(
-      summary.perSupplier.map((row) => [row.supplierId, row.outstandingTotal]),
-    );
-    return (data?.suppliers ?? []).map((supplier) => ({
-      supplier,
-      outstandingTotal: debtBySupplier.get(supplier.id) ?? 0,
-    }));
-  }, [data?.suppliers, summary.perSupplier]);
+    const statsBySupplier = new Map<
+      string,
+      { outstandingTotal: number; purchaseCount: number; totalPurchased: number }
+    >();
+    for (const purchase of data?.purchases ?? []) {
+      const prev = statsBySupplier.get(purchase.supplier_id) ?? {
+        outstandingTotal: 0,
+        purchaseCount: 0,
+        totalPurchased: 0,
+      };
+      prev.outstandingTotal += Math.max(0, purchase.outstanding_amount);
+      prev.purchaseCount += 1;
+      prev.totalPurchased += Math.max(0, purchase.total_amount);
+      statsBySupplier.set(purchase.supplier_id, prev);
+    }
+    return (data?.suppliers ?? []).map((supplier) => {
+      const stats = statsBySupplier.get(supplier.id);
+      return {
+        supplier,
+        outstandingTotal: stats?.outstandingTotal ?? 0,
+        purchaseCount: stats?.purchaseCount ?? 0,
+        totalPurchased: stats?.totalPurchased ?? 0,
+      };
+    });
+  }, [data?.suppliers, data?.purchases]);
 
   const supplierColumns = useMemo(
     () =>
       createSupplierColumns({
+        onShowDetail: (supplier) => setDetailSupplierId(supplier.id),
         onEdit: (supplier) => startEditSupplier(supplier),
         onDelete: (supplier) => void handleDeleteSupplier(supplier),
       }),
@@ -490,11 +521,134 @@ export function SuppliersTab({
     [],
   );
 
+  const detailSupplierRow =
+    supplierRows.find((row) => row.supplier.id === detailSupplierId) ?? null;
+  const detailSupplierPurchases = useMemo(
+    () =>
+      detailSupplierId
+        ? (data?.purchases ?? []).filter((purchase) => purchase.supplier_id === detailSupplierId)
+        : [],
+    [data?.purchases, detailSupplierId],
+  );
+
   const detailPurchase = data?.purchases.find((purchase) => purchase.id === detailPurchaseId) ?? null;
   const detailItems = (data?.items ?? []).filter((item) => item.purchase_id === detailPurchaseId);
   const detailPayments = (data?.payments ?? []).filter(
     (payment) => payment.purchase_id === detailPurchaseId,
   );
+  const detailPurchaseDue = detailPurchase
+    ? evaluateDueStatus({
+        dueDate: detailPurchase.due_date,
+        outstandingAmount: detailPurchase.outstanding_amount,
+      })
+    : null;
+
+  const renderPurchaseMobileCard = (purchase: SupplierPurchaseRecord) => {
+    const due = evaluateDueStatus({
+      dueDate: purchase.due_date,
+      outstandingAmount: purchase.outstanding_amount,
+    });
+    return (
+      <div
+        key={purchase.id}
+        {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)}
+        data-sx="space-y-2.5"
+      >
+        <button
+          type="button"
+          onClick={() => setDetailPurchaseId(purchase.id)}
+          {...stylex.props(detailModalStyles.cardTapArea)}
+          data-sx="space-y-2.5"
+        >
+          <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+            <div {...stylex.props(u.min_w_0, u.flex_1)}>
+              <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
+                {purchase.supplier_name_snapshot}
+              </p>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5, u.truncate)}>
+                {formatDateOnlyId(purchase.purchase_date)}
+                {purchase.note ? ` · ${purchase.note}` : ''}
+              </p>
+            </div>
+            <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
+              {formatSupplierPurchaseStatusLabel(purchase.status)}
+            </Badge>
+          </div>
+
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_3,
+              u.gap_2,
+              u.rounded_box,
+              u.bg_base_200_40,
+              u.p_2_5,
+            )}
+          >
+            <div {...stylex.props(u.min_w_0)}>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Total</p>
+              <MoneyText
+                amount={purchase.total_amount}
+                className={[u.text_xs, u.font_semibold, u.text_base_content]}
+              />
+            </div>
+            <div {...stylex.props(u.min_w_0)}>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Dibayar</p>
+              <MoneyText
+                amount={purchase.paid_amount}
+                className={[u.text_xs, u.font_semibold, u.text_success]}
+              />
+            </div>
+            <div {...stylex.props(u.min_w_0, u.text_right)}>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa</p>
+              <MoneyText
+                amount={purchase.outstanding_amount}
+                className={[
+                  u.text_xs,
+                  u.font_bold,
+                  purchase.outstanding_amount > 0 ? u.text_warning : u.text_success,
+                ]}
+              />
+            </div>
+          </div>
+
+          {(due.status === 'overdue' ||
+            due.status === 'due_soon' ||
+            purchase.sync_status !== 'synced') && (
+            <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+              {(due.status === 'overdue' || due.status === 'due_soon') && (
+                <Badge variant={due.status === 'overdue' ? 'error' : 'warning'} size="xs">
+                  {dueStatusLabel(due.status, due.days)}
+                  {purchase.due_date ? ` · ${formatDueDateId(purchase.due_date)}` : ''}
+                </Badge>
+              )}
+              {purchase.sync_status !== 'synced' && (
+                <Badge variant="info" size="xs">
+                  Menunggu Sinkronisasi
+                </Badge>
+              )}
+            </div>
+          )}
+        </button>
+
+        <div {...stylex.props(u.border_t_default, u.pt_2_5, u.flex_between, u.gap_2)}>
+          <Button
+            size="xs"
+            variant="outline"
+            leftIcon={<History {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+            onClick={() => setDetailPurchaseId(purchase.id)}
+          >
+            Detail
+          </Button>
+          {purchase.outstanding_amount > 0 && (
+            <Button size="xs" variant="primary" onClick={() => startPayment(purchase)}>
+              Bayar
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div data-sx="space-y-4">
@@ -540,70 +694,106 @@ export function SuppliersTab({
                   rows={supplierRows}
                   rowKey={(row) => row.supplier.id}
                   pageSize={15}
+                  onRowClick={(row) => setDetailSupplierId(row.supplier.id)}
                   columns={supplierColumns}
                 />
               </div>
 
               <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
-                {supplierRows.map(({ supplier, outstandingTotal }) => (
+                {supplierRows.map(({ supplier, outstandingTotal, purchaseCount, totalPurchased }) => (
                   <div
                     key={supplier.id}
-                    {...stylex.props(
-                      u.flex_between,
-                      u.gap_2,
-                      u.rounded_lg,
-                      u.border_default,
-                      u.px_3,
-                      u.py_2,
-                    )}
+                    {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)}
+                    data-sx="space-y-2.5"
                   >
-                    <div {...stylex.props(u.min_w_0)}>
-                      <p
+                    <button
+                      type="button"
+                      onClick={() => setDetailSupplierId(supplier.id)}
+                      {...stylex.props(detailModalStyles.cardTapArea)}
+                      data-sx="space-y-2.5"
+                    >
+                      <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                        <div {...stylex.props(u.min_w_0, u.flex_1)}>
+                          <p
+                            {...stylex.props(
+                              u.font_semibold,
+                              u.text_sm,
+                              u.text_base_content,
+                              u.truncate,
+                            )}
+                          >
+                            {supplier.name}
+                          </p>
+                          <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5, u.truncate)}>
+                            {formatPhoneDisplay(supplier.phone, 'Tanpa telepon')}
+                            {supplier.address ? ` · ${supplier.address}` : ''}
+                          </p>
+                        </div>
+                        <Badge variant={supplier.is_active ? 'success' : 'warning'} size="xs">
+                          {supplier.is_active ? 'Aktif' : 'Nonaktif'}
+                        </Badge>
+                      </div>
+
+                      <div
                         {...stylex.props(
-                          u.flex_center_y,
+                          u.grid,
+                          u.grid_cols_2,
                           u.gap_2,
-                          u.font_semibold,
-                          u.text_sm,
-                          u.text_base_content,
+                          u.rounded_box,
+                          u.bg_base_200_40,
+                          u.p_2_5,
                         )}
                       >
-                        <span {...stylex.props(u.truncate)}>{supplier.name}</span>
-                        {!supplier.is_active && (
-                          <Badge variant="warning" size="xs">
-                            Nonaktif
-                          </Badge>
-                        )}
-                      </p>
-                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                        {formatPhoneDisplay(supplier.phone, 'Tanpa telepon')}
-                        {supplier.address ? ` · ${supplier.address}` : ''}
-                        {outstandingTotal > 0 ? (
-                          <>
-                            {' · Utang '}
-                            <MoneyText amount={outstandingTotal} />
-                          </>
-                        ) : (
-                          ' · Tidak ada utang'
-                        )}
-                      </p>
+                        <div {...stylex.props(u.min_w_0)}>
+                          <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
+                            Pembelian ({formatNumberId(purchaseCount)})
+                          </p>
+                          <MoneyText
+                            amount={totalPurchased}
+                            className={[u.text_sm, u.font_semibold, u.text_base_content]}
+                          />
+                        </div>
+                        <div {...stylex.props(u.min_w_0, u.text_right)}>
+                          <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Utang Aktif</p>
+                          <MoneyText
+                            amount={outstandingTotal}
+                            className={[
+                              u.text_sm,
+                              u.font_bold,
+                              outstandingTotal > 0 ? u.text_warning : u.text_success,
+                            ]}
+                          />
+                        </div>
+                      </div>
+                    </button>
+
+                    <div {...stylex.props(u.border_t_default, u.pt_2_5, u.flex_between, u.gap_2)}>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        leftIcon={<History {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                        onClick={() => setDetailSupplierId(supplier.id)}
+                      >
+                        Detail
+                      </Button>
+                      <div {...stylex.props(u.flex_center_y, u.gap_1)}>
+                        <IconButton
+                          size="xs"
+                          variant="ghost"
+                          label={`Ubah supplier ${supplier.name}`}
+                          onClick={() => startEditSupplier(supplier)}
+                          icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
+                        />
+                        <IconButton
+                          size="xs"
+                          variant="ghost"
+                          className={[u.text_error]}
+                          label={`Hapus supplier ${supplier.name}`}
+                          onClick={() => void handleDeleteSupplier(supplier)}
+                          icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
+                        />
+                      </div>
                     </div>
-                    <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
-                      <IconButton
-                        size="sm"
-                        variant="ghost"
-                        label={`Ubah supplier ${supplier.name}`}
-                        onClick={() => startEditSupplier(supplier)}
-                        icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      />
-                      <IconButton
-                        size="sm"
-                        variant="ghost"
-                        className={[u.text_error]}
-                        label={`Hapus supplier ${supplier.name}`}
-                        onClick={() => void handleDeleteSupplier(supplier)}
-                        icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      />
-                    </span>
                   </div>
                 ))}
               </div>
@@ -632,81 +822,13 @@ export function SuppliersTab({
                   rows={data.purchases}
                   rowKey={(purchase) => purchase.id}
                   pageSize={15}
+                  onRowClick={(purchase) => setDetailPurchaseId(purchase.id)}
                   columns={purchaseColumns}
                 />
               </div>
 
               <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
-                {data.purchases.map((purchase) => (
-                  <div
-                    key={purchase.id}
-                    {...stylex.props(
-                      u.flex_between,
-                      u.gap_2,
-                      u.rounded_lg,
-                      u.border_default,
-                      u.px_3,
-                      u.py_2,
-                    )}
-                  >
-                    <div {...stylex.props(u.min_w_0)}>
-                      <p
-                        {...stylex.props(
-                          u.flex_center_y,
-                          u.flex_wrap,
-                          u.gap_1_5,
-                          u.font_semibold,
-                          u.text_sm,
-                          u.text_base_content,
-                        )}
-                      >
-                        <span {...stylex.props(u.truncate)}>
-                          {purchase.supplier_name_snapshot}
-                        </span>
-                        <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
-                          {formatSupplierPurchaseStatusLabel(purchase.status)}
-                        </Badge>
-                        {(() => {
-                          const due = evaluateDueStatus({
-                            dueDate: purchase.due_date,
-                            outstandingAmount: purchase.outstanding_amount,
-                          });
-                          return due.status === 'overdue' || due.status === 'due_soon' ? (
-                            <Badge variant={due.status === 'overdue' ? 'error' : 'warning'} size="xs">
-                              {dueStatusLabel(due.status, due.days)}
-                              {purchase.due_date ? ` · ${formatDueDateId(purchase.due_date)}` : ''}
-                            </Badge>
-                          ) : null;
-                        })()}
-                        {purchase.sync_status !== 'synced' && (
-                          <Badge variant="info" size="xs">
-                            Menunggu Sinkronisasi
-                          </Badge>
-                        )}
-                      </p>
-                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                        {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
-                        <MoneyText amount={purchase.total_amount} /> · Dibayar{' '}
-                        <MoneyText amount={purchase.paid_amount} /> · Sisa{' '}
-                        <MoneyText amount={purchase.outstanding_amount} />
-                      </p>
-                    </div>
-                    <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
-                      <IconButton
-                        size="sm"
-                        variant="ghost"
-                        label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
-                        onClick={() => setDetailPurchaseId(purchase.id)}
-                        icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      />
-                      {purchase.outstanding_amount > 0 && (
-                        <Button size="xs" variant="outline" onClick={() => startPayment(purchase)}>
-                          Bayar
-                        </Button>
-                      )}
-                    </span>
-                  </div>
-                ))}
+                {data.purchases.map((purchase) => renderPurchaseMobileCard(purchase))}
               </div>
             </>
           )}
@@ -760,31 +882,61 @@ export function SuppliersTab({
               />
             ) : (
               <div data-sx="divide-y divide-base-300">
-                {summary.perSupplier
-                  .filter((row) => row.outstandingTotal > 0)
-                  .map((row) => (
-                    <div
-                      key={row.supplierId}
-                      {...stylex.props(
-                        u.list_item_py_2_5_flush,
-                        u.flex_between,
-                        u.gap_2,
-                        u.text_sm,
-                        u.text_base_content,
-                      )}
-                    >
-                      <span {...stylex.props(u.min_w_0, u.truncate)}>
-                        {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian belum
-                        lunas
-                      </span>
-                      <MoneyText
-                        amount={row.outstandingTotal}
-                        className={[u.font_bold, u.text_warning, u.shrink_0]}
-                      />
-                    </div>
-                  ))}
-              </div>
-            )}
+                  {summary.perSupplier
+                    .filter((row) => row.outstandingTotal > 0)
+                    .map((row) => {
+                      const canOpenSupplier = supplierRows.some(
+                        (item) => item.supplier.id === row.supplierId,
+                      );
+                      return canOpenSupplier ? (
+                        <button
+                          key={row.supplierId}
+                          type="button"
+                          onClick={() => setDetailSupplierId(row.supplierId)}
+                          {...stylex.props(
+                            detailModalStyles.cardTapArea,
+                            u.list_item_py_2_5_flush,
+                            u.flex_between,
+                            u.gap_2,
+                            u.text_sm,
+                            u.text_base_content,
+                            u.hover_bg_base_200_45,
+                            u.transition_colors,
+                          )}
+                        >
+                          <span {...stylex.props(u.min_w_0, u.truncate)}>
+                            {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian
+                            belum lunas
+                          </span>
+                          <MoneyText
+                            amount={row.outstandingTotal}
+                            className={[u.font_bold, u.text_warning, u.shrink_0]}
+                          />
+                        </button>
+                      ) : (
+                        <div
+                          key={row.supplierId}
+                          {...stylex.props(
+                            u.list_item_py_2_5_flush,
+                            u.flex_between,
+                            u.gap_2,
+                            u.text_sm,
+                            u.text_base_content,
+                          )}
+                        >
+                          <span {...stylex.props(u.min_w_0, u.truncate)}>
+                            {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian
+                            belum lunas
+                          </span>
+                          <MoneyText
+                            amount={row.outstandingTotal}
+                            className={[u.font_bold, u.text_warning, u.shrink_0]}
+                          />
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
           </Card>
 
           <Card
@@ -806,60 +958,13 @@ export function SuppliersTab({
                     rows={unsettledPurchases}
                     rowKey={(purchase) => purchase.id}
                     pageSize={15}
+                    onRowClick={(purchase) => setDetailPurchaseId(purchase.id)}
                     columns={purchaseColumns}
                   />
                 </div>
 
                 <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
-                  {unsettledPurchases.map((purchase) => (
-                    <div
-                      key={purchase.id}
-                      {...stylex.props(
-                        u.flex_between,
-                        u.gap_2,
-                        u.rounded_lg,
-                        u.border_default,
-                        u.px_3,
-                        u.py_2,
-                      )}
-                    >
-                      <div {...stylex.props(u.min_w_0)}>
-                        <p
-                          {...stylex.props(
-                            u.flex_center_y,
-                            u.gap_2,
-                            u.font_semibold,
-                            u.text_sm,
-                            u.text_base_content,
-                          )}
-                        >
-                          <span {...stylex.props(u.truncate)}>
-                            {purchase.supplier_name_snapshot}
-                          </span>
-                          <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
-                            {formatSupplierPurchaseStatusLabel(purchase.status)}
-                          </Badge>
-                        </p>
-                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                          {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
-                          <MoneyText amount={purchase.total_amount} /> · Sisa{' '}
-                          <MoneyText amount={purchase.outstanding_amount} />
-                        </p>
-                      </div>
-                      <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
-                        <IconButton
-                          size="sm"
-                          variant="ghost"
-                          label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
-                          onClick={() => setDetailPurchaseId(purchase.id)}
-                          icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
-                        />
-                        <Button size="xs" variant="outline" onClick={() => startPayment(purchase)}>
-                          Bayar
-                        </Button>
-                      </span>
-                    </div>
-                  ))}
+                  {unsettledPurchases.map((purchase) => renderPurchaseMobileCard(purchase))}
                 </div>
               </>
             )}
@@ -1555,117 +1660,351 @@ export function SuppliersTab({
         onClose={() => setDetailPurchaseId(null)}
         title={
           detailPurchase
-            ? `Detail Pembelian ${detailPurchase.supplier_name_snapshot}`
+            ? `Detail Pembelian · ${detailPurchase.supplier_name_snapshot}`
             : 'Detail Pembelian'
         }
         description={
           detailPurchase
-            ? `${formatDateOnlyId(detailPurchase.purchase_date)}${detailPurchase.note ? ` · ${detailPurchase.note}` : ''}`
+            ? `Tanggal pembelian ${formatDateOnlyId(detailPurchase.purchase_date)}`
             : undefined
         }
-        size="md"
+        size="lg"
         footer={
-          <>
-            {detailPurchase && detailPurchase.outstanding_amount > 0 && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  const target = detailPurchase;
-                  setDetailPurchaseId(null);
-                  startPayment(target);
-                }}
-              >
-                Bayar Utang
-              </Button>
-            )}
-            <Button variant="primary" onClick={() => setDetailPurchaseId(null)}>
-              Tutup
-            </Button>
-          </>
+          <DetailFooter
+            right={
+              <>
+                {detailPurchase && detailPurchase.outstanding_amount > 0 && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const target = detailPurchase;
+                      setDetailPurchaseId(null);
+                      startPayment(target);
+                    }}
+                  >
+                    Bayar Utang
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={() => setDetailPurchaseId(null)}>
+                  Tutup
+                </Button>
+              </>
+            }
+          />
         }
       >
         {detailPurchase && (
-          <div data-sx="space-y-3">
-            <div
-              {...stylex.props(
-                u.rounded_lg,
-                u.border_default,
-                u.bg_base_200_40,
-                u.p_3,
-                u.flex_between,
-                u.flex_wrap,
-                u.gap_2,
-                u.text_xs,
-              )}
-            >
-              <span>
-                Total <MoneyText amount={detailPurchase.total_amount} className={[u.font_bold]} /> ·
-                Dibayar{' '}
-                <MoneyText amount={detailPurchase.paid_amount} className={[u.font_semibold]} /> ·
-                Sisa{' '}
-                <MoneyText
-                  amount={detailPurchase.outstanding_amount}
-                  className={[u.font_bold]}
-                />
-              </span>
-              <Badge variant={statusBadgeVariant(detailPurchase.status)} size="xs">
-                {formatSupplierPurchaseStatusLabel(detailPurchase.status)}
-              </Badge>
-            </div>
+          <div data-sx="space-y-4">
+            <DetailSummaryGrid columns={3}>
+              <DetailSummaryItem
+                label="Total Pembelian"
+                value={<MoneyText amount={detailPurchase.total_amount} />}
+                sublabel={`${formatNumberId(detailItems.length)} item`}
+              />
+              <DetailSummaryItem
+                label="Sudah Dibayar"
+                tone="success"
+                value={<MoneyText amount={detailPurchase.paid_amount} />}
+              />
+              <DetailSummaryItem
+                label="Sisa Utang"
+                tone={detailPurchase.outstanding_amount > 0 ? 'warning' : 'success'}
+                fullSpanOnMobile
+                badge={
+                  <Badge variant={statusBadgeVariant(detailPurchase.status)} size="xs">
+                    {formatSupplierPurchaseStatusLabel(detailPurchase.status)}
+                  </Badge>
+                }
+                value={<MoneyText amount={detailPurchase.outstanding_amount} />}
+              />
+            </DetailSummaryGrid>
 
-            <div data-sx="space-y-2">
-              <h3 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
-                Daftar Item ({detailItems.length})
-              </h3>
+            {(detailPurchase.note ||
+              detailPurchase.due_date ||
+              detailPurchase.sync_status !== 'synced') && (
+              <div
+                {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}
+                data-sx="space-y-1.5"
+              >
+                {detailPurchase.due_date && (
+                  <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_75)}>
+                      Jatuh Tempo:{' '}
+                      <strong {...stylex.props(u.text_base_content)}>
+                        {formatDueDateId(detailPurchase.due_date)}
+                      </strong>
+                    </p>
+                    {detailPurchaseDue &&
+                      (detailPurchaseDue.status === 'overdue' ||
+                        detailPurchaseDue.status === 'due_soon') && (
+                        <Badge
+                          variant={detailPurchaseDue.status === 'overdue' ? 'error' : 'warning'}
+                          size="xs"
+                        >
+                          {dueStatusLabel(detailPurchaseDue.status, detailPurchaseDue.days)}
+                        </Badge>
+                      )}
+                  </div>
+                )}
+                {detailPurchase.note && (
+                  <p {...stylex.props(u.text_xs, u.text_base_content_75)}>
+                    Catatan:{' '}
+                    <strong {...stylex.props(u.text_base_content)}>{detailPurchase.note}</strong>
+                  </p>
+                )}
+                {detailPurchase.sync_status !== 'synced' && (
+                  <div>
+                    <Badge variant="info" size="xs">
+                      Menunggu Sinkronisasi
+                    </Badge>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <DetailSection title="Daftar Item" count={detailItems.length}>
               {detailItems.map((item) => (
                 <div
                   key={item.id}
                   {...stylex.props(
-                    u.flex_between,
-                    u.gap_2,
+                    u.flex,
+                    u.items_start,
+                    u.justify_between,
+                    u.gap_3,
+                    u.px_3_5,
+                    u.py_2_5,
                     u.text_sm,
-                    u.text_base_content,
                   )}
                 >
-                  <span {...stylex.props(u.min_w_0, u.truncate)}>
-                    {item.product_name_snapshot} ({item.sku_snapshot}) · {item.quantity} ×{' '}
-                    <MoneyText amount={item.unit_cost} />
-                  </span>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.font_medium, u.text_base_content)}>
+                      {item.product_name_snapshot}
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money)}>
+                      {item.sku_snapshot} · {formatNumberId(item.quantity)} ×{' '}
+                      <MoneyText amount={item.unit_cost} />
+                    </p>
+                  </div>
                   <MoneyText amount={item.line_total} className={[u.font_semibold, u.shrink_0]} />
                 </div>
               ))}
-            </div>
+            </DetailSection>
 
-            {detailPayments.length > 0 && (
-              <div data-sx="space-y-2">
-                <h3 {...stylex.props(u.text_sm, u.font_bold, u.text_base_content)}>
-                  Riwayat Pembayaran ({detailPayments.length})
-                </h3>
-                {detailPayments.map((payment) => (
-                  <div
-                    key={payment.id}
-                    {...stylex.props(
-                      u.flex_between,
-                      u.gap_2,
-                      u.text_sm,
-                      u.text_base_content,
-                    )}
-                  >
-                    <span {...stylex.props(u.min_w_0, u.truncate)}>
+            <DetailSection
+              title="Riwayat Pembayaran"
+              count={detailPayments.length}
+              isEmpty={detailPayments.length === 0}
+              empty={
+                <EmptyState
+                  icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
+                  title="Belum ada pembayaran"
+                  description="Pembayaran awal atau cicilan utang supplier akan tampil di sini."
+                />
+              }
+            >
+              {detailPayments.map((payment) => (
+                <div
+                  key={payment.id}
+                  {...stylex.props(u.flex_between, u.gap_3, u.px_3_5, u.py_2_5, u.text_sm)}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.font_medium, u.text_base_content)}>
                       {payment.kind === 'initial' ? 'Pembayaran awal' : 'Cicilan'} ·{' '}
-                      {formatPaymentMethodLabel(payment.payment_method)} ·{' '}
+                      {formatPaymentMethodLabel(payment.payment_method)}
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                       {formatDateTimeId(payment.created_at)}
-                    </span>
-                    <span {...stylex.props(u.text_right, u.shrink_0)}>
-                      <MoneyText amount={payment.amount} className={[u.font_semibold]} />
-                      <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
-                        Sisa <MoneyText amount={payment.outstanding_after} />
-                      </span>
-                    </span>
+                      {payment.note ? ` · ${payment.note}` : ''}
+                    </p>
                   </div>
-                ))}
+                  <div {...stylex.props(u.text_right, u.shrink_0)}>
+                    <MoneyText
+                      amount={payment.amount}
+                      className={[u.font_semibold, u.text_success]}
+                    />
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
+                      Sisa <MoneyText amount={payment.outstanding_after} />
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </DetailSection>
+          </div>
+        )}
+      </Modal>
+
+      {/* Modal 5: Detail Supplier & Riwayat Pembeliannya */}
+      <Modal
+        open={detailSupplierRow !== null}
+        onClose={() => setDetailSupplierId(null)}
+        title={
+          detailSupplierRow ? `Detail Supplier · ${detailSupplierRow.supplier.name}` : 'Detail Supplier'
+        }
+        description={
+          detailSupplierRow
+            ? `${formatPhoneDisplay(detailSupplierRow.supplier.phone, 'Tanpa telepon')} · Ditambahkan ${formatDateTimeId(detailSupplierRow.supplier.created_at)}`
+            : undefined
+        }
+        size="lg"
+        footer={
+          <DetailFooter
+            left={
+              detailSupplierRow ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                    onClick={() => {
+                      const target = detailSupplierRow.supplier;
+                      setDetailSupplierId(null);
+                      startEditSupplier(target);
+                    }}
+                  >
+                    Ubah
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={
+                      <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
+                    }
+                    onClick={() => {
+                      const target = detailSupplierRow.supplier;
+                      setDetailSupplierId(null);
+                      void handleDeleteSupplier(target);
+                    }}
+                  >
+                    Hapus
+                  </Button>
+                </>
+              ) : undefined
+            }
+            right={
+              <>
+                {detailSupplierRow?.supplier.is_active && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    leftIcon={<Plus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                    onClick={() => {
+                      const supplierId = detailSupplierRow.supplier.id;
+                      setDetailSupplierId(null);
+                      openNewPurchaseModal(supplierId);
+                    }}
+                  >
+                    Catat Pembelian
+                  </Button>
+                )}
+                <Button variant="ghost" size="sm" onClick={() => setDetailSupplierId(null)}>
+                  Tutup
+                </Button>
+              </>
+            }
+          />
+        }
+      >
+        {detailSupplierRow && (
+          <div data-sx="space-y-4">
+            <DetailSummaryGrid columns={3}>
+              <DetailSummaryItem
+                label="Total Pembelian"
+                value={<MoneyText amount={detailSupplierRow.totalPurchased} />}
+                sublabel={`${formatNumberId(detailSupplierRow.purchaseCount)} transaksi`}
+              />
+              <DetailSummaryItem
+                label="Utang Aktif"
+                tone={detailSupplierRow.outstandingTotal > 0 ? 'warning' : 'success'}
+                value={<MoneyText amount={detailSupplierRow.outstandingTotal} />}
+                sublabel={
+                  detailSupplierRow.outstandingTotal > 0 ? 'Menunggu pelunasan' : 'Semua lunas'
+                }
+              />
+              <DetailSummaryItem
+                label="Status Supplier"
+                numeric={false}
+                fullSpanOnMobile
+                value={
+                  <Badge
+                    variant={detailSupplierRow.supplier.is_active ? 'success' : 'warning'}
+                    size="sm"
+                  >
+                    {detailSupplierRow.supplier.is_active ? 'Aktif' : 'Nonaktif'}
+                  </Badge>
+                }
+              />
+            </DetailSummaryGrid>
+
+            {detailSupplierRow.supplier.address && (
+              <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Alamat Supplier</p>
+                <p {...stylex.props(u.text_sm, u.text_base_content, u.mt_0_5)}>
+                  {detailSupplierRow.supplier.address}
+                </p>
               </div>
             )}
+
+            <DetailSection
+              title="Riwayat Pembelian"
+              count={detailSupplierPurchases.length}
+              isEmpty={detailSupplierPurchases.length === 0}
+              empty={
+                <EmptyState
+                  icon={<ShoppingBag {...stylex.props(u.size_6)} aria-hidden="true" />}
+                  title="Belum ada pembelian"
+                  description="Pembelian dari supplier ini akan tercatat di sini."
+                />
+              }
+            >
+              {detailSupplierPurchases.map((purchase) => (
+                <button
+                  key={purchase.id}
+                  type="button"
+                  onClick={() => {
+                    setDetailSupplierId(null);
+                    setDetailPurchaseId(purchase.id);
+                  }}
+                  {...stylex.props(detailModalStyles.interactiveRowBtn)}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+                      <span {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
+                        {formatDateOnlyId(purchase.purchase_date)}
+                      </span>
+                      <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
+                        {formatSupplierPurchaseStatusLabel(purchase.status)}
+                      </Badge>
+                    </div>
+                    {purchase.note && (
+                      <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate, u.mt_0_5)}>
+                        {purchase.note}
+                      </p>
+                    )}
+                  </div>
+                  <div {...stylex.props(u.text_right, u.shrink_0)}>
+                    <MoneyText
+                      amount={purchase.total_amount}
+                      className={[u.text_sm, u.font_semibold, u.text_base_content]}
+                    />
+                    <p
+                      {...stylex.props(
+                        u.text_xs,
+                        purchase.outstanding_amount > 0 ? u.text_warning : u.text_base_content_60,
+                      )}
+                    >
+                      {purchase.outstanding_amount > 0 ? (
+                        <>
+                          Sisa <MoneyText amount={purchase.outstanding_amount} />
+                        </>
+                      ) : (
+                        'Lunas'
+                      )}
+                    </p>
+                  </div>
+                </button>
+              ))}
+            </DetailSection>
           </div>
         )}
       </Modal>

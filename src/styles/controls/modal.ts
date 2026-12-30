@@ -493,13 +493,18 @@ export const priceLabelsModalStyles = stylex.create({
   },
 });
 
-export const customerCreditDetailStyles = stylex.create({
+export const detailModalStyles = stylex.create({
   summaryGrid: {
     display: "grid",
     gridTemplateColumns: {
       default: "repeat(2, minmax(0, 1fr))",
       "@media (min-width: 40rem)": "repeat(3, minmax(0, 1fr))",
     },
+    gap: "0.625rem",
+  },
+  summaryGridTwoCol: {
+    display: "grid",
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
     gap: "0.625rem",
   },
   fullSpanOnMobile: {
@@ -516,7 +521,51 @@ export const customerCreditDetailStyles = stylex.create({
     gap: "0.5rem",
     width: "100%",
   },
+  footerGroup: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem",
+  },
+  footerRight: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: "0.5rem",
+    marginInlineStart: "auto",
+  },
+  cardTapArea: {
+    display: "block",
+    width: "100%",
+    textAlign: "left",
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    padding: 0,
+    cursor: "pointer",
+    color: "inherit",
+  },
+  interactiveRowBtn: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+    width: "100%",
+    textAlign: "left",
+    backgroundColor: {
+      default: "transparent",
+      ":hover": colors.base200,
+    },
+    borderWidth: 0,
+    paddingBlock: "0.625rem",
+    paddingInline: "0.875rem",
+    cursor: "pointer",
+    color: "inherit",
+    transitionProperty: "background-color",
+    transitionDuration: "150ms",
+  },
 });
+
+export const customerCreditDetailStyles = detailModalStyles;
 
 export const guidePopoverStyles = stylex.create({
   wrapper: {

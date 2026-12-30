@@ -1,12 +1,17 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Pencil, Trash2 } from 'lucide-react';
+import { History, Pencil, Trash2 } from 'lucide-react';
 import {
   Alert,
   Badge,
   Button,
   Calendar,
+  DetailFooter,
+  DetailSection,
+  DetailSummaryGrid,
+  DetailSummaryItem,
+  EmptyState,
   Modal,
   MoneyText,
   NumberInput,
@@ -25,7 +30,6 @@ import type {
 } from '@/lib/db/schema';
 import { formatDateTimeId } from '@/lib/format';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
-import { customerCreditDetailStyles as detailStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import {
   CREDIT_METHOD_LABELS,
@@ -109,6 +113,12 @@ export function CustomerCreditDetailModal({
   const paidAmount = credit
     ? Math.max(0, credit.principal_amount - credit.outstanding_amount)
     : 0;
+  const dueInfo = credit
+    ? evaluateDueStatus({
+        dueDate: credit.due_date,
+        outstandingAmount: credit.outstanding_amount,
+      })
+    : null;
 
   return (
     <Modal
@@ -123,133 +133,137 @@ export function CustomerCreditDetailModal({
       }
       preventClose={isSubmitting}
       footer={
-        <div {...stylex.props(detailStyles.footerRow)}>
-          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
-            {isAdmin && credit && onRequestCorrect && (
-              <Button
-                variant="outline"
-                size="sm"
-                leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                onClick={() => onRequestCorrect(credit)}
-                disabled={isSubmitting}
-              >
-                Koreksi Pokok
-              </Button>
-            )}
-            {isAdmin && credit && onRequestDelete && (
-              <Button
-                variant="ghost"
-                size="sm"
-                leftIcon={<Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />}
-                onClick={() => onRequestDelete(credit)}
-                disabled={isSubmitting}
-              >
-                Hapus
-              </Button>
-            )}
-          </div>
-          <Button variant="ghost" onClick={onClose} disabled={isSubmitting}>
-            Tutup
-          </Button>
-        </div>
+        <DetailFooter
+          left={
+            isAdmin && credit ? (
+              <>
+                {onRequestCorrect && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                    onClick={() => onRequestCorrect(credit)}
+                    disabled={isSubmitting}
+                  >
+                    Koreksi Pokok
+                  </Button>
+                )}
+                {onRequestDelete && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={
+                      <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
+                    }
+                    onClick={() => onRequestDelete(credit)}
+                    disabled={isSubmitting}
+                  >
+                    Hapus
+                  </Button>
+                )}
+              </>
+            ) : undefined
+          }
+          right={
+            <Button variant="ghost" size="sm" onClick={onClose} disabled={isSubmitting}>
+              Tutup
+            </Button>
+          }
+        />
       }
     >
       {credit && (
         <div data-sx="space-y-4">
-          <div {...stylex.props(detailStyles.summaryGrid)}>
-            <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
-              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Pokok Utang</p>
-              <MoneyText
-                amount={credit.principal_amount}
-                className={[u.text_base, u.font_bold, u.text_base_content, u.mt_0_5, u.block]}
-              />
-            </div>
-            <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}>
-              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sudah Dibayar</p>
-              <MoneyText
-                amount={paidAmount}
-                className={[u.text_base, u.font_bold, u.text_success, u.mt_0_5, u.block]}
-              />
-            </div>
-            <div
-              {...stylex.props(
-                u.rounded_box,
-                u.border_default,
-                u.bg_base_200_40,
-                u.p_3,
-                detailStyles.fullSpanOnMobile,
-              )}
-            >
-              <div {...stylex.props(u.flex_between, u.gap_2)}>
-                <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Sisa Utang</p>
+          <DetailSummaryGrid columns={3}>
+            <DetailSummaryItem
+              label="Pokok Utang"
+              value={<MoneyText amount={credit.principal_amount} />}
+            />
+            <DetailSummaryItem
+              label="Sudah Dibayar"
+              tone="success"
+              value={<MoneyText amount={paidAmount} />}
+            />
+            <DetailSummaryItem
+              label="Sisa Utang"
+              tone={credit.outstanding_amount > 0 ? 'warning' : 'success'}
+              fullSpanOnMobile
+              badge={
                 <Badge variant={CREDIT_STATUS_BADGE_VARIANT[credit.status]} size="xs">
                   {CREDIT_STATUS_LABELS[credit.status]}
                 </Badge>
-              </div>
-              <MoneyText
-                amount={credit.outstanding_amount}
-                className={[
-                  u.text_base,
-                  u.font_bold,
-                  credit.outstanding_amount > 0 ? u.text_warning : u.text_success,
-                  u.mt_0_5,
-                  u.block,
-                ]}
-              />
-            </div>
-          </div>
+              }
+              value={<MoneyText amount={credit.outstanding_amount} />}
+            />
+          </DetailSummaryGrid>
 
-          {credit.note && (
-            <p {...stylex.props(u.text_xs, u.text_base_content_75)}>
-              Catatan: <strong {...stylex.props(u.text_base_content)}>{credit.note}</strong>
-            </p>
-          )}
+          {(credit.note || credit.outstanding_amount > 0) && (
+            <div
+              {...stylex.props(u.rounded_box, u.border_default, u.bg_base_200_40, u.p_3)}
+              data-sx="space-y-2.5"
+            >
+              {credit.note && (
+                <p {...stylex.props(u.text_xs, u.text_base_content_75)}>
+                  Catatan: <strong {...stylex.props(u.text_base_content)}>{credit.note}</strong>
+                </p>
+              )}
 
-          {formError && <Alert variant="error">{formError}</Alert>}
-
-          {credit.outstanding_amount > 0 && (
-            <div data-sx="space-y-1">
-              <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
-                Jatuh Tempo
-                {credit.due_date
-                  ? ` · ${formatDueDateId(credit.due_date)} (${dueStatusLabel(
-                      evaluateDueStatus({
-                        dueDate: credit.due_date,
-                        outstandingAmount: credit.outstanding_amount,
-                      }).status,
-                      evaluateDueStatus({
-                        dueDate: credit.due_date,
-                        outstandingAmount: credit.outstanding_amount,
-                      }).days,
-                    )})`
-                  : ' · belum diatur'}
-              </p>
-              {isAdmin && (
-                <Calendar
-                  value={credit.due_date ?? new Date().toISOString().slice(0, 10)}
-                  ariaLabel="Ubah jatuh tempo utang"
-                  onChange={(next) => {
-                    void updateCreditDueDate(
-                      {
-                        creditId: credit.id,
-                        dueDate: next,
-                        actor_role: user?.role,
-                        actor_id: user?.id,
-                      },
-                      db,
-                    )
-                      .then(() => showToast('Jatuh tempo utang diperbarui.', 'success'))
-                      .catch((err: unknown) =>
-                        showToast(
-                          err instanceof Error ? err.message : 'Gagal mengubah jatuh tempo.',
-                          'error',
-                        ),
-                      );
-                  }}
-                />
+              {credit.outstanding_amount > 0 && dueInfo && (
+                <div data-sx="space-y-2">
+                  <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+                    <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+                      <span {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content)}>
+                        Jatuh Tempo
+                      </span>
+                      <span {...stylex.props(u.text_xs, u.text_base_content_70)}>
+                        {credit.due_date ? formatDueDateId(credit.due_date) : 'Belum diatur'}
+                      </span>
+                    </div>
+                    {dueInfo.status !== 'none' && dueInfo.status !== 'settled' && (
+                      <Badge
+                        variant={
+                          dueInfo.status === 'overdue'
+                            ? 'error'
+                            : dueInfo.status === 'due_soon'
+                              ? 'warning'
+                              : 'ghost'
+                        }
+                        size="xs"
+                      >
+                        {dueStatusLabel(dueInfo.status, dueInfo.days)}
+                      </Badge>
+                    )}
+                  </div>
+                  {isAdmin && (
+                    <Calendar
+                      value={credit.due_date ?? new Date().toISOString().slice(0, 10)}
+                      ariaLabel="Ubah jatuh tempo utang"
+                      onChange={(next) => {
+                        void updateCreditDueDate(
+                          {
+                            creditId: credit.id,
+                            dueDate: next,
+                            actor_role: user?.role,
+                            actor_id: user?.id,
+                          },
+                          db,
+                        )
+                          .then(() => showToast('Jatuh tempo utang diperbarui.', 'success'))
+                          .catch((err: unknown) =>
+                            showToast(
+                              err instanceof Error ? err.message : 'Gagal mengubah jatuh tempo.',
+                              'error',
+                            ),
+                          );
+                      }}
+                    />
+                  )}
+                </div>
               )}
             </div>
           )}
+
+          {formError && <Alert variant="error">{formError}</Alert>}
 
           {credit.outstanding_amount > 0 && (
             <form
@@ -333,56 +347,49 @@ export function CustomerCreditDetailModal({
             </form>
           )}
 
-          <div data-sx="space-y-2">
-            <h3 {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
-              Riwayat Pembayaran ({payments.length})
-            </h3>
-            {payments.length === 0 ? (
-              <p {...stylex.props(u.text_sm, u.text_base_content_65, u.py_2)}>
-                Belum ada pembayaran cicilan tercatat.
-              </p>
-            ) : (
+          <DetailSection
+            title="Riwayat Pembayaran"
+            count={payments.length}
+            isEmpty={payments.length === 0}
+            empty={
+              <EmptyState
+                icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
+                title="Belum ada pembayaran cicilan"
+                description="Pembayaran cicilan atau penyesuaian refund akan muncul di sini."
+              />
+            }
+          >
+            {payments.map((payment) => (
               <div
-                {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.px_3_5)}
-                data-sx="divide-y divide-base-300"
+                key={payment.id}
+                {...stylex.props(u.flex_between, u.gap_3, u.px_3_5, u.py_2_5)}
               >
-                {payments.map((payment) => (
-                  <div
-                    key={payment.id}
-                    {...stylex.props(
-                      u.list_item_py_2_5_flush,
-                      u.flex_between,
-                      u.gap_3,
-                    )}
-                  >
-                    <div {...stylex.props(u.min_w_0)}>
-                      <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
-                        {payment.kind === 'installment'
-                          ? `Cicilan ${payment.payment_method ? CREDIT_METHOD_LABELS[payment.payment_method] : ''}`
-                          : 'Penyesuaian refund'}
-                      </p>
-                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                        {formatDateTimeId(payment.created_at)}
-                        {payment.note ? ` · ${payment.note}` : ''}
-                        {payment.excess_amount > 0
-                          ? ' · kelebihan refund dikembalikan tunai'
-                          : ''}
-                      </p>
-                    </div>
-                    <div {...stylex.props(u.text_right, u.shrink_0)}>
-                      <MoneyText
-                        amount={payment.amount}
-                        className={[u.text_sm, u.font_semibold, u.text_success]}
-                      />
-                      <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
-                        Sisa <MoneyText amount={payment.outstanding_after} />
-                      </p>
-                    </div>
-                  </div>
-                ))}
+                <div {...stylex.props(u.min_w_0)}>
+                  <p {...stylex.props(u.text_sm, u.font_medium, u.text_base_content)}>
+                    {payment.kind === 'installment'
+                      ? `Cicilan ${payment.payment_method ? CREDIT_METHOD_LABELS[payment.payment_method] : ''}`
+                      : 'Penyesuaian refund'}
+                  </p>
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                    {formatDateTimeId(payment.created_at)}
+                    {payment.note ? ` · ${payment.note}` : ''}
+                    {payment.excess_amount > 0
+                      ? ' · kelebihan refund dikembalikan tunai'
+                      : ''}
+                  </p>
+                </div>
+                <div {...stylex.props(u.text_right, u.shrink_0)}>
+                  <MoneyText
+                    amount={payment.amount}
+                    className={[u.text_sm, u.font_semibold, u.text_success]}
+                  />
+                  <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
+                    Sisa <MoneyText amount={payment.outstanding_after} />
+                  </p>
+                </div>
               </div>
-            )}
-          </div>
+            ))}
+          </DetailSection>
         </div>
       )}
     </Modal>

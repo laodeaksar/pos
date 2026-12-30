@@ -38,6 +38,17 @@ export {
   type DataTableFeatures,
   type DataTableProps,
 } from './DataTable';
+export {
+  DetailFooter,
+  DetailSection,
+  DetailSummaryGrid,
+  DetailSummaryItem,
+  type DetailFooterProps,
+  type DetailMetricTone,
+  type DetailSectionProps,
+  type DetailSummaryGridProps,
+  type DetailSummaryItemProps,
+} from './DetailLayout';
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FormModal, type FormModalProps } from './FormModal';
 export { GuideButton, type GuideButtonProps } from './GuideButton';

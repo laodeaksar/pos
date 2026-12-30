@@ -10,6 +10,10 @@ import {
   Button,
   Card,
   DataTable,
+  DetailFooter,
+  DetailSection,
+  DetailSummaryGrid,
+  DetailSummaryItem,
   EmptyState,
   FormModal,
   GuideButton,
@@ -45,6 +49,7 @@ import {
   formatPhoneDisplay,
   isValidIndonesianPhone,
 } from '@/lib/phone';
+import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { createMemberColumns } from './members.columns';
 
@@ -494,72 +499,128 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                   rowKey={(member) => member.id}
                   pageSize={15}
                   resetPageKey={`${searchQuery}|${statusFilter}`}
+                  onRowClick={(member) => setHistoryMemberId(member.id)}
                   columns={memberColumns}
                 />
               </div>
 
               {/* Kartu Mobile */}
               <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
-                {filteredMembers.map((member) => (
-                  <div
-                    key={member.id}
-                    {...stylex.props(
-                      u.flex_between,
-                      u.gap_2,
-                      u.rounded_lg,
-                      u.border_default,
-                      u.px_3,
-                      u.py_2,
-                    )}
-                  >
-                    <div {...stylex.props(u.min_w_0)}>
-                      <p
+                {filteredMembers.map((member) => {
+                  const pointsValue = member.points * POINT_VALUE_RUPIAH;
+                  return (
+                    <div
+                      key={member.id}
+                      {...stylex.props(
+                        u.rounded_box,
+                        u.border_default,
+                        u.bg_base_100,
+                        u.p_3_5,
+                      )}
+                      data-sx="space-y-2.5"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setHistoryMemberId(member.id)}
+                        {...stylex.props(detailModalStyles.cardTapArea)}
+                        data-sx="space-y-2.5"
+                      >
+                        <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
+                          <div {...stylex.props(u.min_w_0, u.flex_1)}>
+                            <p
+                              {...stylex.props(
+                                u.font_semibold,
+                                u.text_sm,
+                                u.text_base_content,
+                                u.truncate,
+                              )}
+                            >
+                              {member.name}
+                            </p>
+                            <p {...stylex.props(u.text_xs, u.text_base_content_60, u.mt_0_5, u.truncate)}>
+                              {formatPhoneDisplay(member.phone, 'Tanpa telepon')}
+                            </p>
+                          </div>
+                          <Badge variant={member.is_active ? 'success' : 'warning'} size="xs">
+                            {member.is_active ? 'Aktif' : 'Nonaktif'}
+                          </Badge>
+                        </div>
+
+                        <div
+                          {...stylex.props(
+                            u.grid,
+                            u.grid_cols_2,
+                            u.gap_2,
+                            u.rounded_box,
+                            u.bg_base_200_40,
+                            u.p_2_5,
+                          )}
+                        >
+                          <div {...stylex.props(u.min_w_0)}>
+                            <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Saldo Poin</p>
+                            <p
+                              {...stylex.props(
+                                u.text_sm,
+                                u.font_semibold,
+                                u.font_money,
+                                u.tabular_nums,
+                                u.text_base_content,
+                              )}
+                            >
+                              {formatNumberId(member.points)} poin
+                            </p>
+                          </div>
+                          <div {...stylex.props(u.min_w_0, u.text_right)}>
+                            <p {...stylex.props(u.text_xs, u.text_base_content_60)}>Nilai Tukar</p>
+                            <MoneyText
+                              amount={pointsValue}
+                              className={[
+                                u.text_sm,
+                                u.font_bold,
+                                pointsValue > 0 ? u.text_success : u.text_base_content_65,
+                              ]}
+                            />
+                          </div>
+                        </div>
+                      </button>
+
+                      <div
                         {...stylex.props(
-                          u.flex_center_y,
+                          u.border_t_default,
+                          u.pt_2_5,
+                          u.flex_between,
                           u.gap_2,
-                          u.font_semibold,
-                          u.text_sm,
-                          u.text_base_content,
                         )}
                       >
-                        <span {...stylex.props(u.truncate)}>{member.name}</span>
-                        {!member.is_active && (
-                          <Badge variant="warning" size="xs">
-                            Nonaktif
-                          </Badge>
-                        )}
-                      </p>
-                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                        {formatPhoneDisplay(member.phone, 'Tanpa telepon')} · Saldo{' '}
-                        {formatNumberId(member.points)} poin
-                      </p>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          leftIcon={<History {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                          onClick={() => setHistoryMemberId(member.id)}
+                        >
+                          Detail
+                        </Button>
+                        <div {...stylex.props(u.flex_center_y, u.gap_1)}>
+                          <IconButton
+                            size="xs"
+                            variant="ghost"
+                            label={`Ubah member ${member.name}`}
+                            onClick={() => startEdit(member)}
+                            icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
+                          />
+                          <IconButton
+                            size="xs"
+                            variant="ghost"
+                            className={[u.text_error]}
+                            label={`Hapus member ${member.name}`}
+                            onClick={() => void handleDelete(member)}
+                            icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
+                          />
+                        </div>
+                      </div>
                     </div>
-                    <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
-                      <IconButton
-                        size="sm"
-                        variant="ghost"
-                        label={`Riwayat poin ${member.name}`}
-                        onClick={() => setHistoryMemberId(member.id)}
-                        icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      />
-                      <IconButton
-                        size="sm"
-                        variant="ghost"
-                        label={`Ubah member ${member.name}`}
-                        onClick={() => startEdit(member)}
-                        icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      />
-                      <IconButton
-                        size="sm"
-                        variant="ghost"
-                        className={[u.text_error]}
-                        label={`Hapus member ${member.name}`}
-                        onClick={() => void handleDelete(member)}
-                        icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
-                      />
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
@@ -569,56 +630,143 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
       <Modal
         open={historyMember !== undefined}
         onClose={() => setHistoryMemberId(null)}
-        title={historyMember ? `Riwayat Poin ${historyMember.name}` : 'Riwayat Poin'}
-        size="md"
-      >
-        <div data-sx="space-y-2">
-          {!history || history.length === 0 ? (
-            <EmptyState
-              icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
-              title="Belum ada riwayat poin"
-              description="Mutasi poin dari belanja, penukaran, atau penyesuaian akan tercatat di sini."
-            />
-          ) : (
-            history.map((entry) => (
-              <div
-                key={entry.id}
-                {...stylex.props(
-                  u.flex_between,
-                  u.gap_2,
-                  u.text_sm,
-                  u.text_base_content,
-                )}
-              >
-                <div {...stylex.props(u.min_w_0)}>
-                  <p {...stylex.props(u.font_medium, u.truncate)}>
-                    {POINT_REASON_LABELS[entry.reason]}
-                  </p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
-                    {formatDateTimeId(entry.created_at)}
-                    {entry.note ? ` · ${entry.note}` : ''}
-                  </p>
-                </div>
-                <span {...stylex.props(u.text_right, u.shrink_0)}>
-                  <span
-                    {...stylex.props(
-                      u.font_bold,
-                      u.font_money,
-                      u.tabular_nums,
-                      entry.delta > 0 ? u.text_success : u.text_error,
-                    )}
+        title={historyMember ? `Detail Member · ${historyMember.name}` : 'Detail Member'}
+        description={
+          historyMember
+            ? `${formatPhoneDisplay(historyMember.phone, 'Tanpa telepon')} · Terdaftar ${formatDateTimeId(historyMember.created_at)}`
+            : undefined
+        }
+        size="lg"
+        footer={
+          <DetailFooter
+            left={
+              historyMember ? (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                    onClick={() => {
+                      const target = historyMember;
+                      setHistoryMemberId(null);
+                      startEdit(target);
+                    }}
                   >
-                    {entry.delta > 0 ? '+' : ''}
-                    {formatNumberId(entry.delta)} poin
-                  </span>
-                  <span {...stylex.props(u.block, u.text_xs, u.font_money, u.tabular_nums, u.text_base_content_65)}>
-                    Saldo {formatNumberId(entry.balance_after)}
-                  </span>
-                </span>
-              </div>
-            ))
-          )}
-        </div>
+                    Ubah
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    leftIcon={
+                      <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
+                    }
+                    onClick={() => {
+                      const target = historyMember;
+                      setHistoryMemberId(null);
+                      void handleDelete(target);
+                    }}
+                  >
+                    Hapus
+                  </Button>
+                </>
+              ) : undefined
+            }
+            right={
+              <Button variant="ghost" size="sm" onClick={() => setHistoryMemberId(null)}>
+                Tutup
+              </Button>
+            }
+          />
+        }
+      >
+        {historyMember && (
+          <div data-sx="space-y-4">
+            <DetailSummaryGrid columns={3}>
+              <DetailSummaryItem
+                label="Saldo Poin"
+                tone={historyMember.points > 0 ? 'primary' : 'default'}
+                value={`${formatNumberId(historyMember.points)} poin`}
+              />
+              <DetailSummaryItem
+                label="Nilai Tukar"
+                tone={historyMember.points > 0 ? 'success' : 'default'}
+                value={<MoneyText amount={historyMember.points * POINT_VALUE_RUPIAH} />}
+                sublabel="1 poin = Rp100"
+              />
+              <DetailSummaryItem
+                label="Status Member"
+                numeric={false}
+                fullSpanOnMobile
+                value={
+                  <Badge variant={historyMember.is_active ? 'success' : 'warning'} size="sm">
+                    {historyMember.is_active ? 'Aktif' : 'Nonaktif'}
+                  </Badge>
+                }
+                sublabel={`${formatNumberId(history?.length ?? 0)} mutasi poin`}
+              />
+            </DetailSummaryGrid>
+
+            <DetailSection
+              title="Riwayat Poin"
+              count={history?.length ?? 0}
+              isEmpty={!history || history.length === 0}
+              empty={
+                <EmptyState
+                  icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
+                  title="Belum ada riwayat poin"
+                  description="Mutasi poin dari belanja, penukaran, atau penyesuaian akan tercatat di sini."
+                />
+              }
+            >
+              {(history ?? []).map((entry) => (
+                <div
+                  key={entry.id}
+                  {...stylex.props(
+                    u.flex_between,
+                    u.gap_3,
+                    u.px_3_5,
+                    u.py_2_5,
+                    u.text_sm,
+                    u.text_base_content,
+                  )}
+                >
+                  <div {...stylex.props(u.min_w_0)}>
+                    <p {...stylex.props(u.font_medium, u.truncate)}>
+                      {POINT_REASON_LABELS[entry.reason]}
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      {formatDateTimeId(entry.created_at)}
+                      {entry.note ? ` · ${entry.note}` : ''}
+                    </p>
+                  </div>
+                  <div {...stylex.props(u.text_right, u.shrink_0)}>
+                    <p
+                      {...stylex.props(
+                        u.font_bold,
+                        u.font_money,
+                        u.tabular_nums,
+                        entry.delta > 0 ? u.text_success : u.text_error,
+                      )}
+                    >
+                      {entry.delta > 0 ? '+' : ''}
+                      {formatNumberId(entry.delta)} poin
+                    </p>
+                    <p
+                      {...stylex.props(
+                        u.text_xs,
+                        u.font_money,
+                        u.tabular_nums,
+                        u.text_base_content_60,
+                      )}
+                    >
+                      Saldo {formatNumberId(entry.balance_after)} poin
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </DetailSection>
+          </div>
+        )}
       </Modal>
     </div>
   );

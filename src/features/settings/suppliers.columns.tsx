@@ -17,16 +17,23 @@ function statusBadgeVariant(status: SupplierPurchaseRecord['status']) {
 export interface SupplierRow {
   supplier: SupplierRecord;
   outstandingTotal: number;
+  purchaseCount: number;
+  totalPurchased: number;
 }
 
 export interface SupplierColumnsActions {
+  onShowDetail?: (supplier: SupplierRecord) => void;
   onEdit: (supplier: SupplierRecord) => void;
   onDelete: (supplier: SupplierRecord) => void;
 }
 
 const supplierHelper = columnHelperFor<SupplierRow>();
 
-export function createSupplierColumns({ onEdit, onDelete }: SupplierColumnsActions) {
+export function createSupplierColumns({
+  onShowDetail,
+  onEdit,
+  onDelete,
+}: SupplierColumnsActions) {
   return supplierHelper.columns([
     supplierHelper.accessor((row) => row.supplier.name, {
       id: 'name',
@@ -92,6 +99,18 @@ export function createSupplierColumns({ onEdit, onDelete }: SupplierColumnsActio
         const { supplier } = row.original;
         return (
           <div {...stylex.props(u.inline_flex_center_y, u.justify_end, u.gap_1)}>
+            {onShowDetail && (
+              <IconButton
+                size="sm"
+                variant="ghost"
+                label={`Detail supplier ${supplier.name}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowDetail(supplier);
+                }}
+                icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
+              />
+            )}
             <IconButton
               size="sm"
               variant="ghost"

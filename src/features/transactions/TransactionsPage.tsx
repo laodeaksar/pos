@@ -466,12 +466,12 @@ export function TransactionsPage() {
               key={row.transaction.id}
               {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
             >
-              <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedTxId(row.transaction.id)}
-                  {...stylex.props(u.min_w_0, u.text_left, u.flex_1)}
-                >
+              <button
+                type="button"
+                onClick={() => setSelectedTxId(row.transaction.id)}
+                {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2, u.w_full, u.text_left)}
+              >
+                <div {...stylex.props(u.min_w_0, u.flex_1)}>
                   <p {...stylex.props(u.font_semibold, u.font_money, u.text_sm, u.text_base_content, u.truncate)}>
                     {row.transaction.receipt_number}
                   </p>
@@ -479,10 +479,10 @@ export function TransactionsPage() {
                     {dateScope === 'day'
                       ? formatTimeOnlyId(row.transaction.created_at)
                       : formatDateTimeId(row.transaction.created_at)}{' '}
-                    · {formatPaymentMethodLabel(row.transaction.payment_method)} · {row.itemUnits}{' '}
-                    item
+                    · {formatPaymentMethodLabel(row.transaction.payment_method)} ·{' '}
+                    {formatNumberId(row.itemUnits)} item
                   </p>
-                </button>
+                </div>
                 <div {...stylex.props(u.text_right, u.shrink_0)}>
                   <MoneyText amount={row.netTotal} className={[u.text_base, u.font_bold, u.text_base_content]} />
                   {row.refundTotal > 0 && (
@@ -491,7 +491,7 @@ export function TransactionsPage() {
                     </p>
                   )}
                 </div>
-              </div>
+              </button>
 
               <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2, u.pt_2, u.border_t, u.border_base_300_70)}>
                 <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
@@ -513,6 +513,7 @@ export function TransactionsPage() {
                   </Button>
                   <IconButton
                     size="sm"
+                    variant="ghost"
                     label={`Struk ${row.transaction.receipt_number}`}
                     onClick={() => void handleOpenReceipt(row.transaction.id)}
                     icon={<Printer {...stylex.props(u.size_4)} aria-hidden="true" />}
