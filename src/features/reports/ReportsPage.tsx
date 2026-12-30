@@ -21,6 +21,7 @@ import {
   LoadingState,
   MoneyText,
   PageHeader,
+  StatCard,
   Tabs,
   useToast,
 } from '@/components/ui';
@@ -344,45 +345,37 @@ export function ReportsPage() {
 
       {/* Ringkasan KPI Harian */}
       <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Penjualan Bersih</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.text_base_content, u.truncate, u.combo_text_2xl_sm_text_3xl)}>
-            <MoneyText variant="large" amount={summary.netSales} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Kotor: <MoneyText amount={summary.grossSales} />
-          </p>
-        </div>
-
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Jumlah Transaksi</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
-            {formatNumberId(summary.transactionCount)}
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            {formatNumberId(summary.totalItemsSold)} item bersih terjual
-          </p>
-        </div>
-
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Diskon</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, summary.discountTotal > 0 ? u.text_warning : u.text_base_content, u.truncate, u.combo_text_xl_sm_text_2xl)}>
-            <MoneyText variant="large" amount={summary.discountTotal} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Pajak: <MoneyText amount={summary.taxTotal} />
-          </p>
-        </div>
-
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Refund</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, summary.refundTotal > 0 ? u.text_error : u.text_base_content, u.truncate, u.combo_text_xl_sm_text_2xl)}>
-            <MoneyText variant="large" amount={summary.refundTotal} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            {summary.partiallyRefundedCount + summary.refundedCount} transaksi terdampak
-          </p>
-        </div>
+        <StatCard
+          label="Penjualan Bersih"
+          size="hero"
+          value={<MoneyText variant="large" amount={summary.netSales} />}
+          sublabel={
+            <>
+              Kotor: <MoneyText amount={summary.grossSales} />
+            </>
+          }
+        />
+        <StatCard
+          label="Jumlah Transaksi"
+          value={formatNumberId(summary.transactionCount)}
+          sublabel={`${formatNumberId(summary.totalItemsSold)} item bersih terjual`}
+        />
+        <StatCard
+          label="Total Diskon"
+          tone={summary.discountTotal > 0 ? 'warning' : 'default'}
+          value={<MoneyText variant="large" amount={summary.discountTotal} />}
+          sublabel={
+            <>
+              Pajak: <MoneyText amount={summary.taxTotal} />
+            </>
+          }
+        />
+        <StatCard
+          label="Total Refund"
+          tone={summary.refundTotal > 0 ? 'error' : 'default'}
+          value={<MoneyText variant="large" amount={summary.refundTotal} />}
+          sublabel={`${formatNumberId(summary.partiallyRefundedCount + summary.refundedCount)} transaksi terdampak`}
+        />
       </div>
 
       {/* Grid: Rincian per Metode Pembayaran & Produk Terlaris */}
@@ -437,9 +430,11 @@ export function ReportsPage() {
             subtitle="Berdasarkan jumlah satuan bersih yang terjual."
           >
             {summary.topProducts.length === 0 ? (
-              <p {...stylex.props(u.text_sm, u.text_base_content_65, u.py_4, u.text_center)}>
-                Belum ada penjualan produk pada tanggal ini.
-              </p>
+              <EmptyState
+                icon={<BarChart3 {...stylex.props(u.size_6)} aria-hidden="true" />}
+                title="Belum ada penjualan produk"
+                description="Produk terlaris akan tampil di sini setelah ada transaksi pada tanggal ini."
+              />
             ) : (
               <div data-sx="divide-y divide-base-300">
                 {summary.topProducts.map((item, idx) => (

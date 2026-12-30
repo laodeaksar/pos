@@ -339,6 +339,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
       'src/features/pos/AdminPinModal.tsx',
       'src/features/transactions/RefundModal.tsx',
       'src/features/settings/StoreProfileTab.tsx',
+      'src/features/settings/BackupRestoreSection.tsx',
       'src/features/settings/UserFormModal.tsx',
       'src/features/settings/UserPinModal.tsx',
     ];

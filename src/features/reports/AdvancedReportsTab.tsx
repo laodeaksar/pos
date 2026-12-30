@@ -9,6 +9,7 @@ import {
   EmptyState,
   GuideButton,
   MoneyText,
+  StatCard,
   Tabs,
 } from '@/components/ui';
 import {
@@ -167,91 +168,35 @@ export function AdvancedReportsTab({
           u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Penjualan Bersih Periode
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_xl,
-              u.sm_text_2xl,
-              u.font_bold,
-              u.text_primary,
-              u.truncate,
-              u.combo_text_xl_sm_text_2xl,
-            )}
-          >
-            <MoneyText amount={report.netSales} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Kotor: <MoneyText amount={report.grossSales} /> · Refund:{' '}
-            <MoneyText amount={report.refundTotal} />
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Jumlah Transaksi
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_2xl,
-              u.font_bold,
-              u.font_money,
-              u.tabular_nums,
-              u.text_base_content,
-            )}
-          >
-            {formatNumberId(report.transactionCount)}
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            {formatNumberId(report.products.length)} produk terjual bersih
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Perkiraan Habis ≤ 7 Hari
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_2xl,
-              u.font_bold,
-              u.font_money,
-              u.tabular_nums,
-              report.runsOutSoonCount > 0 ? u.text_warning : u.text_base_content,
-            )}
-          >
-            {formatNumberId(report.runsOutSoonCount)} produk
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Dari rata-rata penjualan harian periode ini
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Produk Tanpa Data Penjualan
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_2xl,
-              u.font_bold,
-              u.font_money,
-              u.tabular_nums,
-              u.text_base_content,
-            )}
-          >
-            {formatNumberId(
-              report.stockForecast.filter((row) => row.status === 'no_sales_data').length,
-            )}{' '}
-            produk
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Tidak terjual bersih pada periode ini
-          </p>
-        </div>
+        <StatCard
+          label="Penjualan Bersih Periode"
+          tone="primary"
+          value={<MoneyText amount={report.netSales} />}
+          sublabel={
+            <>
+              Kotor: <MoneyText amount={report.grossSales} /> · Refund:{' '}
+              <MoneyText amount={report.refundTotal} />
+            </>
+          }
+        />
+        <StatCard
+          label="Jumlah Transaksi"
+          value={formatNumberId(report.transactionCount)}
+          sublabel={`${formatNumberId(report.products.length)} produk terjual bersih`}
+        />
+        <StatCard
+          label="Perkiraan Habis ≤ 7 Hari"
+          tone={report.runsOutSoonCount > 0 ? 'warning' : 'default'}
+          value={`${formatNumberId(report.runsOutSoonCount)} produk`}
+          sublabel="Dari rata-rata penjualan harian periode ini"
+        />
+        <StatCard
+          label="Produk Tanpa Data Penjualan"
+          value={`${formatNumberId(
+            report.stockForecast.filter((row) => row.status === 'no_sales_data').length,
+          )} produk`}
+          sublabel="Tidak terjual bersih pada periode ini"
+        />
       </div>
 
       <Tabs
@@ -273,6 +218,7 @@ export function AdvancedReportsTab({
             subtitle="Jumlah dan omzet bersih setelah refund. Margin = omzet bersih − jumlah bersih × harga beli terakhir; perkiraan karena harga beli terakhir, bukan harga beli historis. Diskon per transaksi dan pajak tidak dialokasikan ke produk."
           >
             <DataTable
+              key="produk"
               caption="Produk terlaris dan margin periode terpilih"
               rows={report.products}
               rowKey={(row) => row.productId}
@@ -294,6 +240,7 @@ export function AdvancedReportsTab({
             subtitle="Jam mengikuti zona waktu perangkat; total bersih setelah refund. Jam tanpa transaksi tidak ditampilkan."
           >
             <DataTable
+              key="jam"
               caption="Penjualan per jam periode terpilih"
               rows={activeHours}
               rowKey={(row) => String(row.hour)}
@@ -313,6 +260,7 @@ export function AdvancedReportsTab({
             subtitle="Total bersih setelah refund atas transaksi kasir tersebut."
           >
             <DataTable
+              key="kasir"
               caption="Penjualan per kasir periode terpilih"
               rows={report.cashiers}
               rowKey={(row) => row.cashierId}
@@ -332,6 +280,7 @@ export function AdvancedReportsTab({
             subtitle="Perkiraan hari habis = stok saat ini ÷ rata-rata penjualan bersih harian periode terpilih. Produk tanpa penjualan ditandai tidak ada data, bukan berarti stok aman."
           >
             <DataTable
+              key="stok"
               caption="Prediksi stok menipis berdasarkan periode terpilih"
               rows={report.stockForecast}
               rowKey={(row) => row.productId}

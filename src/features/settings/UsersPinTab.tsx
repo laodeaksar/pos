@@ -1,8 +1,16 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useState } from 'react';
-import { KeyRound, Pencil, ShieldCheck, UserPlus, UserX } from 'lucide-react';
-import { Badge, Button, useConfirm, useToast } from '@/components/ui';
+import {
+  KeyRound,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+  UserPlus,
+  Users,
+  UserX,
+} from 'lucide-react';
+import { Badge, Button, Card, EmptyState, useConfirm, useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getPosDatabase } from '@/lib/db/database';
 import { formatUserRoleLabel } from '@/features/auth/auth.logic';
@@ -74,126 +82,137 @@ export function UsersPinTab({ users }: UsersPinTabProps) {
 
   return (
     <div data-sx="space-y-4">
-      <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_3)}>
-        <div>
-          <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            Daftar Pengguna & PIN
-          </h2>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            Kasir dapat melakukan transaksi dan melihat stok, sedangkan Admin memiliki kendali penuh
-            atas harga, stok manual, refund, dan pengaturan.
-          </p>
-        </div>
-        <Button
-          variant="primary"
-          leftIcon={<UserPlus {...stylex.props(u.size_4)} aria-hidden="true" />}
-          onClick={openAddUserModal}
-        >
-          Tambah Pengguna
-        </Button>
-      </div>
-
-      <div
-        {...stylex.props(
-          u.grid,
-          u.grid_cols_1,
-          u.md_grid_cols_2,
-          u.gap_3,
-          u.combo_grid_cols_1_md_grid_cols_2,
-        )}
+      <Card
+        title="Daftar Pengguna & PIN"
+        subtitle="Kasir dapat melakukan transaksi dan melihat stok, sedangkan Admin memiliki kendali penuh atas harga, stok manual, refund, dan pengaturan."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            leftIcon={<UserPlus {...stylex.props(u.size_4)} aria-hidden="true" />}
+            onClick={openAddUserModal}
+          >
+            Tambah Pengguna
+          </Button>
+        }
       >
-        {users.map((account) => (
+        {users.length === 0 ? (
+          <EmptyState
+            icon={<Users {...stylex.props(u.size_6)} aria-hidden="true" />}
+            title="Belum ada pengguna tersimpan"
+            description="Tambahkan akun Admin atau Kasir untuk mulai mengatur akses dan PIN perangkat."
+          />
+        ) : (
           <div
-            key={account.id}
             {...stylex.props(
-              u.rounded_box,
-              u.border_default,
-              u.bg_base_100,
-              u.p_4,
-              u.flex_col_box,
-              u.justify_between,
+              u.grid,
+              u.grid_cols_1,
+              u.md_grid_cols_2,
               u.gap_3,
+              u.combo_grid_cols_1_md_grid_cols_2,
             )}
           >
-            <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_3)}>
-              <div {...stylex.props(u.min_w_0)}>
-                <div {...stylex.props(u.flex_center_y, u.gap_2, u.flex_wrap)}>
-                  <p {...stylex.props(u.font_semibold, u.text_base_content, u.truncate)}>
-                    {account.name}
-                  </p>
-                  <Badge variant={account.role === 'admin' ? 'primary' : 'info'} size="xs">
-                    {formatUserRoleLabel(account.role)}
-                  </Badge>
-                  {!account.is_active && (
-                    <Badge variant="ghost" size="xs">
-                      Nonaktif
-                    </Badge>
+            {users.map((account) => (
+              <div
+                key={account.id}
+                {...stylex.props(
+                  u.rounded_box,
+                  u.border_default,
+                  u.bg_base_100,
+                  u.p_4,
+                  u.flex_col_box,
+                  u.justify_between,
+                  u.gap_3,
+                )}
+              >
+                <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_3)}>
+                  <div {...stylex.props(u.min_w_0)}>
+                    <div {...stylex.props(u.flex_center_y, u.gap_2, u.flex_wrap)}>
+                      <p {...stylex.props(u.font_semibold, u.text_base_content, u.truncate)}>
+                        {account.name}
+                      </p>
+                      <Badge variant={account.role === 'admin' ? 'primary' : 'info'} size="xs">
+                        {formatUserRoleLabel(account.role)}
+                      </Badge>
+                      {!account.is_active && (
+                        <Badge variant="warning" size="xs">
+                          Nonaktif
+                        </Badge>
+                      )}
+                    </div>
+                    {account.email && (
+                      <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5, u.truncate)}>
+                        {account.email}
+                      </p>
+                    )}
+                    <p
+                      {...stylex.props(
+                        u.text_xs,
+                        account.pin_hash ? u.text_base_content_60 : u.text_warning,
+                        u.mt_1,
+                        u.inline_flex_center_y,
+                        u.gap_1,
+                      )}
+                    >
+                      {account.pin_hash ? (
+                        <ShieldCheck
+                          {...stylex.props(u.size_3_5, u.text_success, u.shrink_0)}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ShieldAlert
+                          {...stylex.props(u.size_3_5, u.text_warning, u.shrink_0)}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {account.pin_hash ? 'PIN perangkat aktif' : 'PIN belum diatur'}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  {...stylex.props(
+                    u.flex_center_y,
+                    u.justify_end,
+                    u.gap_2,
+                    u.pt_2,
+                    u.border_t,
+                    u.border_base_300_70,
+                  )}
+                >
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    leftIcon={<KeyRound {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                    onClick={() => setPinTargetUser(account)}
+                  >
+                    Atur PIN
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                    onClick={() => openEditUserModal(account)}
+                  >
+                    Ubah
+                  </Button>
+                  {isAdmin && account.id !== currentUser?.id && (
+                    <Button
+                      size="xs"
+                      variant={account.is_active ? 'error' : 'outline'}
+                      loading={accessBusyId === account.id}
+                      leftIcon={<UserX {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                      onClick={() => void handleToggleServerAccess(account)}
+                    >
+                      {account.is_active ? 'Putuskan Sesi' : 'Aktifkan Akses'}
+                    </Button>
                   )}
                 </div>
-                {account.email && (
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5, u.truncate)}>
-                    {account.email}
-                  </p>
-                )}
-                <p
-                  {...stylex.props(
-                    u.text_xs,
-                    u.text_base_content_60,
-                    u.mt_1,
-                    u.inline_flex_center_y,
-                    u.gap_1,
-                  )}
-                >
-                  <ShieldCheck
-                    {...stylex.props(u.size_3_5, u.text_success, u.shrink_0)}
-                    aria-hidden="true"
-                  />
-                  {account.pin_hash ? 'PIN perangkat aktif' : 'PIN belum diatur'}
-                </p>
               </div>
-            </div>
-
-            <div
-              {...stylex.props(
-                u.flex_center_y,
-                u.justify_end,
-                u.gap_2,
-                u.pt_2,
-                u.border_t,
-                u.border_base_300_70,
-              )}
-            >
-              <Button
-                size="xs"
-                variant="outline"
-                leftIcon={<KeyRound {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                onClick={() => setPinTargetUser(account)}
-              >
-                Atur PIN
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                leftIcon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                onClick={() => openEditUserModal(account)}
-              >
-                Ubah
-              </Button>
-              {isAdmin && account.id !== currentUser?.id && (
-                <Button
-                  size="xs"
-                  variant={account.is_active ? 'error' : 'outline'}
-                  loading={accessBusyId === account.id}
-                  leftIcon={<UserX {...stylex.props(u.size_3_5)} aria-hidden="true" />}
-                  onClick={() => void handleToggleServerAccess(account)}
-                >
-                  {account.is_active ? 'Putuskan Sesi' : 'Aktifkan Akses'}
-                </Button>
-              )}
-            </div>
+            ))}
           </div>
-        ))}
-      </div>
+        )}
+      </Card>
 
       <UserFormModal
         open={userModalOpen}

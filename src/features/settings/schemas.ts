@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { UserRole } from '@/lib/db/schema';
 import { integerFieldSchema, type NumberFieldValue } from '@/lib/form';
+import { MIN_BACKUP_PASSWORD_LENGTH } from '@/lib/password-strength';
 import { PHONE_ERROR_MESSAGE, isValidIndonesianPhone } from '@/lib/phone';
 
 export interface StoreSettingsFormValues {
@@ -130,3 +131,37 @@ export const changePinFormSchema = z
       });
     }
   });
+
+export interface BackupDownloadFormValues {
+  password: string;
+  confirmPassword: string;
+}
+
+export const backupDownloadFormSchema = z
+  .object({
+    password: z
+      .string()
+      .min(1, 'Kata sandi cadangan wajib diisi.')
+      .min(
+        MIN_BACKUP_PASSWORD_LENGTH,
+        `Kata sandi cadangan minimal ${MIN_BACKUP_PASSWORD_LENGTH} karakter.`,
+      ),
+    confirmPassword: z.string().min(1, 'Ulangi kata sandi cadangan wajib diisi.'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.confirmPassword.length > 0 && data.password !== data.confirmPassword) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmPassword'],
+        message: 'Konfirmasi kata sandi cadangan tidak sama.',
+      });
+    }
+  });
+
+export interface BackupDecryptFormValues {
+  password: string;
+}
+
+export const backupDecryptFormSchema = z.object({
+  password: z.string().min(1, 'Masukkan kata sandi cadangan untuk membuka file.'),
+});

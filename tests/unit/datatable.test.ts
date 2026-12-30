@@ -1,7 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { columnHelperFor, dataTableFeatures } from '@/components/ui/DataTable';
+import {
+  columnHelperFor,
+  computePaginationRange,
+  dataTableFeatures,
+  normalizePageSize,
+} from '@/components/ui/DataTable';
 import { createProductColumns } from '@/features/products/products.columns';
 import { stockHistoryColumns } from '@/features/products/stock-history.columns';
 import type { ProductRecord } from '@/lib/db/schema';
@@ -100,6 +105,67 @@ describe('DataTable TanStack Table', () => {
     expect(tableSrc).toContain('size="xs"');
     expect(tableSrc).toContain('fullWidth={false}');
     expect(tableSrc).toContain('iconOnlyOnMobile');
+  });
+
+  it('menghitung rentang pagination tanpa pernah menghasilkan NaN', () => {
+    expect(normalizePageSize(undefined)).toBe(Number.POSITIVE_INFINITY);
+    expect(normalizePageSize(0)).toBe(Number.POSITIVE_INFINITY);
+    expect(normalizePageSize(-5)).toBe(Number.POSITIVE_INFINITY);
+    expect(normalizePageSize(Number.NaN)).toBe(Number.POSITIVE_INFINITY);
+    expect(normalizePageSize(10.8)).toBe(10);
+
+    // Kasus utama pemicu NaN–NaN sebelumnya: pageIndex 0 * Infinity
+    expect(
+      computePaginationRange({
+        totalRows: 12,
+        pageIndex: 0,
+        pageSize: Number.POSITIVE_INFINITY,
+        pageRowCount: 12,
+      }),
+    ).toEqual({ firstShown: 1, lastShown: 12 });
+
+    // pageSize NaN / tidak valid juga tidak menghasilkan NaN
+    expect(
+      computePaginationRange({
+        totalRows: 12,
+        pageIndex: 0,
+        pageSize: Number.NaN,
+        pageRowCount: 12,
+      }),
+    ).toEqual({ firstShown: 1, lastShown: 12 });
+
+    // Halaman normal & halaman terakhir parsial
+    expect(
+      computePaginationRange({ totalRows: 25, pageIndex: 0, pageSize: 10, pageRowCount: 10 }),
+    ).toEqual({ firstShown: 1, lastShown: 10 });
+    expect(
+      computePaginationRange({ totalRows: 25, pageIndex: 2, pageSize: 10, pageRowCount: 5 }),
+    ).toEqual({ firstShown: 21, lastShown: 25 });
+
+    // Data kosong atau halaman melebihi batas tetap finite
+    expect(
+      computePaginationRange({ totalRows: 0, pageIndex: 0, pageSize: 10, pageRowCount: 0 }),
+    ).toEqual({ firstShown: 0, lastShown: 0 });
+    expect(
+      computePaginationRange({ totalRows: 5, pageIndex: 4, pageSize: 10, pageRowCount: 5 }),
+    ).toEqual({ firstShown: 1, lastShown: 5 });
+  });
+
+  it('menyinkronkan perubahan props pageSize dan mengisolasi key DataTable antar-tab laporan/akuntansi', () => {
+    const tableSrc = readProjectFile('src/components/ui/DataTable.tsx');
+    expect(tableSrc).toContain('syncedPropPageSize !== normalizedPropPageSize');
+    expect(tableSrc).toContain('computePaginationRange');
+
+    const accountingSrc = readProjectFile('src/features/reports/AccountingTab.tsx');
+    expect(accountingSrc).toContain('key="jurnal"');
+    expect(accountingSrc).toContain('key="buku-besar"');
+    expect(accountingSrc).toContain('key="neraca-saldo"');
+
+    const advSrc = readProjectFile('src/features/reports/AdvancedReportsTab.tsx');
+    expect(advSrc).toContain('key="produk"');
+    expect(advSrc).toContain('key="jam"');
+    expect(advSrc).toContain('key="kasir"');
+    expect(advSrc).toContain('key="stok"');
   });
 
   it('mengizinkan bungkus baris pada Badge dan memakai tanggal ringkas pada badge Periode Laporan Lanjutan', () => {

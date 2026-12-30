@@ -2,13 +2,14 @@ import * as stylex from '@stylexjs/stylex';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { History, Pencil, Trash2 } from 'lucide-react';
+import { History, Pencil, SearchX, Trash2, Users } from 'lucide-react';
 import { z } from 'zod';
 import {
   Alert,
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   FormModal,
   GuideButton,
@@ -18,6 +19,7 @@ import {
   NumberInput,
   PhoneInput,
   SearchInput,
+  StatCard,
   Tabs,
   TextInput,
   ToggleField,
@@ -35,7 +37,7 @@ import {
 } from '@/lib/db/members.repo';
 import { matchesMemberSearch, searchMembersIndexed } from '@/lib/db/search.repo';
 import type { MemberRecord, PointLedgerReason } from '@/lib/db/schema';
-import { formatDateTimeId } from '@/lib/format';
+import { formatDateTimeId, formatNumberId, formatRupiah } from '@/lib/format';
 import { getFieldError, integerFieldSchema, toIntegerOrDefault, type NumberFieldValue } from '@/lib/form';
 import { POINT_VALUE_RUPIAH } from '@/lib/loyalty';
 import {
@@ -44,6 +46,7 @@ import {
   isValidIndonesianPhone,
 } from '@/lib/phone';
 import { u } from '@/styles/utilities';
+import { createMemberColumns } from './members.columns';
 
 type MemberStatusFilter = 'all' | 'active' | 'inactive';
 
@@ -288,6 +291,18 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
     [members],
   );
 
+  const memberColumns = useMemo(
+    () =>
+      createMemberColumns({
+        onShowHistory: (member) => setHistoryMemberId(member.id),
+        onEdit: (member) => startEdit(member),
+        onDelete: (member) => void handleDelete(member),
+      }),
+    // startEdit dan handleDelete membaca state terbaru lewat closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   return (
     <div data-sx="space-y-4">
       <div
@@ -299,42 +314,30 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
           u.combo_grid_cols_1_sm_grid_cols_3,
         )}
       >
-        <Card bodyClassName={[u.p_4]}>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Member Terdaftar</p>
-          <p {...stylex.props(u.text_xl, u.font_bold, u.tabular_nums, u.text_base_content)}>
-            {summary.activeCount.toLocaleString('id-ID')} aktif
-          </p>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            {summary.inactiveCount.toLocaleString('id-ID')} nonaktif · total{' '}
-            {summary.totalCount.toLocaleString('id-ID')}
-          </p>
-        </Card>
-        <Card bodyClassName={[u.p_4]}>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Total Poin Beredar</p>
-          <p {...stylex.props(u.text_xl, u.font_bold, u.tabular_nums, u.text_base_content)}>
-            {summary.totalPoints.toLocaleString('id-ID')} poin
-          </p>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            Akumulasi seluruh member terdaftar
-          </p>
-        </Card>
-        <Card bodyClassName={[u.p_4]}>
-          <div {...stylex.props(u.flex_between, u.gap_2)}>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65)}>Estimasi Nilai Tukar</p>
+        <StatCard
+          label="Member Terdaftar"
+          value={`${formatNumberId(summary.activeCount)} aktif`}
+          sublabel={`${formatNumberId(summary.inactiveCount)} nonaktif · total ${formatNumberId(summary.totalCount)}`}
+        />
+        <StatCard
+          label="Total Poin Beredar"
+          value={`${formatNumberId(summary.totalPoints)} poin`}
+          sublabel="Akumulasi seluruh member terdaftar"
+        />
+        <StatCard
+          label="Estimasi Nilai Tukar"
+          tone="primary"
+          value={<MoneyText amount={summary.estimatedValue} />}
+          sublabel={`Tarif 1 poin = ${formatRupiah(POINT_VALUE_RUPIAH)}`}
+          action={
             <GuideButton
               label="Info aturan poin member"
               title="Aturan Poin Member"
               description="Cara kerja perolehan dan penukaran poin loyalitas pelanggan."
               items={MEMBER_POINTS_GUIDE_ITEMS}
             />
-          </div>
-          <p {...stylex.props(u.text_xl, u.font_bold, u.text_primary)}>
-            <MoneyText amount={summary.estimatedValue} />
-          </p>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            Tarif 1 poin = Rp{POINT_VALUE_RUPIAH.toLocaleString('id-ID')}
-          </p>
-        </Card>
+          }
+        />
       </div>
 
       {error && <Alert variant="error">{error}</Alert>}
@@ -407,7 +410,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                 label="Alasan Penyesuaian Poin"
                 required
                 placeholder="Contoh: Koreksi selisih poin transaksi"
-                helperText={`Perubahan saldo dari ${editingOriginalPoints?.toLocaleString('id-ID')} ke ${toIntegerOrDefault(currentPointsValue, editingOriginalPoints ?? 0).toLocaleString('id-ID')} poin tercatat di riwayat dan log audit.`}
+                helperText={`Perubahan saldo dari ${formatNumberId(editingOriginalPoints ?? 0)} ke ${formatNumberId(toIntegerOrDefault(currentPointsValue, editingOriginalPoints ?? 0))} poin tercatat di riwayat dan log audit.`}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
@@ -428,31 +431,24 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
           )}
         </form.Field>        </div>
       </FormModal>
-      <Card>
+      <Card
+        title={`Daftar Member (${formatNumberId(filteredMembers.length)})`}
+        subtitle="Kelola data member, saldo poin, dan status keaktifan."
+        actions={
+          <Tabs<MemberStatusFilter>
+            ariaLabel="Filter status member"
+            size="sm"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            items={[
+              { value: 'all', label: 'Semua', count: summary.totalCount },
+              { value: 'active', label: 'Aktif', count: summary.activeCount },
+              { value: 'inactive', label: 'Nonaktif', count: summary.inactiveCount },
+            ]}
+          />
+        }
+      >
         <div data-sx="space-y-3">
-          <div
-            {...stylex.props(
-              u.flex,
-              u.gap_2,
-              u.sm_justify_between,
-              u.combo_flex_col_sm_flex_row_items_stretch_sm_items_center,
-            )}
-          >
-            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-              Daftar Member ({filteredMembers.length})
-            </h2>
-            <Tabs<MemberStatusFilter>
-              ariaLabel="Filter status member"
-              value={statusFilter}
-              onChange={setStatusFilter}
-              items={[
-                { value: 'all', label: 'Semua', count: summary.totalCount },
-                { value: 'active', label: 'Aktif', count: summary.activeCount },
-                { value: 'inactive', label: 'Nonaktif', count: summary.inactiveCount },
-              ]}
-            />
-          </div>
-
           {summary.totalCount > 0 && (
             <SearchInput
               value={searchQuery}
@@ -465,11 +461,13 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
 
           {summary.totalCount === 0 ? (
             <EmptyState
+              icon={<Users {...stylex.props(u.size_6)} aria-hidden="true" />}
               title="Belum ada member"
               description="Tekan tombol Tambah Member untuk menambahkan member pertama."
             />
           ) : filteredMembers.length === 0 ? (
             <EmptyState
+              icon={<SearchX {...stylex.props(u.size_6)} aria-hidden="true" />}
               title="Member tidak ditemukan"
               description="Ubah kata kunci pencarian atau filter status untuk melihat member lain."
               action={
@@ -487,65 +485,83 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
               }
             />
           ) : (
-            filteredMembers.map((member) => (
-              <div
-                key={member.id}
-                {...stylex.props(
-                  u.flex_between,
-                  u.gap_2,
-                  u.rounded_lg,
-                  u.border_default,
-                  u.px_3,
-                  u.py_2,
-                )}
-              >
-                <div {...stylex.props(u.min_w_0)}>
-                  <p
+            <>
+              {/* Tabel Desktop */}
+              <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
+                <DataTable
+                  caption="Daftar member dan saldo poin"
+                  rows={filteredMembers}
+                  rowKey={(member) => member.id}
+                  pageSize={15}
+                  resetPageKey={`${searchQuery}|${statusFilter}`}
+                  columns={memberColumns}
+                />
+              </div>
+
+              {/* Kartu Mobile */}
+              <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
+                {filteredMembers.map((member) => (
+                  <div
+                    key={member.id}
                     {...stylex.props(
-                      u.flex_center_y,
+                      u.flex_between,
                       u.gap_2,
-                      u.font_semibold,
-                      u.text_sm,
-                      u.text_base_content,
+                      u.rounded_lg,
+                      u.border_default,
+                      u.px_3,
+                      u.py_2,
                     )}
                   >
-                    <span {...stylex.props(u.truncate)}>{member.name}</span>
-                    {!member.is_active && (
-                      <Badge variant="warning" size="xs">
-                        Nonaktif
-                      </Badge>
-                    )}
-                  </p>
-                  <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                    {formatPhoneDisplay(member.phone, 'Tanpa telepon')} · Saldo{' '}
-                    {member.points.toLocaleString('id-ID')} poin
-                  </p>
-                </div>
-                <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    label={`Riwayat poin ${member.name}`}
-                    onClick={() => setHistoryMemberId(member.id)}
-                    icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
-                  />
-                  <IconButton
-                    size="sm"
-                    label={`Ubah member ${member.name}`}
-                    onClick={() => startEdit(member)}
-                    icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
-                  />
-                  <IconButton
-                    size="sm"
-                    variant="ghost"
-                    className={[u.text_error]}
-                    label={`Hapus member ${member.name}`}
-                    onClick={() => void handleDelete(member)}
-                    icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
-                  />
-                </span>
+                    <div {...stylex.props(u.min_w_0)}>
+                      <p
+                        {...stylex.props(
+                          u.flex_center_y,
+                          u.gap_2,
+                          u.font_semibold,
+                          u.text_sm,
+                          u.text_base_content,
+                        )}
+                      >
+                        <span {...stylex.props(u.truncate)}>{member.name}</span>
+                        {!member.is_active && (
+                          <Badge variant="warning" size="xs">
+                            Nonaktif
+                          </Badge>
+                        )}
+                      </p>
+                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                        {formatPhoneDisplay(member.phone, 'Tanpa telepon')} · Saldo{' '}
+                        {formatNumberId(member.points)} poin
+                      </p>
+                    </div>
+                    <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        label={`Riwayat poin ${member.name}`}
+                        onClick={() => setHistoryMemberId(member.id)}
+                        icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
+                      />
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        label={`Ubah member ${member.name}`}
+                        onClick={() => startEdit(member)}
+                        icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
+                      />
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        className={[u.text_error]}
+                        label={`Hapus member ${member.name}`}
+                        onClick={() => void handleDelete(member)}
+                        icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
+                      />
+                    </span>
+                  </div>
+                ))}
               </div>
-            ))
+            </>
           )}
         </div>
       </Card>
@@ -558,9 +574,11 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
       >
         <div data-sx="space-y-2">
           {!history || history.length === 0 ? (
-            <p {...stylex.props(u.text_sm, u.text_base_content_65)}>
-              Belum ada riwayat poin untuk member ini.
-            </p>
+            <EmptyState
+              icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
+              title="Belum ada riwayat poin"
+              description="Mutasi poin dari belanja, penukaran, atau penyesuaian akan tercatat di sini."
+            />
           ) : (
             history.map((entry) => (
               <div
@@ -585,19 +603,22 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                   <span
                     {...stylex.props(
                       u.font_bold,
+                      u.font_money,
+                      u.tabular_nums,
                       entry.delta > 0 ? u.text_success : u.text_error,
                     )}
                   >
                     {entry.delta > 0 ? '+' : ''}
-                    {entry.delta.toLocaleString('id-ID')} poin
+                    {formatNumberId(entry.delta)} poin
                   </span>
-                  <span {...stylex.props(u.block, u.text_xs, u.text_base_content_65)}>
-                    Saldo {entry.balance_after.toLocaleString('id-ID')}
+                  <span {...stylex.props(u.block, u.text_xs, u.font_money, u.tabular_nums, u.text_base_content_65)}>
+                    Saldo {formatNumberId(entry.balance_after)}
                   </span>
                 </span>
               </div>
             ))
-          )}        </div>
+          )}
+        </div>
       </Modal>
     </div>
   );

@@ -30,6 +30,7 @@ import {
   cartQuantityInputStyles,
   inputStyles,
   passwordInputStyles,
+  passwordStrengthStyles,
   searchInputStyles,
   textInputStyles,
 } from "./input";
@@ -95,6 +96,7 @@ export {
   miscControlStyles,
   modalStyles,
   passwordInputStyles,
+  passwordStrengthStyles,
   paymentMethodStyles,
   priceLabelsModalStyles,
   productListStyles,

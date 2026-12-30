@@ -2,8 +2,17 @@ import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Save, Store } from 'lucide-react';
-import { Alert, Button, NumberInput, PhoneInput, TextInput, ToggleField, useToast } from '@/components/ui';
+import { Save } from 'lucide-react';
+import {
+  Alert,
+  Button,
+  Card,
+  NumberInput,
+  PhoneInput,
+  TextInput,
+  ToggleField,
+  useToast,
+} from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateStoreSettings } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -109,27 +118,20 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
   }, [settings]);
 
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        void storeForm.handleSubmit();
-      }}
-      noValidate
-      {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_5, u.max_w_2xl)}
-      data-sx="space-y-5"
+    <Card
+      title="Identitas Toko & Struk 58 mm"
+      subtitle="Informasi ini otomatis tampil di struk belanja dan lembar laporan harian."
+      className={[u.max_w_2xl]}
     >
-      <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.border_b_default, u.pb_3)}>
-        <Store {...stylex.props(u.size_5, u.text_primary, u.shrink_0)} aria-hidden="true" />
-        <div>
-          <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            Identitas Toko & Struk 58 mm
-          </h2>
-          <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            Informasi ini otomatis tampil di struk belanja dan lembar laporan harian.
-          </p>
-        </div>
-      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void storeForm.handleSubmit();
+        }}
+        noValidate
+        data-sx="space-y-5"
+      >
 
       {storeError && <Alert variant="error">{storeError}</Alert>}
 
@@ -295,6 +297,7 @@ export function StoreProfileTab({ settings }: StoreProfileTabProps) {
           Simpan Pengaturan
         </Button>
       </div>
-    </form>
+      </form>
+    </Card>
   );
 }

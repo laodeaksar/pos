@@ -56,20 +56,11 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
   };
 
   return (
-    <Card>
-      <div data-sx="space-y-4">
-        <div>
-          <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-            Fitur Tambahan
-          </h2>
-          <p {...stylex.props(u.mt_1, u.text_sm, u.text_base_content_70)}>
-            Fitur tambahan yang mati secara bawaan. Hanya Admin yang dapat
-            mengaktifkannya; selama mati, fitur tidak tampil dan tidak mengubah
-            alur kasir maupun data yang sudah ada.
-          </p>
-        </div>
-
-        <ul data-sx="divide-y divide-base-300">
+    <Card
+      title="Fitur Tambahan"
+      subtitle="Fitur tambahan yang mati secara bawaan. Hanya Admin yang dapat mengaktifkannya; selama mati, fitur tidak tampil dan tidak mengubah alur kasir maupun data yang sudah ada."
+    >
+      <ul data-sx="divide-y divide-base-300">
           {FEATURE_REGISTRY.map((feature) => {
             const enabled = isFeatureEnabled(settings, feature.key);
             const unavailable = feature.status === 'planned';
@@ -114,8 +105,7 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
               </li>
             );
           })}
-        </ul>
-      </div>
+      </ul>
     </Card>
   );
 }

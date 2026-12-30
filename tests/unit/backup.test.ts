@@ -13,6 +13,8 @@ import {
   encryptBackupJson,
   parseEncryptedBackupEnvelope,
 } from '@/lib/backup-crypto';
+import { evaluatePasswordStrength } from '@/lib/password-strength';
+import { backupDecryptFormSchema, backupDownloadFormSchema } from '@/features/settings/schemas';
 
 function createMinimalValidBackup(): BackupPayload {
   return {
@@ -276,5 +278,71 @@ describe('enkripsi cadangan dengan kata sandi', () => {
     expect(backupSrc).toContain('title="Versi Aplikasi & Penyimpanan Perangkat"');
     expect(backupSrc).toContain('data-storage-progress=""');
     expect(backupSrc).not.toContain('title="Simpan File Cadangan di Tempat Aman"');
+    expect(backupSrc).toContain('strengthMeter');
+    expect(backupSrc).toContain('error={getFieldError(field.state.meta.errors)}');
+    expect(backupSrc).not.toContain("showToast('Kata sandi cadangan minimal 8 karakter.'");
+    expect(backupSrc).not.toContain("showToast('Konfirmasi kata sandi cadangan tidak sama.'");
+
+    const passwordInputSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/ui/PasswordInput.tsx'),
+      'utf8',
+    );
+    expect(passwordInputSrc).toContain('data-password-requirements-popover="true"');
+    expect(passwordInputSrc).toContain('data-floating-panel="up"');
+    expect(passwordInputSrc).toContain('data-password-meter="true"');
+  });
+
+  it('mengevaluasi kekuatan sandi 4 tingkat dan memvalidasi skema form kata sandi cadangan', () => {
+    const empty = evaluatePasswordStrength('');
+    expect(empty.level).toBe('empty');
+    expect(empty.score).toBe(0);
+    expect(empty.meetsRequired).toBe(false);
+
+    const short = evaluatePasswordStrength('Ab1!');
+    expect(short.level).toBe('weak');
+    expect(short.score).toBe(1);
+    expect(short.meetsRequired).toBe(false);
+
+    const weakLong = evaluatePasswordStrength('abcdefgh');
+    expect(weakLong.level).toBe('weak');
+    expect(weakLong.score).toBe(1);
+    expect(weakLong.meetsRequired).toBe(true);
+
+    const fair = evaluatePasswordStrength('Abcdefgh');
+    expect(fair.level).toBe('fair');
+    expect(fair.score).toBe(2);
+
+    const good = evaluatePasswordStrength('Abcdef12');
+    expect(good.level).toBe('good');
+    expect(good.score).toBe(3);
+
+    const strong = evaluatePasswordStrength('TokoSembako#2026');
+    expect(strong.level).toBe('strong');
+    expect(strong.score).toBe(4);
+    expect(strong.rules.every((r) => r.met)).toBe(true);
+
+    expect(backupDownloadFormSchema.safeParse({ password: '', confirmPassword: '' }).success).toBe(
+      false,
+    );
+    expect(
+      backupDownloadFormSchema.safeParse({ password: 'pendek', confirmPassword: 'pendek' }).success,
+    ).toBe(false);
+    const mismatch = backupDownloadFormSchema.safeParse({
+      password: 'kata-sandi-kuat',
+      confirmPassword: 'beda-sandi',
+    });
+    expect(mismatch.success).toBe(false);
+    if (!mismatch.success) {
+      expect(mismatch.error.issues[0]?.path).toEqual(['confirmPassword']);
+    }
+    expect(
+      backupDownloadFormSchema.safeParse({
+        password: 'kata-sandi-kuat',
+        confirmPassword: 'kata-sandi-kuat',
+      }).success,
+    ).toBe(true);
+
+    expect(backupDecryptFormSchema.safeParse({ password: '' }).success).toBe(false);
+    expect(backupDecryptFormSchema.safeParse({ password: 'rahasia' }).success).toBe(true);
   });
 });

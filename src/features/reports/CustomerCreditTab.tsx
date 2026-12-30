@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { HandCoins, History, Pencil, Trash2 } from 'lucide-react';
 import {
+  Alert,
   Badge,
   Button,
   Card,
@@ -12,6 +13,7 @@ import {
   LoadingState,
   MoneyText,
   SearchInput,
+  StatCard,
   Tabs,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -161,47 +163,34 @@ export function CustomerCreditTab({
           u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Total Sisa Utang</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.text_warning, u.truncate)}>
-            <MoneyText amount={summary.totalOutstanding} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            dari pokok <MoneyText amount={summary.totalPrincipal} />
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Belum Lunas</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
-            {formatNumberId(summary.unsettledCount)}
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Sudah Lunas</p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_2xl,
-              u.font_bold,
-              u.font_money,
-              u.tabular_nums,
-              u.text_success,
-            )}
-          >
-            {formatNumberId(summary.settledCount)}
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>catatan utang</p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Pelanggan Berutang
-          </p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.font_bold, u.font_money, u.tabular_nums)}>
-            {formatNumberId(summary.perCustomer.filter((row) => row.outstandingTotal > 0).length)}
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>masih punya sisa</p>
-        </div>
+        <StatCard
+          label="Total Sisa Utang"
+          tone={summary.totalOutstanding > 0 ? 'warning' : 'default'}
+          value={<MoneyText amount={summary.totalOutstanding} />}
+          sublabel={
+            <>
+              dari pokok <MoneyText amount={summary.totalPrincipal} />
+            </>
+          }
+        />
+        <StatCard
+          label="Belum Lunas"
+          value={formatNumberId(summary.unsettledCount)}
+          sublabel="catatan utang"
+        />
+        <StatCard
+          label="Sudah Lunas"
+          tone="success"
+          value={formatNumberId(summary.settledCount)}
+          sublabel="catatan utang"
+        />
+        <StatCard
+          label="Pelanggan Berutang"
+          value={formatNumberId(
+            summary.perCustomer.filter((row) => row.outstandingTotal > 0).length,
+          )}
+          sublabel="masih punya sisa"
+        />
       </div>
 
       {(() => {
@@ -220,28 +209,19 @@ export function CustomerCreditTab({
             }).status === 'due_soon',
         );
         if (overdue.length === 0 && dueSoon.length === 0) return null;
+        const alertTitle = `${
+          overdue.length > 0
+            ? `${formatNumberId(overdue.length)} utang lewat jatuh tempo`
+            : `${formatNumberId(dueSoon.length)} utang jatuh tempo dalam 3 hari`
+        }${
+          overdue.length > 0 && dueSoon.length > 0
+            ? ` · ${formatNumberId(dueSoon.length)} jatuh tempo dalam 3 hari`
+            : ''
+        }`;
         return (
-          <div
-            {...stylex.props(
-              u.rounded_box,
-              u.border,
-              overdue.length > 0 ? u.border_error_40 : u.border_warning_40,
-              overdue.length > 0 ? u.bg_error_5 : u.bg_warning_5,
-              u.p_4,
-            )}
-          >
-            <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
-              {overdue.length > 0
-                ? `${overdue.length} utang lewat jatuh tempo`
-                : `${dueSoon.length} utang jatuh tempo dalam 3 hari`}
-              {overdue.length > 0 && dueSoon.length > 0
-                ? ` · ${dueSoon.length} jatuh tempo dalam 3 hari`
-                : ''}
-            </p>
-            <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
-              Gunakan tombol WhatsApp pada baris utang untuk mengirim pengingat ke pelanggan.
-            </p>
-          </div>
+          <Alert variant={overdue.length > 0 ? 'error' : 'warning'} title={alertTitle}>
+            Gunakan tombol WhatsApp pada baris utang untuk mengirim pengingat ke pelanggan.
+          </Alert>
         );
       })()}
 
@@ -251,9 +231,11 @@ export function CustomerCreditTab({
         subtitle="Ketuk nama pelanggan untuk menyaring daftar utang di bawah."
       >
         {summary.perCustomer.length === 0 ? (
-          <p {...stylex.props(u.text_sm, u.text_base_content_65, u.py_4, u.text_center)}>
-            Belum ada utang pelanggan tercatat.
-          </p>
+          <EmptyState
+            icon={<HandCoins {...stylex.props(u.size_6)} aria-hidden="true" />}
+            title="Belum ada utang pelanggan tercatat"
+            description="Sisa utang per pelanggan akan muncul otomatis setelah ada transaksi utang atau utang manual."
+          />
         ) : (
           <div data-sx="divide-y divide-base-300">
             {summary.perCustomer.map((row) => {

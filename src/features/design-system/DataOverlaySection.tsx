@@ -92,7 +92,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
             info.getValue() === 'synced' ? (
               <Badge variant="success">Tersinkron</Badge>
             ) : (
-              <Badge variant="warning">Antrean Lokal</Badge>
+              <Badge variant="warning">Menunggu Sinkronisasi</Badge>
             ),
         }),
       ]),

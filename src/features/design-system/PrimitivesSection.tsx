@@ -2,20 +2,27 @@ import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 import {
   Check,
+  ClipboardList,
   Download,
   Edit3,
+  FolderCog,
   Plus,
+  Printer,
   RefreshCw,
   Trash2,
   X,
 } from 'lucide-react';
 import {
+  ActionMenu,
   Alert,
   Badge,
   Button,
   Card,
+  GuideButton,
   IconButton,
+  MoneyText,
   PageHeader,
+  StatCard,
   StockBadge,
   SyncStatusBadge,
   useToast,
@@ -44,8 +51,8 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
       {visibleIds.has('tombol') && (
         <div id="tombol" {...stylex.props(styles.sectionAnchor)}>
           <Card
-            title="Button & IconButton"
-            subtitle="Seluruh tombol aksi memakai komponen standar dengan target sentuh nyaman dan fokus keyboard jelas."
+            title="Button, IconButton, ActionMenu & GuideButton"
+            subtitle="Seluruh tombol aksi, menu aksi mengambang, dan tombol panduan memakai komponen standar dengan fokus keyboard jelas."
           >
             <div data-sx="space-y-5">
               <div data-sx="space-y-2">
@@ -141,6 +148,49 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                   />
                 </div>
               </div>
+
+              <div data-sx="space-y-2">
+                <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
+                  ActionMenu & GuideButton
+                </p>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2_5)}>
+                  <ActionMenu
+                    triggerLabel="Contoh menu aksi"
+                    menuLabel="Daftar aksi contoh"
+                    items={[
+                      {
+                        id: 'restock',
+                        label: 'Daftar Restok',
+                        icon: <ClipboardList {...stylex.props(u.size_4)} aria-hidden="true" />,
+                        badge: '4',
+                        onSelect: () => showToast('Aksi Daftar Restok dipilih.', 'info'),
+                      },
+                      {
+                        id: 'categories',
+                        label: 'Kelola Kategori',
+                        icon: <FolderCog {...stylex.props(u.size_4)} aria-hidden="true" />,
+                        badge: '6',
+                        onSelect: () => showToast('Aksi Kelola Kategori dipilih.', 'info'),
+                      },
+                      {
+                        id: 'labels',
+                        label: 'Cetak Label Harga',
+                        icon: <Printer {...stylex.props(u.size_4)} aria-hidden="true" />,
+                        onSelect: () => showToast('Aksi Cetak Label Harga dipilih.', 'info'),
+                      },
+                    ]}
+                  />
+                  <GuideButton
+                    label="Contoh tombol panduan"
+                    title="Panduan Singkat Komponen"
+                    description="GuideButton membuka modal penjelasan ringkas tanpa memenuhi ruang layar utama."
+                    items={[
+                      'Cocok untuk catatan rumus laporan, aturan poin member, atau informasi pembukuan.',
+                      'Otomatis mengunci scroll halaman belakang dan mendukung penutupan dengan tombol Esc.',
+                    ]}
+                  />
+                </div>
+              </div>
             </div>
           </Card>
         </div>
@@ -213,8 +263,8 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
       {visibleIds.has('alert-card') && (
         <div id="alert-card" {...stylex.props(styles.sectionAnchor)}>
           <Card
-            title="Alert, Card & PageHeader"
-            subtitle="Pola kepala halaman standar dan banner umpan balik untuk status offline, peringatan stok, dan galat."
+            title="Alert, Card, StatCard & PageHeader"
+            subtitle="Pola kepala halaman standar, kartu ringkasan KPI terpadu, dan banner umpan balik untuk status offline, peringatan stok, dan galat."
           >
             <div data-sx="space-y-4">
               <div {...stylex.props(u.rounded_lg, u.border_default, u.bg_base_200_40, u.p_4)}>
@@ -236,6 +286,54 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                     </>
                   }
                 />
+              </div>
+
+              <div data-sx="space-y-2">
+                <p {...stylex.props(u.text_xs, u.font_semibold, u.text_base_content_70)}>
+                  StatCard (Ringkasan KPI Terpadu)
+                </p>
+                <div
+                  {...stylex.props(
+                    u.grid,
+                    u.grid_cols_2,
+                    u.lg_grid_cols_4,
+                    u.gap_3,
+                    u.combo_grid_cols_2_lg_grid_cols_4,
+                  )}
+                >
+                  <StatCard
+                    label="Penjualan Bersih"
+                    size="hero"
+                    value={<MoneyText variant="large" amount={1485000} />}
+                    sublabel="Kotor: Rp1.520.000"
+                  />
+                  <StatCard
+                    label="Estimasi Nilai Tukar"
+                    tone="primary"
+                    value={<MoneyText amount={245000} />}
+                    sublabel="Tarif 1 poin = Rp100"
+                    action={
+                      <GuideButton
+                        label="Info contoh StatCard"
+                        title="Slot Aksi pada StatCard"
+                        description="StatCard menyediakan slot aksi sudut kanan atas untuk GuideButton atau informasi tambahan."
+                        items={['Seluruh angka memakai font tabular agar kolom sejajar rapi.']}
+                      />
+                    }
+                  />
+                  <StatCard
+                    label="Stok Menipis"
+                    tone="warning"
+                    value="4 produk"
+                    sublabel="Perlu segera restok"
+                  />
+                  <StatCard
+                    label="Transaksi Tersinkron"
+                    tone="success"
+                    value="128"
+                    sublabel="0 menunggu sinkronisasi"
+                  />
+                </div>
               </div>
 
               <div data-sx="space-y-2.5">

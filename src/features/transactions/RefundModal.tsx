@@ -30,7 +30,7 @@ import type {
   TransactionItemRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
-import { formatRupiah } from '@/lib/format';
+import { formatNumberId, formatRupiah } from '@/lib/format';
 import { computeRefundPointAdjustment } from '@/lib/loyalty';
 import { getFieldError } from '@/lib/form';
 import { resolveTransactionItemPackDisplay } from '@/lib/pack';
@@ -487,13 +487,13 @@ export function RefundModal({
                 {pointAdjustmentPreview.pointsEarnedReversed > 0 && (
                   <p>
                     Poin belanja member dikurangi{' '}
-                    {pointAdjustmentPreview.pointsEarnedReversed.toLocaleString('id-ID')} poin.
+                    {formatNumberId(pointAdjustmentPreview.pointsEarnedReversed)} poin.
                   </p>
                 )}
                 {pointAdjustmentPreview.pointsRedeemedReturned > 0 && (
                   <p>
                     Poin yang ditukar dikembalikan{' '}
-                    {pointAdjustmentPreview.pointsRedeemedReturned.toLocaleString('id-ID')} poin.
+                    {formatNumberId(pointAdjustmentPreview.pointsRedeemedReturned)} poin.
                   </p>
                 )}
               </div>

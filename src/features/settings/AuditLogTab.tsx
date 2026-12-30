@@ -1,65 +1,11 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
 import { useMemo } from 'react';
-import { Users } from 'lucide-react';
-import { Badge, EmptyState } from '@/components/ui';
+import { ClipboardList } from 'lucide-react';
+import { Badge, Card, DataTable, EmptyState } from '@/components/ui';
 import type { AuditLogRecord, UserCacheRecord } from '@/lib/db/schema';
-import { formatDateTimeId } from '@/lib/format';
-
-function formatAuditActionLabel(action: AuditLogRecord['action']): string {
-  switch (action) {
-    case 'discount_applied':
-      return 'Diskon Diterapkan';
-    case 'stock_override':
-      return 'Override Stok';
-    case 'manual_stock_adjustment':
-      return 'Penyesuaian Stok';
-    case 'price_changed':
-      return 'Perubahan Harga';
-    case 'refund':
-      return 'Refund Transaksi';
-    case 'backup_restored':
-      return 'Pemulihan Cadangan';
-    case 'conflict_resolved':
-      return 'Resolusi Konflik';
-    case 'settings_updated':
-      return 'Pengaturan Toko';
-    case 'user_updated':
-      return 'Data Pengguna';
-    case 'pin_changed':
-      return 'Perubahan PIN';
-    case 'login_success':
-      return 'Masuk Sesi';
-    case 'logout':
-      return 'Keluar Sesi';
-    case 'credit_recorded':
-      return 'Utang Dicatat';
-    case 'credit_payment':
-      return 'Cicilan Utang';
-    case 'credit_corrected':
-      return 'Koreksi Utang';
-    case 'credit_deleted':
-      return 'Utang Dihapus';
-    case 'supplier_purchase_recorded':
-      return 'Pembelian Supplier';
-    case 'supplier_payment':
-      return 'Pembayaran Utang Supplier';
-    case 'shift_opened':
-      return 'Shift Dibuka';
-    case 'shift_closed':
-      return 'Shift Ditutup';
-    case 'member_created':
-      return 'Member Ditambahkan';
-    case 'member_updated':
-      return 'Data Member Diubah';
-    case 'member_deleted':
-      return 'Member Dihapus';
-    case 'member_points_adjusted':
-      return 'Penyesuaian Poin Member';
-    default:
-      return action;
-  }
-}
+import { formatDateTimeId, formatNumberId } from '@/lib/format';
+import { createAuditLogColumns, formatAuditActionLabel } from './audit-log.columns';
 
 export interface AuditLogTabProps {
   auditLogs: AuditLogRecord[];
@@ -75,52 +21,74 @@ export function AuditLogTab({ auditLogs, users }: AuditLogTabProps) {
     return map;
   }, [users]);
 
+  const auditColumns = useMemo(
+    () => createAuditLogColumns({ userNameById }),
+    [userNameById],
+  );
+
+  const emptyState = (
+    <EmptyState
+      icon={<ClipboardList {...stylex.props(u.size_6)} aria-hidden="true" />}
+      title="Belum ada catatan audit"
+      description="Tindakan penting seperti diskon, override stok, perubahan harga, refund, dan perubahan pengaturan akan tercatat otomatis di sini."
+    />
+  );
+
   return (
-    <div data-sx="space-y-3">
+    <Card
+      title={`Riwayat Audit (${formatNumberId(auditLogs.length)})`}
+      subtitle="Catatan aktivitas sensitif di perangkat ini. Riwayat bersifat hanya baca."
+    >
       {auditLogs.length === 0 ? (
-        <EmptyState
-          icon={<Users {...stylex.props(u.size_6)} aria-hidden="true" />}
-          title="Belum ada catatan audit"
-          description="Tindakan penting seperti diskon, override stok, perubahan harga, refund, dan perubahan pengaturan akan tercatat otomatis di sini."
-        />
+        emptyState
       ) : (
-        <div
-          {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100)}
-          data-sx="divide-y divide-base-300"
-        >
-          {auditLogs.map((log) => (
-            <div
-              key={log.id}
-              {...stylex.props(
-                u.px_4,
-                u.py_3,
-                u.flex,
-                u.flex_col,
-                u.sm_flex_row,
-                u.sm_items_center,
-                u.sm_justify_between,
-                u.gap_1_5,
-                u.combo_flex_col_sm_flex_row,
-              )}
-            >
-              <div {...stylex.props(u.min_w_0)} data-sx="space-y-0.5">
-                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
-                  <Badge variant="neutral" size="xs">
-                    {formatAuditActionLabel(log.action)}
-                  </Badge>
-                  <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                    oleh {userNameById.get(log.actor_id) ?? 'Admin'}
+        <>
+          {/* Tabel Desktop */}
+          <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
+            <DataTable
+              caption="Riwayat aktivitas audit lokal"
+              rows={auditLogs}
+              rowKey={(log) => log.id}
+              pageSize={15}
+              emptyState={emptyState}
+              columns={auditColumns}
+            />
+          </div>
+
+          {/* Kartu Mobile */}
+          <div
+            {...stylex.props(u.md_hidden, u.rounded_box, u.border_default, u.bg_base_100)}
+            data-sx="divide-y divide-base-300"
+          >
+            {auditLogs.map((log) => (
+              <div
+                key={log.id}
+                {...stylex.props(
+                  u.px_3_5,
+                  u.py_3,
+                  u.flex_col_box,
+                  u.gap_1_5,
+                )}
+              >
+                <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2)}>
+                  <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+                    <Badge variant="neutral" size="xs">
+                      {formatAuditActionLabel(log.action)}
+                    </Badge>
+                    <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      oleh {userNameById.get(log.actor_id) ?? 'Admin'}
+                    </span>
+                  </div>
+                  <span {...stylex.props(u.text_xs, u.font_money, u.tabular_nums, u.text_base_content_60, u.shrink_0)}>
+                    {formatDateTimeId(log.created_at)}
                   </span>
                 </div>
                 <p {...stylex.props(u.text_sm, u.text_base_content)}>{log.reason}</p>
               </div>
-              <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60, u.shrink_0)}>
-                {formatDateTimeId(log.created_at)}
-              </span>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </>
       )}
-    </div>
+    </Card>
   );
 }

@@ -28,7 +28,7 @@ import {
   listCashierShiftWorkspace,
   openCashierShift,
 } from '@/lib/db/shifts.repo';
-import { formatDateTimeId, formatRupiah } from '@/lib/format';
+import { formatDateTimeId, formatNumberId, formatRupiah } from '@/lib/format';
 import {
   getFieldError,
   integerFieldSchema,
@@ -212,7 +212,7 @@ export function CashierShiftPanel() {
           </p>
           <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
             {ownOpenShift && ownSummary
-              ? `Tunai ${formatRupiah(ownSummary.cashSalesTotal)} · ${ownSummary.transactionCount.toLocaleString('id-ID')} transaksi · kas seharusnya ${formatRupiah(ownSummary.expectedCash)}`
+              ? `Tunai ${formatRupiah(ownSummary.cashSalesTotal)} · ${formatNumberId(ownSummary.transactionCount)} transaksi · kas seharusnya ${formatRupiah(ownSummary.expectedCash)}`
               : 'Transaksi tetap dapat berjalan tanpa shift.'}
           </p>
         </div>
@@ -322,8 +322,8 @@ export function CashierShiftPanel() {
               <SummaryRow label="Penjualan non-tunai" amount={closingSummary.nonCashSalesTotal} />
               <div {...stylex.props(u.flex_between, u.gap_2, u.text_sm)}>
                 <span {...stylex.props(u.text_base_content_75)}>Jumlah transaksi</span>
-                <span {...stylex.props(u.font_medium, u.text_base_content)}>
-                  {closingSummary.transactionCount.toLocaleString('id-ID')}
+                <span {...stylex.props(u.font_medium, u.font_money, u.tabular_nums, u.text_base_content)}>
+                  {formatNumberId(closingSummary.transactionCount)}
                 </span>
               </div>
               <SummaryRow label="Refund selama shift" amount={closingSummary.refundTotal} />
@@ -381,6 +381,7 @@ export function CashierShiftPanel() {
       >
         {shifts.length === 0 ? (
           <EmptyState
+            icon={<Clock {...stylex.props(u.size_6)} aria-hidden="true" />}
             title="Belum ada shift"
             description="Shift yang dibuka akan tercatat di sini beserta ringkasan dan selisih kasnya."
           />
@@ -417,8 +418,8 @@ export function CashierShiftPanel() {
                     <span {...stylex.props(u.text_base_content_75)}>
                       Transaksi · refund {formatRupiah(summary.refundTotal)}
                     </span>
-                    <span {...stylex.props(u.font_medium, u.text_base_content)}>
-                      {summary.transactionCount.toLocaleString('id-ID')} transaksi
+                    <span {...stylex.props(u.font_medium, u.font_money, u.tabular_nums, u.text_base_content)}>
+                      {formatNumberId(summary.transactionCount)} transaksi
                     </span>
                   </div>
                   {shift.status === 'closed' ? (

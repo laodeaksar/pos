@@ -97,6 +97,155 @@ export const passwordInputStyles = stylex.create({
   },
 });
 
+export const passwordStrengthStyles = stylex.create({
+  anchorWrap: {
+    position: "relative",
+    width: "100%",
+    display: "flex",
+    flexDirection: "column",
+  },
+  popover: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: "calc(100% + 0.5rem)",
+    zIndex: 60,
+    paddingBlock: "0.75rem",
+    paddingInline: "0.875rem",
+    borderRadius: "0.75rem",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: colors.base300,
+    backgroundColor: colors.base100,
+    color: colors.baseContent,
+    boxShadow: "0 12px 28px rgb(0 0 0 / 0.16)",
+  },
+  popoverArrow: {
+    position: "absolute",
+    left: "1.25rem",
+    bottom: "-0.3125rem",
+    width: "0.625rem",
+    height: "0.625rem",
+    backgroundColor: colors.base100,
+    borderTopWidth: 0,
+    borderLeftWidth: 0,
+    borderRightWidth: "1px",
+    borderRightStyle: "solid",
+    borderBottomWidth: "1px",
+    borderBottomStyle: "solid",
+    borderColor: colors.base300,
+    transform: "rotate(45deg)",
+    pointerEvents: "none",
+  },
+  popoverHeader: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.5rem",
+    marginBottom: "0.5rem",
+  },
+  popoverTitle: {
+    fontSize: "0.75rem",
+    lineHeight: "1rem",
+    fontWeight: 600,
+    color: colors.baseContent,
+  },
+  meterWrap: {
+    marginTop: "0.375rem",
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+  },
+  meterTrack: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    gap: "0.25rem",
+    flexGrow: 1,
+    minWidth: 0,
+  },
+  meterTrackPopover: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    gap: "0.25rem",
+    width: "100%",
+    marginBottom: "0.625rem",
+  },
+  meterSegment: {
+    height: "0.3125rem",
+    borderRadius: "9999px",
+    backgroundColor: `color-mix(in oklab, ${colors.baseContent} 14%, transparent)`,
+    transitionProperty: "background-color",
+    transitionDuration: "180ms",
+  },
+  segmentWeak: {
+    backgroundColor: colors.error,
+  },
+  segmentFair: {
+    backgroundColor: colors.warning,
+  },
+  segmentGood: {
+    backgroundColor: colors.info,
+  },
+  segmentStrong: {
+    backgroundColor: colors.success,
+  },
+  strengthLabel: {
+    fontSize: "0.75rem",
+    lineHeight: "1rem",
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+    flexShrink: 0,
+  },
+  labelEmpty: {
+    color: `color-mix(in oklab, ${colors.baseContent} 55%, transparent)`,
+  },
+  labelWeak: {
+    color: colors.error,
+  },
+  labelFair: {
+    color: colors.warning,
+  },
+  labelGood: {
+    color: colors.info,
+  },
+  labelStrong: {
+    color: colors.success,
+  },
+  rulesList: {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.375rem",
+    margin: 0,
+    padding: 0,
+    listStyleType: "none",
+  },
+  ruleItem: {
+    display: "flex",
+    alignItems: "center",
+    gap: "0.5rem",
+    fontSize: "0.75rem",
+    lineHeight: "1rem",
+    color: `color-mix(in oklab, ${colors.baseContent} 68%, transparent)`,
+  },
+  ruleItemMet: {
+    color: colors.baseContent,
+  },
+  ruleIconUnmet: {
+    color: `color-mix(in oklab, ${colors.baseContent} 38%, transparent)`,
+    flexShrink: 0,
+  },
+  ruleIconMet: {
+    color: colors.success,
+    flexShrink: 0,
+  },
+  ruleRequiredTag: {
+    marginLeft: "0.25rem",
+    fontSize: "0.6875rem",
+    fontWeight: 600,
+    color: `color-mix(in oklab, ${colors.baseContent} 55%, transparent)`,
+  },
+});
+
 export const searchInputStyles = stylex.create({
   wrapper: {
     display: "block",

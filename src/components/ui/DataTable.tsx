@@ -89,16 +89,52 @@ const alignClass = {
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
+export function normalizePageSize(pageSize?: number): number {
+  if (typeof pageSize === 'number' && Number.isFinite(pageSize) && pageSize > 0) {
+    return Math.floor(pageSize);
+  }
+  return Number.POSITIVE_INFINITY;
+}
+
 export function buildPageSizeOptions(initialPageSize?: number): number[] {
   const sizes = new Set<number>(PAGE_SIZE_OPTIONS);
-  if (
-    typeof initialPageSize === 'number' &&
-    Number.isFinite(initialPageSize) &&
-    initialPageSize > 0
-  ) {
-    sizes.add(Math.floor(initialPageSize));
+  const normalized = normalizePageSize(initialPageSize);
+  if (Number.isFinite(normalized)) {
+    sizes.add(normalized);
   }
   return Array.from(sizes).sort((a, b) => a - b);
+}
+
+export function computePaginationRange(params: {
+  totalRows: number;
+  pageIndex: number;
+  pageSize: number;
+  pageRowCount: number;
+}): { firstShown: number; lastShown: number } {
+  const totalRows = Number.isFinite(params.totalRows) ? Math.max(0, Math.floor(params.totalRows)) : 0;
+  const pageRowCount = Number.isFinite(params.pageRowCount)
+    ? Math.max(0, Math.floor(params.pageRowCount))
+    : 0;
+
+  if (totalRows === 0 || pageRowCount === 0) {
+    return { firstShown: 0, lastShown: 0 };
+  }
+
+  const safePageSize = normalizePageSize(params.pageSize);
+  if (!Number.isFinite(safePageSize)) {
+    return { firstShown: 1, lastShown: Math.min(totalRows, pageRowCount) };
+  }
+
+  const maxPageIndex = Math.max(0, Math.ceil(totalRows / safePageSize) - 1);
+  const safePageIndex = Number.isFinite(params.pageIndex)
+    ? Math.min(maxPageIndex, Math.max(0, Math.floor(params.pageIndex)))
+    : 0;
+  const start = safePageIndex * safePageSize;
+
+  return {
+    firstShown: start + 1,
+    lastShown: Math.min(totalRows, start + pageRowCount),
+  };
 }
 
 export function DataTable<TData extends RowData>({
@@ -112,11 +148,36 @@ export function DataTable<TData extends RowData>({
   pageSize,
   resetPageKey,
 }: DataTableProps<TData>) {
+  const normalizedPropPageSize = normalizePageSize(pageSize);
+  const showPagination = Number.isFinite(normalizedPropPageSize);
+
   const [sorting, setSorting] = useState<SortingState>([]);
+  const [syncedPropPageSize, setSyncedPropPageSize] = useState<number>(normalizedPropPageSize);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
-    pageSize: pageSize ?? Number.POSITIVE_INFINITY,
+    pageSize: normalizedPropPageSize,
   });
+
+  // Sinkronkan pagination saat props pageSize berubah (mis. antar mode terpaginasi vs tanpa paginasi).
+  if (syncedPropPageSize !== normalizedPropPageSize) {
+    setSyncedPropPageSize(normalizedPropPageSize);
+    setPagination({ pageIndex: 0, pageSize: normalizedPropPageSize });
+  }
+
+  const effectivePagination: PaginationState =
+    syncedPropPageSize !== normalizedPropPageSize
+      ? { pageIndex: 0, pageSize: normalizedPropPageSize }
+      : {
+          pageIndex:
+            Number.isFinite(pagination.pageIndex) && pagination.pageIndex >= 0
+              ? Math.floor(pagination.pageIndex)
+              : 0,
+          pageSize: showPagination
+            ? Number.isFinite(pagination.pageSize) && pagination.pageSize > 0
+              ? Math.floor(pagination.pageSize)
+              : normalizedPropPageSize
+            : Number.POSITIVE_INFINITY,
+        };
 
   // Reset halaman aktif ke awal saat filter/pencarian berubah tanpa remount DOM tabel.
   useEffect(() => {
@@ -129,7 +190,7 @@ export function DataTable<TData extends RowData>({
     columns,
     data: rows,
     getRowId: (row) => rowKey(row),
-    state: { sorting, pagination },
+    state: { sorting, pagination: effectivePagination },
     onSortingChange: setSorting,
     onPaginationChange: setPagination,
     // Klik header: naik, turun, lalu kembali ke urutan awal.
@@ -138,7 +199,7 @@ export function DataTable<TData extends RowData>({
   });
 
   const pageCount = table.getPageCount();
-  const { pageIndex } = pagination;
+  const { pageIndex } = effectivePagination;
 
   // Data menyusut (filter/pencarian/sinkronisasi): halaman aktif dijaga valid.
   useEffect(() => {
@@ -152,10 +213,13 @@ export function DataTable<TData extends RowData>({
   }
 
   const pageRows = table.getRowModel().rows;
-  const showPagination = pageSize !== undefined;
   const pageSizeOptions = buildPageSizeOptions(pageSize);
-  const firstShown = rows.length === 0 ? 0 : pageIndex * pagination.pageSize + 1;
-  const lastShown = pageIndex * pagination.pageSize + pageRows.length;
+  const { firstShown, lastShown } = computePaginationRange({
+    totalRows: rows.length,
+    pageIndex,
+    pageSize: effectivePagination.pageSize,
+    pageRowCount: pageRows.length,
+  });
 
   return (
     <div
@@ -285,10 +349,12 @@ export function DataTable<TData extends RowData>({
                 fullWidth={false}
                 className={u.tabular_nums}
                 aria-label="Jumlah baris per halaman"
-                value={String(pagination.pageSize)}
+                value={String(effectivePagination.pageSize)}
                 onChange={(event) => {
-                  table.setPageSize(Number(event.target.value));
-                  table.setPageIndex(0);
+                  const nextSize = normalizePageSize(Number(event.target.value));
+                  if (Number.isFinite(nextSize)) {
+                    setPagination({ pageIndex: 0, pageSize: nextSize });
+                  }
                 }}
                 options={pageSizeOptions.map((size) => ({
                   value: String(size),
@@ -303,7 +369,7 @@ export function DataTable<TData extends RowData>({
               <span {...stylex.props(paginationStyles.desktopOnlyInline)}>Halaman </span>
               <span {...stylex.props(paginationStyles.mobileOnlyInline)}>Hal. </span>
               <strong {...stylex.props(u.text_base_content)}>
-                {pageCount === 0 ? 0 : pageIndex + 1}
+                {pageCount === 0 ? 0 : Math.min(pageIndex + 1, pageCount)}
               </strong>{' '}
               / {pageCount}
             </span>

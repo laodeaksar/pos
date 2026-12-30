@@ -64,6 +64,12 @@ export {
   type SelectOption,
   type SelectProps,
 } from './Select';
+export {
+  StatCard,
+  type StatCardProps,
+  type StatCardSize,
+  type StatCardTone,
+} from './StatCard';
 export { StockBadge, type StockBadgeProps } from './StockBadge';
 export { SyncStatusBadge, type SyncStatusBadgeProps } from './SyncStatusBadge';
 export {

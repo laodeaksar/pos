@@ -9,6 +9,7 @@ import type {
 } from '@/lib/db/schema';
 import {
   formatDateTimeId,
+  formatNumberId,
   formatPaymentMethodLabel,
   formatSyncStatusLabel,
   formatTransactionStatusLabel,
@@ -196,7 +197,7 @@ export function TransactionDetailModal({
           {(transaction.points_discount_amount ?? 0) > 0 && (
             <div {...stylex.props(u.flex_between, u.text_success)}>
               <span>
-                Potongan Poin Member ({(transaction.points_redeemed ?? 0).toLocaleString('id-ID')}{' '}
+                Potongan Poin Member ({formatNumberId(transaction.points_redeemed ?? 0)}{' '}
                 poin)
               </span>
               <span>
@@ -209,7 +210,7 @@ export function TransactionDetailModal({
               <span>Member</span>
               <span>
                 {transaction.member_name_snapshot} · +
-                {(transaction.points_earned ?? 0).toLocaleString('id-ID')} poin
+                {formatNumberId(transaction.points_earned ?? 0)} poin
               </span>
             </div>
           )}

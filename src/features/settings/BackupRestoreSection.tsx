@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -37,7 +38,9 @@ import {
   parseEncryptedBackupEnvelope,
   type EncryptedBackupEnvelope,
 } from '@/lib/backup-crypto';
+import { getFieldError } from '@/lib/form';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
+import { MIN_BACKUP_PASSWORD_LENGTH } from '@/lib/password-strength';
 import {
   formatStorageBytes,
   requestAndInspectStorage,
@@ -52,6 +55,12 @@ import {
   type BackupPayload,
   type BackupPreviewSummary,
 } from './backup.schema';
+import {
+  backupDecryptFormSchema,
+  backupDownloadFormSchema,
+  type BackupDecryptFormValues,
+  type BackupDownloadFormValues,
+} from './schemas';
 
 interface ParsedCandidate {
   filename: string;
@@ -65,6 +74,15 @@ export function computeStorageUsagePercent(info: StorageStatusInfo | null): numb
   return Math.min(100, Math.max(1, rawPercent));
 }
 
+const emptyDownloadFormValues: BackupDownloadFormValues = {
+  password: '',
+  confirmPassword: '',
+};
+
+const emptyDecryptFormValues: BackupDecryptFormValues = {
+  password: '',
+};
+
 export function BackupRestoreSection() {
   const { user } = useAuth();
   const { isOnline, isSyncing, syncNow } = useSync();
@@ -74,20 +92,18 @@ export function BackupRestoreSection() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+  const [decryptError, setDecryptError] = useState<string | null>(null);
   const [candidate, setCandidate] = useState<ParsedCandidate | null>(null);
   const [lastRestoreResult, setLastRestoreResult] = useState<BackupRestoreResult | null>(null);
   const [storageInfo, setStorageInfo] = useState<StorageStatusInfo | null>(null);
-  const [backupPassword, setBackupPassword] = useState('');
-  const [backupPasswordConfirm, setBackupPasswordConfirm] = useState('');
+  const [downloadFormKey, setDownloadFormKey] = useState(0);
+  const [decryptFormKey, setDecryptFormKey] = useState(0);
   const [encryptedCandidate, setEncryptedCandidate] = useState<{
     filename: string;
     envelope: EncryptedBackupEnvelope;
   } | null>(null);
-  const [restorePassword, setRestorePassword] = useState('');
-  const [decrypting, setDecrypting] = useState(false);
 
   const counts = useLiveQuery(async () => getLocalDatabaseCounts(db), []);
 
@@ -101,48 +117,81 @@ export function BackupRestoreSection() {
     };
   }, [lastRestoreResult]);
 
-  const handleDownloadBackup = async () => {
-    if (backupPassword.length < 8) {
-      showToast('Kata sandi cadangan minimal 8 karakter.', 'error');
-      return;
-    }
-    if (backupPassword !== backupPasswordConfirm) {
-      showToast('Konfirmasi kata sandi cadangan tidak sama.', 'error');
-      return;
-    }
-    setExporting(true);
-    try {
-      const exported = await exportLocalBackup({ actorRole: user?.role }, db);
-      const encrypted = await encryptBackupJson(exported.jsonString, backupPassword);
-      const blob = new Blob([encrypted], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = exported.filename;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const downloadForm = useForm({
+    defaultValues: emptyDownloadFormValues,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: backupDownloadFormSchema,
+    },
+    onSubmit: async ({ value }) => {
+      try {
+        const exported = await exportLocalBackup({ actorRole: user?.role }, db);
+        const encrypted = await encryptBackupJson(exported.jsonString, value.password);
+        const blob = new Blob([encrypted], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = exported.filename;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      setBackupPassword('');
-      setBackupPasswordConfirm('');
-      showToast(
-        `Cadangan terenkripsi berhasil diunduh (${exported.summary.productsCount} produk, ${exported.summary.transactionsCount} transaksi). Simpan kata sandinya terpisah dari file.`,
-        'success',
-      );
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Gagal membuat file cadangan lokal.',
-        'error',
-      );
-    } finally {
-      setExporting(false);
-    }
-  };
+        downloadForm.reset(emptyDownloadFormValues);
+        setDownloadFormKey((prev) => prev + 1);
+        showToast(
+          `Cadangan terenkripsi berhasil diunduh (${exported.summary.productsCount} produk, ${exported.summary.transactionsCount} transaksi). Simpan kata sandinya terpisah dari file.`,
+          'success',
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Gagal membuat file cadangan lokal.',
+          'error',
+        );
+      }
+    },
+  });
+
+  const decryptForm = useForm({
+    defaultValues: emptyDecryptFormValues,
+    validationLogic: revalidateLogic(),
+    validators: {
+      onDynamic: backupDecryptFormSchema,
+    },
+    onSubmit: async ({ value }) => {
+      if (!encryptedCandidate) return;
+      setDecryptError(null);
+      setParseError(null);
+      try {
+        const plain = await decryptBackupJson(encryptedCandidate.envelope, value.password);
+        const validated = parseAndValidateBackupJson(plain);
+        if (!validated.ok) {
+          setParseError(validated.message);
+          return;
+        }
+        setCandidate({
+          filename: encryptedCandidate.filename,
+          payload: validated.payload,
+          summary: validated.summary,
+        });
+        setEncryptedCandidate(null);
+        decryptForm.reset(emptyDecryptFormValues);
+        setDecryptFormKey((prev) => prev + 1);
+      } catch (err) {
+        setDecryptError(
+          err instanceof Error ? err.message : 'Gagal membuka cadangan terenkripsi.',
+        );
+      }
+    },
+  });
+
+  const exporting = useSelector(downloadForm.store, (state) => state.isSubmitting);
+  const decrypting = useSelector(decryptForm.store, (state) => state.isSubmitting);
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     setParseError(null);
+    setDecryptError(null);
     setCandidate(null);
     setEncryptedCandidate(null);
     setLastRestoreResult(null);
@@ -160,7 +209,8 @@ export function BackupRestoreSection() {
       const envelope = parseEncryptedBackupEnvelope(text);
       if (envelope) {
         setEncryptedCandidate({ filename: file.name, envelope });
-        setRestorePassword('');
+        decryptForm.reset(emptyDecryptFormValues);
+        setDecryptFormKey((prev) => prev + 1);
         return;
       }
       const validated = parseAndValidateBackupJson(text);
@@ -179,31 +229,6 @@ export function BackupRestoreSection() {
       setParseError('File cadangan gagal dibaca. Pastikan file JSON tidak rusak.');
     } finally {
       event.target.value = '';
-    }
-  };
-
-  const handleDecryptCandidate = async () => {
-    if (!encryptedCandidate) return;
-    setDecrypting(true);
-    setParseError(null);
-    try {
-      const plain = await decryptBackupJson(encryptedCandidate.envelope, restorePassword);
-      const validated = parseAndValidateBackupJson(plain);
-      if (!validated.ok) {
-        setParseError(validated.message);
-        return;
-      }
-      setCandidate({
-        filename: encryptedCandidate.filename,
-        payload: validated.payload,
-        summary: validated.summary,
-      });
-      setEncryptedCandidate(null);
-      setRestorePassword('');
-    } catch (err) {
-      setParseError(err instanceof Error ? err.message : 'Gagal membuka cadangan terenkripsi.');
-    } finally {
-      setDecrypting(false);
     }
   };
 
@@ -327,7 +352,14 @@ export function BackupRestoreSection() {
         )}
       >
         {/* Kartu Kiri: Unduh Cadangan Lokal */}
-        <section
+        <form
+          key={downloadFormKey}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void downloadForm.handleSubmit();
+          }}
           {...stylex.props(
             u.rounded_box,
             u.border_default,
@@ -363,36 +395,55 @@ export function BackupRestoreSection() {
             </div>
 
             <div data-sx="space-y-3">
-              <PasswordInput
-                label="Kata Sandi Cadangan"
-                required
-                value={backupPassword}
-                onChange={(event) => setBackupPassword(event.target.value)}
-                autoComplete="new-password"
-                helperText="Minimal 8 karakter. Wajib diingat untuk membuka cadangan ini nanti."
-              />
-              <PasswordInput
-                label="Ulangi Kata Sandi Cadangan"
-                required
-                value={backupPasswordConfirm}
-                onChange={(event) => setBackupPasswordConfirm(event.target.value)}
-                autoComplete="new-password"
-              />
+              <downloadForm.Field name="password">
+                {(field) => (
+                  <PasswordInput
+                    label="Kata Sandi Cadangan"
+                    required
+                    strengthMeter
+                    minLength={MIN_BACKUP_PASSWORD_LENGTH}
+                    validatorHint={`Kata sandi cadangan minimal ${MIN_BACKUP_PASSWORD_LENGTH} karakter.`}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Minimal 8 karakter"
+                    helperText="Wajib diingat untuk membuka cadangan ini nanti."
+                    error={getFieldError(field.state.meta.errors)}
+                  />
+                )}
+              </downloadForm.Field>
+
+              <downloadForm.Field name="confirmPassword">
+                {(field) => (
+                  <PasswordInput
+                    label="Ulangi Kata Sandi Cadangan"
+                    required
+                    validatorHint="Ulangi kata sandi cadangan yang sama."
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Ketik ulang kata sandi"
+                    error={getFieldError(field.state.meta.errors)}
+                  />
+                )}
+              </downloadForm.Field>
             </div>
           </div>
 
           <div {...stylex.props(u.pt_3, u.border_t_default)}>
             <Button
+              type="submit"
               variant="primary"
               fullWidth
               loading={exporting}
               leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
-              onClick={handleDownloadBackup}
             >
               Unduh Cadangan Terenkripsi (.json)
             </Button>
           </div>
-        </section>
+        </form>
 
         {/* Kartu Kanan: Pulihkan dari File Cadangan */}
         <section
@@ -446,7 +497,14 @@ export function BackupRestoreSection() {
             )}
 
             {encryptedCandidate ? (
-              <div
+              <form
+                key={decryptFormKey}
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  void decryptForm.handleSubmit();
+                }}
                 {...stylex.props(
                   u.rounded_xl,
                   u.border,
@@ -463,36 +521,45 @@ export function BackupRestoreSection() {
                   File ini terenkripsi. Masukkan kata sandi cadangannya untuk memeriksa isi sebelum
                   memulihkan.
                 </p>
-                <PasswordInput
-                  label="Kata Sandi Cadangan"
-                  required
-                  value={restorePassword}
-                  onChange={(event) => setRestorePassword(event.target.value)}
-                  autoComplete="current-password"
-                />
+                <decryptForm.Field name="password">
+                  {(field) => (
+                    <PasswordInput
+                      label="Kata Sandi Cadangan"
+                      required
+                      validatorHint="Masukkan kata sandi cadangan untuk membuka file."
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) => {
+                        if (decryptError) setDecryptError(null);
+                        field.handleChange(event.target.value);
+                      }}
+                      autoComplete="current-password"
+                      placeholder="Masukkan kata sandi cadangan"
+                      error={getFieldError(field.state.meta.errors) ?? decryptError ?? undefined}
+                    />
+                  )}
+                </decryptForm.Field>
                 <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.justify_end, u.gap_2)}>
                   <Button
+                    type="button"
                     size="sm"
                     variant="ghost"
                     onClick={() => {
                       setEncryptedCandidate(null);
-                      setRestorePassword('');
+                      setDecryptError(null);
                       setParseError(null);
+                      decryptForm.reset(emptyDecryptFormValues);
+                      setDecryptFormKey((prev) => prev + 1);
                     }}
                     disabled={decrypting}
                   >
                     Batal
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    loading={decrypting}
-                    onClick={handleDecryptCandidate}
-                  >
+                  <Button type="submit" size="sm" variant="primary" loading={decrypting}>
                     Buka Cadangan
                   </Button>
                 </div>
-              </div>
+              </form>
             ) : candidate ? (
               <div
                 {...stylex.props(

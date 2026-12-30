@@ -3,7 +3,7 @@ import { u } from '@/styles/utilities';
 import { useCallback, useEffect } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Lock } from 'lucide-react';
-import { Alert, Badge, Button, LoadingState, PageHeader, Tabs } from '@/components/ui';
+import { Alert, Badge, Button, LoadingState, PageHeader, StatCard, Tabs } from '@/components/ui';
 import { AdminOnlyNotice } from '@/features/auth/AdminOnlyNotice';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { listAuditLogs, listCachedUsers } from '@/lib/db/auth.repo';
@@ -115,67 +115,46 @@ export function SettingsPage() {
           u.combo_grid_cols_1_md_grid_cols_3,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Pengguna Aktif</p>
-          <div {...stylex.props(u.mt_1, u.flex_center_y, u.gap_2)}>
-            <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content, u.truncate)}>
-              {user?.name}
-            </span>
-            <Badge variant="primary" size="xs">
-              Admin
-            </Badge>
-          </div>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
-            Mode:{' '}
-            {session?.auth_mode === 'supabase' ? 'Masuk online' : 'PIN lokal perangkat'}
-          </p>
-        </div>
+        <StatCard
+          label="Pengguna Aktif"
+          size="compact"
+          numeric={false}
+          value={
+            <div {...stylex.props(u.flex_center_y, u.gap_2)}>
+              <span {...stylex.props(u.truncate)}>{user?.name}</span>
+              <Badge variant="primary" size="xs">
+                Admin
+              </Badge>
+            </div>
+          }
+          sublabel={`Mode: ${session?.auth_mode === 'supabase' ? 'Masuk online' : 'PIN lokal perangkat'}`}
+        />
 
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Sesi Offline (Maks. 7 Hari)
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_base,
-              u.font_bold,
-              offlineSession.status === 'expired' && u.text_error,
-              offlineSession.status === 'expiring_soon' && u.text_warning,
-              offlineSession.status !== 'expired' &&
-                offlineSession.status !== 'expiring_soon' &&
-                u.text_success,
-            )}
-          >
-            {offlineSession.status === 'expired'
+        <StatCard
+          label="Sesi Offline (Maks. 7 Hari)"
+          size="compact"
+          numeric={false}
+          tone={
+            offlineSession.status === 'expired'
+              ? 'error'
+              : offlineSession.status === 'expiring_soon'
+                ? 'warning'
+                : 'success'
+          }
+          value={
+            offlineSession.status === 'expired'
               ? 'Berakhir — Perlu Login Online'
-              : `Aktif · Sisa ${offlineSession.remainingDays} hari`}
-          </p>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
-            Login terakhir:{' '}
-            {session?.last_online_login_at ? formatDateTimeId(session.last_online_login_at) : '-'}
-          </p>
-        </div>
+              : `Aktif · Sisa ${offlineSession.remainingDays} hari`
+          }
+          sublabel={`Login terakhir: ${session?.last_online_login_at ? formatDateTimeId(session.last_online_login_at) : '-'}`}
+        />
 
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Akun Perangkat</p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_base,
-              u.font_bold,
-              u.font_money,
-              u.tabular_nums,
-              u.text_base_content,
-            )}
-          >
-            {liveData.users.filter((account) => account.is_active).length} aktif /{' '}
-            {liveData.users.length} total
-          </p>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
-            PIN tersimpan aman di perangkat
-          </p>
-        </div>
+        <StatCard
+          label="Akun Perangkat"
+          size="compact"
+          value={`${liveData.users.filter((account) => account.is_active).length} aktif / ${liveData.users.length} total`}
+          sublabel="PIN tersimpan aman di perangkat"
+        />
       </div>
 
       {/* Navigasi Tab Pengaturan */}

@@ -8,7 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Building2, CheckCircle2, History, Pencil, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 import {
   Alert,
@@ -16,6 +16,7 @@ import {
   Button,
   Calendar,
   Card,
+  DataTable,
   EmptyState,
   FormModal,
   GuideButton,
@@ -25,6 +26,7 @@ import {
   NumberInput,
   PhoneInput,
   Select,
+  StatCard,
   Tabs,
   TextInput,
   ToggleField,
@@ -53,7 +55,12 @@ import {
   updateSupplier,
 } from '@/lib/db/suppliers.repo';
 import { isFeatureEnabled } from '@/lib/feature-flags';
-import { formatDateOnlyId, formatDateTimeId, formatPaymentMethodLabel } from '@/lib/format';
+import {
+  formatDateOnlyId,
+  formatDateTimeId,
+  formatNumberId,
+  formatPaymentMethodLabel,
+} from '@/lib/format';
 import { dueStatusLabel, evaluateDueStatus, formatDueDateId } from '@/lib/due-date';
 import {
   getFieldError,
@@ -84,6 +91,11 @@ import {
   purchaseFormSchema,
   toSupplierPurchaseItemInput,
 } from './supplier-purchase-form.logic';
+import {
+  createSupplierColumns,
+  createSupplierPurchaseColumns,
+  type SupplierRow,
+} from './suppliers.columns';
 
 export type SupplierSection = 'suppliers' | 'purchases' | 'debt';
 
@@ -446,6 +458,38 @@ export function SuppliersTab({
     }
   };
 
+  const supplierRows = useMemo<SupplierRow[]>(() => {
+    const debtBySupplier = new Map(
+      summary.perSupplier.map((row) => [row.supplierId, row.outstandingTotal]),
+    );
+    return (data?.suppliers ?? []).map((supplier) => ({
+      supplier,
+      outstandingTotal: debtBySupplier.get(supplier.id) ?? 0,
+    }));
+  }, [data?.suppliers, summary.perSupplier]);
+
+  const supplierColumns = useMemo(
+    () =>
+      createSupplierColumns({
+        onEdit: (supplier) => startEditSupplier(supplier),
+        onDelete: (supplier) => void handleDeleteSupplier(supplier),
+      }),
+    // startEditSupplier dan handleDeleteSupplier membaca state terbaru lewat closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const purchaseColumns = useMemo(
+    () =>
+      createSupplierPurchaseColumns({
+        onShowDetail: (purchase) => setDetailPurchaseId(purchase.id),
+        onStartPayment: (purchase) => startPayment(purchase),
+      }),
+    // startPayment membaca state terbaru lewat closure.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   const detailPurchase = data?.purchases.find((purchase) => purchase.id === detailPurchaseId) ?? null;
   const detailItems = (data?.items ?? []).filter((item) => item.purchase_id === detailPurchaseId);
   const detailPayments = (data?.payments ?? []).filter(
@@ -477,22 +521,31 @@ export function SuppliersTab({
       </div>
 
       {section === 'suppliers' && (
-        <Card>
-          <div data-sx="space-y-3">
-            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-              Daftar Supplier ({data?.suppliers.length ?? 0})
-            </h2>
-            {!data || data.suppliers.length === 0 ? (
-              <EmptyState
-                title="Belum ada supplier"
-                description="Tekan tombol Tambah Supplier di bagian atas untuk menambahkan supplier pertama."
-              />
-            ) : (
-              data.suppliers.map((supplier) => {
-                const debt = summary.perSupplier.find(
-                  (row) => row.supplierId === supplier.id,
-                );
-                return (
+        <Card
+          title={`Daftar Supplier (${formatNumberId(supplierRows.length)})`}
+          subtitle="Kelola kontak, alamat, status aktif, dan pantau utang per supplier."
+        >
+          {supplierRows.length === 0 ? (
+            <EmptyState
+              icon={<Building2 {...stylex.props(u.size_6)} aria-hidden="true" />}
+              title="Belum ada supplier"
+              description="Tekan tombol Tambah Supplier di bagian atas untuk menambahkan supplier pertama."
+            />
+          ) : (
+            <>
+              <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
+                <DataTable
+                  key="suppliers"
+                  caption="Daftar supplier toko"
+                  rows={supplierRows}
+                  rowKey={(row) => row.supplier.id}
+                  pageSize={15}
+                  columns={supplierColumns}
+                />
+              </div>
+
+              <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
+                {supplierRows.map(({ supplier, outstandingTotal }) => (
                   <div
                     key={supplier.id}
                     {...stylex.props(
@@ -524,10 +577,10 @@ export function SuppliersTab({
                       <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                         {formatPhoneDisplay(supplier.phone, 'Tanpa telepon')}
                         {supplier.address ? ` · ${supplier.address}` : ''}
-                        {debt && debt.outstandingTotal > 0 ? (
+                        {outstandingTotal > 0 ? (
                           <>
                             {' · Utang '}
-                            <MoneyText amount={debt.outstandingTotal} />
+                            <MoneyText amount={outstandingTotal} />
                           </>
                         ) : (
                           ' · Tidak ada utang'
@@ -537,6 +590,7 @@ export function SuppliersTab({
                     <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
                       <IconButton
                         size="sm"
+                        variant="ghost"
                         label={`Ubah supplier ${supplier.name}`}
                         onClick={() => startEditSupplier(supplier)}
                         icon={<Pencil {...stylex.props(u.size_4)} aria-hidden="true" />}
@@ -551,150 +605,39 @@ export function SuppliersTab({
                       />
                     </span>
                   </div>
-                );
-              })
-            )}
-          </div>
+                ))}
+              </div>
+            </>
+          )}
         </Card>
       )}
 
       {section === 'purchases' && (
-        <Card>
-          <div data-sx="space-y-3">
-            <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-              Riwayat Pembelian ({data?.purchases.length ?? 0})
-            </h2>
-            {!data || data.purchases.length === 0 ? (
-              <EmptyState
-                title="Belum ada pembelian supplier"
-                description="Tekan tombol Catat Pembelian di bagian atas untuk mencatat pembelian pertama; stok produk langsung bertambah."
-              />
-            ) : (
-              data.purchases.map((purchase) => (
-                <div
-                  key={purchase.id}
-                  {...stylex.props(
-                    u.flex_between,
-                    u.gap_2,
-                    u.rounded_lg,
-                    u.border_default,
-                    u.px_3,
-                    u.py_2,
-                  )}
-                >
-                  <div {...stylex.props(u.min_w_0)}>
-                    <p
-                      {...stylex.props(
-                        u.flex_center_y,
-                        u.gap_2,
-                        u.font_semibold,
-                        u.text_sm,
-                        u.text_base_content,
-                      )}
-                    >
-                      <span {...stylex.props(u.truncate)}>
-                        {purchase.supplier_name_snapshot}
-                      </span>
-                      <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
-                        {formatSupplierPurchaseStatusLabel(purchase.status)}
-                      </Badge>
-                      {(() => {
-                        const due = evaluateDueStatus({
-                          dueDate: purchase.due_date,
-                          outstandingAmount: purchase.outstanding_amount,
-                        });
-                        return due.status === 'overdue' || due.status === 'due_soon' ? (
-                          <Badge variant={due.status === 'overdue' ? 'error' : 'warning'} size="xs">
-                            {dueStatusLabel(due.status, due.days)}
-                            {purchase.due_date ? ` · ${formatDueDateId(purchase.due_date)}` : ''}
-                          </Badge>
-                        ) : null;
-                      })()}
-                      {purchase.sync_status !== 'synced' && (
-                        <Badge variant="info" size="xs">
-                          Menunggu Sinkronisasi
-                        </Badge>
-                      )}
-                    </p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                      {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
-                      <MoneyText amount={purchase.total_amount} /> · Dibayar{' '}
-                      <MoneyText amount={purchase.paid_amount} /> · Sisa{' '}
-                      <MoneyText amount={purchase.outstanding_amount} />
-                    </p>
-                  </div>
-                  <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
-                    <IconButton
-                      size="sm"
-                      variant="ghost"
-                      label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
-                      onClick={() => setDetailPurchaseId(purchase.id)}
-                      icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
-                    />
-                    {purchase.outstanding_amount > 0 && (
-                      <Button size="sm" variant="outline" onClick={() => startPayment(purchase)}>
-                        Bayar
-                      </Button>
-                    )}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
-      )}
-
-      {section === 'debt' && (
-        <>
-          <Card>
-            <div data-sx="space-y-2">
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                Utang Supplier
-              </h2>
-              <p {...stylex.props(u.text_sm, u.text_base_content_70)}>
-                Total sisa <MoneyText amount={summary.totalOutstanding} /> dari total pembelian{' '}
-                <MoneyText amount={summary.totalAmount} /> · {summary.unsettledCount} belum
-                lunas, {summary.settledCount} lunas.
-              </p>
-              {summary.perSupplier
-                .filter((row) => row.outstandingTotal > 0)
-                .map((row) => (
-                  <div
-                    key={row.supplierId}
-                    {...stylex.props(
-                      u.flex_between,
-                      u.gap_2,
-                      u.text_sm,
-                      u.text_base_content,
-                    )}
-                  >
-                    <span {...stylex.props(u.min_w_0, u.truncate)}>
-                      {row.supplierName} · {row.unsettledCount} pembelian belum lunas
-                    </span>
-                    <MoneyText amount={row.outstandingTotal} className={[u.font_bold]} />
-                  </div>
-                ))}
-              {summary.totalOutstanding === 0 && (
-                <EmptyState
-                  title="Tidak ada utang supplier"
-                  description="Semua pembelian supplier sudah lunas."
+        <Card
+          title={`Riwayat Pembelian (${formatNumberId(data?.purchases.length ?? 0)})`}
+          subtitle="Catatan pembelian stok masuk dan status pelunasannya."
+        >
+          {!data || data.purchases.length === 0 ? (
+            <EmptyState
+              icon={<ShoppingBag {...stylex.props(u.size_6)} aria-hidden="true" />}
+              title="Belum ada pembelian supplier"
+              description="Tekan tombol Catat Pembelian di bagian atas untuk mencatat pembelian pertama; stok produk langsung bertambah."
+            />
+          ) : (
+            <>
+              <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
+                <DataTable
+                  key="purchases"
+                  caption="Riwayat pembelian supplier"
+                  rows={data.purchases}
+                  rowKey={(purchase) => purchase.id}
+                  pageSize={15}
+                  columns={purchaseColumns}
                 />
-              )}
-            </div>
-          </Card>
+              </div>
 
-          <Card>
-            <div data-sx="space-y-3">
-              <h2 {...stylex.props(u.text_base, u.font_bold, u.text_base_content)}>
-                Pembelian Belum Lunas ({unsettledPurchases.length})
-              </h2>
-              {unsettledPurchases.length === 0 ? (
-                <EmptyState
-                  title="Semua lunas"
-                  description="Tidak ada pembelian supplier yang masih berutang."
-                />
-              ) : (
-                unsettledPurchases.map((purchase) => (
+              <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
+                {data.purchases.map((purchase) => (
                   <div
                     key={purchase.id}
                     {...stylex.props(
@@ -710,7 +653,8 @@ export function SuppliersTab({
                       <p
                         {...stylex.props(
                           u.flex_center_y,
-                          u.gap_2,
+                          u.flex_wrap,
+                          u.gap_1_5,
                           u.font_semibold,
                           u.text_sm,
                           u.text_base_content,
@@ -722,20 +666,203 @@ export function SuppliersTab({
                         <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
                           {formatSupplierPurchaseStatusLabel(purchase.status)}
                         </Badge>
+                        {(() => {
+                          const due = evaluateDueStatus({
+                            dueDate: purchase.due_date,
+                            outstandingAmount: purchase.outstanding_amount,
+                          });
+                          return due.status === 'overdue' || due.status === 'due_soon' ? (
+                            <Badge variant={due.status === 'overdue' ? 'error' : 'warning'} size="xs">
+                              {dueStatusLabel(due.status, due.days)}
+                              {purchase.due_date ? ` · ${formatDueDateId(purchase.due_date)}` : ''}
+                            </Badge>
+                          ) : null;
+                        })()}
+                        {purchase.sync_status !== 'synced' && (
+                          <Badge variant="info" size="xs">
+                            Menunggu Sinkronisasi
+                          </Badge>
+                        )}
                       </p>
                       <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
                         {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
-                        <MoneyText amount={purchase.total_amount} /> · Sisa{' '}
+                        <MoneyText amount={purchase.total_amount} /> · Dibayar{' '}
+                        <MoneyText amount={purchase.paid_amount} /> · Sisa{' '}
                         <MoneyText amount={purchase.outstanding_amount} />
                       </p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => startPayment(purchase)}>
-                      Bayar
-                    </Button>
+                    <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
+                        onClick={() => setDetailPurchaseId(purchase.id)}
+                        icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
+                      />
+                      {purchase.outstanding_amount > 0 && (
+                        <Button size="xs" variant="outline" onClick={() => startPayment(purchase)}>
+                          Bayar
+                        </Button>
+                      )}
+                    </span>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            </>
+          )}
+        </Card>
+      )}
+
+      {section === 'debt' && (
+        <>
+          <div
+            {...stylex.props(
+              u.grid,
+              u.grid_cols_1,
+              u.sm_grid_cols_3,
+              u.gap_3,
+              u.combo_grid_cols_1_sm_grid_cols_3,
+            )}
+          >
+            <StatCard
+              label="Total Sisa Utang"
+              tone={summary.totalOutstanding > 0 ? 'warning' : 'success'}
+              value={<MoneyText amount={summary.totalOutstanding} />}
+              sublabel={
+                <>
+                  dari total pembelian <MoneyText amount={summary.totalAmount} />
+                </>
+              }
+            />
+            <StatCard
+              label="Pembelian Belum Lunas"
+              tone={summary.unsettledCount > 0 ? 'warning' : 'default'}
+              value={formatNumberId(summary.unsettledCount)}
+              sublabel="masih menunggu pelunasan"
+            />
+            <StatCard
+              label="Pembelian Lunas"
+              tone="success"
+              value={formatNumberId(summary.settledCount)}
+              sublabel="sudah selesai dibayar"
+            />
+          </div>
+
+          <Card
+            title="Sisa Utang per Supplier"
+            subtitle="Ringkasan akumulasi utang aktif untuk setiap supplier."
+          >
+            {summary.totalOutstanding === 0 ? (
+              <EmptyState
+                icon={<CheckCircle2 {...stylex.props(u.size_6)} aria-hidden="true" />}
+                title="Tidak ada utang supplier"
+                description="Semua pembelian supplier sudah lunas."
+              />
+            ) : (
+              <div data-sx="divide-y divide-base-300">
+                {summary.perSupplier
+                  .filter((row) => row.outstandingTotal > 0)
+                  .map((row) => (
+                    <div
+                      key={row.supplierId}
+                      {...stylex.props(
+                        u.list_item_py_2_5_flush,
+                        u.flex_between,
+                        u.gap_2,
+                        u.text_sm,
+                        u.text_base_content,
+                      )}
+                    >
+                      <span {...stylex.props(u.min_w_0, u.truncate)}>
+                        {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian belum
+                        lunas
+                      </span>
+                      <MoneyText
+                        amount={row.outstandingTotal}
+                        className={[u.font_bold, u.text_warning, u.shrink_0]}
+                      />
+                    </div>
+                  ))}
+              </div>
+            )}
+          </Card>
+
+          <Card
+            title={`Pembelian Belum Lunas (${formatNumberId(unsettledPurchases.length)})`}
+            subtitle="Pilih pembelian yang ingin dicicil atau dilunasi."
+          >
+            {unsettledPurchases.length === 0 ? (
+              <EmptyState
+                icon={<CheckCircle2 {...stylex.props(u.size_6)} aria-hidden="true" />}
+                title="Semua lunas"
+                description="Tidak ada pembelian supplier yang masih berutang."
+              />
+            ) : (
+              <>
+                <div {...stylex.props(u.hidden, u.md_block, u.combo_hidden_md_block)}>
+                  <DataTable
+                    key="unsettled-purchases"
+                    caption="Daftar pembelian supplier belum lunas"
+                    rows={unsettledPurchases}
+                    rowKey={(purchase) => purchase.id}
+                    pageSize={15}
+                    columns={purchaseColumns}
+                  />
+                </div>
+
+                <div {...stylex.props(u.md_hidden)} data-sx="space-y-2.5">
+                  {unsettledPurchases.map((purchase) => (
+                    <div
+                      key={purchase.id}
+                      {...stylex.props(
+                        u.flex_between,
+                        u.gap_2,
+                        u.rounded_lg,
+                        u.border_default,
+                        u.px_3,
+                        u.py_2,
+                      )}
+                    >
+                      <div {...stylex.props(u.min_w_0)}>
+                        <p
+                          {...stylex.props(
+                            u.flex_center_y,
+                            u.gap_2,
+                            u.font_semibold,
+                            u.text_sm,
+                            u.text_base_content,
+                          )}
+                        >
+                          <span {...stylex.props(u.truncate)}>
+                            {purchase.supplier_name_snapshot}
+                          </span>
+                          <Badge variant={statusBadgeVariant(purchase.status)} size="xs">
+                            {formatSupplierPurchaseStatusLabel(purchase.status)}
+                          </Badge>
+                        </p>
+                        <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                          {formatDateOnlyId(purchase.purchase_date)} · Total{' '}
+                          <MoneyText amount={purchase.total_amount} /> · Sisa{' '}
+                          <MoneyText amount={purchase.outstanding_amount} />
+                        </p>
+                      </div>
+                      <span {...stylex.props(u.flex_center_y, u.gap_1, u.shrink_0)}>
+                        <IconButton
+                          size="sm"
+                          variant="ghost"
+                          label={`Detail pembelian ${purchase.supplier_name_snapshot}`}
+                          onClick={() => setDetailPurchaseId(purchase.id)}
+                          icon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
+                        />
+                        <Button size="xs" variant="outline" onClick={() => startPayment(purchase)}>
+                          Bayar
+                        </Button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </Card>
         </>
       )}

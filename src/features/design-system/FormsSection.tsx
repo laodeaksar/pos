@@ -6,6 +6,7 @@ import {
   Checkbox,
   NumberInput,
   PasswordInput,
+  PhoneInput,
   SearchInput,
   Select,
   TextInput,
@@ -29,7 +30,9 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
   const [invalidCode, setInvalidCode] = useState('A');
   const [priceValue, setPriceValue] = useState<number | ''>(15000);
   const [discountPercent, setDiscountPercent] = useState<number | ''>(10);
+  const [phoneValue, setPhoneValue] = useState('0812-3456-7890');
   const [passwordValue, setPasswordValue] = useState('rahasia123');
+  const [strongPasswordValue, setStrongPasswordValue] = useState('Toko2026!');
   const [pinValue, setPinValue] = useState('123456');
 
   const [searchValue, setSearchValue] = useState('');
@@ -46,8 +49,8 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
       {visibleIds.has('input-teks') && (
         <div id="input-teks" {...stylex.props(styles.sectionAnchor)}>
           <Card
-            title="Input Teks, Angka & Sandi"
-            subtitle="Semua kontrol input aktif secara penuh—coba ketik angka, lihat tombol tampilkan sandi, dan uji mode PIN."
+            title="Input Teks, Angka, Telepon & Sandi"
+            subtitle="Semua kontrol input aktif secara penuh—coba ketik angka, nomor telepon Indonesia, indikator kekuatan kata sandi, dan mode PIN."
           >
             <div {...stylex.props(styles.twoColGrid)}>
               <TextInput
@@ -82,11 +85,26 @@ export function FormsSection({ visibleIds }: FormsSectionProps) {
                 helperText="Mendukung prefiks maupun sufiks satuan."
               />
 
+              <PhoneInput
+                label="Nomor Telepon / WhatsApp"
+                value={phoneValue}
+                onValueChange={setPhoneValue}
+                helperText="Menyaring karakter non-telepon dan mendukung format +62 atau 08."
+              />
+
               <PasswordInput
-                label="Kata Sandi"
+                label="Kata Sandi Standar"
                 value={passwordValue}
                 onChange={(e) => setPasswordValue(e.target.value)}
                 helperText="Dilengkapi tombol tampilkan/sembunyikan berbasis IconButton."
+              />
+
+              <PasswordInput
+                label="Kata Sandi + Meter & Popover Syarat"
+                strengthMeter
+                value={strongPasswordValue}
+                onChange={(e) => setStrongPasswordValue(e.target.value)}
+                helperText="Fokuskan input untuk melihat popover syarat kekuatan sandi di atas bidang."
               />
 
               <PasswordInput

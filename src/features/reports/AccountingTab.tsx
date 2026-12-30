@@ -11,6 +11,7 @@ import {
   EmptyState,
   GuideButton,
   MoneyText,
+  StatCard,
   Tabs,
   useConfirm,
   useToast,
@@ -525,84 +526,43 @@ export function AccountingTab({
           u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Laba Bersih Periode
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_xl,
-              u.sm_text_2xl,
-              u.font_bold,
-              profitLoss.netProfit >= 0 ? u.text_success : u.text_error,
-              u.truncate,
-              u.combo_text_xl_sm_text_2xl,
-            )}
-          >
-            <MoneyText amount={profitLoss.netProfit} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Penjualan bersih <MoneyText amount={profitLoss.netSales} /> · HPP{' '}
-            <MoneyText amount={profitLoss.cogs} />
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Total Aset (akhir periode)
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_xl,
-              u.sm_text_2xl,
-              u.font_bold,
-              u.text_primary,
-              u.truncate,
-              u.combo_text_xl_sm_text_2xl,
-            )}
-          >
-            <MoneyText amount={balanceSheet.totalAssets} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Kas + Bank + Piutang + Persediaan
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Kewajiban + Ekuitas
-          </p>
-          <p
-            {...stylex.props(
-              u.mt_1,
-              u.text_xl,
-              u.sm_text_2xl,
-              u.font_bold,
-              u.text_base_content,
-              u.truncate,
-              u.combo_text_xl_sm_text_2xl,
-            )}
-          >
-            <MoneyText amount={balanceSheet.totalLiabilitiesAndEquity} />
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
-            Utang supplier + modal + laba ditahan
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
-            Neraca Saldo
-          </p>
-          <p {...stylex.props(u.mt_1)}>
+        <StatCard
+          label="Laba Bersih Periode"
+          tone={profitLoss.netProfit >= 0 ? 'success' : 'error'}
+          value={<MoneyText amount={profitLoss.netProfit} />}
+          sublabel={
+            <>
+              Penjualan bersih <MoneyText amount={profitLoss.netSales} /> · HPP{' '}
+              <MoneyText amount={profitLoss.cogs} />
+            </>
+          }
+        />
+        <StatCard
+          label="Total Aset (akhir periode)"
+          tone="primary"
+          value={<MoneyText amount={balanceSheet.totalAssets} />}
+          sublabel="Kas + Bank + Piutang + Persediaan"
+        />
+        <StatCard
+          label="Kewajiban + Ekuitas"
+          value={<MoneyText amount={balanceSheet.totalLiabilitiesAndEquity} />}
+          sublabel="Utang supplier + modal + laba ditahan"
+        />
+        <StatCard
+          label="Neraca Saldo"
+          numeric={false}
+          value={
             <Badge variant={trialBalance.balanced ? 'success' : 'error'} size="sm">
               {trialBalance.balanced ? 'Seimbang' : 'Tidak seimbang'}
             </Badge>
-          </p>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
-            Debit <MoneyText amount={trialBalance.totalDebit} /> · Kredit{' '}
-            <MoneyText amount={trialBalance.totalCredit} />
-          </p>
-        </div>
+          }
+          sublabel={
+            <>
+              Debit <MoneyText amount={trialBalance.totalDebit} /> · Kredit{' '}
+              <MoneyText amount={trialBalance.totalCredit} />
+            </>
+          }
+        />
       </div>
 
       {!balanceSheet.balanced && (
@@ -635,6 +595,7 @@ export function AccountingTab({
             subtitle="Jurnal manual dan otomatis periode terpilih. Jurnal manual tidak dapat diedit; pembatalan memakai entri pembalik."
           >
             <DataTable
+              key="jurnal"
               caption="Jurnal umum akuntansi periode terpilih"
               rows={journalRows}
               rowKey={(row) => row.id}
@@ -656,6 +617,7 @@ export function AccountingTab({
             subtitle="Saldo awal sebelum periode, mutasi debit/kredit periode, dan saldo akhir per akun mengikuti sisi normalnya."
           >
             <DataTable
+              key="buku-besar"
               caption="Buku besar per akun periode terpilih"
               rows={ledgerRows}
               rowKey={(row) => row.account.code}
@@ -677,6 +639,7 @@ export function AccountingTab({
             subtitle="Saldo kumulatif seluruh akun per akhir periode."
           >
             <DataTable
+              key="neraca-saldo"
               caption="Neraca saldo per akhir periode"
               rows={trialBalance.rows}
               rowKey={(row) => row.account.code}

@@ -27,6 +27,7 @@ import {
   MoneyText,
   PageHeader,
   SearchInput,
+  StatCard,
   StockBadge,
   Tabs,
   useConfirm,
@@ -382,30 +383,25 @@ export function ProductsPage() {
 
       {/* Ringkasan stok */}
       <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Produk Aktif</p>
-          <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.font_money_large, u.tabular_nums, u.text_base_content, u.combo_text_2xl_sm_text_3xl)}>
-            {formatNumberId(metrics.totalActive)}
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Menipis</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, metrics.lowCount > 0 ? u.text_warning : u.text_base_content)}>
-            {formatNumberId(metrics.lowCount)}
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Stok Habis</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, metrics.outCount > 0 ? u.text_error : u.text_base_content)}>
-            {formatNumberId(metrics.outCount)}
-          </p>
-        </div>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
-          <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Kategori</p>
-          <p {...stylex.props(u.mt_1, u.text_xl, u.font_bold, u.font_money, u.tabular_nums, u.text_base_content)}>
-            {formatNumberId(metrics.categoryCount)}
-          </p>
-        </div>
+        <StatCard
+          label="Produk Aktif"
+          size="hero"
+          value={formatNumberId(metrics.totalActive)}
+        />
+        <StatCard
+          label="Stok Menipis"
+          tone={metrics.lowCount > 0 ? 'warning' : 'default'}
+          value={formatNumberId(metrics.lowCount)}
+        />
+        <StatCard
+          label="Stok Habis"
+          tone={metrics.outCount > 0 ? 'error' : 'default'}
+          value={formatNumberId(metrics.outCount)}
+        />
+        <StatCard
+          label="Kategori"
+          value={formatNumberId(metrics.categoryCount)}
+        />
       </div>
 
       {/* Pencarian & Filter */}
