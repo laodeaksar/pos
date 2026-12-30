@@ -14,6 +14,7 @@ import { buttonResponsiveStyles, buttonStyles } from "./button";
 import { calendarStyles } from "./calendar";
 import {
   accountingAnalysisStyles,
+  backupRestoreStyles,
   bundleManagerStyles,
   cardStyles,
   catalogCardStyles,
@@ -22,6 +23,7 @@ import {
   paymentMethodStyles,
   reportToolbarStyles,
   supplierPurchaseFormStyles,
+  yearEndClosingStyles,
 } from "./card";
 import { checkboxStyles } from "./checkbox";
 import {
@@ -66,6 +68,7 @@ export {
   alertLayoutStyles,
   alertStyles,
   appShellStyles,
+  backupRestoreStyles,
   badgeStyles,
   badgeWrapStyles,
   bundleManagerStyles,
@@ -115,6 +118,7 @@ export {
   toggleStyles,
   unitPopoverStyles,
   workspaceShellStyles,
+  yearEndClosingStyles,
 };
 
 export const controls = {

@@ -835,3 +835,21 @@ dialog [data-modal-body] {
   scroll-padding-block: 5rem;
   overscroll-behavior: contain;
 }
+
+progress[data-storage-progress] {
+  appearance: none;
+  -webkit-appearance: none;
+  overflow: hidden;
+}
+progress[data-storage-progress]::-webkit-progress-bar {
+  background-color: transparent;
+}
+progress[data-storage-progress]::-webkit-progress-value {
+  background-color: currentColor;
+  border-radius: 9999px;
+  transition: width 200ms ease-out;
+}
+progress[data-storage-progress]::-moz-progress-bar {
+  background-color: currentColor;
+  border-radius: 9999px;
+}

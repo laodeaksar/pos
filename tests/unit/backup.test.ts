@@ -1,4 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { computeStorageUsagePercent } from '@/features/settings/BackupRestoreSection';
 import {
   BACKUP_SCHEMA_VERSION,
   buildBackupFilename,
@@ -218,5 +221,60 @@ describe('enkripsi cadangan dengan kata sandi', () => {
   it('menolak kata sandi pendek dan mengenali cadangan lama tanpa enkripsi', async () => {
     await expect(encryptBackupJson('{}', 'pendek')).rejects.toThrow(/minimal 8 karakter/);
     expect(parseEncryptedBackupEnvelope('{"format":"pos-kasir-offline-backup"}')).toBeNull();
+  });
+
+  it('menghitung persentase kapasitas penyimpanan dan menata ulang Cadangan & Sistem dengan ringkasan atas, GuideButton, serta bar kapasitas', () => {
+    expect(computeStorageUsagePercent(null)).toBe(0);
+    expect(
+      computeStorageUsagePercent({
+        usageBytes: 0,
+        quotaBytes: 1000,
+        usageRatio: 0,
+        isPersistent: true,
+        isCritical: false,
+      }),
+    ).toBe(0);
+    expect(
+      computeStorageUsagePercent({
+        usageBytes: 128,
+        quotaBytes: 1_000_000,
+        usageRatio: 0.000128,
+        isPersistent: true,
+        isCritical: false,
+      }),
+    ).toBe(1);
+    expect(
+      computeStorageUsagePercent({
+        usageBytes: 750,
+        quotaBytes: 1000,
+        usageRatio: 0.75,
+        isPersistent: false,
+        isCritical: false,
+      }),
+    ).toBe(75);
+    expect(
+      computeStorageUsagePercent({
+        usageBytes: 1200,
+        quotaBytes: 1000,
+        usageRatio: 1.2,
+        isPersistent: false,
+        isCritical: true,
+      }),
+    ).toBe(100);
+
+    const backupSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/features/settings/BackupRestoreSection.tsx'),
+      'utf8',
+    );
+    expect(backupSrc).toContain('title="Ringkasan Data Lokal"');
+    expect(backupSrc).toContain('title="Panduan Keamanan Cadangan"');
+    expect(backupSrc).toContain('<GuideButton');
+    expect(backupSrc).toContain('styles.metricsGrid');
+    expect(backupSrc).toContain('styles.securityNote');
+    expect(backupSrc).toContain('styles.dropzoneBtn');
+    expect(backupSrc).toContain('styles.stepsGrid');
+    expect(backupSrc).toContain('title="Versi Aplikasi & Penyimpanan Perangkat"');
+    expect(backupSrc).toContain('data-storage-progress=""');
+    expect(backupSrc).not.toContain('title="Simpan File Cadangan di Tempat Aman"');
   });
 });

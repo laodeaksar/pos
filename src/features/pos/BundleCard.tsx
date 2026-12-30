@@ -123,12 +123,15 @@ export function BundleCard({
             u.flex_center,
             u.size_9,
             u.rounded_lg,
-            u.bg_base_200,
-            u.text_base_content_80,
             u.transition_colors,
             u.shrink_0,
+            quantityInCart > 0 ? styles.addBtnSelected : styles.addBtnIdle,
           )}
-          data-sx="group-hover:bg-primary group-hover:text-primary-content"
+          data-sx={
+            quantityInCart === 0
+              ? 'group-hover:bg-primary group-hover:text-primary-content'
+              : undefined
+          }
         >
           <Plus {...stylex.props(u.size_4)} />
         </span>

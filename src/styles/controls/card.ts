@@ -58,6 +58,25 @@ export const catalogCardStyles = stylex.create({
     },
     backgroundColor: colors.base100,
   },
+  metaBand: {
+    marginTop: "0.5rem",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.25rem",
+    minWidth: 0,
+  },
+  addBtnIdle: {
+    backgroundColor: colors.base200,
+    color: `color-mix(in oklab, ${colors.baseContent} 80%, transparent)`,
+  },
+  addBtnSelected: {
+    backgroundColor: colors.primary,
+    color: colors.primaryContent,
+  },
+  addBtnOutOfStock: {
+    backgroundColor: `color-mix(in oklab, ${colors.base200} 65%, transparent)`,
+    color: `color-mix(in oklab, ${colors.baseContent} 35%, transparent)`,
+  },
 });
 
 export const paymentMethodStyles = stylex.create({
@@ -281,5 +300,143 @@ export const supplierPurchaseFormStyles = stylex.create({
     paddingRight: "0.75rem",
     fontSize: "0.75rem",
     lineHeight: "1.125rem",
+  },
+});
+
+export const yearEndClosingStyles = stylex.create({
+  kpiGrid: {
+    display: "grid",
+    gap: "0.75rem",
+    gridTemplateColumns: {
+      default: "repeat(2, minmax(0, 1fr))",
+      "@media (min-width: 64rem)": "repeat(4, minmax(0, 1fr))",
+    },
+  },
+  kpiCard: {
+    borderRadius: radii.box,
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: colors.base300,
+    backgroundColor: colors.base100,
+    paddingBlock: "0.875rem",
+    paddingInline: "1rem",
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.25rem",
+    minWidth: 0,
+  },
+  summaryBox: {
+    marginTop: "0.75rem",
+    paddingTop: "0.25rem",
+    borderTopWidth: "1px",
+    borderTopStyle: "solid",
+    borderTopColor: colors.base300,
+  },
+  footerBar: {
+    marginTop: "1rem",
+    paddingTop: "1rem",
+    borderTopWidth: "1px",
+    borderTopStyle: "solid",
+    borderTopColor: colors.base300,
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: "0.75rem",
+  },
+  footerNote: {
+    maxWidth: "36rem",
+  },
+});
+
+export const backupRestoreStyles = stylex.create({
+  metricsGrid: {
+    display: "grid",
+    gap: "0.625rem",
+    gridTemplateColumns: {
+      default: "repeat(2, minmax(0, 1fr))",
+      "@media (min-width: 40rem)": "repeat(3, minmax(0, 1fr))",
+      "@media (min-width: 64rem)": "repeat(6, minmax(0, 1fr))",
+    },
+  },
+  metricTile: {
+    borderRadius: "0.5rem",
+    backgroundColor: `color-mix(in oklab, ${colors.base200} 75%, transparent)`,
+    paddingBlock: "0.625rem",
+    paddingInline: "0.75rem",
+    minWidth: 0,
+  },
+  securityNote: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: "0.5rem",
+    borderRadius: "0.5rem",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    borderColor: `color-mix(in oklab, ${colors.warning} 35%, transparent)`,
+    backgroundColor: `color-mix(in oklab, ${colors.warning} 8%, transparent)`,
+    paddingBlock: "0.5rem",
+    paddingInline: "0.75rem",
+    fontSize: "0.75rem",
+    lineHeight: "1.125rem",
+    color: `color-mix(in oklab, ${colors.baseContent} 85%, transparent)`,
+  },
+  dropzoneBtn: {
+    width: "100%",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    textAlign: "center",
+    gap: "0.5rem",
+    borderRadius: "0.75rem",
+    borderWidth: "1px",
+    borderStyle: "dashed",
+    borderColor: {
+      default: colors.base300,
+      ":hover": colors.primary,
+    },
+    backgroundColor: {
+      default: `color-mix(in oklab, ${colors.base200} 40%, transparent)`,
+      ":hover": `color-mix(in oklab, ${colors.primary} 6%, transparent)`,
+    },
+    paddingBlock: "1.25rem",
+    paddingInline: "1rem",
+    cursor: "pointer",
+    transitionProperty: "border-color, background-color",
+    transitionDuration: "150ms",
+  },
+  stepsGrid: {
+    display: "grid",
+    gap: "0.5rem",
+    gridTemplateColumns: {
+      default: "repeat(1, minmax(0, 1fr))",
+      "@media (min-width: 40rem)": "repeat(3, minmax(0, 1fr))",
+    },
+  },
+  stepTile: {
+    borderRadius: "0.5rem",
+    backgroundColor: `color-mix(in oklab, ${colors.base200} 55%, transparent)`,
+    paddingBlock: "0.5rem",
+    paddingInline: "0.625rem",
+    fontSize: "0.75rem",
+    lineHeight: "1.125rem",
+  },
+  storageProgress: {
+    display: "block",
+    width: "100%",
+    height: "0.5rem",
+    backgroundColor: colors.base300,
+    borderRadius: "9999px",
+    borderWidth: 0,
+  },
+  storageProgressNormal: {
+    color: colors.primary,
+  },
+  storageProgressWarning: {
+    color: colors.warning,
+  },
+  storageProgressCritical: {
+    color: colors.error,
   },
 });

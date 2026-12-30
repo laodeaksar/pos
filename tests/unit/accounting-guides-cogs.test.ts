@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { createYearEndClosingColumns } from '@/features/reports/accounting.columns';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '../..');
 
@@ -98,5 +99,18 @@ describe('Tombol Info GuideButton popover & Modal Kelengkapan HPP massal', () =>
     expect(cogsModal).toContain('<SearchInput');
     expect(cogsModal).toContain('<NumberInput');
     expect(cogsModal).toContain('<Modal');
+  });
+
+  it('Tutup Buku menampilkan strip 4 kartu ringkasan dan tabel DataTable kolom sejajar (Akun, Jurnal, Akhir, Awal)', () => {
+    const columns = createYearEndClosingColumns(2026);
+    expect(columns.map((col) => col.header)).toEqual(['Akun', 'Jurnal', 'Akhir 2026', 'Awal 2027']);
+
+    const yearEndCard = readProjectFile('src/features/reports/YearEndClosingCard.tsx');
+    expect(yearEndCard).toContain('styles.kpiGrid');
+    expect(yearEndCard).toContain('styles.kpiCard');
+    expect(yearEndCard).toContain('<DataTable');
+    expect(yearEndCard).toContain('createYearEndClosingColumns(year)');
+    expect(yearEndCard).toContain('styles.summaryBox');
+    expect(yearEndCard).toContain('styles.footerBar');
   });
 });

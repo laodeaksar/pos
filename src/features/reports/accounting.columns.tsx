@@ -6,8 +6,9 @@ import {
   type AccountingJournalEntry,
   type AccountingPeriodMetricDelta,
   type TrialBalanceRow,
+  type YearEndClosingRow,
 } from '@/lib/accounting';
-import { formatShortDateId } from '@/lib/format';
+import { formatNumberId, formatShortDateId } from '@/lib/format';
 import { u } from '@/styles/utilities';
 
 export interface JournalLineRow {
@@ -353,6 +354,65 @@ export function createAccountingComparisonColumns() {
           </span>
         );
       },
+    }),
+  ]);
+}
+
+const yearEndHelper = columnHelperFor<YearEndClosingRow>();
+
+export function createYearEndClosingColumns(year: number) {
+  return yearEndHelper.columns([
+    yearEndHelper.accessor((row) => `${row.account.number} ${row.account.label}`, {
+      id: 'account',
+      header: 'Akun',
+      sortFn: 'text',
+      meta: { maxWidth: 280 },
+      cell: ({ row }) => {
+        const label = `${row.original.account.number} · ${row.original.account.label}`;
+        return (
+          <span title={label} {...stylex.props(u.block, u.font_medium, u.truncate)}>
+            {label}
+          </span>
+        );
+      },
+    }),
+    yearEndHelper.accessor('sourceEntryCount', {
+      header: 'Jurnal',
+      sortFn: 'basic',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div
+          {...stylex.props(
+            u.text_right,
+            u.whitespace_nowrap,
+            u.text_base_content_65,
+            u.font_money,
+            u.tabular_nums,
+          )}
+        >
+          {formatNumberId(row.original.sourceEntryCount)} jurnal
+        </div>
+      ),
+    }),
+    yearEndHelper.accessor('closingBalance', {
+      header: `Akhir ${year}`,
+      sortFn: 'basic',
+      meta: { align: 'right' },
+      cell: ({ row }) => moneyCell(row.original.closingBalance),
+    }),
+    yearEndHelper.accessor('openingBalance', {
+      header: `Awal ${year + 1}`,
+      sortFn: 'basic',
+      meta: { align: 'right' },
+      cell: ({ row }) => (
+        <div {...stylex.props(u.text_right, u.whitespace_nowrap)}>
+          {row.original.openingBalance === 0 ? (
+            <span {...stylex.props(u.text_base_content_60, u.font_money, u.tabular_nums)}>—</span>
+          ) : (
+            <MoneyText amount={row.original.openingBalance} className={[u.font_semibold]} />
+          )}
+        </div>
+      ),
     }),
   ]);
 }

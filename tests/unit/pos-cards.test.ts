@@ -9,12 +9,18 @@ function readProjectFile(relPath: string): string {
 }
 
 describe('Kartu katalog & pemecahan modular layar Kasir', () => {
-  it('mengunci tinggi baris atas ProductCard (h-6 + items-center) agar product.name tidak bergeser saat quantityInCart muncul', () => {
+  it('mengunci tinggi baris atas ProductCard, memformat qty desimal, memindahkan kemasan/grosir ke zona tengah, dan membedakan status tombol +', () => {
     const src = readProjectFile('src/features/pos/ProductCard.tsx');
 
     expect(src).toContain('u.flex_between, u.gap_2, u.h_6');
     expect(src).toContain('u.min_w_0, u.flex_1, u.text_xs, u.text_base_content_50');
     expect(src).toContain('quantityInCart > 0 && (');
+    expect(src).toContain('formatQuantity(quantityInCart)');
+    expect(src).toContain('styles.metaBand');
+    expect(src).toContain('isDecimalUnit(baseUnit)');
+    expect(src).toContain('styles.addBtnSelected');
+    expect(src).toContain('styles.addBtnOutOfStock');
+    expect(src).toContain('styles.addBtnIdle');
   });
 
   it('menyelaraskan gaya, status terpilih, tombol tambah, dan badge jumlah BundleCard dengan ProductCard', () => {
@@ -25,6 +31,8 @@ describe('Kartu katalog & pemecahan modular layar Kasir', () => {
     expect(src).toContain('catalogCardStyles');
     expect(cardStylesSrc).toContain('cardSelected:');
     expect(cardStylesSrc).toContain('cardIdle:');
+    expect(cardStylesSrc).toContain('addBtnSelected:');
+    expect(cardStylesSrc).toContain('addBtnOutOfStock:');
     expect(src).not.toContain('u.min_h_126px');
     expect(src).toContain('u.transition_colors');
     expect(src).toContain('u.cursor_pointer');
@@ -32,6 +40,7 @@ describe('Kartu katalog & pemecahan modular layar Kasir', () => {
     expect(src).toContain('u.focus_ring');
     expect(src).toContain('u.flex_between, u.gap_2, u.h_6');
     expect(src).toContain('quantityInCart > 0 ? [styles.cardSelected, u.shadow_xs] : styles.cardIdle');
+    expect(src).toContain('quantityInCart > 0 ? styles.addBtnSelected : styles.addBtnIdle');
     expect(src).toContain('quantityInCart > 0 && (');
     expect(src).toContain('<Plus');
   });
