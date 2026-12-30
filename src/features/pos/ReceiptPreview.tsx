@@ -286,9 +286,6 @@ export function ReceiptPreview({
             Status: {transaction.sync_status === 'synced' ? 'Tersinkron' : 'Tersimpan Lokal'}
           </p>
         </div>
-
-        {/* Tepi sobekan perforasi, hanya layar; disembunyikan saat cetak */}
-        <div aria-hidden="true" className="receipt-tear-edge" />
       </article>
     </div>
   );

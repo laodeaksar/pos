@@ -34,7 +34,7 @@ function moneyCell(amount: number) {
   return (
     <div {...stylex.props(u.text_right, u.whitespace_nowrap)}>
       {amount === 0 ? (
-        <span {...stylex.props(u.text_base_content_65, u.font_money, u.tabular_nums)}>—</span>
+        <span {...stylex.props(u.text_base_content_60, u.font_money, u.tabular_nums)}>—</span>
       ) : (
         <MoneyText amount={amount} />
       )}
@@ -78,7 +78,7 @@ export function createJournalColumns(input: {
               <Badge variant={entry.source === 'manual' ? 'info' : 'neutral'} size="xs">
                 {entry.source === 'manual' ? 'Manual' : 'Otomatis'}
               </Badge>
-              <span {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+              <span {...stylex.props(u.text_xs, u.text_base_content_60, u.truncate)}>
                 {entry.sourceLabel}
                 {entry.reversedById ? ' · sudah dibatalkan' : ''}
               </span>

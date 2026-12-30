@@ -114,7 +114,7 @@ export function AuditLogTab({ auditLogs, users }: AuditLogTabProps) {
                 </div>
                 <p {...stylex.props(u.text_sm, u.text_base_content)}>{log.reason}</p>
               </div>
-              <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_65, u.shrink_0)}>
+              <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60, u.shrink_0)}>
                 {formatDateTimeId(log.created_at)}
               </span>
             </div>

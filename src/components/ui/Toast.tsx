@@ -44,6 +44,7 @@ export function ToastList({
       data-toast-list="true"
       {...stylex.props(
         u.toast,
+        u.toast_top,
         u.toast_end,
         u.z_60,
         u.pointer_events_none,
@@ -111,8 +112,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback(
     (message: string, type: ToastType = 'info') => {
       const id = generateId();
-      // Satu toast pada satu waktu: toast baru menggantikan yang lama.
-      setItems([{ id, type, message }]);
+      setItems((prev) => [...prev.slice(-3), { id, type, message }]);
       window.setTimeout(() => {
         dismissToast(id);
       }, 4200);

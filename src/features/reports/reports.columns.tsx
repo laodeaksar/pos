@@ -35,7 +35,7 @@ export function createReportColumns(deps: ReportColumnsDeps) {
             >
               {tx.receipt_number}
             </p>
-            <p title={timeLine} {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
+            <p title={timeLine} {...stylex.props(u.text_xs, u.text_base_content_60, u.truncate)}>
               {timeLine}
             </p>
           </div>
@@ -61,20 +61,23 @@ export function createReportColumns(deps: ReportColumnsDeps) {
       header: 'Status',
       enableSorting: false,
       cell: ({ row }) => (
-        <Badge
-          variant={
-            row.original.transaction.status === 'refunded'
-              ? 'error'
-              : row.original.transaction.status === 'partially_refunded' ||
-                  row.original.transaction.sync_status !== 'synced'
-                ? 'warning'
-                : 'success'
-          }
-          size="xs"
-        >
-          {formatTransactionStatusLabel(row.original.transaction.status)} ·{' '}
-          {formatSyncStatusLabel(row.original.transaction.sync_status)}
-        </Badge>
+        <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.gap_1)}>
+          <Badge
+            variant={
+              row.original.transaction.status === 'completed'
+                ? 'success'
+                : row.original.transaction.status === 'partially_refunded'
+                  ? 'warning'
+                  : 'error'
+            }
+            size="xs"
+          >
+            {formatTransactionStatusLabel(row.original.transaction.status)}
+          </Badge>
+          <Badge variant={row.original.transaction.sync_status === 'synced' ? 'success' : 'warning'} size="xs">
+            {formatSyncStatusLabel(row.original.transaction.sync_status)}
+          </Badge>
+        </div>
       ),
     }),
     columnHelper.accessor('netTotal', {

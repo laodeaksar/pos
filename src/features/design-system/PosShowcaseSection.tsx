@@ -151,7 +151,7 @@ export function PosShowcaseSection({ visibleIds }: PosShowcaseSectionProps) {
                   data-sx="divide-y divide-base-300/80"
                 >
                   {sampleCart.length === 0 ? (
-                    <p {...stylex.props(u.py_6, u.text_center, u.text_xs, u.text_base_content_65)}>
+                    <p {...stylex.props(u.py_6, u.text_center, u.text_xs, u.text_base_content_60)}>
                       Keranjang contoh kosong. Ketuk salah satu ProductCard di atas untuk menambahkan.
                     </p>
                   ) : (

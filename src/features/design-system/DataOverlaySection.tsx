@@ -64,7 +64,7 @@ export function DataOverlaySection({ visibleIds }: DataOverlaySectionProps) {
           cell: (info) => (
             <div>
               <p {...stylex.props(u.font_medium, u.text_base_content)}>{info.getValue()}</p>
-              <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+              <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
                 {info.row.original.category}
               </p>
             </div>

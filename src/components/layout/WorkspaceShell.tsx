@@ -395,7 +395,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
                 <div {...stylex.props(u.px_2_5, u.py_1, u.flex_between, u.gap_2)}>
                   <div {...stylex.props(u.min_w_0)}>
                     <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>{user.name}</p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
                       {offlineSession.status === 'expired'
                         ? 'Sesi offline 7 hari berakhir'
                         : `Sesi offline tersisa ${offlineSession.remainingDays} hari`}

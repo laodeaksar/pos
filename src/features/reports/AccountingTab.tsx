@@ -519,13 +519,13 @@ export function AccountingTab({
       <div
         {...stylex.props(
           u.grid,
-          u.grid_cols_3,
-          u.lg_grid_cols_5,
+          u.grid_cols_2,
+          u.lg_grid_cols_4,
           u.gap_3,
-          u.combo_grid_cols_3_lg_grid_cols_5,
+          u.combo_grid_cols_2_lg_grid_cols_4,
         )}
       >
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4, u.combo_col_span_3_lg_col_span_2)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>
             Laba Bersih Periode
           </p>
@@ -542,7 +542,7 @@ export function AccountingTab({
           >
             <MoneyText amount={profitLoss.netProfit} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Penjualan bersih <MoneyText amount={profitLoss.netSales} /> · HPP{' '}
             <MoneyText amount={profitLoss.cogs} />
           </p>
@@ -564,7 +564,7 @@ export function AccountingTab({
           >
             <MoneyText amount={balanceSheet.totalAssets} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Kas + Bank + Piutang + Persediaan
           </p>
         </div>
@@ -585,7 +585,7 @@ export function AccountingTab({
           >
             <MoneyText amount={balanceSheet.totalLiabilitiesAndEquity} />
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_60)}>
             Utang supplier + modal + laba ditahan
           </p>
         </div>
@@ -598,7 +598,7 @@ export function AccountingTab({
               {trialBalance.balanced ? 'Seimbang' : 'Tidak seimbang'}
             </Badge>
           </p>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
             Debit <MoneyText amount={trialBalance.totalDebit} /> · Kredit{' '}
             <MoneyText amount={trialBalance.totalCredit} />
           </p>

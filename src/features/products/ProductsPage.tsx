@@ -381,16 +381,11 @@ export function ProductsPage() {
       )}
 
       {/* Ringkasan stok */}
-      <div {...stylex.props(u.grid, u.grid_cols_3, u.lg_grid_cols_5, u.gap_3, u.combo_grid_cols_3_lg_grid_cols_5)}>
-        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4, u.combo_col_span_3_lg_col_span_2)}>
+      <div {...stylex.props(u.grid, u.grid_cols_2, u.lg_grid_cols_4, u.gap_3, u.combo_grid_cols_2_lg_grid_cols_4)}>
+        <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Produk Aktif</p>
           <p {...stylex.props(u.mt_1, u.text_2xl, u.sm_text_3xl, u.font_bold, u.font_money_large, u.tabular_nums, u.text_base_content, u.combo_text_2xl_sm_text_3xl)}>
             {formatNumberId(metrics.totalActive)}
-          </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
-            {metrics.lowCount + metrics.outCount > 0
-              ? `${formatNumberId(metrics.lowCount + metrics.outCount)} produk perlu restok`
-              : 'Semua stok aman'}
           </p>
         </div>
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
@@ -537,12 +532,12 @@ export function ProductsPage() {
                       packPricing.originalPackPrice != null &&
                       packPricing.finalPackPrice != null && (
                         <div {...stylex.props(u.inline_flex, u.flex_wrap, u.items_baseline, u.gap_1)}>
-                          <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                          <span {...stylex.props(u.text_xs, u.text_base_content_60)}>
                             {containerLabel} ({packPricing.packSize} {productBaseUnit(p)})
                           </span>
                           <MoneyText
                             amount={packPricing.originalPackPrice}
-                            className={[u.text_xs, u.text_base_content_65, u.line_through]}
+                            className={[u.text_xs, u.text_base_content_55, u.line_through]}
                           />
                           <MoneyText
                             amount={packPricing.finalPackPrice}
@@ -617,7 +612,7 @@ export function ProductsPage() {
                         <IconButton
                           size="sm"
                           label={`Hapus ${p.name}`}
-                          className={[u.text_base_content_65, u.hover_text_error, u.hover_bg_error_10]}
+                          className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDeleteProduct(p)}
                           icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                         />
