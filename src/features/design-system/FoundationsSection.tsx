@@ -99,7 +99,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                   <p {...stylex.props(u.text_2xl, u.font_bold, u.tracking_tight, u.text_base_content)}>
                     Ringkasan Penjualan Harian
                   </p>
-                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60)}>
+                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_65)}>
                     text_2xl · font_bold · tracking_tight
                   </span>
                 </div>
@@ -107,7 +107,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                   <p {...stylex.props(u.text_lg, u.font_semibold, u.text_base_content)}>
                     Judul Bagian & Kartu Utama
                   </p>
-                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60)}>
+                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_65)}>
                     text_lg · font_semibold
                   </span>
                 </div>
@@ -115,7 +115,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                   <p {...stylex.props(u.text_sm, u.text_base_content_80, u.leading_relaxed)}>
                     Teks isi operasional 14 px untuk tabel, deskripsi formulir, dan catatan pembukuan.
                   </p>
-                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60)}>
+                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_65)}>
                     text_sm · leading_relaxed
                   </span>
                 </div>
@@ -125,7 +125,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                     <MoneyText amount={1245000} className={[u.text_lg, u.font_bold, u.text_primary]} />
                     <MoneyText amount={-12500} className={[u.text_sm, u.font_semibold, u.text_success]} />
                   </div>
-                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60)}>
+                  <span {...stylex.props(u.text_xs, u.font_money, u.text_base_content_65)}>
                     Geist Mono · tabular_nums
                   </span>
                 </div>
@@ -148,7 +148,7 @@ export function FoundationsSection({ visibleIds }: FoundationsSectionProps) {
                           {item.value}
                         </span>
                       </div>
-                      <p {...stylex.props(u.text_xs, u.font_money, u.text_base_content_60)}>
+                      <p {...stylex.props(u.text_xs, u.font_money, u.text_base_content_65)}>
                         {item.label}
                       </p>
                     </div>

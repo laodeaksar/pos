@@ -19,9 +19,11 @@ export const typography = stylex.create({
   },
   font_money: {
     fontVariantNumeric: "tabular-nums",
-    fontFamily: "Geist Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace",
-    // Rapatkan sel mono agar titik ribuan tidak terlihat renggang (Rp68 .500).
-    letterSpacing: "-0.09em",
+    // Antislop tahap 3: angka uang mengikuti total keranjang yang sudah rapat
+    // (Geist tabular), bukan Geist Mono yang celah titik ribuannya renggang
+    // (Rp68 .500) di kartu, tabel, dan stat.
+    fontFamily: "Geist,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
+    letterSpacing: "-0.01em",
   },
   font_money_large: {
     fontVariantNumeric: "tabular-nums",

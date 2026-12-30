@@ -143,13 +143,13 @@ export function ProductDiscountModal({
                   u.text_base,
                   u.font_bold,
                   u.text_base_content,
-                  packPricing.discountPercent > 0 && u.text_base_content_55,
+                  packPricing.discountPercent > 0 && u.text_base_content_65,
                   packPricing.discountPercent > 0 && u.line_through,
                 )}
               >
                 <MoneyText amount={packPricing.originalPackPrice ?? 0} />
               </p>
-              <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_55)}>
+              <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
                 Satuan: <MoneyText amount={product.price} />/{baseUnit}
               </p>
             </div>

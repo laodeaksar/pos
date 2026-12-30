@@ -1309,11 +1309,11 @@ export function SuppliersTab({
               <span>
                 Total <MoneyText amount={purchaseTotal} className={[u.font_bold]} />
               </span>
-              <span {...stylex.props(u.text_base_content_60)}>·</span>
+              <span {...stylex.props(u.text_base_content_65)}>·</span>
               <span>
                 Dibayar <MoneyText amount={purchasePaidAmount} className={[u.font_semibold]} />
               </span>
-              <span {...stylex.props(u.text_base_content_60)}>·</span>
+              <span {...stylex.props(u.text_base_content_65)}>·</span>
               <span>
                 Sisa utang{' '}
                 <MoneyText

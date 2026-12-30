@@ -29,6 +29,7 @@ export const badgeStyles = stylex.create({
   badge_error: {
     "--badge-color": `${colors.error}`,
     "--badge-fg": `${colors.errorContent}`,
+    "--badge-text": `${colors.errorText}`,
   },
   badge_ghost: {
     borderColor: `${colors.base200}`,
@@ -39,6 +40,7 @@ export const badgeStyles = stylex.create({
   badge_info: {
     "--badge-color": `${colors.info}`,
     "--badge-fg": `${colors.infoContent}`,
+    "--badge-text": `${colors.infoText}`,
   },
   badge_md: {
     "--size": "calc(.25rem * 6)",
@@ -51,6 +53,7 @@ export const badgeStyles = stylex.create({
   badge_primary: {
     "--badge-color": `${colors.primary}`,
     "--badge-fg": `${colors.primaryContent}`,
+    "--badge-text": `${colors.primary}`,
   },
   badge_secondary: {
     "--badge-color": `${colors.secondary}`,
@@ -61,7 +64,7 @@ export const badgeStyles = stylex.create({
     fontSize: ".75rem",
   },
   badge_soft: {
-    color: `var(--badge-color,${colors.baseContent})`,
+    color: `var(--badge-text,var(--badge-color,${colors.baseContent}))`,
     backgroundColor: `color-mix(in oklab, var(--badge-color,${colors.baseContent}) 8%, ${colors.base100})`,
     borderColor: `color-mix(in oklab, var(--badge-color,${colors.baseContent}) 10%, ${colors.base100})`,
     backgroundImage: "none",
@@ -69,14 +72,16 @@ export const badgeStyles = stylex.create({
   badge_success: {
     "--badge-color": `${colors.success}`,
     "--badge-fg": `${colors.successContent}`,
+    "--badge-text": `${colors.successText}`,
   },
   badge_warning: {
     "--badge-color": `${colors.warning}`,
     "--badge-fg": `${colors.warningContent}`,
+    "--badge-text": `${colors.warningText}`,
   },
   badge_xs: {
-    "--size": "calc(.25rem * 4)",
-    fontSize: ".625rem",
+    "--size": "calc(.25rem * 5)",
+    fontSize: ".75rem",
   },
 });
 
@@ -134,7 +139,7 @@ export const stockBadgeStyles = stylex.create({
 
 export const syncStatusBadgeStyles = stylex.create({
   pill: {
-    minHeight: "2.25rem",
+    minHeight: "2.75rem",
     paddingBlock: "0.375rem",
     paddingInline: "0.625rem",
     gap: "0.375rem",

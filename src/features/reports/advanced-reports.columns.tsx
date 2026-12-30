@@ -24,7 +24,7 @@ function nameCell(name: string, sub: string) {
       <p title={name} {...stylex.props(u.font_medium, u.text_base_content, u.truncate)}>
         {name}
       </p>
-      <p title={sub} {...stylex.props(u.text_xs, u.text_base_content_60, u.truncate)}>
+      <p title={sub} {...stylex.props(u.text_xs, u.text_base_content_65, u.truncate)}>
         {sub}
       </p>
     </div>
@@ -43,7 +43,7 @@ function unavailableCell() {
   return (
     <span
       title="Harga beli terakhir belum tercatat untuk produk ini"
-      {...stylex.props(u.block, u.text_right, u.text_sm, u.text_base_content_60, u.whitespace_nowrap)}
+      {...stylex.props(u.block, u.text_right, u.text_sm, u.text_base_content_65, u.whitespace_nowrap)}
     >
       tidak tersedia
     </span>
@@ -122,7 +122,7 @@ export function createAdvancedProductColumns() {
               className={[u.font_semibold, margin < 0 ? u.text_error : u.text_success]}
             />
             {marginPercent !== null && (
-              <p {...stylex.props(u.text_xs, u.text_base_content_60, u.font_money, u.whitespace_nowrap)}>
+              <p {...stylex.props(u.text_xs, u.text_base_content_65, u.font_money, u.whitespace_nowrap)}>
                 {formatDecimalId(marginPercent)}% dari omzet
               </p>
             )}
@@ -173,7 +173,7 @@ export function createAdvancedHourlyColumns() {
         row.original.refundTotal > 0 ? (
           moneyCell(row.original.refundTotal, [u.text_error])
         ) : (
-          <span {...stylex.props(u.block, u.text_right, u.text_base_content_60)}>—</span>
+          <span {...stylex.props(u.block, u.text_right, u.text_base_content_65)}>—</span>
         ),
     }),
     hourlyHelper.accessor('netTotal', {
@@ -227,7 +227,7 @@ export function createAdvancedCashierColumns() {
         row.original.refundTotal > 0 ? (
           moneyCell(row.original.refundTotal, [u.text_error])
         ) : (
-          <span {...stylex.props(u.block, u.text_right, u.text_base_content_60)}>—</span>
+          <span {...stylex.props(u.block, u.text_right, u.text_base_content_65)}>—</span>
         ),
     }),
     cashierHelper.accessor('netTotal', {

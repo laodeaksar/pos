@@ -118,14 +118,14 @@ export function SettingsPage() {
         <div {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_4)}>
           <p {...stylex.props(u.text_xs, u.font_medium, u.text_base_content_65)}>Pengguna Aktif</p>
           <div {...stylex.props(u.mt_1, u.flex_center_y, u.gap_2)}>
-            <span {...stylex.props(u.text_base, u.font_bold, u.text_base_content, u.truncate)}>
+            <span {...stylex.props(u.text_lg, u.font_bold, u.text_base_content, u.truncate)}>
               {user?.name}
             </span>
             <Badge variant="primary" size="xs">
               Admin
             </Badge>
           </div>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>
             Mode:{' '}
             {session?.auth_mode === 'supabase' ? 'Masuk online' : 'PIN lokal perangkat'}
           </p>
@@ -151,7 +151,7 @@ export function SettingsPage() {
               ? 'Berakhir — Perlu Login Online'
               : `Aktif · Sisa ${offlineSession.remainingDays} hari`}
           </p>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>
             Login terakhir:{' '}
             {session?.last_online_login_at ? formatDateTimeId(session.last_online_login_at) : '-'}
           </p>
@@ -172,7 +172,7 @@ export function SettingsPage() {
             {liveData.users.filter((account) => account.is_active).length} aktif /{' '}
             {liveData.users.length} total
           </p>
-          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_60)}>
+          <p {...stylex.props(u.mt_1, u.text_xs, u.text_base_content_65)}>
             PIN tersimpan aman di perangkat
           </p>
         </div>

@@ -190,7 +190,8 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
     wasOnlineRef.current = isOnline;
 
     if (cameBackOnline && canAutoSync) {
-      void syncNow({ retryFailed: true, silent: false });
+      // Sinkronisasi rutin otomatis senyap: header sudah menunjukkan Online.
+      void syncNow({ retryFailed: true, silent: true });
     }
   }, [isOnline, canAutoSync, syncNow]);
 

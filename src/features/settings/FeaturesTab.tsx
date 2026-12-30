@@ -105,12 +105,16 @@ export function FeaturesTab({ settings }: { settings: StoreSettingsRecord | unde
                     {feature.description}
                   </p>
                 </div>
-                <Toggle
-                  aria-label={`${feature.label}: ${enabled ? 'aktif' : 'nonaktif'}`}
-                  checked={enabled}
-                  disabled={unavailable || busyKey === feature.key}
-                  onChange={(e) => void handleToggle(feature, e.target.checked)}
-                />
+                <label
+                  {...stylex.props(u.flex_center, u.min_h_11, u.min_w_11, u.cursor_pointer, u.shrink_0)}
+                >
+                  <Toggle
+                    aria-label={`${feature.label}: ${enabled ? 'aktif' : 'nonaktif'}`}
+                    checked={enabled}
+                    disabled={unavailable || busyKey === feature.key}
+                    onChange={(e) => void handleToggle(feature, e.target.checked)}
+                  />
+                </label>
               </li>
             );
           })}

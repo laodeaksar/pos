@@ -211,8 +211,8 @@ export function LoginPage() {
   }, [activeUsers.length, isAuthenticated, setActiveTab]);
 
   return (
-    <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex_center, u.py_6, u.px_3)}>
-      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border_default, u.bg_base_100, u.p_6, u.shadow_sm)} data-sx="space-y-5">
+    <div {...stylex.props(u.min_h_calc_100dvh_2rem, u.flex_center, u.py_4, u.px_3)}>
+      <div {...stylex.props(u.w_full, u.max_w_md, u.rounded_2xl, u.border_default, u.bg_base_100, u.p_5, u.shadow_sm)} data-sx="space-y-4">
         {/* Header Brand */}
         <div {...stylex.props(u.flex, u.items_start, u.gap_3)}>
           <div {...stylex.props(u.size_11, u.rounded_xl, u.bg_primary_10, u.text_primary, u.flex_center, u.shrink_0)}>
@@ -228,29 +228,25 @@ export function LoginPage() {
           </div>
         </div>
 
-        {/* Notifikasi Sesi Offline 7 Hari Kedaluwarsa */}
-        {offlineSession.status === 'expired' && (
+        {/* Satu kotak info berprioritas agar form naik ke layar pertama */}
+        {offlineSession.status === 'expired' ? (
           <Alert variant="warning" title="Sesi Offline 7 Hari Berakhir">
             Data transaksi lama Anda tetap aman di perangkat. Sambungkan internet dan masuk kembali
             untuk membuka transaksi baru.
           </Alert>
-        )}
-
-        {!isOnline && (
+        ) : !isOnline ? (
           <Alert variant="info" title="Sedang Offline">
             <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5)}>
               <WifiOff {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
               Gunakan tab Masuk PIN Lokal untuk mengakses akun yang sudah tersimpan di perangkat ini.
             </span>
           </Alert>
-        )}
-
-        {activeUsers.length === 0 && (
+        ) : activeUsers.length === 0 && supabaseConfigured !== false ? (
           <Alert variant="info" title="Penyiapan Pertama Perangkat">
             Masuk online sebagai Admin, lalu buat PIN perangkat. Akun Kasir dibuat oleh Admin
             setelah penyiapan pertama selesai.
           </Alert>
-        )}
+        ) : null}
 
         {/* Pilihan mode masuk hanya bila ada akun lokal di perangkat */}
         {activeUsers.length > 0 && (
@@ -338,7 +334,7 @@ export function LoginPage() {
                   maxLength={PIN_LENGTH}
                   pattern="[0-9]{6}"
                   autoComplete="off"
-                  placeholder="Buat 6 digit PIN lokal perangkat ini"
+                  placeholder="Buat 6 digit PIN"
                   validatorHint="PIN harus tepat 6 digit angka."
                   helperText="Dipakai untuk membuka layar dengan cepat saat aplikasi dibuka ulang."
                   value={field.state.value}

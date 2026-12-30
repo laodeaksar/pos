@@ -385,7 +385,7 @@ export function OfflineQueueModal({
                         {item.status === 'failed' ? 'Gagal Kirim' : 'Menunggu Sinkronisasi'}
                       </Badge>
                     </div>
-                    <p {...stylex.props(u.text_base_content_60)}>
+                    <p {...stylex.props(u.text_base_content_65)}>
                       Dibuat {formatDateTimeId(item.created_at)}
                       {item.attempt_count > 0 ? ` · Percobaan ke-${item.attempt_count}` : ''}
                     </p>
@@ -431,7 +431,7 @@ export function OfflineQueueModal({
               <span {...stylex.props(u.font_money, u.font_semibold, u.text_base_content)}>
                 {storageStatus ? formatStorageBytes(storageStatus.usageBytes) : 'Aktif'}
               </span>
-              <span {...stylex.props(u.text_base_content_60, u.ml_1_5)}>
+              <span {...stylex.props(u.text_base_content_65, u.ml_1_5)}>
                 · {storageStatus?.isPersistent ? 'Permanen' : 'Standar'}
               </span>
             </div>

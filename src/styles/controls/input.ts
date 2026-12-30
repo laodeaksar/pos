@@ -23,7 +23,11 @@ export const inputStyles = stylex.create({
     cursor: "text",
     width: "clamp(3rem,20rem,100%)",
     height: "var(--size)",
-    fontSize: "max(var(--font-size,0rem), var(--font-size-min,.875rem))",
+    // 16px di mobile agar tidak memicu zoom otomatis iOS; desktop 14px.
+    fontSize: {
+      default: "max(var(--font-size,0rem), var(--font-size-min,1rem))",
+      "@media (min-width: 40rem)": "max(var(--font-size,0rem), var(--font-size-min,.875rem))",
+    },
     touchAction: "manipulation",
     borderTopWidth: "1px",
     borderRightWidth: "1px",

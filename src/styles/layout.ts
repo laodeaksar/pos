@@ -217,6 +217,9 @@ export const layout = stylex.create({
   min_w_9: {
     minWidth: "calc(.25rem * 9)",
   },
+  min_w_11: {
+    minWidth: "calc(.25rem * 11)",
+  },
   overflow_hidden: {
     overflow: "hidden",
   },
@@ -380,6 +383,10 @@ export const layout = stylex.create({
   flex_col_box: {
     display: "flex",
     flexDirection: "column",
+  },
+  size_2_5: {
+    width: "calc(.25rem * 2.5)",
+    height: "calc(.25rem * 2.5)",
   },
   size_3: {
     width: "calc(.25rem * 3)",

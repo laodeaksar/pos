@@ -250,7 +250,7 @@ export function ActionMenu({
           u.btn,
           u.btn_square,
           variant === 'ghost' ? u.btn_ghost : u.btn_outline,
-          size === 'sm' ? [u.btn_sm, u.size_10, u.min_h_10] : [u.size_11, u.min_h_11],
+          size === 'sm' ? [u.btn_sm, u.size_11, u.min_h_11] : [u.size_11, u.min_h_11],
           u.shrink_0,
           !popoverMode && open && styles.triggerOpen,
         )}
