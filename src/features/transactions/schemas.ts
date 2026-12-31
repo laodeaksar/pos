@@ -20,7 +20,7 @@ export const refundFormSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['qtyByItemId'],
-        message: 'Pilih minimal 1 item barang yang akan direfund.',
+        message: 'Pilih minimal 1 item yang akan direfund.',
       });
     }
   });

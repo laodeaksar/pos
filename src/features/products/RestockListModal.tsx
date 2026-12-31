@@ -161,7 +161,7 @@ export function RestockListModal({
             leftIcon={
               copied ? (
                 <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
-                  <Check {...stylex.props(u.size_4)} />
+                  <Check {...stylex.props(u.size_4)} aria-hidden="true" />
                 </span>
               ) : (
                 <Copy {...stylex.props(u.size_4)} aria-hidden="true" />

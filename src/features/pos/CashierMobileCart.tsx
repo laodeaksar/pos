@@ -66,7 +66,7 @@ export function CashierMobileCart({
                 )}
               >
                 <ShoppingBag {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
-                <span>{totalItemUnits} barang</span>
+                <span>{totalItemUnits} item</span>
               </span>
             }
             className={[
@@ -93,7 +93,7 @@ export function CashierMobileCart({
       <Modal
         open={open}
         onClose={onClose}
-        title={`Keranjang (${totalItemUnits} barang)`}
+        title={`Keranjang (${totalItemUnits} item)`}
         description="Periksa item belanja sebelum melanjutkan ke pembayaran."
         size="md"
         footer={

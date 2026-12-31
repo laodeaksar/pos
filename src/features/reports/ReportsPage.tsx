@@ -343,7 +343,7 @@ export function ReportsPage() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      showToast(`Laporan CSV (${summary.dateKey}) berhasil diunduh.`, 'success');
+      showToast(`Laporan CSV (${slug}) berhasil diunduh.`, 'success');
     } catch {
       showToast('Gagal membuat file CSV laporan.', 'error');
     }
@@ -391,14 +391,31 @@ export function ReportsPage() {
     else if (preset === 'last_month') setDateRange(prevMonthStart, prevMonthEnd);
   };
 
+  const isMultiDayRange = flexExpensesEnabled && data.rangeStart !== data.rangeEnd;
+  const periodLabel = isMultiDayRange
+    ? `${formatDateOnlyId(data.rangeStart)} – ${formatDateOnlyId(data.rangeEnd)}`
+    : formatDateOnlyId(selectedDate);
+
   return (
     <div data-sx="space-y-5">
       <PageHeader
-        title={activeTab === 'lanjutan' ? 'Laporan Lanjutan' : 'Laporan Harian'}
+        title={
+          activeTab === 'lanjutan'
+            ? 'Laporan Lanjutan'
+            : activeTab === 'pengeluaran'
+              ? 'Pengeluaran Operasional'
+              : isMultiDayRange
+                ? 'Laporan Penjualan'
+                : 'Laporan Harian'
+        }
         description={
           activeTab === 'lanjutan'
             ? 'Produk terlaris dan margin, penjualan per jam/kasir, dan prediksi stok dari data lokal perangkat ini.'
-            : `Rekap penjualan lokal untuk ${formatDateOnlyId(selectedDate)}. Dapat dibuat dan diekspor tanpa internet.`
+            : activeTab === 'pengeluaran'
+              ? `Catatan pengeluaran operasional untuk ${periodLabel}.`
+              : isMultiDayRange
+                ? `Rekap penjualan lokal untuk periode ${periodLabel}. Dapat dibuat dan diekspor tanpa internet.`
+                : `Rekap penjualan lokal untuk ${periodLabel}. Dapat dibuat dan diekspor tanpa internet.`
         }
         actions={
           activeTab === 'lanjutan' ? undefined : (
@@ -612,7 +629,15 @@ export function ReportsPage() {
       </div>
 
       {rangeSummary && (
-        <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3)}>
+        <div
+          {...stylex.props(
+            u.grid,
+            u.grid_cols_1,
+            u.sm_grid_cols_2,
+            u.gap_3,
+            u.combo_grid_cols_1_sm_grid_cols_2,
+          )}
+        >
           <StatCard
             label="Pengeluaran Operasional"
           size="compact"
@@ -649,7 +674,11 @@ export function ReportsPage() {
         <div {...stylex.props(u.lg_col_span_7)}>
           <Card
             title="Total per Metode Pembayaran"
-            subtitle="Rekap penerimaan Tunai, Transfer Bank Manual, dan QRIS Manual pada tanggal terpilih."
+            subtitle={
+              isMultiDayRange
+                ? 'Rekap penerimaan Tunai, Transfer Bank Manual, dan QRIS Manual pada periode terpilih.'
+                : 'Rekap penerimaan Tunai, Transfer Bank Manual, dan QRIS Manual pada tanggal terpilih.'
+            }
           >
             <PaymentShareBar
               breakdown={summary.paymentBreakdown}
@@ -694,14 +723,18 @@ export function ReportsPage() {
 
         <div {...stylex.props(u.lg_col_span_5)}>
           <Card
-            title="Produk Terlaris Hari Ini"
+            title={isMultiDayRange ? 'Produk Terlaris Periode Ini' : 'Produk Terlaris Hari Ini'}
             subtitle="Berdasarkan jumlah satuan bersih yang terjual."
           >
             {summary.topProducts.length === 0 ? (
               <EmptyState
                 icon={<BarChart3 {...stylex.props(u.size_6)} aria-hidden="true" />}
                 title="Belum ada penjualan produk"
-                description="Produk terlaris akan tampil di sini setelah ada transaksi pada tanggal ini."
+                description={
+                  isMultiDayRange
+                    ? 'Produk terlaris akan tampil di sini setelah ada transaksi pada periode ini.'
+                    : 'Produk terlaris akan tampil di sini setelah ada transaksi pada tanggal ini.'
+                }
               />
             ) : (
               <div data-sx="divide-y divide-base-300">
@@ -746,19 +779,33 @@ export function ReportsPage() {
             Rincian Transaksi ({formatNumberId(summary.transactionCount)})
           </h2>
           <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            Total bersih harus sama dengan penjumlahan seluruh transaksi hari ini
+            {isMultiDayRange
+              ? 'Total bersih sama dengan penjumlahan seluruh transaksi pada periode terpilih'
+              : 'Total bersih sama dengan penjumlahan seluruh transaksi pada tanggal terpilih'}
           </span>
         </div>
 
         <DataTable
-          caption="Rincian transaksi laporan harian"
+          caption={
+            isMultiDayRange
+              ? 'Rincian transaksi laporan penjualan'
+              : 'Rincian transaksi laporan harian'
+          }
           rows={summary.rows}
           rowKey={(r) => r.transaction.id}
           emptyState={
             <EmptyState
               icon={<BarChart3 {...stylex.props(u.size_6)} aria-hidden="true" />}
-              title="Belum ada transaksi pada tanggal ini"
-              description="Selesaikan transaksi di layar Kasir agar angka penjualan harian muncul di sini."
+              title={
+                isMultiDayRange
+                  ? 'Belum ada transaksi pada periode ini'
+                  : 'Belum ada transaksi pada tanggal ini'
+              }
+              description={
+                isMultiDayRange
+                  ? 'Selesaikan transaksi di layar Kasir agar angka penjualan periode ini muncul di sini.'
+                  : 'Selesaikan transaksi di layar Kasir agar angka penjualan harian muncul di sini.'
+              }
             />
           }
           columns={reportColumns}

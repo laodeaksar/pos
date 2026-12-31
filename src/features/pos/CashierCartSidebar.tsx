@@ -59,7 +59,7 @@ export function CashierCartSidebar({
             Keranjang Belanja
           </h2>
           <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-            {totalItemUnits > 0 ? `${totalItemUnits} barang dipilih` : 'Belum ada barang'}
+            {totalItemUnits > 0 ? `${totalItemUnits} item dipilih` : 'Belum ada item'}
           </p>
         </div>
         {hasCartEntries && (

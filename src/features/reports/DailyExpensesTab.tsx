@@ -10,6 +10,7 @@ import {
   Card,
   EmptyState,
   GuideButton,
+  IconButton,
   Modal,
   MoneyText,
   NumberInput,
@@ -268,22 +269,21 @@ export function DailyExpensesTab({
                     </Badge>
                     {canManage && (
                       <>
-                        <Button
+                        <IconButton
                           variant="ghost"
                           size="xs"
-                          aria-label={`Edit pengeluaran ${item.note}`}
+                          label={`Ubah pengeluaran ${item.note}`}
                           onClick={() => openEdit(item)}
-                        >
-                          <Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />
-                        </Button>
-                        <Button
+                          icon={<Pencil {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                        />
+                        <IconButton
                           variant="ghost"
                           size="xs"
-                          aria-label={`Hapus pengeluaran ${item.note}`}
+                          label={`Hapus pengeluaran ${item.note}`}
+                          className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDelete(item)}
-                        >
-                          <Trash2 {...stylex.props(u.size_3_5, u.text_error)} aria-hidden="true" />
-                        </Button>
+                          icon={<Trash2 {...stylex.props(u.size_3_5)} aria-hidden="true" />}
+                        />
                       </>
                     )}
                   </div>

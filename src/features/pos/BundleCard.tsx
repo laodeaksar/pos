@@ -133,7 +133,7 @@ export function BundleCard({
               : undefined
           }
         >
-          <Plus {...stylex.props(u.size_4)} />
+          <Plus {...stylex.props(u.size_4)} aria-hidden="true" />
         </span>
       </div>
     </button>

@@ -162,7 +162,7 @@ export function CashierCartPanel({
             data-sx="space-y-2"
           >
             <div {...stylex.props(u.flex, u.justify_between, u.text_base_content_75)}>
-              <span>Subtotal ({totalItemUnits} barang)</span>
+              <span>Subtotal ({totalItemUnits} item)</span>
               <MoneyText amount={totals.grossSubtotal} />
             </div>
 

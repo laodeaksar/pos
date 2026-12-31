@@ -321,7 +321,7 @@ export function BundleManagerModal({
                       <IconButton
                         size="sm"
                         variant="ghost"
-                        className={[u.text_error]}
+                        className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                         label={`Hapus komponen ${product?.name ?? ''}`}
                         onClick={() =>
                           setComponents((prev) =>
@@ -407,7 +407,7 @@ export function BundleManagerModal({
                   <IconButton
                     size="sm"
                     variant="ghost"
-                    className={[u.text_error]}
+                    className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                     label={`Hapus paket ${bundle.name}`}
                     onClick={() => void handleDelete(bundle)}
                     icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}

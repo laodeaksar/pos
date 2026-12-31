@@ -110,7 +110,7 @@ export function PrimitivesSection({ visibleIds }: PrimitivesSectionProps) {
                   <IconButton
                     size="xs"
                     variant="ghost"
-                    label="Edit item"
+                    label="Ubah item"
                     icon={<Edit3 {...stylex.props(u.size_3_5)} aria-hidden="true" />}
                   />
                   <IconButton

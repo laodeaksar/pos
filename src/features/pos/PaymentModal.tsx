@@ -465,7 +465,7 @@ export function PaymentModal({
                         onClick={() => handleRemoveSplitLeg(leg.id)}
                         aria-label={`Hapus metode #${index + 1}`}
                       >
-                        <Trash2 {...stylex.props(u.size_3_5)} />
+                        <Trash2 {...stylex.props(u.size_3_5)} aria-hidden="true" />
                       </Button>
                     )}
                   </div>
@@ -560,7 +560,7 @@ export function PaymentModal({
                 size="sm"
                 variant="outline"
                 onClick={handleAddSplitLeg}
-                leftIcon={<Plus {...stylex.props(u.size_4)} />}
+                leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
               >
                 Tambah Metode Pembayaran
               </Button>

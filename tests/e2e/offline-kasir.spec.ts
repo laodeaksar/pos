@@ -124,8 +124,8 @@ test('kasir offline: login, PIN, transaksi tunai offline, lalu sinkron', async (
   await page.getByText('Beras E2E 5 kg').first().click();
   // Desktop: tombol "Bayar · <total>" di sidebar keranjang. HP: pill
   // keranjang melayang tanpa teks "Bayar" (fcc64cd), nama aksesibelnya
-  // "<n> barang <total>" — cocokkan keduanya, bukan /Bayar/ saja.
-  await page.getByRole('button', { name: /Bayar|^\d+ barang/ }).first().click();
+  // "<n> item <total>" — cocokkan keduanya, bukan /Bayar/ saja.
+  await page.getByRole('button', { name: /Bayar|^\d+ item/ }).first().click();
   // Desktop langsung membuka modal pembayaran; HP membuka modal keranjang
   // dulu. Tunggu salah satunya muncul — memeriksa isVisible() seketika
   // bisa terlewat sebelum modal keranjang selesai digambar (flaky).

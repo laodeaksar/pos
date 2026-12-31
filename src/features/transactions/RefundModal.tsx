@@ -107,7 +107,7 @@ export function RefundModal({
       );
 
       if (currentPreview.requestedTotalQty <= 0) {
-        setSubmitError('Pilih minimal 1 item barang yang akan direfund.');
+        setSubmitError('Pilih minimal 1 item yang akan direfund.');
         return;
       }
 

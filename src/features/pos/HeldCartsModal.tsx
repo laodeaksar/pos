@@ -97,7 +97,7 @@ export function HeldCartsModal({
                   Simpan Keranjang Saat Ini
                 </p>
                 <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                  {activeItemCount} barang · Total sementara{' '}
+                  {activeItemCount} item · Total sementara{' '}
                   <MoneyText amount={activeGrandTotal} className={[u.font_semibold]} />
                 </p>
               </div>
@@ -161,7 +161,7 @@ export function HeldCartsModal({
                           {displayLabel}
                         </span>
                         <Badge variant="neutral" size="xs">
-                          {entry.item_count} barang
+                          {entry.item_count} item
                         </Badge>
                       </div>
                       <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>

@@ -278,7 +278,7 @@ export function CategoryManagerModal({
                           variant="ghost"
                           size="sm"
                           disabled={busy}
-                          className={[u.text_error, u.hover_bg_error_10]}
+                          className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                           onClick={() => void handleDelete(cat)}
                           icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                         />

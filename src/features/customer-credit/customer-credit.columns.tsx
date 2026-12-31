@@ -213,7 +213,8 @@ export function createCustomerCreditColumns({
                   size="xs"
                   variant="ghost"
                   label={`Hapus utang ${credit.customer_name_snapshot}`}
-                  icon={<Trash2 {...stylex.props(u.size_4, u.text_error)} aria-hidden="true" />}
+                  className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
+                  icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}
                   onClick={() => onOpenDelete(credit)}
                 />
               </>

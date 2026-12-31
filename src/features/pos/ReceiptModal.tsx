@@ -273,7 +273,7 @@ export function ReceiptModal({
               leftIcon={
                 copied ? (
                   <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
-                    <Check {...stylex.props(u.size_4)} />
+                    <Check {...stylex.props(u.size_4)} aria-hidden="true" />
                   </span>
                 ) : (
                   <Copy {...stylex.props(u.size_4)} aria-hidden="true" />
@@ -294,7 +294,7 @@ export function ReceiptModal({
               leftIcon={
                 isImageSuccess ? (
                   <span {...stylex.props(styles.checkIconAnim)} aria-hidden="true">
-                    <Check {...stylex.props(u.size_4)} />
+                    <Check {...stylex.props(u.size_4)} aria-hidden="true" />
                   </span>
                 ) : (
                   <Share2 {...stylex.props(u.size_4)} aria-hidden="true" />
