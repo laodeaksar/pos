@@ -153,6 +153,8 @@ export function useCashierCheckoutFlow({
           amountReceived: payload.amountReceived,
           paymentProofChecked: payload.paymentProofChecked,
           paymentReference: payload.paymentReference,
+          splitPayments: payload.splitPayments ?? null,
+          orderNote: payload.orderNote ?? null,
           memberId: selectedMember?.id ?? null,
           pointsRedeemed: effectivePointsRedeemed,
           credit: creditEnabled ? (payload.credit ?? null) : null,

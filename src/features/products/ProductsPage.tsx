@@ -3,7 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
+  ClipboardCheck,
   ClipboardList,
+  FileSpreadsheet,
   FolderCog,
   Package,
   PackageOpen,
@@ -36,14 +38,13 @@ import { isFeatureEnabled } from '@/lib/feature-flags';
 import { formatNumberId } from '@/lib/format';
 import { productBaseUnit } from '@/lib/unit';
 import { u } from '@/styles/utilities';
-import { BundleManagerModal } from './BundleManagerModal';
 import { CategoryManagerModal } from './CategoryManagerModal';
-import { PriceLabelsModal } from './PriceLabelsModal';
 import { ProductBarcodeModal } from './ProductBarcodeModal';
 import { ProductDiscountModal } from './ProductDiscountModal';
 import { ProductFilterBar, type ProductStockFilter } from './ProductFilterBar';
 import { ProductFormModal } from './ProductFormModal';
 import { ProductMobileCardList } from './ProductMobileCardList';
+import { ProductsFeatureModals } from './ProductsFeatureModals';
 import { createProductColumns } from './products.columns';
 import { buildRestockList } from './restock.logic';
 import { RestockListModal } from './RestockListModal';
@@ -116,6 +117,8 @@ export function ProductsPage() {
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [bundlesOpen, setBundlesOpen] = useState(false);
   const [restockOpen, setRestockOpen] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
+  const [opnameOpen, setOpnameOpen] = useState(false);
 
   const products = useMemo(() => data?.products ?? [], [data?.products]);
   const categories = useMemo(() => data?.categories ?? [], [data?.categories]);
@@ -123,6 +126,9 @@ export function ProductsPage() {
   const wholesaleEnabled = isFeatureEnabled(data?.settings, 'wholesale_price');
   const bundlePromoEnabled = isFeatureEnabled(data?.settings, 'bundle_promo');
   const priceLabelsEnabled = isFeatureEnabled(data?.settings, 'price_labels');
+  const csvImportExportEnabled = isFeatureEnabled(data?.settings, 'product_csv_import_export');
+  const stockOpnameEnabled = isFeatureEnabled(data?.settings, 'stock_opname');
+  const expiryTrackingEnabled = isFeatureEnabled(data?.settings, 'expiry_tracking');
 
   const searchSuggestions = useMemo(
     () => products.flatMap((p) => [p.name, p.sku]),
@@ -246,25 +252,11 @@ export function ProductsPage() {
   const productColumns = useMemo(
     () =>
       createProductColumns({
-        categoryNameById,
-        canManageProducts,
-        canAdjustStock,
-        wholesaleEnabled,
-        onAdjustStock: setAdjustingProduct,
-        onEditBarcode: setBarcodingProduct,
-        onEditDiscount: setDiscountingProduct,
-        onShowHistory: setHistoryProduct,
-        onEdit: handleEditProduct,
-        onDelete: (product) => void handleDeleteProduct(product),
+        categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled, expiryTrackingEnabled,
+        onAdjustStock: setAdjustingProduct, onEditBarcode: setBarcodingProduct, onEditDiscount: setDiscountingProduct,
+        onShowHistory: setHistoryProduct, onEdit: handleEditProduct, onDelete: (product) => void handleDeleteProduct(product),
       }),
-    [
-      categoryNameById,
-      canManageProducts,
-      canAdjustStock,
-      wholesaleEnabled,
-      handleEditProduct,
-      handleDeleteProduct,
-    ],
+    [categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled, expiryTrackingEnabled, handleEditProduct, handleDeleteProduct],
   );
 
   const headerMenuItems = useMemo<ActionMenuItem[]>(() => {
@@ -302,13 +294,33 @@ export function ProductsPage() {
         onSelect: () => setLabelsOpen(true),
       });
     }
+    if (csvImportExportEnabled && canManageProducts) {
+      items.push({
+        id: 'csv-import-export',
+        label: 'Impor / Ekspor CSV',
+        icon: <FileSpreadsheet {...stylex.props(u.size_4)} aria-hidden="true" />,
+        onSelect: () => setCsvOpen(true),
+      });
+    }
+    if (stockOpnameEnabled && canAdjustStock) {
+      items.push({
+        id: 'stock-opname',
+        label: 'Stock Opname',
+        icon: <ClipboardCheck {...stylex.props(u.size_4)} aria-hidden="true" />,
+        onSelect: () => setOpnameOpen(true),
+      });
+    }
     return items;
   }, [
     restockItems.length,
     canManageCategories,
+    canManageProducts,
+    canAdjustStock,
     metrics.categoryCount,
     bundlePromoEnabled,
     priceLabelsEnabled,
+    csvImportExportEnabled,
+    stockOpnameEnabled,
   ]);
 
   if (dataError && !data) {
@@ -434,10 +446,7 @@ export function ProductsPage() {
                   <Button
                     variant="primary"
                     leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
-                    onClick={() => {
-                      setEditingProduct(null);
-                      setProductModalOpen(true);
-                    }}
+                    onClick={() => { setEditingProduct(null); setProductModalOpen(true); }}
                   >
                     Tambah Produk
                   </Button>
@@ -456,6 +465,7 @@ export function ProductsPage() {
         canManageProducts={canManageProducts}
         canAdjustStock={canAdjustStock}
         wholesaleEnabled={wholesaleEnabled}
+        expiryTrackingEnabled={expiryTrackingEnabled}
         onShowHistory={setHistoryProduct}
         onAdjustStock={setAdjustingProduct}
         onEditBarcode={setBarcodingProduct}
@@ -472,6 +482,7 @@ export function ProductsPage() {
         editingProduct={editingProduct}
         defaultLowStockThreshold={defaultLowStockThreshold}
         wholesaleEnabled={wholesaleEnabled}
+        expiryTrackingEnabled={expiryTrackingEnabled}
         onSaved={(saved, isEdit) => {
           showToast(
             isEdit
@@ -530,24 +541,6 @@ export function ProductsPage() {
         }}
       />
 
-      {priceLabelsEnabled && (
-        <PriceLabelsModal
-          open={labelsOpen}
-          onClose={() => setLabelsOpen(false)}
-          products={filteredProducts}
-        />
-      )}
-
-      {bundlePromoEnabled && (
-        <BundleManagerModal
-          open={bundlesOpen}
-          onClose={() => setBundlesOpen(false)}
-          bundles={data.bundles}
-          products={products}
-          onChanged={(msg) => showToast(msg, 'success')}
-        />
-      )}
-
       <StockHistoryModal
         open={historyProduct !== null}
         onClose={() => setHistoryProduct(null)}
@@ -565,6 +558,29 @@ export function ProductsPage() {
           setRestockOpen(false);
           setAdjustingProduct(product);
         }}
+      />
+
+      <ProductsFeatureModals
+        products={products}
+        filteredProducts={filteredProducts}
+        categories={categories}
+        bundles={data.bundles}
+        defaultLowStockThreshold={defaultLowStockThreshold}
+        priceLabelsEnabled={priceLabelsEnabled}
+        labelsOpen={labelsOpen}
+        onCloseLabels={() => setLabelsOpen(false)}
+        bundlePromoEnabled={bundlePromoEnabled}
+        bundlesOpen={bundlesOpen}
+        onCloseBundles={() => setBundlesOpen(false)}
+        csvImportExportEnabled={csvImportExportEnabled}
+        canManageProducts={canManageProducts}
+        csvOpen={csvOpen}
+        onCloseCsv={() => setCsvOpen(false)}
+        stockOpnameEnabled={stockOpnameEnabled}
+        canAdjustStock={canAdjustStock}
+        opnameOpen={opnameOpen}
+        onCloseOpname={() => setOpnameOpen(false)}
+        onNotify={(msg) => showToast(msg, 'success')}
       />
     </div>
   );

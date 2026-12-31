@@ -74,7 +74,11 @@ export function ReceiptPreview({
           </div>
           <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
             <span>Bayar</span>
-            <span {...stylex.props(u.text_right)}>{formatPaymentMethodLabel(transaction.payment_method)}</span>
+            <span {...stylex.props(u.text_right)}>
+              {transaction.is_split_payment && (detail.payments?.length ?? 0) > 0
+                ? 'Campuran'
+                : formatPaymentMethodLabel(transaction.payment_method)}
+            </span>
           </div>
           {transaction.member_name_snapshot && (
             <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
@@ -94,6 +98,12 @@ export function ReceiptPreview({
             <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
               <span>Ref</span>
               <span {...stylex.props(u.text_right, u.break_all)}>{transaction.payment_reference}</span>
+            </div>
+          )}
+          {transaction.order_note && (
+            <div {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+              <span>Catatan</span>
+              <span {...stylex.props(u.text_right)}>{transaction.order_note}</span>
             </div>
           )}
           {refundSummary.refundStatusLabel && (
@@ -187,6 +197,35 @@ export function ReceiptPreview({
             <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.grand_total)}</span>
           </div>
 
+          {(transaction.rounding_amount ?? 0) !== 0 && (
+            <>
+              <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.text_10px)}>
+                <span>Pembulatan Tunai</span>
+                <span {...stylex.props(u.tabular_nums)}>
+                  {transaction.rounding_amount! > 0 ? '+' : '-'}
+                  {formatRupiah(Math.abs(transaction.rounding_amount!))}
+                </span>
+              </div>
+              <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.font_semibold)}>
+                <span>Total Bayar</span>
+                <span {...stylex.props(u.tabular_nums)}>
+                  {formatRupiah(transaction.grand_total + transaction.rounding_amount!)}
+                </span>
+              </div>
+            </>
+          )}
+
+          {transaction.is_split_payment && (detail.payments?.length ?? 0) > 0 && (
+            <div {...stylex.props(u.pt_1, u.text_10px)} data-sx="space-y-0.5">
+              {detail.payments!.map((leg) => (
+                <div key={leg.id} {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+                  <span>{formatPaymentMethodLabel(leg.payment_method)}</span>
+                  <span {...stylex.props(u.tabular_nums)}>{formatRupiah(leg.amount_applied)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div {...stylex.props(u.flex, u.justify_between, u.gap_2, u.pt_1)}>
             <span>Diterima</span>
             <span {...stylex.props(u.tabular_nums)}>{formatRupiah(transaction.amount_received)}</span>
@@ -257,6 +296,16 @@ export function ReceiptPreview({
                   -{formatRupiah(refundSummary.refundTotal)}
                 </span>
               </div>
+              {refundSummary.refundByMethod.length > 0 && (
+                <div {...stylex.props(u.text_10px)} data-sx="space-y-0.5">
+                  {refundSummary.refundByMethod.map((alloc) => (
+                    <div key={alloc.paymentMethod} {...stylex.props(u.flex, u.justify_between, u.gap_2)}>
+                      <span>{formatPaymentMethodLabel(alloc.paymentMethod)}</span>
+                      <span {...stylex.props(u.tabular_nums)}>-{formatRupiah(alloc.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div
                 {...stylex.props(

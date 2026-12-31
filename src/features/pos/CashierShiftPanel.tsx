@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Clock, History } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Clock, History } from 'lucide-react';
 import { z } from 'zod';
 import {
   Alert,
@@ -12,6 +12,7 @@ import {
   Modal,
   MoneyText,
   NumberInput,
+  Select,
   TextInput,
   useToast,
 } from '@/components/ui';
@@ -22,12 +23,15 @@ import {
   snapshotShiftSummary,
 } from '@/lib/cashier-shift';
 import { getPosDatabase } from '@/lib/db/database';
-import type { CashierShiftRecord } from '@/lib/db/schema';
+import type { CashDrawerMovementType, CashierShiftRecord } from '@/lib/db/schema';
 import {
   closeCashierShift,
+  DRAWER_MOVEMENT_CATEGORIES,
   listCashierShiftWorkspace,
   openCashierShift,
+  recordCashDrawerMovement,
 } from '@/lib/db/shifts.repo';
+import { isFeatureEnabled } from '@/lib/feature-flags';
 import { formatDateTimeId, formatNumberId, formatRupiah } from '@/lib/format';
 import {
   getFieldError,
@@ -89,6 +93,14 @@ export function CashierShiftPanel() {
   const [openModalOpen, setOpenModalOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [closingShift, setClosingShift] = useState<CashierShiftRecord | null>(null);
+  const [drawerModalOpen, setDrawerModalOpen] = useState(false);
+  const [drawerType, setDrawerType] = useState<CashDrawerMovementType>('cash_out');
+  const [drawerAmount, setDrawerAmount] = useState<NumberFieldValue>('');
+  const [drawerCategory, setDrawerCategory] = useState<string>(
+    DRAWER_MOVEMENT_CATEGORIES.cash_out[0],
+  );
+  const [drawerNote, setDrawerNote] = useState('');
+  const [drawerSubmitting, setDrawerSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const actor = useMemo(
@@ -98,23 +110,48 @@ export function CashierShiftPanel() {
 
   const data = useLiveQuery(async () => {
     try {
-      return await listCashierShiftWorkspace(actor, db);
+      const [workspace, settings] = await Promise.all([
+        listCashierShiftWorkspace(actor, db),
+        db.settings.get('default'),
+      ]);
+      return {
+        ...workspace,
+        drawerMovementsEnabled: isFeatureEnabled(settings, 'cash_drawer_movements'),
+      };
     } catch {
-      return { shifts: [], transactions: [], refunds: [] };
+      return {
+        shifts: [],
+        transactions: [],
+        refunds: [],
+        drawerMovements: [],
+        splitPayments: [],
+        drawerMovementsEnabled: false,
+      };
     }
   }, [actor]);
 
+  const drawerMovementsEnabled = data?.drawerMovementsEnabled ?? false;
   const shifts = data?.shifts ?? [];
+  const drawerMovements = data?.drawerMovements ?? [];
+  const splitPayments = data?.splitPayments ?? [];
   const ownOpenShift =
     shifts.find((shift) => shift.status === 'open' && shift.cashier_id === user?.id) ?? null;
   const ownSummary = ownOpenShift
-    ? computeShiftSummary(ownOpenShift, data?.transactions ?? [], data?.refunds ?? [])
+    ? computeShiftSummary(
+        ownOpenShift,
+        data?.transactions ?? [],
+        data?.refunds ?? [],
+        drawerMovements,
+        splitPayments,
+      )
     : null;
   const closingSummary = closingShift
     ? computeShiftSummary(
         closingShift,
         data?.transactions ?? [],
         data?.refunds ?? [],
+        drawerMovements,
+        splitPayments,
       )
     : null;
 
@@ -185,6 +222,52 @@ export function CashierShiftPanel() {
     setClosingShift(shift);
   };
 
+  const openDrawerModal = (nextType: CashDrawerMovementType) => {
+    setError(null);
+    setDrawerType(nextType);
+    setDrawerAmount('');
+    setDrawerCategory(DRAWER_MOVEMENT_CATEGORIES[nextType][0]);
+    setDrawerNote('');
+    setDrawerModalOpen(true);
+  };
+
+  const handleSubmitDrawer = async () => {
+    if (!ownOpenShift) return;
+    const numericAmount = typeof drawerAmount === 'number' ? drawerAmount : Number(drawerAmount);
+    if (!Number.isSafeInteger(numericAmount) || numericAmount <= 0) {
+      setError('Nominal kas laci wajib bilangan bulat Rupiah lebih dari 0.');
+      return;
+    }
+    if (drawerNote.trim().length < 3) {
+      setError('Catatan kas laci wajib diisi minimal 3 karakter.');
+      return;
+    }
+    setDrawerSubmitting(true);
+    setError(null);
+    try {
+      await recordCashDrawerMovement(
+        {
+          shiftId: ownOpenShift.id,
+          type: drawerType,
+          amount: numericAmount,
+          category: drawerCategory,
+          note: drawerNote.trim(),
+          ...actor,
+        },
+        db,
+      );
+      setDrawerModalOpen(false);
+      showToast(
+        `${drawerType === 'cash_in' ? 'Kas masuk' : 'Kas keluar'} ${formatRupiah(numericAmount)} tercatat.`,
+        'success',
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mencatat kas laci.');
+    } finally {
+      setDrawerSubmitting(false);
+    }
+  };
+
   return (
     <>
       {/* Baris status ringkas: Bayar tetap satu-satunya tombol primary di Kasir. */}
@@ -216,7 +299,27 @@ export function CashierShiftPanel() {
               : 'Transaksi tetap dapat berjalan tanpa shift.'}
           </p>
         </div>
-        <div {...stylex.props(u.flex_center_y, u.gap_2, u.shrink_0)}>
+        <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2, u.shrink_0)}>
+          {ownOpenShift && drawerMovementsEnabled && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<ArrowDownLeft {...stylex.props(u.size_4)} aria-hidden="true" />}
+                onClick={() => openDrawerModal('cash_in')}
+              >
+                Kas Masuk
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<ArrowUpRight {...stylex.props(u.size_4)} aria-hidden="true" />}
+                onClick={() => openDrawerModal('cash_out')}
+              >
+                Kas Keluar
+              </Button>
+            </>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -328,10 +431,16 @@ export function CashierShiftPanel() {
               </div>
               <SummaryRow label="Refund selama shift" amount={closingSummary.refundTotal} />
               <SummaryRow label="Refund tunai keluar" amount={-closingSummary.cashRefundTotal} />
+              {(closingSummary.cashInTotal > 0 || drawerMovementsEnabled) && (
+                <SummaryRow label="Kas masuk laci" amount={closingSummary.cashInTotal} />
+              )}
+              {(closingSummary.cashOutTotal > 0 || drawerMovementsEnabled) && (
+                <SummaryRow label="Kas keluar laci" amount={-closingSummary.cashOutTotal} />
+              )}
               <SummaryRow label="Kas seharusnya" amount={closingSummary.expectedCash} strong />
               <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                Kas seharusnya = modal awal + tunai masuk laci - refund tunai. Penjualan
-                non-tunai tidak masuk laci.
+                Kas seharusnya = modal awal + tunai masuk laci - refund tunai + kas masuk - kas
+                keluar. Penjualan non-tunai tidak masuk laci.
               </p>
             </div>
           )}
@@ -391,7 +500,13 @@ export function CashierShiftPanel() {
               const summary =
                 shift.status === 'closed'
                   ? snapshotShiftSummary(shift)
-                  : computeShiftSummary(shift, data?.transactions ?? [], data?.refunds ?? []);
+                  : computeShiftSummary(
+                      shift,
+                      data?.transactions ?? [],
+                      data?.refunds ?? [],
+                      drawerMovements,
+                      splitPayments,
+                    );
               return (
                 <div
                   key={shift.id}
@@ -449,6 +564,69 @@ export function CashierShiftPanel() {
           </div>
         )}
       </Modal>
+
+      {drawerMovementsEnabled && (
+        <Modal
+          open={drawerModalOpen}
+          onClose={() => {
+            if (!drawerSubmitting) setDrawerModalOpen(false);
+          }}
+          title={drawerType === 'cash_in' ? 'Catat Kas Masuk Laci' : 'Catat Kas Keluar Laci'}
+          description="Pergerakan ini langsung memengaruhi Kas Seharusnya pada shift aktif Anda."
+          size="sm"
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                disabled={drawerSubmitting}
+                onClick={() => setDrawerModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                disabled={drawerSubmitting}
+                onClick={() => void handleSubmitDrawer()}
+              >
+                {drawerSubmitting ? 'Menyimpan...' : 'Simpan'}
+              </Button>
+            </>
+          }
+        >
+          <div data-sx="space-y-3">
+            {error && <Alert variant="error">{error}</Alert>}
+            <NumberInput
+              label="Nominal"
+              required
+              prefixText="Rp"
+              value={drawerAmount}
+              onValueChange={(value) => setDrawerAmount(value)}
+              placeholder="0"
+            />
+            <Select
+              label="Kategori"
+              required
+              value={drawerCategory}
+              onChange={(e) => setDrawerCategory(e.target.value)}
+              options={DRAWER_MOVEMENT_CATEGORIES[drawerType].map((label) => ({
+                value: label,
+                label,
+              }))}
+            />
+            <TextInput
+              label="Catatan"
+              required
+              value={drawerNote}
+              onChange={(e) => setDrawerNote(e.target.value)}
+              placeholder={
+                drawerType === 'cash_in'
+                  ? 'Mis. tambahan uang receh dari pemilik'
+                  : 'Mis. beli kantong plastik / bayar galon'
+              }
+            />
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

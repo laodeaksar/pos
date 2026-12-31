@@ -28,6 +28,7 @@ export interface ProductFormValues {
   discount_percent: NumberFieldValue;
   initial_stock: NumberFieldValue;
   low_stock_threshold: NumberFieldValue;
+  expiry_date: string;
   is_active: boolean;
 }
 
@@ -94,6 +95,12 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
         min: 0,
         minMessage: 'Batas stok menipis tidak boleh negatif.',
       }),
+      expiry_date: z
+        .string()
+        .refine(
+          (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v),
+          'Format tanggal kedaluwarsa harus YYYY-MM-DD.',
+        ),
       is_active: z.boolean(),
     })
     .superRefine((data, ctx) => {

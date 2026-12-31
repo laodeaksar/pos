@@ -58,6 +58,22 @@ export function formatAuditActionLabel(action: AuditLogRecord['action']): string
       return 'Jurnal Manual Dibuat';
     case 'journal_reversed':
       return 'Jurnal Manual Dibatalkan';
+    case 'product_csv_imported':
+      return 'Impor Produk CSV';
+    case 'stock_opname_completed':
+      return 'Stock Opname Selesai';
+    case 'stock_opname_cancelled':
+      return 'Stock Opname Dibatalkan';
+    case 'cash_drawer_movement_recorded':
+      return 'Kas Masuk/Keluar Laci';
+    case 'expense_recorded':
+      return 'Pengeluaran Dicatat';
+    case 'expense_updated':
+      return 'Pengeluaran Diubah';
+    case 'expense_deleted':
+      return 'Pengeluaran Dihapus';
+    case 'supplier_return_recorded':
+      return 'Retur Barang Supplier';
     default:
       return action;
   }

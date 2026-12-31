@@ -2,11 +2,13 @@ import { z } from 'zod';
 import type {
   AuditLogRecord,
   BundleRecord,
+  CashDrawerMovementRecord,
   CashierShiftRecord,
   CategoryRecord,
   CreditCustomerRecord,
   CreditPaymentRecord,
   CustomerCreditRecord,
+  DailyExpenseRecord,
   JournalEntryRecord,
   MemberRecord,
   PointLedgerRecord,
@@ -14,12 +16,15 @@ import type {
   ProductRecord,
   RefundRecord,
   StockMovementRecord,
+  StockOpnameItemRecord,
+  StockOpnameSessionRecord,
   StoreSettingsRecord,
   SupplierPaymentRecord,
   SupplierPurchaseItemRecord,
   SupplierPurchaseRecord,
   SupplierRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
 
@@ -224,10 +229,83 @@ const cashierShiftBackupSchema = z.object({
   transaction_count: z.number().int().min(0),
   refund_total: z.number().int().min(0),
   cash_refund_total: z.number().int().min(0),
+  cash_in_total: z.number().int().min(0).optional().default(0),
+  cash_out_total: z.number().int().min(0).optional().default(0),
   note: z.string().max(400).nullable(),
   version: z.number().int().min(1),
   created_at: isoStringSchema,
   updated_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const stockOpnameSessionBackupSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(['draft', 'completed', 'cancelled']),
+  note: z.string().max(400).nullable(),
+  category_id: z.string().nullable(),
+  item_count: z.number().int().min(0),
+  discrepancy_count: z.number().int().min(0),
+  created_by: z.string().min(1),
+  created_by_name_snapshot: z.string().min(1).max(120),
+  completed_by: z.string().nullable(),
+  completed_at: isoStringSchema.nullable(),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const stockOpnameItemBackupSchema = z.object({
+  id: z.string().min(1),
+  session_id: z.string().min(1),
+  product_id: z.string().min(1),
+  product_name_snapshot: z.string().min(1).max(200),
+  sku_snapshot: z.string().min(1).max(80),
+  base_unit_snapshot: z.enum(['pcs', 'kg', 'butir', 'liter']),
+  system_stock: z.number(),
+  physical_stock: z.number().min(0),
+  variance: z.number(),
+  note: z.string().max(400).nullable(),
+});
+
+const cashDrawerMovementBackupSchema = z.object({
+  id: z.string().min(1),
+  shift_id: z.string().min(1),
+  cashier_id: z.string().min(1),
+  type: z.enum(['cash_in', 'cash_out']),
+  amount: z.number().int().min(1),
+  category: z.string().min(1).max(80),
+  note: z.string().max(400),
+  expense_id: z.string().nullable(),
+  actor_id: z.string().min(1),
+  actor_name_snapshot: z.string().min(1).max(120),
+  created_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const transactionPaymentBackupSchema = z.object({
+  id: z.string().min(1),
+  transaction_id: z.string().min(1),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
+  amount_applied: z.number().int().min(1),
+  amount_received: z.number().int().min(0),
+  payment_reference: z.string().max(200).nullable(),
+  created_at: isoStringSchema,
+});
+
+const dailyExpenseBackupSchema = z.object({
+  id: z.string().min(1),
+  expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  category: z.string().min(1).max(80),
+  amount: z.number().int().min(1),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
+  note: z.string().max(400),
+  drawer_movement_id: z.string().nullable(),
+  created_by: z.string().min(1),
+  created_by_name_snapshot: z.string().min(1).max(120),
+  version: z.number().int().min(1),
+  created_at: isoStringSchema,
+  updated_at: isoStringSchema,
+  deleted_at: isoStringSchema.nullable(),
   sync_status: syncStatusSchema,
 });
 
@@ -285,6 +363,7 @@ const transactionBackupSchema = z.object({
   credit_customer_name_snapshot: z.string().max(120).nullable().optional().default(null),
   credit_amount: z.number().int().min(0).optional().default(0),
   shift_id: z.string().nullable().optional().default(null),
+  is_split_payment: z.boolean().optional().default(false),
   sync_status: syncStatusSchema,
   created_at: isoStringSchema,
   synced_at: isoStringSchema.nullable(),
@@ -343,6 +422,9 @@ const outboxBackupSchema = z.object({
     'supplier_purchase',
     'supplier_payment',
     'cashier_shift',
+    'cash_drawer_movement',
+    'stock_opname_session',
+    'daily_expense',
     'journal_entry',
     'stock_movement',
     'transaction',
@@ -404,6 +486,13 @@ const auditLogBackupSchema = z.object({
     'member_updated',
     'member_deleted',
     'member_points_adjusted',
+    'product_csv_imported',
+    'stock_opname_completed',
+    'stock_opname_cancelled',
+    'cash_drawer_movement_recorded',
+    'expense_recorded',
+    'expense_updated',
+    'expense_deleted',
   ]),
   actor_id: z.string().min(1),
   entity_type: z.string().min(1).max(80),
@@ -437,6 +526,11 @@ export const backupFileSchema = z.object({
       .default([]),
     supplier_payments: z.array(supplierPaymentBackupSchema).optional().default([]),
     cashier_shifts: z.array(cashierShiftBackupSchema).optional().default([]),
+    stock_opname_sessions: z.array(stockOpnameSessionBackupSchema).optional().default([]),
+    stock_opname_items: z.array(stockOpnameItemBackupSchema).optional().default([]),
+    cash_drawer_movements: z.array(cashDrawerMovementBackupSchema).optional().default([]),
+    transaction_payments: z.array(transactionPaymentBackupSchema).optional().default([]),
+    daily_expenses: z.array(dailyExpenseBackupSchema).optional().default([]),
     journal_entries: z.array(journalEntryBackupSchema).optional().default([]),
     stock_movements: z.array(stockMovementBackupSchema),
     transactions: z.array(transactionBackupSchema),
@@ -469,6 +563,11 @@ export interface BackupPayload {
     supplier_purchase_items?: SupplierPurchaseItemRecord[];
     supplier_payments?: SupplierPaymentRecord[];
     cashier_shifts?: CashierShiftRecord[];
+    stock_opname_sessions?: StockOpnameSessionRecord[];
+    stock_opname_items?: StockOpnameItemRecord[];
+    cash_drawer_movements?: CashDrawerMovementRecord[];
+    transaction_payments?: TransactionPaymentRecord[];
+    daily_expenses?: DailyExpenseRecord[];
     journal_entries?: JournalEntryRecord[];
     stock_movements: StockMovementRecord[];
     transactions: TransactionRecord[];

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Lock } from 'lucide-react';
 import { Alert, Badge, Button, LoadingState, PageHeader, StatCard, Tabs } from '@/components/ui';
@@ -14,6 +14,7 @@ import { formatDateTimeId } from '@/lib/format';
 import { legacyPengaturanRedirect } from '@/lib/route-search';
 import { AuditLogTab } from './AuditLogTab';
 import { BackupRestoreSection } from './BackupRestoreSection';
+import { BACKUP_REMINDER_DAYS, getBackupReminderStatus, readLastBackupAt } from './backup-reminder';
 import { FeaturesTab } from './FeaturesTab';
 import { StoreProfileTab } from './StoreProfileTab';
 import { UsersPinTab } from './UsersPinTab';
@@ -51,11 +52,16 @@ export function SettingsPage() {
     [navigate],
   );
 
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null);
+  useEffect(() => {
+    setLastBackupAt(readLastBackupAt());
+  }, []);
+
   const { data: liveData, error: liveDataError } = usePosLiveQueryState(async () => {
     const [settings, users, auditLogs] = await Promise.all([
       getStoreSettings(db),
       listCachedUsers(db),
-      listAuditLogs(50, db),
+      listAuditLogs(200, db),
     ]);
     return { settings, users, auditLogs };
   }, []);
@@ -104,6 +110,32 @@ export function SettingsPage() {
           </Button>
         }
       />
+
+      {(() => {
+        const reminder = getBackupReminderStatus(lastBackupAt);
+        if (reminder.status === 'ok') return null;
+        return (
+          <Alert
+            variant="warning"
+            title={
+              reminder.status === 'never'
+                ? 'Belum ada cadangan data di perangkat ini'
+                : `Cadangan terakhir sudah ${reminder.daysSince} hari lalu`
+            }
+            action={
+              activeTab !== 'backup' ? (
+                <Button size="xs" variant="primary" onClick={() => setActiveTab('backup')}>
+                  Buat Cadangan
+                </Button>
+              ) : undefined
+            }
+          >
+            {reminder.status === 'never'
+              ? `Unduh cadangan terenkripsi secara rutin (minimal setiap ${BACKUP_REMINDER_DAYS} hari) agar data toko aman bila perangkat bermasalah.`
+              : `Disarankan mengunduh cadangan terenkripsi setiap ${BACKUP_REMINDER_DAYS} hari agar transaksi terbaru tetap aman.`}
+          </Alert>
+        );
+      })()}
 
       {/* Ringkasan Sesi & Keamanan Perangkat */}
       <div
@@ -174,7 +206,12 @@ export function SettingsPage() {
 
       {activeTab === 'store' && <StoreProfileTab settings={liveData.settings} />}
       {activeTab === 'users' && <UsersPinTab users={liveData.users} />}
-      {activeTab === 'backup' && <BackupRestoreSection />}
+      {activeTab === 'backup' && (
+        <BackupRestoreSection
+          lastBackupAt={lastBackupAt}
+          onBackupCompleted={(iso) => setLastBackupAt(iso)}
+        />
+      )}
       {activeTab === 'audit' && <AuditLogTab auditLogs={liveData.auditLogs} users={liveData.users} />}
       {activeTab === 'features' && <FeaturesTab settings={liveData.settings} />}
     </div>

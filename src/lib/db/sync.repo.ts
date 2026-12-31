@@ -145,10 +145,14 @@ export async function getNextOutboxBatch(
     supplier: 8,
     supplier_purchase: 9,
     cashier_shift: 10,
+    stock_opname_session: 10,
     stock_movement: 11,
     transaction: 12,
     credit_payment: 13,
     supplier_payment: 14,
+    supplier_return: 14,
+    cash_drawer_movement: 14,
+    daily_expense: 14,
     refund: 15,
     journal_entry: 17,
     audit_log: 18,
@@ -315,7 +319,11 @@ export async function applySyncPushResults(
       database.credit_payments,
       database.supplier_purchases,
       database.supplier_payments,
+      database.supplier_returns,
       database.cashier_shifts,
+      database.cash_drawer_movements,
+      database.stock_opname_sessions,
+      database.daily_expenses,
       database.journal_entries,
       database.sync_conflicts,
       database.sync_state,
@@ -386,10 +394,29 @@ export async function applySyncPushResults(
             }
           } else if (res.entity_type === 'cashier_shift') {
             await database.cashier_shifts.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'cash_drawer_movement') {
+            await database.cash_drawer_movements.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'stock_opname_session') {
+            await database.stock_opname_sessions.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'daily_expense') {
+            await database.daily_expenses.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'journal_entry') {
             await database.journal_entries.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'supplier_payment') {
             await database.supplier_payments.update(res.entity_id, { sync_status: 'synced' });
+          } else if (res.entity_type === 'supplier_return') {
+            await database.supplier_returns.update(res.entity_id, { sync_status: 'synced' });
+            const payloadMoves = Array.isArray(outboxRow.payload.movements)
+              ? (outboxRow.payload.movements as Array<{ id?: string }>)
+              : [];
+            const retMoveIds = payloadMoves
+              .map((move) => move.id)
+              .filter((id): id is string => typeof id === 'string');
+            if (retMoveIds.length > 0) {
+              await database.stock_movements.bulkUpdate(
+                retMoveIds.map((key) => ({ key, changes: { sync_status: 'synced' as const } })),
+              );
+            }
           } else if (res.entity_type === 'credit_payment') {
             await database.credit_payments.update(res.entity_id, { sync_status: 'synced' });
           } else if (res.entity_type === 'stock_movement') {
@@ -544,12 +571,19 @@ export async function applySyncPullChanges(
       database.supplier_purchases,
       database.supplier_purchase_items,
       database.supplier_payments,
+      database.supplier_returns,
+      database.supplier_return_items,
       database.cashier_shifts,
+      database.cash_drawer_movements,
+      database.stock_opname_sessions,
+      database.stock_opname_items,
+      database.daily_expenses,
       database.journal_entries,
       database.audit_logs,
       database.stock_movements,
       database.transactions,
       database.transaction_items,
+      database.transaction_payments,
       database.refunds,
       database.settings,
       database.outbox,
@@ -1075,6 +1109,59 @@ export async function applySyncPullChanges(
           await database.cashier_shifts.put({ ...remoteShift, sync_status: 'synced' });
           appliedCashierShifts += 1;
         }
+      }
+
+      // 2g-1. Kas masuk/keluar laci (append-only, gabung berdasarkan ID)
+      for (const remoteDrawer of pull.changes.cash_drawer_movements ?? []) {
+        const localDrawer = await database.cash_drawer_movements.get(remoteDrawer.id);
+        if (!localDrawer) {
+          await database.cash_drawer_movements.add({ ...remoteDrawer, sync_status: 'synced' });
+        } else if (localDrawer.sync_status !== 'synced') {
+          await database.cash_drawer_movements.update(localDrawer.id, { sync_status: 'synced' });
+        }
+      }
+
+      // 2g-2. Sesi & item stock opname (hanya timpa bila tidak ada outbox lokal tertunda)
+      const unsyncedOpnameIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'stock_opname_session').map((o) => o.entity_id),
+      );
+      for (const remoteSession of pull.changes.stock_opname_sessions ?? []) {
+        if (unsyncedOpnameIds.has(remoteSession.id)) continue;
+        await database.stock_opname_sessions.put({ ...remoteSession, sync_status: 'synced' });
+      }
+      for (const remoteItem of pull.changes.stock_opname_items ?? []) {
+        if (unsyncedOpnameIds.has(remoteItem.session_id)) continue;
+        await database.stock_opname_items.put(remoteItem);
+      }
+
+      // 2g-3. Catatan pengeluaran harian (gabung berdasarkan versi bila tidak ada outbox tertunda)
+      const unsyncedExpenseIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'daily_expense').map((o) => o.entity_id),
+      );
+      for (const remoteExpense of pull.changes.daily_expenses ?? []) {
+        if (unsyncedExpenseIds.has(remoteExpense.id)) continue;
+        const localExpense = await database.daily_expenses.get(remoteExpense.id);
+        if (!localExpense || remoteExpense.version >= localExpense.version) {
+          await database.daily_expenses.put({ ...remoteExpense, sync_status: 'synced' });
+        }
+      }
+
+      // 2g-4. Rincian pembayaran campuran (split payment)
+      for (const remotePayment of pull.changes.transaction_payments ?? []) {
+        await database.transaction_payments.put(remotePayment);
+      }
+
+      // 2g-5. Retur barang ke supplier (append-only, tahan duplikat)
+      const unsyncedReturnIds = new Set(
+        unsyncedOutbox.filter((o) => o.entity_type === 'supplier_return').map((o) => o.entity_id),
+      );
+      for (const remoteReturn of pull.changes.supplier_returns ?? []) {
+        if (unsyncedReturnIds.has(remoteReturn.id)) continue;
+        await database.supplier_returns.put({ ...remoteReturn, sync_status: 'synced' });
+      }
+      for (const remoteRetItem of pull.changes.supplier_return_items ?? []) {
+        if (unsyncedReturnIds.has(remoteRetItem.return_id)) continue;
+        await database.supplier_return_items.put(remoteRetItem);
       }
 
       // 2h. Jurnal manual akuntansi append-only: gabung berdasarkan ID,

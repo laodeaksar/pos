@@ -77,7 +77,7 @@ describe('Gelombang B: shift kasir (cashier_shift)', () => {
   }
 
   it('selama saklar mati: logika shift ditolak, transaksi MVP tanpa shift tetap jalan', async () => {
-    expect(db.verno).toBe(17);
+    expect(db.verno).toBe(19);
     await expect(openCashierShift({ openingCash: 100000, ...CASHIER_ACTOR }, db)).rejects.toThrow(
       /Shift Kasir belum aktif/,
     );
@@ -205,6 +205,8 @@ describe('Gelombang B: shift kasir (cashier_shift)', () => {
       transactionCount: 3,
       refundTotal: 72000,
       cashRefundTotal: 72000,
+      cashInTotal: 0,
+      cashOutTotal: 0,
       // 100.000 modal + 82.000 tunai masuk - 72.000 refund tunai.
       expectedCash: 110000,
     });
@@ -317,6 +319,8 @@ describe('Gelombang B: shift kasir (cashier_shift)', () => {
       transactionCount: 2,
       refundTotal: 80000,
       cashRefundTotal: 0,
+      cashInTotal: 0,
+      cashOutTotal: 0,
       expectedCash: 90000,
     });
   });

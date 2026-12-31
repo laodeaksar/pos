@@ -10,6 +10,7 @@ import type { UserRole } from '@/lib/db/schema';
 import { getFieldError } from '@/lib/form';
 import { MIN_BACKUP_PASSWORD_LENGTH } from '@/lib/password-strength';
 import { u } from '@/styles/utilities';
+import { recordBackupCompleted } from './backup-reminder';
 import { backupDownloadFormSchema, type BackupDownloadFormValues } from './schemas';
 
 const emptyDownloadFormValues: BackupDownloadFormValues = {
@@ -19,9 +20,10 @@ const emptyDownloadFormValues: BackupDownloadFormValues = {
 
 export interface BackupDownloadCardProps {
   actorRole?: UserRole;
+  onBackupCompleted?: (iso: string) => void;
 }
 
-export function BackupDownloadCard({ actorRole }: BackupDownloadCardProps) {
+export function BackupDownloadCard({ actorRole, onBackupCompleted }: BackupDownloadCardProps) {
   const { showToast } = useToast();
   const db = getPosDatabase();
   const [downloadFormKey, setDownloadFormKey] = useState(0);
@@ -46,6 +48,8 @@ export function BackupDownloadCard({ actorRole }: BackupDownloadCardProps) {
         anchor.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
+        const completedAt = recordBackupCompleted();
+        onBackupCompleted?.(completedAt);
         downloadForm.reset(emptyDownloadFormValues);
         setDownloadFormKey((prev) => prev + 1);
         showToast(

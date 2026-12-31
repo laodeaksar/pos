@@ -14,6 +14,8 @@ import type {
   SupplierPaymentRecord,
   SupplierPurchaseItemRecord,
   SupplierPurchaseRecord,
+  SupplierReturnItemRecord,
+  SupplierReturnRecord,
 } from '@/lib/db/schema';
 import { dueStatusLabel, evaluateDueStatus, formatDueDateId } from '@/lib/due-date';
 import {
@@ -33,16 +35,24 @@ export interface SupplierPurchaseDetailModalProps {
   purchase: SupplierPurchaseRecord | null;
   items: SupplierPurchaseItemRecord[];
   payments: SupplierPaymentRecord[];
+  supplierReturnsEnabled?: boolean;
+  returns?: SupplierReturnRecord[];
+  returnItems?: SupplierReturnItemRecord[];
   onClose: () => void;
   onStartPayment: (purchase: SupplierPurchaseRecord) => void;
+  onStartReturn?: (purchase: SupplierPurchaseRecord) => void;
 }
 
 export function SupplierPurchaseDetailModal({
   purchase,
   items,
   payments,
+  supplierReturnsEnabled = false,
+  returns = [],
+  returnItems = [],
   onClose,
   onStartPayment,
+  onStartReturn,
 }: SupplierPurchaseDetailModalProps) {
   const detailDue = purchase
     ? evaluateDueStatus({
@@ -215,6 +225,74 @@ export function SupplierPurchaseDetailModal({
               </div>
             ))}
           </DetailSection>
+
+          {supplierReturnsEnabled && (
+            <DetailSection
+              title="Riwayat Retur"
+              count={returns.length}
+              action={
+                onStartReturn && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() => {
+                      onClose();
+                      onStartReturn(purchase);
+                    }}
+                  >
+                    Retur Barang
+                  </Button>
+                )
+              }
+              isEmpty={returns.length === 0}
+              empty={
+                <EmptyState
+                  icon={<History {...stylex.props(u.size_6)} aria-hidden="true" />}
+                  title="Belum ada retur"
+                  description="Retur barang ke supplier untuk nota ini akan tampil di sini."
+                />
+              }
+            >
+              {returns.map((ret) => {
+                const rowItems = returnItems.filter((item) => item.return_id === ret.id);
+                return (
+                  <div
+                    key={ret.id}
+                    {...stylex.props(u.flex_between, u.gap_3, u.px_3_5, u.py_2_5, u.text_sm)}
+                  >
+                    <div {...stylex.props(u.min_w_0)}>
+                      <p {...stylex.props(u.font_medium, u.text_base_content)}>
+                        {formatDateOnlyId(ret.return_date)} · {ret.reason}
+                      </p>
+                      <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                        {rowItems.map((i) => `${i.product_name_snapshot} (${formatNumberId(i.quantity)})`).join(', ')}
+                        {ret.note ? ` · ${ret.note}` : ''}
+                      </p>
+                    </div>
+                    <div {...stylex.props(u.text_right, u.shrink_0)}>
+                      <MoneyText
+                        amount={ret.total_amount}
+                        className={[u.font_semibold, u.text_warning]}
+                      />
+                      <p {...stylex.props(u.text_xs, u.text_base_content_60)}>
+                        {ret.debt_reduction_amount > 0 && (
+                          <>Potong utang <MoneyText amount={ret.debt_reduction_amount} /></>
+                        )}
+                        {ret.debt_reduction_amount > 0 && ret.refund_amount > 0 && ' · '}
+                        {ret.refund_amount > 0 && (
+                          <>
+                            Kembali{' '}
+                            <MoneyText amount={ret.refund_amount} />
+                            {ret.refund_method ? ` (${formatPaymentMethodLabel(ret.refund_method)})` : ''}
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </DetailSection>
+          )}
         </div>
       )}
     </Modal>

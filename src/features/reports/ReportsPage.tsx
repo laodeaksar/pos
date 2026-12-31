@@ -30,9 +30,12 @@ import { listCachedUsers } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts } from '@/lib/db/products.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
+import { listExpensesByDateRange } from '@/lib/db/expenses.repo';
 import type {
+  DailyExpenseRecord,
   PaymentMethod,
   ProductRecord,
+  TransactionPaymentRecord,
   UserCacheRecord,
 } from '@/lib/db/schema';
 import {
@@ -55,11 +58,14 @@ import {
   type AdvancedReportPeriodPreset,
   type AdvancedReportSection,
 } from './AdvancedReportsTab';
+import { DailyExpensesTab } from './DailyExpensesTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
 import { createReportColumns } from './reports.columns';
 import {
   buildDailyReportSummary,
+  buildRangeReportSummary,
   generateDailyReportCsv,
+  generateRangeReportCsv,
   getLocalDateKey,
   shiftLocalDateKey,
 } from './reports.logic';
@@ -92,6 +98,29 @@ export function ReportsPage() {
   }, [legacyRedirect?.to]);
   const selectedDate =
     routeSearch.date && routeSearch.date <= todayKey ? routeSearch.date : todayKey;
+  const endDate =
+    routeSearch.endDate && routeSearch.endDate <= todayKey ? routeSearch.endDate : selectedDate;
+  const startDate =
+    routeSearch.startDate && routeSearch.startDate <= endDate ? routeSearch.startDate : selectedDate;
+
+  const setDateRange = useCallback(
+    (nextStart: string, nextEnd: string) => {
+      const clampedEnd = nextEnd > todayKey ? todayKey : nextEnd;
+      const clampedStart = nextStart > clampedEnd ? clampedEnd : nextStart;
+      void navigate({
+        search: {
+          ...(clampedEnd === todayKey ? {} : { date: clampedEnd }),
+          ...(clampedStart === clampedEnd ? {} : { startDate: clampedStart, endDate: clampedEnd }),
+          ...(routeSearch.tab ? { tab: routeSearch.tab } : {}),
+          ...(routeSearch.section ? { section: routeSearch.section } : {}),
+        },
+        replace: true,
+        resetScroll: false,
+      });
+    },
+    [navigate, routeSearch.section, routeSearch.tab, todayKey],
+  );
+
   const setSelectedDate = useCallback(
     (nextDate: string) => {
       const clamped = nextDate > todayKey ? todayKey : nextDate;
@@ -113,15 +142,33 @@ export function ReportsPage() {
   const { data, error: dataError } = usePosLiveQueryState(async () => {
     const settings = await getStoreSettings(db);
     const advancedEnabledNow = isFeatureEnabled(settings, 'advanced_reports');
+    const flexExpensesEnabledNow = isFeatureEnabled(settings, 'flexible_reports_expenses');
     const isAdvancedView = advancedEnabledNow && routeSearch.tab === 'lanjutan';
-    const startDateKey = isAdvancedView
+    const rangeStart = isAdvancedView
       ? shiftLocalDateKey(selectedDate, -(Number(advancedPreset) - 1))
-      : selectedDate;
+      : flexExpensesEnabledNow
+        ? startDate
+        : selectedDate;
+    const rangeEnd = isAdvancedView
+      ? selectedDate
+      : flexExpensesEnabledNow
+        ? endDate
+        : selectedDate;
 
     const snapshot = await listHistorySnapshotByDateRange(
-      { startDateKey, endDateKey: selectedDate },
+      { startDateKey: rangeStart, endDateKey: rangeEnd },
       db,
     );
+
+    const splitTxIds = snapshot.transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id);
+    const splitPayments: TransactionPaymentRecord[] =
+      splitTxIds.length > 0
+        ? await db.transaction_payments.where('transaction_id').anyOf(splitTxIds).toArray()
+        : [];
+
+    const expenses: DailyExpenseRecord[] = flexExpensesEnabledNow
+      ? await listExpensesByDateRange(rangeStart, rangeEnd, db)
+      : [];
 
     // Data tambahan hanya dibaca bila Laporan Lanjutan aktif; selama
     // saklar mati jalur data halaman persis seperti MVP.
@@ -138,18 +185,36 @@ export function ReportsPage() {
       settings,
       products,
       cashiers,
+      splitPayments,
+      expenses,
+      rangeStart,
+      rangeEnd,
     };
-  }, [selectedDate, routeSearch.tab, advancedPreset]);
+  }, [selectedDate, startDate, endDate, routeSearch.tab, advancedPreset]);
 
+  const flexExpensesEnabled = isFeatureEnabled(data?.settings, 'flexible_reports_expenses');
+  const rangeSummary = useMemo(() => {
+    if (!data || !flexExpensesEnabled) return null;
+    return buildRangeReportSummary(
+      data.rangeStart,
+      data.rangeEnd,
+      data.transactions,
+      data.items,
+      data.refunds,
+      data.splitPayments,
+      data.expenses,
+    );
+  }, [data, flexExpensesEnabled]);
   const summary = useMemo(() => {
     if (!data) return null;
+    if (rangeSummary) return rangeSummary;
     return buildDailyReportSummary(
       selectedDate,
       data.transactions,
       data.items,
       data.refunds,
     );
-  }, [data, selectedDate]);
+  }, [data, selectedDate, rangeSummary]);
 
   // Didefinisikan sebelum return awal LoadingState: closure kolom di bawah
   // dibuat pada render pertama, jadi handler tidak boleh berada setelah
@@ -197,13 +262,18 @@ export function ReportsPage() {
   // fiturnya aktif; selama keduanya mati halaman Laporan persis seperti
   // MVP (tanpa tab, tanpa UI fitur).
   const advancedEnabled = isFeatureEnabled(data.settings, 'advanced_reports');
-  type LaporanTab = 'penjualan' | 'lanjutan';
+  type LaporanTab = 'penjualan' | 'lanjutan' | 'pengeluaran';
   const activeTab: LaporanTab =
-    advancedEnabled && routeSearch.tab === 'lanjutan' ? 'lanjutan' : 'penjualan';
+    advancedEnabled && routeSearch.tab === 'lanjutan'
+      ? 'lanjutan'
+      : flexExpensesEnabled && routeSearch.tab === 'pengeluaran'
+        ? 'pengeluaran'
+        : 'penjualan';
   const setActiveTab = (next: LaporanTab) => {
     void navigate({
       search: {
         ...(selectedDate === todayKey ? {} : { date: selectedDate }),
+        ...(flexExpensesEnabled && startDate !== endDate ? { startDate, endDate } : {}),
         ...(next === 'penjualan' ? {} : { tab: next }),
       },
       replace: true,
@@ -232,19 +302,25 @@ export function ReportsPage() {
 
   const handleExportCsv = () => {
     try {
-      const csvContent = generateDailyReportCsv(summary, storeName);
+      const csvContent = rangeSummary
+        ? generateRangeReportCsv(rangeSummary, storeName, data.expenses)
+        : generateDailyReportCsv(summary, storeName);
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `laporan-harian-${summary.dateKey}.csv`;
+      const slug =
+        flexExpensesEnabled && data.rangeStart !== data.rangeEnd
+          ? `${data.rangeStart}_sd_${data.rangeEnd}`
+          : summary.dateKey;
+      link.download = `laporan-penjualan-${slug}.csv`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       showToast(`Laporan CSV (${summary.dateKey}) berhasil diunduh.`, 'success');
     } catch {
-      showToast('Gagal membuat file CSV laporan harian.', 'error');
+      showToast('Gagal membuat file CSV laporan.', 'error');
     }
   };
 
@@ -296,14 +372,22 @@ export function ReportsPage() {
         }
       />
 
-      {advancedEnabled && (
+      {(advancedEnabled || flexExpensesEnabled) && (
         <Tabs
           ariaLabel="Jenis laporan"
           value={activeTab}
           onChange={setActiveTab}
           items={[
-            { value: 'penjualan', label: 'Penjualan Harian' },
-            { value: 'lanjutan' as const, label: 'Laporan Lanjutan' },
+            {
+              value: 'penjualan' as const,
+              label: flexExpensesEnabled ? 'Penjualan' : 'Penjualan Harian',
+            },
+            ...(flexExpensesEnabled
+              ? [{ value: 'pengeluaran' as const, label: 'Pengeluaran' }]
+              : []),
+            ...(advancedEnabled
+              ? [{ value: 'lanjutan' as const, label: 'Laporan Lanjutan' }]
+              : []),
           ]}
         />
       )}
@@ -323,25 +407,103 @@ export function ReportsPage() {
           activeSection={activeAdvancedSection}
           onSelectSection={setAdvancedSection}
         />
+      ) : activeTab === 'pengeluaran' ? (
+        <>
+          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
+            <Calendar
+              value={startDate}
+              onChange={(d) => setDateRange(d, endDate < d ? d : endDate)}
+              maxDate={endDate}
+              todayKey={todayKey}
+              ariaLabel="Dari tanggal"
+            />
+            <span {...stylex.props(u.text_xs, u.text_base_content_65)}>s.d.</span>
+            <Calendar
+              value={endDate}
+              onChange={(d) => setDateRange(startDate > d ? d : startDate, d)}
+              maxDate={todayKey}
+              todayKey={todayKey}
+              ariaLabel="Sampai tanggal"
+            />
+          </div>
+          <DailyExpensesTab
+            startDate={data.rangeStart}
+            endDate={data.rangeEnd}
+            todayKey={todayKey}
+            expenses={data.expenses}
+            netSales={summary.netSales}
+          />
+        </>
       ) : (
         <>
 
       {/* Navigasi Tanggal & Indikator Sinkronisasi Harian */}
       <div {...stylex.props(u.flex, u.flex_col, u.gap_3, u.sm_flex_row, u.sm_items_center, u.sm_justify_between, u.combo_flex_col_sm_flex_row)}>
         <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
-          <Calendar
-            value={selectedDate}
-            onChange={setSelectedDate}
-            maxDate={todayKey}
-            todayKey={todayKey}
-            showDayNavigation
-            ariaLabel="Pilih tanggal laporan"
-          />
+          {flexExpensesEnabled ? (
+            <>
+              <Calendar
+                value={startDate}
+                onChange={(d) => setDateRange(d, endDate < d ? d : endDate)}
+                maxDate={endDate}
+                todayKey={todayKey}
+                ariaLabel="Dari tanggal laporan"
+              />
+              <span {...stylex.props(u.text_xs, u.text_base_content_65)}>s.d.</span>
+              <Calendar
+                value={endDate}
+                onChange={(d) => setDateRange(startDate > d ? d : startDate, d)}
+                maxDate={todayKey}
+                todayKey={todayKey}
+                ariaLabel="Sampai tanggal laporan"
+              />
+              <Button size="xs" variant="ghost" onClick={() => setDateRange(todayKey, todayKey)}>
+                Hari Ini
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => setDateRange(shiftLocalDateKey(todayKey, -6), todayKey)}
+              >
+                7 Hari
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => setDateRange(`${todayKey.slice(0, 7)}-01`, todayKey)}
+              >
+                Bulan Ini
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => {
+                  const [y, m] = todayKey.split('-').map(Number);
+                  const firstPrev = new Date(y!, m! - 2, 1);
+                  const lastPrev = new Date(y!, m! - 1, 0);
+                  setDateRange(getLocalDateKey(firstPrev), getLocalDateKey(lastPrev));
+                }}
+              >
+                Bulan Lalu
+              </Button>
+            </>
+          ) : (
+            <>
+              <Calendar
+                value={selectedDate}
+                onChange={setSelectedDate}
+                maxDate={todayKey}
+                todayKey={todayKey}
+                showDayNavigation
+                ariaLabel="Pilih tanggal laporan"
+              />
 
-          {selectedDate !== todayKey && (
-            <Button size="sm" variant="ghost" onClick={() => setSelectedDate(todayKey)}>
-              Hari Ini
-            </Button>
+              {selectedDate !== todayKey && (
+                <Button size="sm" variant="ghost" onClick={() => setSelectedDate(todayKey)}>
+                  Hari Ini
+                </Button>
+              )}
+            </>
           )}
         </div>
 
@@ -349,7 +511,7 @@ export function ReportsPage() {
           <Badge variant={summary.syncSummary.pending > 0 ? 'warning' : 'ghost'} size="sm">
             {summary.syncSummary.pending > 0
               ? `${summary.syncSummary.pending} Menunggu Sinkronisasi`
-              : 'Semua Transaksi Hari Ini Siap'}
+              : 'Semua Transaksi Periode Ini Siap'}
           </Badge>
           {summary.syncSummary.synced > 0 && (
             <Badge variant="ghost" size="sm">
@@ -393,6 +555,23 @@ export function ReportsPage() {
           sublabel={`${formatNumberId(summary.partiallyRefundedCount + summary.refundedCount)} transaksi terdampak`}
         />
       </div>
+
+      {rangeSummary && (
+        <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3)}>
+          <StatCard
+            label="Pengeluaran Operasional"
+            tone={rangeSummary.totalExpenses > 0 ? 'warning' : 'default'}
+            value={<MoneyText amount={rangeSummary.totalExpenses} />}
+            sublabel={`${formatNumberId(rangeSummary.expenseCount)} catatan pengeluaran`}
+          />
+          <StatCard
+            label="Laba Operasional Sederhana"
+            tone={rangeSummary.simpleNetProfit < 0 ? 'error' : 'success'}
+            value={<MoneyText amount={rangeSummary.simpleNetProfit} />}
+            sublabel="Penjualan bersih dikurangi pengeluaran harian"
+          />
+        </div>
+      )}
 
       {/* Grid: Rincian per Metode Pembayaran & Produk Terlaris */}
       <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_12, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_12)}>

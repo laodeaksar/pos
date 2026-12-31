@@ -15,12 +15,15 @@ import { getPosDatabase, type PosDatabase } from './database';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
+  DailyExpenseRecord,
   JournalEntryRecord,
   ProductRecord,
   RefundRecord,
   SupplierPaymentRecord,
   SupplierPurchaseRecord,
+  SupplierReturnRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
   UserRole,
 } from './schema';
@@ -374,7 +377,10 @@ export interface LocalAccountingSnapshot {
   creditPayments: CreditPaymentRecord[];
   supplierPurchases: SupplierPurchaseRecord[];
   supplierPayments: SupplierPaymentRecord[];
+  supplierReturns: SupplierReturnRecord[];
   manualEntries: JournalEntryRecord[];
+  dailyExpenses: DailyExpenseRecord[];
+  transactionPayments: TransactionPaymentRecord[];
 }
 
 export interface LocalAccountingSnapshotOptions {
@@ -401,6 +407,8 @@ export async function loadLocalAccountingSnapshot(
     supplierPurchases,
     installmentSupplierPayments,
     manualEntries,
+    rawDailyExpenses,
+    supplierReturns,
   ] = await Promise.all([
     upperIsoExclusive
       ? database.transactions.where('created_at').below(upperIsoExclusive).reverse().toArray()
@@ -436,19 +444,31 @@ export async function loadLocalAccountingSnapshot(
     upToDateKey
       ? database.journal_entries.where('entry_date').belowOrEqual(upToDateKey).toArray()
       : database.journal_entries.orderBy('entry_date').toArray(),
+    upToDateKey
+      ? database.daily_expenses.where('expense_date').belowOrEqual(upToDateKey).toArray()
+      : database.daily_expenses.orderBy('expense_date').toArray(),
+    upToDateKey
+      ? database.supplier_returns.where('return_date').belowOrEqual(upToDateKey).toArray()
+      : database.supplier_returns.orderBy('return_date').toArray(),
   ]);
 
   const txIds = transactions.map((tx) => tx.id);
+  const splitTxIds = transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id);
   const purchaseIds = supplierPurchases.map((purchase) => purchase.id);
 
-  const [items, purchasePaymentsForLoaded] = await Promise.all([
+  const [items, transactionPayments, purchasePaymentsForLoaded] = await Promise.all([
     txIds.length === 0
       ? Promise.resolve<TransactionItemRecord[]>([])
       : database.transaction_items.where('transaction_id').anyOf(txIds).toArray(),
+    splitTxIds.length === 0
+      ? Promise.resolve<TransactionPaymentRecord[]>([])
+      : database.transaction_payments.where('transaction_id').anyOf(splitTxIds).toArray(),
     purchaseIds.length === 0
       ? Promise.resolve<SupplierPaymentRecord[]>([])
       : database.supplier_payments.where('purchase_id').anyOf(purchaseIds).toArray(),
   ]);
+
+  const dailyExpenses = rawDailyExpenses.filter((expense) => expense.deleted_at === null);
 
   // Gabungkan pembayaran awal pembelian dalam periode (untuk metode kas/bank) + cicilan terindeks
   const supplierPaymentMap = new Map<string, SupplierPaymentRecord>();
@@ -471,6 +491,9 @@ export async function loadLocalAccountingSnapshot(
     creditPayments,
     supplierPurchases,
     supplierPayments,
+    supplierReturns,
     manualEntries,
+    dailyExpenses,
+    transactionPayments,
   };
 }

@@ -10,7 +10,8 @@ export type StockMovementReason =
   | 'refund'
   | 'adjustment'
   | 'override_sale'
-  | 'purchase';
+  | 'purchase'
+  | 'supplier_return';
 export type UserRole = 'admin' | 'cashier';
 export type SaleUnit = 'pcs' | 'pack';
 /** Satuan dasar produk; stok/transaksi tercatat dalam satuan ini. */
@@ -60,6 +61,8 @@ export interface ProductRecord {
   last_purchase_cost?: number | null;
   stock_on_hand: number;
   low_stock_threshold: number;
+  /** Tanggal kedaluwarsa opsional `YYYY-MM-DD` (fitur expiry_tracking). */
+  expiry_date?: string | null;
   is_active: boolean;
   version: number;
   created_at: string;
@@ -277,6 +280,36 @@ export interface SupplierPaymentRecord {
   sync_status: SyncStatus;
 }
 
+export interface SupplierReturnItemRecord {
+  id: string;
+  return_id: string;
+  purchase_id: string;
+  purchase_item_id: string;
+  product_id: string;
+  product_name_snapshot: string;
+  sku_snapshot: string;
+  quantity: number;
+  unit_cost: number;
+  line_total: number;
+}
+
+export interface SupplierReturnRecord {
+  id: string;
+  purchase_id: string;
+  supplier_id: string;
+  supplier_name_snapshot: string;
+  return_date: string;
+  total_amount: number;
+  debt_reduction_amount: number;
+  refund_amount: number;
+  refund_method: PaymentMethod | null;
+  reason: string;
+  note: string | null;
+  created_by: string;
+  created_at: string;
+  sync_status: SyncStatus;
+}
+
 export type CashierShiftStatus = 'open' | 'closed';
 
 /**
@@ -323,10 +356,93 @@ export interface CashierShiftRecord {
   refund_total: number;
   /** Bagian refund yang keluar sebagai tunai dari laci. */
   cash_refund_total: number;
+  /** Total kas masuk laci non-penjualan selama shift (fitur cash_drawer_movements). */
+  cash_in_total?: number;
+  /** Total kas keluar laci non-refund selama shift (fitur cash_drawer_movements). */
+  cash_out_total?: number;
   note: string | null;
   version: number;
   created_at: string;
   updated_at: string;
+  sync_status: SyncStatus;
+}
+
+export type StockOpnameStatus = 'draft' | 'completed' | 'cancelled';
+
+export interface StockOpnameSessionRecord {
+  id: string;
+  status: StockOpnameStatus;
+  note: string | null;
+  category_id: string | null;
+  item_count: number;
+  discrepancy_count: number;
+  created_by: string;
+  created_by_name_snapshot: string;
+  completed_by: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  sync_status: SyncStatus;
+}
+
+export interface StockOpnameItemRecord {
+  id: string;
+  session_id: string;
+  product_id: string;
+  product_name_snapshot: string;
+  sku_snapshot: string;
+  base_unit_snapshot: BaseUnit;
+  system_stock: number;
+  physical_stock: number;
+  variance: number;
+  note: string | null;
+}
+
+export type CashDrawerMovementType = 'cash_in' | 'cash_out';
+
+export interface CashDrawerMovementRecord {
+  id: string;
+  shift_id: string;
+  cashier_id: string;
+  type: CashDrawerMovementType;
+  amount: number;
+  category: string;
+  note: string;
+  expense_id: string | null;
+  actor_id: string;
+  actor_name_snapshot: string;
+  created_at: string;
+  sync_status: SyncStatus;
+}
+
+export interface TransactionPaymentRecord {
+  id: string;
+  transaction_id: string;
+  payment_method: PaymentMethod;
+  /** Nominal yang menutupi tagihan (integer Rupiah). */
+  amount_applied: number;
+  /** Nominal uang diterima (untuk tunai bisa lebih besar dari amount_applied sehingga ada kembalian). */
+  amount_received: number;
+  payment_reference: string | null;
+  created_at: string;
+}
+
+export interface DailyExpenseRecord {
+  id: string;
+  /** Tanggal pengeluaran `YYYY-MM-DD`. */
+  expense_date: string;
+  category: string;
+  amount: number;
+  payment_method: PaymentMethod;
+  note: string;
+  /** Tautan opsional ke kas keluar laci shift (agar tidak hitung ganda). */
+  drawer_movement_id: string | null;
+  created_by: string;
+  created_by_name_snapshot: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
   sync_status: SyncStatus;
 }
 
@@ -364,6 +480,8 @@ export interface StockMovementRecord {
   transaction_id: string | null;
   /** Pembelian supplier asal movement alasan `purchase`; null selain itu. */
   purchase_id?: string | null;
+  /** Retur supplier asal movement alasan `supplier_return`; null selain itu. */
+  return_id?: string | null;
   actor_id: string;
   note: string | null;
   created_at: string;
@@ -402,6 +520,12 @@ export interface TransactionRecord {
    * transaksi berjalan seperti MVP (tanpa shift tetap boleh).
    */
   shift_id?: string | null;
+  /** Menandai transaksi pembayaran campuran (split payment); rinciannya disimpan di transaction_payments. */
+  is_split_payment?: boolean;
+  /** Selisih pembulatan tunai kelipatan Rp100 terdekat (fitur cash_rounding_notes). */
+  rounding_amount?: number;
+  /** Catatan pesanan opsional pada keranjang (fitur cash_rounding_notes). */
+  order_note?: string | null;
   sync_status: SyncStatus;
   created_at: string;
   synced_at: string | null;
@@ -471,7 +595,11 @@ export interface OutboxRecord {
     | 'supplier'
     | 'supplier_purchase'
     | 'supplier_payment'
+    | 'supplier_return'
     | 'cashier_shift'
+    | 'cash_drawer_movement'
+    | 'stock_opname_session'
+    | 'daily_expense'
     | 'journal_entry'
     | 'audit_log'
     | 'stock_movement'
@@ -601,6 +729,7 @@ export interface AuditLogRecord {
     | 'credit_deleted'
     | 'supplier_purchase_recorded'
     | 'supplier_payment'
+    | 'supplier_return_recorded'
     | 'shift_opened'
     | 'shift_closed'
     | 'journal_created'
@@ -608,7 +737,14 @@ export interface AuditLogRecord {
     | 'member_created'
     | 'member_updated'
     | 'member_deleted'
-    | 'member_points_adjusted';
+    | 'member_points_adjusted'
+    | 'product_csv_imported'
+    | 'stock_opname_completed'
+    | 'stock_opname_cancelled'
+    | 'cash_drawer_movement_recorded'
+    | 'expense_recorded'
+    | 'expense_updated'
+    | 'expense_deleted';
   actor_id: string;
   entity_type: string;
   entity_id: string;
@@ -645,5 +781,6 @@ export interface CartDraftRecord {
   transaction_discount_type: DiscountType;
   transaction_discount_value: number;
   discount_reason: string;
+  order_note?: string;
   updated_at: string;
 }

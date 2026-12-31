@@ -176,6 +176,7 @@ export function CashierPage() {
           categoryNameById={cashier.categoryNameById}
           quantityByProductId={cashier.quantityByProductId}
           wholesaleEnabled={cashier.wholesaleEnabled}
+          expiryTrackingEnabled={cashier.expiryTrackingEnabled}
           onAddProduct={cashier.handleAddProduct}
           onResetFilters={resetFilters}
         />
@@ -217,6 +218,8 @@ export function CashierPage() {
         checkoutSubmitting={cashier.checkoutSubmitting}
         checkoutError={cashier.checkoutError}
         onConfirmPayment={cashier.handleConfirmPayment}
+        splitPaymentEnabled={cashier.splitPaymentEnabled}
+        cashRoundingNotesEnabled={cashier.cashRoundingNotesEnabled}
         creditEnabled={cashier.creditEnabled}
         creditCustomers={cashier.liveData.creditCustomers}
         loyaltyEnabled={cashier.loyaltyEnabled}

@@ -2,11 +2,13 @@ import { z } from 'zod';
 import type {
   AuditLogRecord,
   BundleRecord,
+  CashDrawerMovementRecord,
   CashierShiftRecord,
   CategoryRecord,
   CreditCustomerRecord,
   CreditPaymentRecord,
   CustomerCreditRecord,
+  DailyExpenseRecord,
   JournalEntryRecord,
   MemberRecord,
   PointLedgerRecord,
@@ -14,12 +16,17 @@ import type {
   ProductRecord,
   RefundRecord,
   StockMovementRecord,
+  StockOpnameItemRecord,
+  StockOpnameSessionRecord,
   StoreSettingsRecord,
   SupplierPaymentRecord,
   SupplierPurchaseItemRecord,
   SupplierPurchaseRecord,
   SupplierRecord,
+  SupplierReturnItemRecord,
+  SupplierReturnRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
   SyncConflictEntityType,
 } from '@/lib/db/schema';
@@ -38,7 +45,11 @@ export const outboxPushItemSchema = z.object({
     'supplier',
     'supplier_purchase',
     'supplier_payment',
+    'supplier_return',
     'cashier_shift',
+    'cash_drawer_movement',
+    'stock_opname_session',
+    'daily_expense',
     'journal_entry',
     'audit_log',
     'stock_movement',
@@ -104,12 +115,19 @@ export interface SyncPullChanges {
   supplier_purchases?: SupplierPurchaseRecord[];
   supplier_purchase_items?: SupplierPurchaseItemRecord[];
   supplier_payments?: SupplierPaymentRecord[];
+  supplier_returns?: SupplierReturnRecord[];
+  supplier_return_items?: SupplierReturnItemRecord[];
   cashier_shifts?: CashierShiftRecord[];
+  cash_drawer_movements?: CashDrawerMovementRecord[];
+  stock_opname_sessions?: StockOpnameSessionRecord[];
+  stock_opname_items?: StockOpnameItemRecord[];
+  daily_expenses?: DailyExpenseRecord[];
   journal_entries?: JournalEntryRecord[];
   audit_logs?: AuditLogRecord[];
   stock_movements: StockMovementRecord[];
   transactions: TransactionRecord[];
   transaction_items: TransactionItemRecord[];
+  transaction_payments?: TransactionPaymentRecord[];
   refunds: RefundRecord[];
   settings: StoreSettingsRecord | null;
   /** Penanda pagination internal server; dipindah ke respons oleh processSyncPull. */
@@ -175,6 +193,9 @@ const txPayloadSchema = z.object({
   credit_customer_name_snapshot: z.string().nullable().optional(),
   credit_amount: z.number().int().min(0).optional(),
   shift_id: z.string().nullable().optional(),
+  is_split_payment: z.boolean().optional(),
+  rounding_amount: z.number().int().optional(),
+  order_note: z.string().max(300).nullable().optional(),
   created_at: z.string().min(1),
 });
 
@@ -298,6 +319,57 @@ export const supplierPurchasePushPayloadSchema = z.object({
   initial_payment: supplierPaymentPayloadSchema.nullable().optional(),
 });
 
+export const supplierReturnPushPayloadSchema = z.object({
+  record: z.object({
+    id: z.string().min(1),
+    purchase_id: z.string().min(1),
+    supplier_id: z.string().min(1),
+    supplier_name_snapshot: z.string().min(1).max(160),
+    return_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    total_amount: z.number().int().min(1),
+    debt_reduction_amount: z.number().int().min(0),
+    refund_amount: z.number().int().min(0),
+    refund_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']).nullable().optional(),
+    reason: z.string().trim().min(3).max(200),
+    note: z.string().max(400).nullable().optional(),
+    created_by: z.string().min(1),
+    created_at: z.string().min(1),
+  }),
+  items: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        return_id: z.string().min(1),
+        purchase_id: z.string().min(1),
+        purchase_item_id: z.string().min(1),
+        product_id: z.string().min(1),
+        product_name_snapshot: z.string().min(1).max(160),
+        sku_snapshot: z.string().min(1).max(60),
+        quantity: z.number().positive(),
+        unit_cost: z.number().int().min(0),
+        line_total: z.number().int().min(0),
+      }),
+    )
+    .min(1),
+  movements: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        product_id: z.string().min(1),
+        delta: z.number().negative(),
+        balance_after: z.number(),
+        reason: z.literal('supplier_return'),
+        transaction_id: z.string().nullable(),
+        purchase_id: z.string().nullable().optional(),
+        return_id: z.string().min(1),
+        actor_id: z.string().min(1),
+        note: z.string().nullable().optional(),
+        created_at: z.string().min(1),
+      }),
+    )
+    .min(1),
+});
+
 
 export const cashierShiftPayloadSchema = z.object({
   id: z.string().min(1),
@@ -318,6 +390,8 @@ export const cashierShiftPayloadSchema = z.object({
   transaction_count: z.number().int().min(0),
   refund_total: z.number().int().min(0),
   cash_refund_total: z.number().int().min(0),
+  cash_in_total: z.number().int().min(0).optional().default(0),
+  cash_out_total: z.number().int().min(0).optional().default(0),
   note: z.string().max(400).nullable().optional(),
   version: z.number().int().min(1),
   created_at: z.string().min(1),
@@ -343,9 +417,83 @@ export const pointLedgerPayloadSchema = z.object({
   created_at: z.string().min(1),
 });
 
+export const transactionPaymentPayloadSchema = z.object({
+  id: z.string().min(1),
+  transaction_id: z.string().min(1),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
+  amount_applied: z.number().int().min(1),
+  amount_received: z.number().int().min(0),
+  payment_reference: z.string().max(200).nullable().optional(),
+  created_at: z.string().min(1),
+});
+
+export const cashDrawerMovementPayloadSchema = z.object({
+  id: z.string().min(1),
+  shift_id: z.string().min(1),
+  cashier_id: z.string().min(1),
+  type: z.enum(['cash_in', 'cash_out']),
+  amount: z.number().int().min(1),
+  category: z.string().trim().min(1).max(80),
+  note: z.string().trim().min(2).max(400),
+  expense_id: z.string().nullable().optional().default(null),
+  actor_id: z.string().min(1),
+  actor_name_snapshot: z.string().min(1).max(120),
+  created_at: z.string().min(1),
+});
+
+export const stockOpnameSessionPayloadSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(['draft', 'completed', 'cancelled']),
+  note: z.string().max(400).nullable().optional().default(null),
+  category_id: z.string().nullable().optional().default(null),
+  item_count: z.number().int().min(0),
+  discrepancy_count: z.number().int().min(0),
+  created_by: z.string().min(1),
+  created_by_name_snapshot: z.string().min(1).max(120),
+  completed_by: z.string().nullable().optional().default(null),
+  completed_at: z.string().nullable().optional().default(null),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+});
+
+export const stockOpnameItemPayloadSchema = z.object({
+  id: z.string().min(1),
+  session_id: z.string().min(1),
+  product_id: z.string().min(1),
+  product_name_snapshot: z.string().min(1).max(200),
+  sku_snapshot: z.string().min(1).max(80),
+  base_unit_snapshot: z.enum(['pcs', 'kg', 'butir', 'liter']),
+  system_stock: z.number(),
+  physical_stock: z.number().min(0),
+  variance: z.number(),
+  note: z.string().max(400).nullable().optional().default(null),
+});
+
+export const stockOpnameSessionPushPayloadSchema = z.object({
+  session: stockOpnameSessionPayloadSchema,
+  items: z.array(stockOpnameItemPayloadSchema).default([]),
+});
+
+export const dailyExpensePayloadSchema = z.object({
+  id: z.string().min(1),
+  expense_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  category: z.string().trim().min(1).max(80),
+  amount: z.number().int().min(1),
+  payment_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
+  note: z.string().trim().min(2).max(400),
+  drawer_movement_id: z.string().nullable().optional().default(null),
+  created_by: z.string().min(1),
+  created_by_name_snapshot: z.string().min(1).max(120),
+  version: z.number().int().min(1),
+  created_at: z.string().min(1),
+  updated_at: z.string().min(1),
+  deleted_at: z.string().nullable().optional().default(null),
+});
+
 export const transactionPushPayloadSchema = z.object({
   transaction: txPayloadSchema,
   items: z.array(txItemPayloadSchema).min(1),
+  payments: z.array(transactionPaymentPayloadSchema).optional(),
   stock_movements: z
     .array(
       z.object({
@@ -443,7 +591,39 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
 
   const creditAmount = transaction.credit_amount ?? 0;
   const credit = payload.credit ?? null;
-  if (creditAmount > 0 || credit) {
+  const splitPayments = payload.payments ?? [];
+  if (transaction.is_split_payment || splitPayments.length > 0) {
+    if (splitPayments.length < 2) {
+      return { ok: false, message: 'Pembayaran campuran membutuhkan minimal 2 metode.' };
+    }
+    const seen = new Set<string>();
+    let sumApplied = 0;
+    let sumReceived = 0;
+    let expectedChange = 0;
+    for (const leg of splitPayments) {
+      if (leg.transaction_id !== transaction.id) {
+        return { ok: false, message: 'ID transaksi pada rincian pembayaran campuran tidak cocok.' };
+      }
+      if (seen.has(leg.payment_method)) {
+        return { ok: false, message: 'Metode pada pembayaran campuran tidak boleh duplikat.' };
+      }
+      seen.add(leg.payment_method);
+      if (leg.payment_method === 'cash') {
+        if (leg.amount_received < leg.amount_applied) {
+          return { ok: false, message: 'Uang tunai pada pembayaran campuran kurang dari nominalnya.' };
+        }
+        expectedChange += leg.amount_received - leg.amount_applied;
+      }
+      sumApplied += leg.amount_applied;
+      sumReceived += leg.amount_received;
+    }
+    if (sumApplied + creditAmount !== transaction.grand_total) {
+      return { ok: false, message: 'Total pembayaran campuran tidak sesuai tagihan transaksi.' };
+    }
+    if (transaction.amount_received !== sumReceived || transaction.change_amount !== expectedChange) {
+      return { ok: false, message: 'Nominal diterima atau kembalian pembayaran campuran tidak valid.' };
+    }
+  } else if (creditAmount > 0 || credit) {
     // Pembayaran sebagian resmi: hanya sah bila ada catatan utang yang
     // persis menutup kekurangan dan merujuk transaksi/pelanggan ini.
     if (!credit || creditAmount <= 0) {

@@ -16,12 +16,15 @@ import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
+  DailyExpenseRecord,
   JournalEntryRecord,
   ProductRecord,
   RefundRecord,
   SupplierPaymentRecord,
   SupplierPurchaseRecord,
+  SupplierReturnRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
 import { AKUNTANSI_SECTION_VALUES } from '@/lib/route-search';
@@ -58,7 +61,10 @@ interface AccountingLoadedData {
   creditPayments: CreditPaymentRecord[];
   supplierPurchases: SupplierPurchaseRecord[];
   supplierPayments: SupplierPaymentRecord[];
+  supplierReturns: SupplierReturnRecord[];
   manualEntries: JournalEntryRecord[];
+  dailyExpenses: DailyExpenseRecord[];
+  transactionPayments: TransactionPaymentRecord[];
 }
 
 function AccountingLoadedView({
@@ -91,7 +97,10 @@ function AccountingLoadedView({
     creditPayments: data.creditPayments,
     supplierPurchases: data.supplierPurchases,
     supplierPayments: data.supplierPayments,
+    supplierReturns: data.supplierReturns,
     manualEntries: data.manualEntries,
+    dailyExpenses: data.dailyExpenses,
+    transactionPayments: data.transactionPayments,
     selectedDate,
     preset,
   });

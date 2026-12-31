@@ -14,16 +14,28 @@ import { u } from '@/styles/utilities';
 import { BackupDeviceInfoCard, computeStorageUsagePercent } from './BackupDeviceInfoCard';
 import { BackupDownloadCard } from './BackupDownloadCard';
 import { BackupRestoreCard } from './BackupRestoreCard';
+import { readLastBackupAt } from './backup-reminder';
 
 export { computeStorageUsagePercent };
 
-export function BackupRestoreSection() {
+export interface BackupRestoreSectionProps {
+  lastBackupAt?: string | null;
+  onBackupCompleted?: (iso: string) => void;
+}
+
+export function BackupRestoreSection({
+  lastBackupAt: controlledLastBackupAt,
+  onBackupCompleted,
+}: BackupRestoreSectionProps = {}) {
   const { user } = useAuth();
   const { isOnline, isSyncing, syncNow } = useSync();
   const db = getPosDatabase();
 
   const [lastRestoreResult, setLastRestoreResult] = useState<BackupRestoreResult | null>(null);
   const [storageInfo, setStorageInfo] = useState<StorageStatusInfo | null>(null);
+  const [localLastBackupAt, setLocalLastBackupAt] = useState<string | null>(() => readLastBackupAt());
+  const effectiveLastBackupAt =
+    controlledLastBackupAt !== undefined ? controlledLastBackupAt : localLastBackupAt;
 
   const counts = useLiveQuery(async () => getLocalDatabaseCounts(db), []);
 
@@ -96,7 +108,12 @@ export function BackupRestoreSection() {
             />
             <p>
               File cadangan terenkripsi dengan kata sandi Anda. Simpan kata sandinya terpisah dari
-              file — PIN perangkat dan kredensial login tidak ikut dicadangkan.
+              file — PIN perangkat dan kredensial login tidak ikut dicadangkan.{' '}
+              <strong>
+                {effectiveLastBackupAt
+                  ? `Cadangan terakhir: ${formatDateTimeId(effectiveLastBackupAt)}.`
+                  : 'Belum pernah mengunduh cadangan di perangkat ini.'}
+              </strong>
             </p>
           </div>
         </div>
@@ -112,7 +129,13 @@ export function BackupRestoreSection() {
           u.combo_grid_cols_1_lg_grid_cols_2,
         )}
       >
-        <BackupDownloadCard actorRole={user?.role} />
+        <BackupDownloadCard
+          actorRole={user?.role}
+          onBackupCompleted={(iso) => {
+            setLocalLastBackupAt(iso);
+            onBackupCompleted?.(iso);
+          }}
+        />
         <BackupRestoreCard
           actorId={user?.id}
           actorRole={user?.role}

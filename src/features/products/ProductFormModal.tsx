@@ -46,6 +46,7 @@ export interface ProductFormModalProps {
   editingProduct: ProductRecord | null;
   defaultLowStockThreshold?: number;
   wholesaleEnabled?: boolean;
+  expiryTrackingEnabled?: boolean;
   onSaved: (product: ProductRecord, isEdit: boolean) => void;
 }
 
@@ -74,6 +75,7 @@ export function buildProductFormDefaults(
         : '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
+      expiry_date: editingProduct.expiry_date ?? '',
       is_active: editingProduct.is_active,
     };
   }
@@ -90,6 +92,7 @@ export function buildProductFormDefaults(
     discount_percent: '',
     initial_stock: '',
     low_stock_threshold: defaultLowStockThreshold,
+    expiry_date: '',
     is_active: true,
   };
 }
@@ -101,6 +104,7 @@ export function ProductFormModal({
   editingProduct,
   defaultLowStockThreshold = 5,
   wholesaleEnabled = false,
+  expiryTrackingEnabled = false,
   onSaved,
 }: ProductFormModalProps) {
   const { user } = useAuth();
@@ -186,6 +190,7 @@ export function ProductFormModal({
               pack_price: packPrice,
               discount_percent: discountPercent,
               low_stock_threshold: lowStockThreshold,
+              expiry_date: expiryTrackingEnabled ? value.expiry_date || null : undefined,
               is_active: value.is_active,
               actor_id: user?.id,
               actor_role: user?.role,
@@ -204,6 +209,7 @@ export function ProductFormModal({
               discount_percent: discountPercent,
               initial_stock: initialStock,
               low_stock_threshold: lowStockThreshold,
+              expiry_date: expiryTrackingEnabled ? value.expiry_date || null : null,
               is_active: value.is_active,
               actor_id: user?.id,
               actor_role: user?.role,
@@ -581,6 +587,22 @@ export function ProductFormModal({
         </form.Field>
 
         {!isEdit && lowStockField}
+
+        {expiryTrackingEnabled && (
+          <form.Field name="expiry_date">
+            {(field) => (
+              <TextInput
+                type="date"
+                label="Tanggal Kedaluwarsa"
+                value={field.state.value}
+                onBlur={field.handleBlur}
+                onChange={(e) => field.handleChange(e.target.value)}
+                error={getFieldError(field.state.meta.errors)}
+                helperText="Kasir menampilkan peringatan 30 hari sebelum tanggal kedaluwarsa tanpa memblokir transaksi."
+              />
+            )}
+          </form.Field>
+        )}
 
         <form.Field name="is_active">
           {(field) => (

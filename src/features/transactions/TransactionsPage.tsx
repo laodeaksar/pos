@@ -128,7 +128,6 @@ export function TransactionsPage() {
     [navigate, selectedDate, todayKey],
   );
 
-
   const setPaymentFilter = useCallback(
     (next: PaymentFilter) => {
       void navigate({
@@ -242,10 +241,15 @@ export function TransactionsPage() {
   );
 
   const indexedTxIds = useLiveQuery(async () => {
-    if (dateScope === 'all') return null;
-    if (!trimmedSearch) return null;
+    if (dateScope === 'all' || !trimmedSearch) return null;
     return searchTransactionIdsIndexed(trimmedSearch, db);
   }, [dateScope, trimmedSearch]);
+
+  const selectedTxIsSplit = Boolean(selectedTxId && rowById.get(selectedTxId)?.transaction.is_split_payment);
+  const selectedTxPayments = useLiveQuery(
+    () => (selectedTxId && selectedTxIsSplit ? db.transaction_payments.where('transaction_id').equals(selectedTxId).toArray() : []),
+    [selectedTxId, selectedTxIsSplit],
+  );
 
   const filteredRows = useMemo(() => {
     const q = search.trim();
@@ -558,6 +562,7 @@ export function TransactionsPage() {
         transaction={selectedRow?.transaction ?? null}
         items={selectedRow?.items ?? []}
         refunds={selectedRow?.refunds ?? []}
+        payments={selectedTxPayments ?? []}
         canRefund={canRefund}
         onOpenReceipt={(txId) => void handleOpenReceipt(txId)}
         onOpenRefund={(tx) => {

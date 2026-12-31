@@ -9,8 +9,11 @@ import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
 import type {
+  CashDrawerMovementRecord,
+  CashDrawerMovementType,
   CashierShiftRecord,
   RefundRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
   UserRole,
 } from './schema';
@@ -38,6 +41,20 @@ export interface CashierShiftWithSummary {
   /** Berjalan untuk shift terbuka; snapshot resmi untuk shift tertutup. */
   summary: CashierShiftSummary;
 }
+
+export interface RecordCashDrawerMovementInput extends ShiftActorInput {
+  shiftId: string;
+  type: CashDrawerMovementType;
+  amount: number;
+  category: string;
+  note: string;
+  expenseId?: string | null;
+}
+
+export const DRAWER_MOVEMENT_CATEGORIES = {
+  cash_in: ['Tambahan Kembalian', 'Modal Susulan', 'Lainnya'],
+  cash_out: ['Setor ke Pemilik', 'Belanja Kecil Toko', 'Bayar Kurir / Ongkir', 'Lainnya'],
+} as const;
 
 async function resolveActor(
   input: ShiftActorInput,
@@ -206,7 +223,9 @@ export async function closeCashierShift(
     [
       database.cashier_shifts,
       database.transactions,
+      database.transaction_payments,
       database.refunds,
+      database.cash_drawer_movements,
       database.outbox,
       database.audit_logs,
       database.sync_state,
@@ -218,11 +237,15 @@ export async function closeCashierShift(
       if (actor.role !== 'admin' && shift.cashier_id !== actor.actorId) {
         throw new Error('Kasir hanya dapat menutup shift miliknya sendiri.');
       }
-      const { transactions, refunds } = await loadShiftWindowTransactionsAndRefunds(
-        [{ ...shift, closed_at: now }],
-        database,
+      const { transactions, refunds, drawerMovements, splitPayments } =
+        await loadShiftWindowTransactionsAndRefunds([{ ...shift, closed_at: now }], database);
+      summary = computeShiftSummary(
+        { ...shift, closed_at: now },
+        transactions,
+        refunds,
+        drawerMovements,
+        splitPayments,
       );
-      summary = computeShiftSummary({ ...shift, closed_at: now }, transactions, refunds);
       closed = {
         ...shift,
         status: 'closed',
@@ -237,6 +260,8 @@ export async function closeCashierShift(
         transaction_count: summary.transactionCount,
         refund_total: summary.refundTotal,
         cash_refund_total: summary.cashRefundTotal,
+        cash_in_total: summary.cashInTotal,
+        cash_out_total: summary.cashOutTotal,
         note,
         version: shift.version + 1,
         updated_at: now,
@@ -282,9 +307,14 @@ async function loadShiftWindowTransactionsAndRefunds(
     Pick<CashierShiftRecord, 'id' | 'cashier_id' | 'opened_at' | 'closed_at'>
   >,
   database: PosDatabase,
-): Promise<{ transactions: TransactionRecord[]; refunds: RefundRecord[] }> {
+): Promise<{
+  transactions: TransactionRecord[];
+  refunds: RefundRecord[];
+  drawerMovements: CashDrawerMovementRecord[];
+  splitPayments: TransactionPaymentRecord[];
+}> {
   if (targetShifts.length === 0) {
-    return { transactions: [], refunds: [] };
+    return { transactions: [], refunds: [], drawerMovements: [], splitPayments: [] };
   }
 
   let minOpenedAt = targetShifts[0]!.opened_at;
@@ -299,7 +329,7 @@ async function loadShiftWindowTransactionsAndRefunds(
     }
   }
 
-  const [txBatches, refunds] = await Promise.all([
+  const [txBatches, refunds, movementBatches] = await Promise.all([
     Promise.all(
       targetShifts.flatMap((shift) => [
         database.transactions.where('shift_id').equals(shift.id).toArray(),
@@ -318,6 +348,14 @@ async function loadShiftWindowTransactionsAndRefunds(
       .where('created_at')
       .between(minOpenedAt, hasOpenEnd ? Dexie.maxKey : maxClosedAt, true, true)
       .toArray(),
+    Promise.all(
+      targetShifts.map((shift) =>
+        database.cash_drawer_movements
+          .where('[shift_id+created_at]')
+          .between([shift.id, Dexie.minKey], [shift.id, Dexie.maxKey])
+          .toArray(),
+      ),
+    ),
   ]);
 
   const txById = new Map<string, TransactionRecord>();
@@ -341,10 +379,123 @@ async function loadShiftWindowTransactionsAndRefunds(
     }
   }
 
+  const transactions = Array.from(txById.values());
+  const splitTxIds = transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id);
+  const splitPayments =
+    splitTxIds.length > 0
+      ? await database.transaction_payments.where('transaction_id').anyOf(splitTxIds).toArray()
+      : [];
+
   return {
-    transactions: Array.from(txById.values()),
+    transactions,
     refunds,
+    drawerMovements: movementBatches.flat(),
+    splitPayments,
   };
+}
+
+/**
+ * Mencatat kas masuk/keluar laci selama shift terbuka (fitur `cash_drawer_movements`).
+ * Kasir hanya dapat mencatat pada shift miliknya sendiri; Admin dapat mencatat pada shift terbuka mana pun.
+ */
+export async function recordCashDrawerMovement(
+  input: RecordCashDrawerMovementInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<CashDrawerMovementRecord> {
+  const actor = await assertShiftUsable(input, database);
+  assertRolePermission(actor.role, 'drawer:record', 'Akses ditolak untuk mencatat kas laci.');
+  const settings = await database.settings.get('default');
+  if (!isFeatureEnabled(settings, 'cash_drawer_movements')) {
+    throw new Error('Fitur Kas Masuk & Keluar Laci belum aktif di Pengaturan > Fitur.');
+  }
+  if (!Number.isSafeInteger(input.amount) || input.amount <= 0) {
+    throw new Error('Nominal kas laci harus bilangan bulat Rupiah lebih dari 0.');
+  }
+  const category = input.category.trim();
+  const note = input.note.trim();
+  if (!category) throw new Error('Kategori kas laci wajib dipilih.');
+  if (note.length < 3) throw new Error('Catatan kas laci wajib diisi minimal 3 karakter.');
+
+  const now = nowUtcIso();
+  const record: CashDrawerMovementRecord = {
+    id: generateId(),
+    shift_id: input.shiftId,
+    cashier_id: '',
+    type: input.type,
+    amount: input.amount,
+    category: category.slice(0, 80),
+    note: note.slice(0, 300),
+    expense_id: input.expenseId ?? null,
+    actor_id: actor.actorId,
+    actor_name_snapshot: actor.actorName,
+    created_at: now,
+    sync_status: 'pending',
+  };
+
+  await database.transaction(
+    'rw',
+    [
+      database.cashier_shifts,
+      database.cash_drawer_movements,
+      database.outbox,
+      database.audit_logs,
+      database.sync_state,
+    ],
+    async () => {
+      const shift = await database.cashier_shifts.get(input.shiftId);
+      if (!shift) throw new Error('Shift tidak ditemukan.');
+      if (shift.status !== 'open') {
+        throw new Error('Kas masuk/keluar hanya dapat dicatat pada shift yang masih terbuka.');
+      }
+      if (actor.role !== 'admin' && shift.cashier_id !== actor.actorId) {
+        throw new Error('Kasir hanya dapat mencatat kas laci pada shift miliknya sendiri.');
+      }
+      record.cashier_id = shift.cashier_id;
+      await database.cash_drawer_movements.add(record);
+      await database.outbox.add({
+        id: generateId(),
+        entity_type: 'cash_drawer_movement',
+        entity_id: record.id,
+        operation: 'create',
+        payload: { ...record },
+        idempotency_key: `cash_drawer_movement:create:${record.id}`,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'cash_drawer_movement_recorded',
+        actor_id: actor.actorId,
+        entity_type: 'cash_drawer_movement',
+        entity_id: record.id,
+        reason: `${record.type === 'cash_in' ? 'Kas masuk' : 'Kas keluar'} laci Rp${record.amount.toLocaleString('id-ID')} (${record.category}): ${record.note}`,
+        metadata: {
+          shift_id: record.shift_id,
+          type: record.type,
+          amount: record.amount,
+          category: record.category,
+        },
+        created_at: now,
+      });
+      await refreshPendingCount(database);
+    },
+  );
+
+  return record;
+}
+
+export async function listDrawerMovementsByShift(
+  shiftId: string,
+  database: PosDatabase = getPosDatabase(),
+): Promise<CashDrawerMovementRecord[]> {
+  return database.cash_drawer_movements
+    .where('[shift_id+created_at]')
+    .between([shiftId, Dexie.minKey], [shiftId, Dexie.maxKey])
+    .reverse()
+    .toArray();
 }
 
 /**
@@ -373,11 +524,9 @@ export async function listCashierShiftWorkspace(
   const shifts = await listCashierShifts(input, database);
   // Hanya shift terbuka yang membutuhkan ringkasan berjalan; shift tertutup memakai snapshot resmi.
   const openShifts = shifts.filter((shift) => shift.status === 'open');
-  const { transactions, refunds } = await loadShiftWindowTransactionsAndRefunds(
-    openShifts,
-    database,
-  );
-  return { shifts, transactions, refunds };
+  const { transactions, refunds, drawerMovements, splitPayments } =
+    await loadShiftWindowTransactionsAndRefunds(openShifts, database);
+  return { shifts, transactions, refunds, drawerMovements, splitPayments };
 }
 
 /** Shift terbuka milik aktor saat ini, bila ada (memakai indeks komposit `[cashier_id+status]`). */
@@ -413,9 +562,10 @@ export async function getCashierShiftSummary(
   if (shift.status === 'closed') {
     return { shift, summary: snapshotShiftSummary(shift) };
   }
-  const { transactions, refunds } = await loadShiftWindowTransactionsAndRefunds(
-    [shift],
-    database,
-  );
-  return { shift, summary: computeShiftSummary(shift, transactions, refunds) };
+  const { transactions, refunds, drawerMovements, splitPayments } =
+    await loadShiftWindowTransactionsAndRefunds([shift], database);
+  return {
+    shift,
+    summary: computeShiftSummary(shift, transactions, refunds, drawerMovements, splitPayments),
+  };
 }

@@ -21,6 +21,7 @@ export interface CreateProductInput {
   discount_percent?: number | null;
   initial_stock: number;
   low_stock_threshold: number;
+  expiry_date?: string | null;
   is_active?: boolean;
   actor_id?: string;
   actor_role?: UserRole;
@@ -39,6 +40,7 @@ export interface UpdateProductInput {
   pack_price?: number | null;
   discount_percent?: number | null;
   low_stock_threshold: number;
+  expiry_date?: string | null;
   is_active: boolean;
   actor_id?: string;
   actor_role?: UserRole;
@@ -186,6 +188,10 @@ export async function createProduct(
     last_purchase_cost: null,
     stock_on_hand: input.initial_stock,
     low_stock_threshold: input.low_stock_threshold,
+    expiry_date:
+      input.expiry_date && /^\d{4}-\d{2}-\d{2}$/.test(input.expiry_date.trim())
+        ? input.expiry_date.trim()
+        : null,
     is_active: input.is_active ?? true,
     version: 1,
     created_at: now,
@@ -365,6 +371,12 @@ export async function updateProduct(
         pack_price: nextPackPrice,
         discount_percent: nextDiscountPercent,
         low_stock_threshold: input.low_stock_threshold,
+        expiry_date:
+          input.expiry_date === undefined
+            ? (current.expiry_date ?? null)
+            : input.expiry_date && /^\d{4}-\d{2}-\d{2}$/.test(input.expiry_date.trim())
+              ? input.expiry_date.trim()
+              : null,
         is_active: input.is_active,
         version: current.version + 1,
         updated_at: now,

@@ -24,7 +24,10 @@ export type PosPermission =
   | 'credits:record'
   | 'suppliers:manage'
   | 'shifts:use'
-  | 'accounting:manage';
+  | 'accounting:manage'
+  | 'opname:manage'
+  | 'expenses:manage'
+  | 'drawer:record';
 
 const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<PosPermission>> = {
   admin: new Set<PosPermission>([
@@ -49,6 +52,9 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<PosPermission>> = {
     'suppliers:manage',
     'shifts:use',
     'accounting:manage',
+    'opname:manage',
+    'expenses:manage',
+    'drawer:record',
   ]),
   cashier: new Set<PosPermission>([
     'pos:transact',
@@ -57,6 +63,7 @@ const ROLE_PERMISSIONS: Record<UserRole, ReadonlySet<PosPermission>> = {
     'reports:view',
     'credits:record',
     'shifts:use',
+    'drawer:record',
   ]),
 };
 

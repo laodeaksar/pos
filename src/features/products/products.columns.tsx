@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { MoreVertical, Pencil, Percent, ScanBarcode, Trash2 } from 'lucide-react';
 import { ActionMenu, Badge, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
+import { getExpiryStatus } from '@/lib/expiry';
 import { formatRupiah } from '@/lib/format';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
@@ -14,6 +15,7 @@ export interface ProductColumnsDeps {
   canManageProducts: boolean;
   canAdjustStock: boolean;
   wholesaleEnabled?: boolean;
+  expiryTrackingEnabled?: boolean;
   onAdjustStock: (product: ProductRecord) => void;
   onEditBarcode: (product: ProductRecord) => void;
   onEditDiscount: (product: ProductRecord) => void;
@@ -34,6 +36,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       cell: ({ row }) => {
         const p = row.original;
         const skuLine = p.barcode ? `${p.sku} · ${p.barcode}` : p.sku;
+        const expiry = deps.expiryTrackingEnabled ? getExpiryStatus(p.expiry_date) : null;
         return (
           <div {...stylex.props(u.min_w_0)}>
             <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.gap_2, u.min_w_0)}>
@@ -49,6 +52,11 @@ export function createProductColumns(deps: ProductColumnsDeps) {
               {!p.is_active && (
                 <Badge variant="ghost" size="xs">
                   Nonaktif
+                </Badge>
+              )}
+              {expiry && (expiry.state === 'expired' || expiry.state === 'expiring_soon') && (
+                <Badge variant={expiry.state === 'expired' ? 'error' : 'warning'} size="xs">
+                  {expiry.label}
                 </Badge>
               )}
             </div>

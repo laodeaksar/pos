@@ -4,6 +4,7 @@ import {
   localDateLowerBoundUtcIso,
   localDateUpperBoundUtcIso,
 } from '@/lib/date-range';
+import { computeCashRounding } from '@/lib/cash-rounding';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import {
   computePointsDiscountAmount,
@@ -31,6 +32,11 @@ import {
   getPosDatabase,
   type PosDatabase,
 } from './database';
+import {
+  buildSplitPaymentRecords,
+  validateAndNormalizeSplitPayments,
+  type SplitPaymentLegInput,
+} from '@/features/pos/split-payment.logic';
 import type {
   CreditCustomerRecord,
   CustomerCreditRecord,
@@ -44,6 +50,7 @@ import type {
   StoreSettingsRecord,
   SyncStateRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
   TransactionStatus,
 } from './schema';
@@ -91,6 +98,14 @@ export interface CompleteOfflineTransactionInput {
     newCustomer?: { name: string; phone?: string | null } | null;
     note?: string;
   } | null;
+  /**
+   * Pembayaran campuran (fitur split_payment, status beta): 2–3 metode berbeda
+   * yang jumlah `amountApplied`-nya persis sama dengan `grandTotal` (atau kurang
+   * hanya saat mode utang resmi aktif).
+   */
+  splitPayments?: SplitPaymentLegInput[] | null;
+  /** Catatan pesanan opsional (fitur cash_rounding_notes). */
+  orderNote?: string | null;
   cashierId?: string;
   deviceId?: string;
 }
@@ -99,6 +114,7 @@ export interface CompletedTransactionDetail {
   transaction: TransactionRecord;
   items: TransactionItemRecord[];
   movements: StockMovementRecord[];
+  payments?: TransactionPaymentRecord[];
   refunds?: RefundRecord[];
   pointEntries?: PointLedgerRecord[];
   credit?: CustomerCreditRecord | null;
@@ -121,7 +137,8 @@ export async function completeOfflineTransaction(
     throw new Error('Pilih member terlebih dahulu untuk menukar poin.');
   }
 
-  if (input.paymentMethod === 'bank_transfer_manual' || input.paymentMethod === 'qris_manual') {
+  const isSplitRequest = Boolean(input.splitPayments && input.splitPayments.length > 0);
+  if (!isSplitRequest && (input.paymentMethod === 'bank_transfer_manual' || input.paymentMethod === 'qris_manual')) {
     if (!input.paymentProofChecked) {
       throw new Error('Pastikan bukti pembayaran manual sudah diperiksa dan dicentang lunas.');
     }
@@ -135,6 +152,7 @@ export async function completeOfflineTransaction(
   let savedTransaction!: TransactionRecord;
   let savedItems: TransactionItemRecord[] = [];
   let savedMovements: StockMovementRecord[] = [];
+  let savedPayments: TransactionPaymentRecord[] = [];
   let savedPointEntries: PointLedgerRecord[] = [];
   let savedCredit: CustomerCreditRecord | null = null;
   let savedCreditCustomer: CreditCustomerRecord | null = null;
@@ -154,6 +172,7 @@ export async function completeOfflineTransaction(
         database.session_meta,
         database.transactions,
         database.transaction_items,
+        database.transaction_payments,
         database.stock_movements,
         database.outbox,
         database.audit_logs,
@@ -212,6 +231,9 @@ export async function completeOfflineTransaction(
         const creditInput = input.credit ?? null;
         if (creditInput && !isFeatureEnabled(settings, 'customer_credit')) {
           throw new Error('Fitur Utang Pelanggan belum aktif di Pengaturan > Fitur.');
+        }
+        if (isSplitRequest && !isFeatureEnabled(settings, 'split_payment')) {
+          throw new Error('Fitur Pembayaran Campuran belum aktif di Pengaturan > Fitur.');
         }
         let creditCustomer: CreditCustomerRecord | null = null;
         let creditCustomerIsNew = false;
@@ -489,11 +511,43 @@ export async function completeOfflineTransaction(
         const grandTotal = totals.grandTotal - pointsDiscountAmount;
         const pointsEarned = member ? computePointsEarned(grandTotal) : 0;
 
+        let effectivePaymentMethod: PaymentMethod = input.paymentMethod;
         let amountReceived = grandTotal;
         let changeAmount = 0;
         let creditAmount = 0;
+        let isSplitPayment = false;
+        let roundingAmount = 0;
+        let paymentReference: string | null = input.paymentReference?.trim() || null;
+        const cashRoundingNotesEnabled = isFeatureEnabled(settings, 'cash_rounding_notes');
+        const normalizedOrderNote =
+          cashRoundingNotesEnabled && input.orderNote?.trim()
+            ? input.orderNote.trim().slice(0, 300)
+            : null;
 
-        if (creditInput) {
+        if (isSplitRequest && input.splitPayments) {
+          const normalizedSplit = validateAndNormalizeSplitPayments(
+            input.splitPayments,
+            grandTotal,
+            { allowCreditRemainder: Boolean(creditInput) },
+          );
+          isSplitPayment = true;
+          effectivePaymentMethod = normalizedSplit.primaryPaymentMethod;
+          amountReceived = normalizedSplit.totalReceived;
+          changeAmount = normalizedSplit.changeAmount;
+          creditAmount = normalizedSplit.creditAmount;
+          savedPayments = buildSplitPaymentRecords(
+            normalizedSplit,
+            transactionId,
+            now,
+            generateId,
+          );
+          const refs = normalizedSplit.legs
+            .map((leg) => leg.paymentReference)
+            .filter((val): val is string => Boolean(val));
+          if (!paymentReference && refs.length > 0) {
+            paymentReference = refs.join(' · ');
+          }
+        } else if (creditInput) {
           // Mode utang resmi: uang diterima wajib diisi untuk semua metode
           // dan harus kurang dari total; sisa persisnya menjadi utang.
           if (input.amountReceived === undefined) {
@@ -514,8 +568,13 @@ export async function completeOfflineTransaction(
           if (input.amountReceived === undefined) {
             throw new Error('Masukkan nominal uang diterima untuk pembayaran tunai.');
           }
+          const rounding = computeCashRounding(grandTotal, {
+            enabled: cashRoundingNotesEnabled,
+            paymentMethod: 'cash',
+          });
+          roundingAmount = rounding.roundingAmount;
           amountReceived = input.amountReceived;
-          changeAmount = calculateCashChange(grandTotal, amountReceived);
+          changeAmount = calculateCashChange(rounding.payableTotal, amountReceived);
         } else if (
           input.amountReceived !== undefined &&
           input.amountReceived < grandTotal
@@ -535,10 +594,10 @@ export async function completeOfflineTransaction(
           discount_total: totals.discountTotal + pointsDiscountAmount,
           tax_total: totals.taxTotal,
           grand_total: grandTotal,
-          payment_method: input.paymentMethod,
+          payment_method: effectivePaymentMethod,
           amount_received: amountReceived,
           change_amount: changeAmount,
-          payment_reference: input.paymentReference?.trim() || null,
+          payment_reference: paymentReference,
           member_id: member?.id ?? null,
           member_name_snapshot: member?.name ?? null,
           points_redeemed: pointsRedeemedInput,
@@ -548,6 +607,9 @@ export async function completeOfflineTransaction(
           credit_customer_name_snapshot: creditCustomer?.name ?? null,
           credit_amount: creditAmount,
           shift_id: shiftId,
+          ...(isSplitPayment ? { is_split_payment: true } : {}),
+          ...(roundingAmount !== 0 ? { rounding_amount: roundingAmount } : {}),
+          ...(normalizedOrderNote ? { order_note: normalizedOrderNote } : {}),
           sync_status: 'pending',
           created_at: now,
           synced_at: null,
@@ -606,6 +668,9 @@ export async function completeOfflineTransaction(
 
         await database.transactions.add(savedTransaction);
         await database.transaction_items.bulkAdd(savedItems);
+        if (savedPayments.length > 0) {
+          await database.transaction_payments.bulkAdd(savedPayments);
+        }
         await database.stock_movements.bulkAdd(savedMovements);
 
         savedCredit = null;
@@ -790,6 +855,7 @@ export async function completeOfflineTransaction(
           payload: {
             transaction: savedTransaction,
             items: savedItems,
+            ...(savedPayments.length > 0 ? { payments: savedPayments } : {}),
             stock_movements: savedMovements,
             point_entries: savedPointEntries,
             // Utang transaksi masuk atomik bersama transaksi (pola poin)
@@ -826,6 +892,7 @@ export async function completeOfflineTransaction(
     transaction: savedTransaction,
     items: savedItems,
     movements: savedMovements,
+    payments: savedPayments,
     refunds: [],
     pointEntries: savedPointEntries,
     credit: savedCredit,
@@ -839,9 +906,12 @@ export async function getTransactionDetail(
 ): Promise<CompletedTransactionDetail | null> {
   const transaction = await database.transactions.get(transactionId);
   if (!transaction) return null;
-  const [items, movements, refundsRaw, pointEntries] = await Promise.all([
+  const [items, movements, payments, refundsRaw, pointEntries] = await Promise.all([
     database.transaction_items.where('transaction_id').equals(transactionId).toArray(),
     database.stock_movements.where('transaction_id').equals(transactionId).toArray(),
+    transaction.is_split_payment
+      ? database.transaction_payments.where('transaction_id').equals(transactionId).toArray()
+      : Promise.resolve([]),
     database.refunds.where('transaction_id').equals(transactionId).toArray(),
     database.point_ledger.where('transaction_id').equals(transactionId).toArray(),
   ]);
@@ -854,6 +924,7 @@ export async function getTransactionDetail(
     transaction,
     items,
     movements,
+    payments,
     refunds,
     credit: credits.find((credit) => credit.deleted_at === null) ?? credits[0] ?? null,
     pointEntries: pointEntries.sort((a, b) => a.created_at.localeCompare(b.created_at)),

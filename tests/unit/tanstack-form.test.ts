@@ -135,6 +135,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discount_percent: '',
         initial_stock: 10,
         low_stock_threshold: 5,
+        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(true);
@@ -152,6 +153,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
+        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(true);
@@ -170,6 +172,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
+        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(false);
@@ -189,6 +192,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
+        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(false);
@@ -206,6 +210,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
+        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(true);
@@ -223,6 +228,7 @@ describe('Skema Zod seluruh form aplikasi', () => {
         discount_percent: '',
         initial_stock: '',
         low_stock_threshold: '',
+        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(false);

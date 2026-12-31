@@ -1,13 +1,17 @@
+import { allocateSplitRefundByMethod } from '@/features/pos/split-payment.logic';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
+  DailyExpenseRecord,
   JournalEntryRecord,
   PaymentMethod,
   ProductRecord,
   RefundRecord,
   SupplierPaymentRecord,
   SupplierPurchaseRecord,
+  SupplierReturnRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
 
@@ -121,7 +125,10 @@ export interface AccountingInput {
   creditPayments?: CreditPaymentRecord[];
   supplierPurchases?: SupplierPurchaseRecord[];
   supplierPayments?: SupplierPaymentRecord[];
+  supplierReturns?: SupplierReturnRecord[];
   manualEntries?: JournalEntryRecord[];
+  dailyExpenses?: DailyExpenseRecord[];
+  transactionPayments?: TransactionPaymentRecord[];
 }
 
 export interface AccountingPeriod {
@@ -230,6 +237,12 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
     itemsByTx.set(item.transaction_id, rows);
   }
   const txById = new Map(input.transactions.map((tx) => [tx.id, tx]));
+  const paymentsByTx = new Map<string, TransactionPaymentRecord[]>();
+  for (const pay of input.transactionPayments ?? []) {
+    const list = paymentsByTx.get(pay.transaction_id) ?? [];
+    list.push(pay);
+    paymentsByTx.set(pay.transaction_id, list);
+  }
 
   const cogsFor = (
     rows: Array<{ product_id: string; quantity: number }>,
@@ -251,6 +264,25 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
     const creditAmount = tx.credit_amount ?? 0;
     const paidAmount = Math.max(0, tx.grand_total - creditAmount);
     if (tx.tax_total > 0) warnings.taxIncludedInSales = true;
+    const txPayments = paymentsByTx.get(tx.id);
+    const debitLines: AccountingJournalLine[] = [];
+    if (tx.is_split_payment && txPayments && txPayments.length > 0) {
+      let cashDebit = 0;
+      let bankDebit = 0;
+      for (const leg of txPayments) {
+        const applied = Math.max(0, Math.trunc(leg.amount_applied));
+        if (leg.payment_method === 'cash') cashDebit += applied;
+        else bankDebit += applied;
+      }
+      if (cashDebit + bankDebit === paidAmount) {
+        if (cashDebit > 0) debitLines.push(line('cash', cashDebit, 0));
+        if (bankDebit > 0) debitLines.push(line('bank', bankDebit, 0));
+      } else {
+        debitLines.push(line(paymentAccount(tx.payment_method), paidAmount, 0));
+      }
+    } else {
+      debitLines.push(line(paymentAccount(tx.payment_method), paidAmount, 0));
+    }
     entries.push({
       id: `auto:sale:${tx.id}`,
       dateKey: localDateKey(tx.created_at),
@@ -259,7 +291,7 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
       sourceLabel: creditAmount > 0 ? 'Penjualan Kredit' : 'Penjualan',
       description: `Penjualan ${tx.receipt_number}`,
       lines: compactLines([
-        line(paymentAccount(tx.payment_method), paidAmount, 0),
+        ...debitLines,
         line('receivable', creditAmount, 0),
         line('sales_discount', tx.discount_total, 0),
         line('sales', 0, tx.subtotal + tx.tax_total),
@@ -294,6 +326,25 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
       refund.refund_total,
     );
     const cashBack = refund.refund_total - receivableReduction;
+    const txPayments = tx ? paymentsByTx.get(tx.id) : undefined;
+    const refundCreditLines: AccountingJournalLine[] = [];
+    if (tx?.is_split_payment && txPayments && txPayments.length > 0 && cashBack > 0) {
+      const allocs = allocateSplitRefundByMethod(txPayments, cashBack);
+      let cashCredit = 0;
+      let bankCredit = 0;
+      for (const alloc of allocs) {
+        if (alloc.paymentMethod === 'cash') cashCredit += alloc.amount;
+        else bankCredit += alloc.amount;
+      }
+      if (cashCredit + bankCredit === cashBack) {
+        if (cashCredit > 0) refundCreditLines.push(line('cash', 0, cashCredit));
+        if (bankCredit > 0) refundCreditLines.push(line('bank', 0, bankCredit));
+      } else {
+        refundCreditLines.push(line(paymentAccount(tx.payment_method), 0, cashBack));
+      }
+    } else {
+      refundCreditLines.push(line(paymentAccount(tx?.payment_method ?? 'cash'), 0, cashBack));
+    }
     entries.push({
       id: `auto:refund:${refund.id}`,
       dateKey: localDateKey(refund.created_at),
@@ -306,7 +357,7 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
       lines: compactLines([
         line('sales', refund.refund_total, 0),
         line('receivable', 0, receivableReduction),
-        line(paymentAccount(tx?.payment_method ?? 'cash'), 0, cashBack),
+        ...refundCreditLines,
       ]),
       manualEntryId: null,
       reversalOfId: null,
@@ -415,6 +466,29 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
     });
   }
 
+  for (const ret of input.supplierReturns ?? []) {
+    const total = Math.max(0, Math.trunc(ret.total_amount));
+    if (total === 0) continue;
+    const debtCut = Math.max(0, Math.trunc(ret.debt_reduction_amount));
+    const refundAmt = Math.max(0, Math.trunc(ret.refund_amount));
+    entries.push({
+      id: `auto:supplier-return:${ret.id}`,
+      dateKey: ret.return_date,
+      occurredAt: ret.created_at,
+      source: 'automatic',
+      sourceLabel: 'Retur Supplier',
+      description: `Retur ke ${ret.supplier_name_snapshot}: ${ret.reason}`,
+      lines: compactLines([
+        line('payable', debtCut, 0),
+        line(paymentAccount(ret.refund_method ?? 'cash'), refundAmt, 0),
+        line('inventory', 0, total),
+      ]),
+      manualEntryId: null,
+      reversalOfId: null,
+      reversedById: null,
+    });
+  }
+
   const manualEntries = input.manualEntries ?? [];
   const reversalByOriginal = new Map<string, string>();
   for (const entry of manualEntries) {
@@ -435,6 +509,27 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
       manualEntryId: entry.id,
       reversalOfId: entry.reversal_of_id,
       reversedById: reversalByOriginal.get(entry.id) ?? null,
+    });
+  }
+
+  for (const expense of input.dailyExpenses ?? []) {
+    if (expense.deleted_at !== null) continue;
+    const amount = Math.max(0, Math.trunc(expense.amount));
+    if (amount === 0) continue;
+    entries.push({
+      id: `auto:expense:${expense.id}`,
+      dateKey: expense.expense_date,
+      occurredAt: expense.created_at,
+      source: 'automatic',
+      sourceLabel: 'Pengeluaran Harian',
+      description: `${expense.category}: ${expense.note}`,
+      lines: [
+        line('operating_expense', amount, 0),
+        line(paymentAccount(expense.payment_method), 0, amount),
+      ],
+      manualEntryId: null,
+      reversalOfId: null,
+      reversedById: null,
     });
   }
 

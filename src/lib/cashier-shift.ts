@@ -1,9 +1,12 @@
 import type {
+  CashDrawerMovementRecord,
   CashierShiftRecord,
   CashierShiftStatus,
   RefundRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
+import { allocateSplitRefundByMethod } from '@/features/pos/split-payment.logic';
 
 /**
  * Aturan shift kasir (fitur `cashier_shift`, status stabil, mati secara bawaan):
@@ -49,7 +52,11 @@ export interface CashierShiftSummary {
   transactionCount: number;
   refundTotal: number;
   cashRefundTotal: number;
-  /** Modal awal + tunai masuk bersih - refund tunai. */
+  /** Kas masuk laci non-penjualan selama shift. */
+  cashInTotal: number;
+  /** Kas keluar laci non-refund selama shift. */
+  cashOutTotal: number;
+  /** Modal awal + tunai masuk bersih - refund tunai + kas masuk - kas keluar. */
   expectedCash: number;
 }
 
@@ -112,15 +119,38 @@ export function computeShiftSummary(
   shift: ShiftWindow,
   transactions: TransactionRecord[],
   refunds: RefundRecord[],
+  drawerMovements: CashDrawerMovementRecord[] = [],
+  splitPayments: TransactionPaymentRecord[] = [],
 ): CashierShiftSummary {
   let cashSalesTotal = 0;
   let cashReceivedTotal = 0;
   let nonCashSalesTotal = 0;
   let transactionCount = 0;
 
+  const paymentsByTx = new Map<string, TransactionPaymentRecord[]>();
+  for (const pay of splitPayments) {
+    const list = paymentsByTx.get(pay.transaction_id) ?? [];
+    list.push(pay);
+    paymentsByTx.set(pay.transaction_id, list);
+  }
+
   for (const transaction of transactions) {
     if (!transactionBelongsToShift(shift, transaction)) continue;
     transactionCount += 1;
+    const txPayments = paymentsByTx.get(transaction.id);
+    if (transaction.is_split_payment && txPayments && txPayments.length > 0) {
+      for (const pay of txPayments) {
+        const applied = Math.max(0, Math.trunc(pay.amount_applied));
+        if (pay.payment_method === 'cash') {
+          cashSalesTotal += applied;
+          cashReceivedTotal += applied;
+        } else {
+          nonCashSalesTotal += applied;
+        }
+      }
+      continue;
+    }
+
     if (transaction.payment_method === 'cash') {
       cashSalesTotal += Math.max(0, Math.trunc(transaction.grand_total));
       cashReceivedTotal += cashReceivedFromTransaction(transaction);
@@ -136,8 +166,26 @@ export function computeShiftSummary(
     if (!inWindow(refund.created_at, shift.opened_at, shift.closed_at)) continue;
     const transaction = transactionById.get(refund.transaction_id);
     if (!transaction || transaction.cashier_id !== shift.cashier_id) continue;
-    refundTotal += Math.max(0, Math.trunc(refund.refund_total));
-    cashRefundTotal += cashRefundAmount(refund, transaction);
+    const txRefundTotal = Math.max(0, Math.trunc(refund.refund_total));
+    refundTotal += txRefundTotal;
+    const txPayments = paymentsByTx.get(transaction.id);
+    if (transaction.is_split_payment && txPayments && txPayments.length > 0) {
+      const allocs = allocateSplitRefundByMethod(txPayments, txRefundTotal);
+      cashRefundTotal += allocs
+        .filter((a) => a.paymentMethod === 'cash')
+        .reduce((sum, a) => sum + a.amount, 0);
+    } else {
+      cashRefundTotal += cashRefundAmount(refund, transaction);
+    }
+  }
+
+  let cashInTotal = 0;
+  let cashOutTotal = 0;
+  for (const move of drawerMovements) {
+    if (move.shift_id !== shift.id) continue;
+    const amt = Math.max(0, Math.trunc(move.amount));
+    if (move.type === 'cash_in') cashInTotal += amt;
+    else cashOutTotal += amt;
   }
 
   return {
@@ -147,7 +195,10 @@ export function computeShiftSummary(
     transactionCount,
     refundTotal,
     cashRefundTotal,
-    expectedCash: shift.opening_cash + cashReceivedTotal - cashRefundTotal,
+    cashInTotal,
+    cashOutTotal,
+    expectedCash:
+      shift.opening_cash + cashReceivedTotal - cashRefundTotal + cashInTotal - cashOutTotal,
   };
 }
 
@@ -160,6 +211,8 @@ export function snapshotShiftSummary(shift: CashierShiftRecord): CashierShiftSum
     transactionCount: shift.transaction_count,
     refundTotal: shift.refund_total,
     cashRefundTotal: shift.cash_refund_total,
+    cashInTotal: shift.cash_in_total ?? 0,
+    cashOutTotal: shift.cash_out_total ?? 0,
     expectedCash: shift.expected_cash ?? shift.opening_cash,
   };
 }
@@ -180,6 +233,8 @@ export function validateShiftRecordConsistency(
     shift.non_cash_sales_total,
     shift.refund_total,
     shift.cash_refund_total,
+    shift.cash_in_total ?? 0,
+    shift.cash_out_total ?? 0,
   ];
   if (moneyFields.some((value) => !Number.isSafeInteger(value) || value < 0)) {
     return { ok: false, message: 'Nominal shift kasir tidak valid.' };
@@ -217,11 +272,19 @@ export function validateShiftRecordConsistency(
   if (!Number.isSafeInteger(shift.counted_cash) || shift.counted_cash < 0) {
     return { ok: false, message: 'Kas dihitung tidak valid.' };
   }
-  const expectedCash = shift.opening_cash + shift.cash_received_total - shift.cash_refund_total;
+  const cashInTotal = shift.cash_in_total ?? 0;
+  const cashOutTotal = shift.cash_out_total ?? 0;
+  const expectedCash =
+    shift.opening_cash +
+    shift.cash_received_total -
+    shift.cash_refund_total +
+    cashInTotal -
+    cashOutTotal;
   if (shift.expected_cash !== expectedCash) {
     return {
       ok: false,
-      message: 'Kas seharusnya tidak sesuai modal awal ditambah tunai masuk dikurangi refund tunai.',
+      message:
+        'Kas seharusnya tidak sesuai modal awal ditambah tunai masuk dikurangi refund tunai serta arus kas laci.',
     };
   }
   if (shift.difference_amount !== shift.counted_cash - shift.expected_cash) {

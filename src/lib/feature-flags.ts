@@ -98,6 +98,70 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     status: 'stable',
     requiresOnline: false,
   },
+  {
+    key: 'product_csv_import_export',
+    label: 'Impor & Ekspor Produk CSV',
+    description:
+      'Unduh template/katalog produk ke CSV dan impor atau perbarui harga produk secara massal dengan pratinjau validasi. Khusus Admin.',
+    status: 'stable',
+    requiresOnline: false,
+  },
+  {
+    key: 'stock_opname',
+    label: 'Stock Opname Massal',
+    description:
+      'Hitung stok fisik banyak produk sekaligus, lihat selisih otomatis, simpan draf offline, dan terapkan penyesuaian stok tercatat. Khusus Admin.',
+    status: 'stable',
+    requiresOnline: false,
+  },
+  {
+    key: 'cash_drawer_movements',
+    label: 'Kas Masuk & Keluar Laci',
+    description:
+      'Catat kas masuk (tambahan kembalian) dan kas keluar laci selama shift kasir sehingga perhitungan kas seharusnya tetap akurat.',
+    status: 'stable',
+    requiresOnline: false,
+  },
+  {
+    key: 'split_payment',
+    label: 'Pembayaran Campuran (Split)',
+    description:
+      'Terima satu transaksi dengan kombinasi tunai, transfer manual, dan QRIS manual sekaligus lengkap pada struk dan laporan.',
+    status: 'stable',
+    requiresOnline: false,
+  },
+  {
+    key: 'flexible_reports_expenses',
+    label: 'Laporan Rentang Tanggal & Pengeluaran',
+    description:
+      'Filter laporan penjualan untuk rentang tanggal bebas dan catat pengeluaran operasional harian ringan dengan laba bersih sederhana.',
+    status: 'stable',
+    requiresOnline: false,
+  },
+  {
+    key: 'cash_rounding_notes',
+    label: 'Pembulatan Tunai & Catatan Pesanan',
+    description:
+      'Bulatkan total pembayaran tunai tunggal ke kelipatan Rp100 terdekat dan tambahkan catatan pesanan pada struk serta riwayat transaksi.',
+    status: 'beta',
+    requiresOnline: false,
+  },
+  {
+    key: 'expiry_tracking',
+    label: 'Pelacakan Tanggal Kedaluwarsa',
+    description:
+      'Simpan tanggal kedaluwarsa opsional per produk dan tampilkan peringatan 30 hari sebelum kedaluwarsa di katalog produk dan layar kasir tanpa memblokir transaksi.',
+    status: 'beta',
+    requiresOnline: false,
+  },
+  {
+    key: 'supplier_returns',
+    label: 'Retur Barang ke Supplier',
+    description:
+      'Catat retur barang dari pembelian supplier dengan pengurangan stok tercatat dan pemotongan sisa utang otomatis. Khusus Admin.',
+    status: 'beta',
+    requiresOnline: false,
+  },
 
   {
     key: 'qris_connected',

@@ -16,12 +16,15 @@ import { resolveAdvancedReportPeriod } from '@/lib/advanced-reports';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
+  DailyExpenseRecord,
   JournalEntryRecord,
   ProductRecord,
   RefundRecord,
   SupplierPaymentRecord,
   SupplierPurchaseRecord,
+  SupplierReturnRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
 import { flattenJournalLines } from './accounting.columns';
@@ -48,7 +51,10 @@ export interface AccountingDatasetInput {
   creditPayments: CreditPaymentRecord[];
   supplierPurchases: SupplierPurchaseRecord[];
   supplierPayments: SupplierPaymentRecord[];
+  supplierReturns?: SupplierReturnRecord[];
   manualEntries: JournalEntryRecord[];
+  dailyExpenses?: DailyExpenseRecord[];
+  transactionPayments?: TransactionPaymentRecord[];
   selectedDate: string;
   preset: AccountingPeriodPreset;
 }
@@ -62,7 +68,10 @@ export function useAccountingReportModel({
   creditPayments,
   supplierPurchases,
   supplierPayments,
+  supplierReturns,
   manualEntries,
+  dailyExpenses,
+  transactionPayments,
   selectedDate,
   preset,
 }: AccountingDatasetInput) {
@@ -77,7 +86,10 @@ export function useAccountingReportModel({
         creditPayments,
         supplierPurchases,
         supplierPayments,
+        supplierReturns,
         manualEntries,
+        dailyExpenses,
+        transactionPayments,
       }),
     [
       transactions,
@@ -88,7 +100,10 @@ export function useAccountingReportModel({
       creditPayments,
       supplierPurchases,
       supplierPayments,
+      supplierReturns,
       manualEntries,
+      dailyExpenses,
+      transactionPayments,
     ],
   );
 

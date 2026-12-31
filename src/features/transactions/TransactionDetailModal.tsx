@@ -13,8 +13,13 @@ import {
 import type {
   RefundRecord,
   TransactionItemRecord,
+  TransactionPaymentRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
+import {
+  aggregateSplitRefundsByMethod,
+  allocateSplitRefundByMethod,
+} from '@/features/pos/split-payment.logic';
 import {
   formatDateTimeId,
   formatNumberId,
@@ -31,6 +36,7 @@ export interface TransactionDetailModalProps {
   transaction: TransactionRecord | null;
   items: TransactionItemRecord[];
   refunds: RefundRecord[];
+  payments?: TransactionPaymentRecord[];
   canRefund?: boolean;
   onOpenReceipt: (transactionId: string) => void;
   onOpenRefund: (transaction: TransactionRecord) => void;
@@ -54,14 +60,22 @@ export function TransactionDetailModal({
   transaction,
   items,
   refunds,
+  payments = [],
   canRefund = true,
   onOpenReceipt,
   onOpenRefund,
 }: TransactionDetailModalProps) {
   if (!transaction) return null;
 
+  const isSplit = Boolean(transaction.is_split_payment && payments.length > 0);
   const refundTotal = refunds.reduce((sum, r) => sum + Math.max(0, Math.trunc(r.refund_total)), 0);
   const netTotal = Math.max(0, transaction.grand_total - refundTotal);
+  const totalRefundByMethod = isSplit
+    ? aggregateSplitRefundsByMethod(
+        payments,
+        refunds.map((r) => r.refund_total),
+      )
+    : [];
 
   const refundedQtyByItemId = new Map<string, number>();
   for (const r of refunds) {
@@ -128,7 +142,7 @@ export function TransactionDetailModal({
           <DetailSummaryItem
             label="Pembayaran"
             numeric={false}
-            value={formatPaymentMethodLabel(transaction.payment_method)}
+            value={isSplit ? 'Campuran' : formatPaymentMethodLabel(transaction.payment_method)}
             sublabel={
               transaction.payment_reference ? (
                 <span {...stylex.props(u.font_money)}>Ref: {transaction.payment_reference}</span>
@@ -270,6 +284,34 @@ export function TransactionDetailModal({
               <span>Total Transaksi Awal</span>
               <MoneyText amount={transaction.grand_total} />
             </div>
+            {(transaction.rounding_amount ?? 0) !== 0 && (
+              <>
+                <div {...stylex.props(u.flex_between, u.text_xs, u.text_base_content_70)}>
+                  <span>Pembulatan Tunai</span>
+                  <span>
+                    {transaction.rounding_amount! > 0 ? '+' : '-'}
+                    <MoneyText amount={Math.abs(transaction.rounding_amount!)} />
+                  </span>
+                </div>
+                <div {...stylex.props(u.flex_between, u.text_sm, u.font_semibold, u.text_base_content)}>
+                  <span>Total Bayar Tunai</span>
+                  <MoneyText amount={transaction.grand_total + transaction.rounding_amount!} />
+                </div>
+              </>
+            )}
+            {transaction.order_note && (
+              <div {...stylex.props(u.flex_between, u.gap_3, u.text_xs, u.text_base_content_75)}>
+                <span>Catatan Pesanan</span>
+                <span {...stylex.props(u.text_right, u.font_medium)}>{transaction.order_note}</span>
+              </div>
+            )}
+            {isSplit &&
+              payments.map((leg) => (
+                <div key={leg.id} {...stylex.props(u.flex_between, u.text_xs, u.text_base_content_70)}>
+                  <span>{formatPaymentMethodLabel(leg.payment_method)}</span>
+                  <MoneyText amount={leg.amount_applied} />
+                </div>
+              ))}
             <div {...stylex.props(u.flex_between, u.text_xs, u.text_base_content_70)}>
               <span>Uang Diterima</span>
               <MoneyText amount={transaction.amount_received} />
@@ -306,6 +348,14 @@ export function TransactionDetailModal({
                     -<MoneyText amount={refundTotal} />
                   </span>
                 </div>
+                {totalRefundByMethod.map((alloc) => (
+                  <div key={alloc.paymentMethod} {...stylex.props(u.flex_between, u.text_xs, u.text_base_content_70)}>
+                    <span>Pengembalian {formatPaymentMethodLabel(alloc.paymentMethod)}</span>
+                    <span>
+                      -<MoneyText amount={alloc.amount} />
+                    </span>
+                  </div>
+                ))}
                 <div
                   {...stylex.props(u.flex_between, u.text_base, u.font_bold, u.text_base_content)}
                 >
@@ -350,6 +400,14 @@ export function TransactionDetailModal({
                   <p {...stylex.props(u.text_base_content_80)}>
                     <span {...stylex.props(u.font_medium)}>Alasan:</span> {r.reason}
                   </p>
+                  {isSplit && (
+                    <p {...stylex.props(u.text_base_content_75)}>
+                      Rincian pengembalian:{' '}
+                      {allocateSplitRefundByMethod(payments, r.refund_total)
+                        .map((alloc) => `${formatPaymentMethodLabel(alloc.paymentMethod)} -${alloc.amount.toLocaleString('id-ID')}`)
+                        .join(', ')}
+                    </p>
+                  )}
                   {r.items && r.items.length > 0 && (
                     <p {...stylex.props(u.text_base_content_70)}>
                       Barang dikembalikan:{' '}

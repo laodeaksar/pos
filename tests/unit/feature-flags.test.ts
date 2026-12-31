@@ -96,4 +96,20 @@ describe('saklar fitur masa depan', () => {
   it('tab Fitur valid pada validateSearch Pengaturan', () => {
     expect(validatePengaturanSearch({ tab: 'features' })).toEqual({ tab: 'features' });
   });
+
+  it('lima fitur operasional inti retail berstatus stable dan tetap mati secara bawaan', () => {
+    const coreOpsFlags = [
+      'product_csv_import_export',
+      'stock_opname',
+      'cash_drawer_movements',
+      'split_payment',
+      'flexible_reports_expenses',
+    ] as const;
+    for (const key of coreOpsFlags) {
+      expect(FEATURE_REGISTRY.find((f) => f.key === key)?.status).toBe('stable');
+      expect(isFeatureEnabled({ feature_flags: {} }, key)).toBe(false);
+      expect(isFeatureEnabled({ feature_flags: { [key]: true } }, key)).toBe(true);
+      expect(normalizeFeatureFlags({ [key]: true })).toEqual({ [key]: true });
+    }
+  });
 });

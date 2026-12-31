@@ -10,26 +10,62 @@ export interface PaymentFormValues {
   cashReceived: NumberFieldValue;
   proofChecked: boolean;
   reference: string;
+  /** Mode pembayaran campuran (hanya dirender saat fitur Pembayaran Campuran aktif). */
+  splitMode?: boolean;
   /** Mode utang resmi (hanya dirender saat fitur Utang Pelanggan aktif). */
   creditMode?: boolean;
   creditCustomerId?: string;
   newCreditCustomerName?: string;
   newCreditCustomerPhone?: string;
+  /** Catatan pesanan opsional (hanya dirender saat fitur Pembulatan Tunai & Catatan Pesanan aktif). */
+  orderNote?: string;
 }
 
-export function createPaymentFormSchema(grandTotal: number) {
+export function createPaymentFormSchema(grandTotal: number, cashPayableTotal: number = grandTotal) {
   return z
     .object({
       paymentMethod: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']),
       cashReceived: z.union([z.number(), z.literal('')]),
       proofChecked: z.boolean(),
       reference: z.string().trim().max(120, 'Catatan referensi maksimal 120 karakter.'),
+      splitMode: z.boolean().optional().default(false),
       creditMode: z.boolean().optional().default(false),
       creditCustomerId: z.string().optional().default(''),
       newCreditCustomerName: z.string().trim().max(120).optional().default(''),
       newCreditCustomerPhone: z.string().trim().max(20).optional().default(''),
+      orderNote: z.string().trim().max(300, 'Catatan pesanan maksimal 300 karakter.').optional().default(''),
     })
     .superRefine((data, ctx) => {
+      if (data.splitMode) {
+        if (data.creditMode) {
+          const isNewCustomer = data.creditCustomerId === '__new';
+          if (!data.creditCustomerId) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['creditCustomerId'],
+              message: 'Pilih pelanggan utang atau buat pelanggan baru.',
+            });
+          } else if (isNewCustomer && data.newCreditCustomerName.length < 2) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['newCreditCustomerName'],
+              message: 'Nama pelanggan baru minimal 2 karakter.',
+            });
+          }
+          if (
+            isNewCustomer &&
+            data.newCreditCustomerPhone !== '' &&
+            !isValidIndonesianPhone(data.newCreditCustomerPhone)
+          ) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['newCreditCustomerPhone'],
+              message: PHONE_ERROR_MESSAGE,
+            });
+          }
+        }
+        return;
+      }
       if (data.creditMode) {
         // Bayar sebagian resmi: uang diterima < total, sisanya utang
         // pelanggan yang dipilih/dibuat. Di luar mode ini pembayaran
@@ -105,11 +141,11 @@ export function createPaymentFormSchema(grandTotal: number) {
           });
           return;
         }
-        if (data.cashReceived < grandTotal) {
+        if (data.cashReceived < cashPayableTotal) {
           ctx.addIssue({
             code: 'custom',
             path: ['cashReceived'],
-            message: `Uang diterima kurang ${formatRupiah(grandTotal - data.cashReceived)}.`,
+            message: `Uang diterima kurang ${formatRupiah(cashPayableTotal - data.cashReceived)}.`,
           });
         }
       } else if (!data.proofChecked) {

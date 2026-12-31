@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { Plus } from 'lucide-react';
 import { Badge, MoneyText, StockBadge } from '@/components/ui';
+import { getExpiryStatus } from '@/lib/expiry';
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
@@ -15,6 +16,7 @@ export interface ProductCardProps {
   categoryName?: string;
   quantityInCart: number;
   wholesaleEnabled?: boolean;
+  expiryTrackingEnabled?: boolean;
   onAdd: (product: ProductRecord) => void;
 }
 
@@ -23,9 +25,11 @@ export function ProductCard({
   categoryName,
   quantityInCart,
   wholesaleEnabled = false,
+  expiryTrackingEnabled = false,
   onAdd,
 }: ProductCardProps) {
   const isOutOfStock = product.stock_on_hand <= 0;
+  const expiryStatus = expiryTrackingEnabled ? getExpiryStatus(product.expiry_date) : null;
   const packPricing = resolvePackDiscountedPricing(product);
   const baseUnit = productBaseUnit(product);
   const containerLabel = packContainerLabel(baseUnit);
@@ -201,11 +205,21 @@ export function ProductCard({
               </span>
             )}
           </div>
-          <StockBadge
-            stock={product.stock_on_hand}
-            unit={baseUnit}
-            lowStockThreshold={product.low_stock_threshold}
-          />
+          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1)}>
+            <StockBadge
+              stock={product.stock_on_hand}
+              unit={baseUnit}
+              lowStockThreshold={product.low_stock_threshold}
+            />
+            {expiryStatus && (expiryStatus.state === 'expired' || expiryStatus.state === 'expiring_soon') && (
+              <Badge
+                variant={expiryStatus.state === 'expired' ? 'error' : 'warning'}
+                size="xs"
+              >
+                {expiryStatus.label}
+              </Badge>
+            )}
+          </div>
         </div>
 
         <span

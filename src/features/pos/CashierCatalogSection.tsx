@@ -37,6 +37,7 @@ export interface CashierCatalogSectionProps {
   categoryNameById: Map<string, string>;
   quantityByProductId: Map<string, number>;
   wholesaleEnabled?: boolean;
+  expiryTrackingEnabled?: boolean;
   onAddProduct: (product: ProductRecord) => void;
   onResetFilters: () => void;
 }
@@ -65,6 +66,7 @@ export function CashierCatalogSection({
   categoryNameById,
   quantityByProductId,
   wholesaleEnabled = false,
+  expiryTrackingEnabled = false,
   onAddProduct,
   onResetFilters,
 }: CashierCatalogSectionProps) {
@@ -200,6 +202,7 @@ export function CashierCatalogSection({
               }
               quantityInCart={quantityByProductId.get(product.id) ?? 0}
               wholesaleEnabled={wholesaleEnabled}
+              expiryTrackingEnabled={expiryTrackingEnabled}
               onAdd={onAddProduct}
             />
           ))}

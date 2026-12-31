@@ -102,8 +102,16 @@ function formatOutboxEntityLabel(entityType: OutboxRecord['entity_type']): strin
       return 'Pembelian Supplier';
     case 'supplier_payment':
       return 'Pembayaran Utang Supplier';
+    case 'supplier_return':
+      return 'Retur Supplier';
     case 'cashier_shift':
       return 'Shift Kasir';
+    case 'cash_drawer_movement':
+      return 'Kas Laci Shift';
+    case 'stock_opname_session':
+      return 'Stock Opname';
+    case 'daily_expense':
+      return 'Pengeluaran Harian';
     case 'journal_entry':
       return 'Jurnal Akuntansi';
     case 'audit_log':

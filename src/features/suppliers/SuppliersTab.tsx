@@ -19,6 +19,10 @@ import { getPosDatabase } from '@/lib/db/database';
 import { listProducts } from '@/lib/db/products.repo';
 import type { SupplierPurchaseRecord, SupplierRecord } from '@/lib/db/schema';
 import {
+  listSupplierReturnItemsByPurchase,
+  listSupplierReturnsByPurchase,
+} from '@/lib/db/supplier-returns.repo';
+import {
   listAllSupplierPayments,
   listAllSupplierPurchaseItems,
   listSupplierPurchases,
@@ -37,6 +41,7 @@ import { SupplierMobileCard, SupplierPurchaseMobileCard } from './SupplierMobile
 import { SupplierPaymentModal } from './SupplierPaymentModal';
 import { SupplierPurchaseDetailModal } from './SupplierPurchaseDetailModal';
 import { SupplierPurchaseFormModal } from './SupplierPurchaseFormModal';
+import { SupplierReturnModal } from './SupplierReturnModal';
 import {
   createSupplierColumns,
   createSupplierPurchaseColumns,
@@ -97,6 +102,7 @@ export function SuppliersTab({
     useState<SupplierPurchaseRecord | null>(null);
   const [detailSupplierId, setDetailSupplierId] = useState<string | null>(null);
   const [detailPurchaseId, setDetailPurchaseId] = useState<string | null>(null);
+  const [returnPurchase, setReturnPurchase] = useState<SupplierPurchaseRecord | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const data = useLiveQuery(async () => {
@@ -112,6 +118,18 @@ export function SuppliersTab({
   }, []);
 
   const wholesaleEnabled = isFeatureEnabled(data?.settings, 'wholesale_price');
+  const supplierReturnsEnabled = isFeatureEnabled(data?.settings, 'supplier_returns');
+  const activeReturnPurchaseId = returnPurchase?.id ?? detailPurchaseId;
+  const activeReturnData = useLiveQuery(async () => {
+    if (!supplierReturnsEnabled || !activeReturnPurchaseId) {
+      return { returns: [], returnItems: [] };
+    }
+    const [returns, returnItems] = await Promise.all([
+      listSupplierReturnsByPurchase(activeReturnPurchaseId, db),
+      listSupplierReturnItemsByPurchase(activeReturnPurchaseId, db),
+    ]);
+    return { returns, returnItems };
+  }, [supplierReturnsEnabled, activeReturnPurchaseId]);
   const summary = useMemo(
     () => buildSupplierPurchaseSummary(data?.purchases ?? []),
     [data?.purchases],
@@ -541,9 +559,26 @@ export function SuppliersTab({
         purchase={detailPurchase}
         items={detailItems}
         payments={detailPayments}
+        supplierReturnsEnabled={supplierReturnsEnabled}
+        returns={activeReturnData?.returns ?? []}
+        returnItems={activeReturnData?.returnItems ?? []}
         onClose={() => setDetailPurchaseId(null)}
         onStartPayment={startPayment}
+        onStartReturn={(purchase) => setReturnPurchase(purchase)}
       />
+
+      {supplierReturnsEnabled && (
+        <SupplierReturnModal
+          open={returnPurchase !== null}
+          purchase={returnPurchase}
+          items={(data?.items ?? []).filter((item) => item.purchase_id === returnPurchase?.id)}
+          existingReturnItems={activeReturnData?.returnItems ?? []}
+          products={data?.products ?? []}
+          onClose={() => setReturnPurchase(null)}
+          actorRole={user?.role}
+          actorId={user?.id}
+        />
+      )}
 
       <SupplierDetailModal
         supplierRow={detailSupplierRow}

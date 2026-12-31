@@ -86,6 +86,9 @@ export function useCashierController({
   const cashierShiftEnabled = isFeatureEnabled(settings, 'cashier_shift');
   const loyaltyEnabled = isFeatureEnabled(settings, 'loyalty');
   const creditEnabled = isFeatureEnabled(settings, 'customer_credit');
+  const splitPaymentEnabled = isFeatureEnabled(settings, 'split_payment');
+  const cashRoundingNotesEnabled = isFeatureEnabled(settings, 'cash_rounding_notes');
+  const expiryTrackingEnabled = isFeatureEnabled(settings, 'expiry_tracking');
 
   const searchSuggestions = useMemo(
     () => products.flatMap((p) => [p.name, p.sku]),
@@ -436,6 +439,9 @@ export function useCashierController({
     cashierShiftEnabled,
     loyaltyEnabled,
     creditEnabled,
+    splitPaymentEnabled,
+    cashRoundingNotesEnabled,
+    expiryTrackingEnabled,
     cartItems: cart.cartItems,
     bundleExpansions: cart.bundleExpansions,
     totals: cart.totals,

@@ -21,15 +21,19 @@ import type {
 } from '@/lib/db/schema';
 import {
   auditLogPayloadSchema,
+  cashDrawerMovementPayloadSchema,
   cashierShiftPayloadSchema,
   creditCustomerPayloadSchema,
   creditPaymentPayloadSchema,
   customerCreditPayloadSchema,
+  dailyExpensePayloadSchema,
   journalEntryPayloadSchema,
   pointLedgerPayloadSchema,
+  stockOpnameSessionPushPayloadSchema,
   supplierPayloadSchema,
   supplierPaymentPayloadSchema,
   supplierPurchasePushPayloadSchema,
+  supplierReturnPushPayloadSchema,
   transactionPushPayloadSchema,
   verifyTransactionTotalsOnServer,
   type OutboxPushItem,
@@ -103,6 +107,7 @@ const productPayloadSchema = z.object({
   last_purchase_cost: z.number().int().min(0).nullable().optional(),
   stock_on_hand: z.number(),
   low_stock_threshold: z.number().int().min(0),
+  expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   is_active: z.boolean(),
   version: z.number().int().min(1),
   created_at: z.string().min(1),
@@ -115,9 +120,18 @@ const stockMovementPayloadSchema = z.object({
   product_id: z.string().min(1),
   delta: z.number().refine((d) => d !== 0, 'Perubahan stok tidak boleh 0.'),
   balance_after: z.number(),
-  reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale', 'purchase']),
+  reason: z.enum([
+    'initial',
+    'sale',
+    'refund',
+    'adjustment',
+    'override_sale',
+    'purchase',
+    'supplier_return',
+  ]),
   transaction_id: z.string().nullable(),
   purchase_id: z.string().nullable().optional(),
+  return_id: z.string().nullable().optional(),
   actor_id: z.string().min(1),
   note: z.string().nullable().optional(),
   created_at: z.string().min(1),
@@ -224,6 +238,9 @@ function isAdminOnlyEntity(item: OutboxPushItem): boolean {
     item.entity_type === 'supplier' ||
     item.entity_type === 'supplier_purchase' ||
     item.entity_type === 'supplier_payment' ||
+    item.entity_type === 'supplier_return' ||
+    item.entity_type === 'stock_opname_session' ||
+    item.entity_type === 'daily_expense' ||
     item.entity_type === 'journal_entry' ||
     item.entity_type === 'point_ledger' ||
     item.entity_type === 'refund' ||
@@ -698,6 +715,7 @@ export async function processSyncPushBatch(
           credit_customer_name_snapshot: tx.credit_customer_name_snapshot ?? null,
           credit_amount: creditAmount,
           shift_id: shiftId,
+          is_split_payment: Boolean(tx.is_split_payment),
           sync_status: 'synced',
           synced_at: serverTime,
         };
@@ -715,6 +733,10 @@ export async function processSyncPushBatch(
           payloadHash: await hashSyncPayload(item.payload),
           transaction: txRecord,
           items: parsed.data.items,
+          payments: parsed.data.payments?.map((leg) => ({
+            ...leg,
+            payment_reference: leg.payment_reference ?? null,
+          })),
           movements,
           pointEntries: pointEntries.map((entry) => ({
             ...entry,
@@ -842,6 +864,7 @@ export async function processSyncPushBatch(
             (existing.pack_price ?? null) === (incoming.pack_price ?? null) &&
             (existing.discount_percent ?? null) === (incoming.discount_percent ?? null) &&
             existing.low_stock_threshold === incoming.low_stock_threshold &&
+            (existing.expiry_date ?? null) === (incoming.expiry_date ?? null) &&
             existing.category_id === incoming.category_id &&
             existing.is_active === incoming.is_active &&
             existing.deleted_at === incoming.deleted_at;
@@ -1657,6 +1680,167 @@ export async function processSyncPushBatch(
         } catch {
           // Audit gagal tidak membatalkan shift yang sudah tersimpan.
         }
+      } else if (item.entity_type === 'cash_drawer_movement') {
+        const parsed = cashDrawerMovementPayloadSchema.safeParse(item.payload);
+        if (!parsed.success) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: parsed.error.issues[0]?.message ?? 'Format kas laci tidak valid.',
+          });
+          continue;
+        }
+        const movement = { ...parsed.data, sync_status: 'synced' as const };
+        if (movement.id !== item.entity_id || item.operation !== 'create') {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Riwayat kas laci tidak dapat diubah atau dihapus.',
+          });
+          continue;
+        }
+        if (user.role !== 'admin' && (movement.cashier_id !== user.id || movement.actor_id !== user.id)) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Kasir hanya dapat mencatat kas laci pada shift miliknya sendiri.',
+          });
+          continue;
+        }
+        const shift = await store.getCashierShift(user.storeId, movement.shift_id);
+        if (!shift) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Shift asal kas laci belum diterima server. Sinkronkan shift terlebih dahulu.',
+          });
+          continue;
+        }
+        await store.appendCashDrawerMovement(user.storeId, movement);
+      } else if (item.entity_type === 'stock_opname_session') {
+        const parsed = stockOpnameSessionPushPayloadSchema.safeParse(item.payload);
+        if (!parsed.success) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: parsed.error.issues[0]?.message ?? 'Format sesi stock opname tidak valid.',
+          });
+          continue;
+        }
+        if (parsed.data.session.id !== item.entity_id) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'ID sesi stock opname tidak cocok.',
+          });
+          continue;
+        }
+        await store.upsertStockOpnameSession(
+          user.storeId,
+          { ...parsed.data.session, sync_status: 'synced' },
+          parsed.data.items,
+        );
+      } else if (item.entity_type === 'daily_expense') {
+        const parsed = dailyExpensePayloadSchema.safeParse(item.payload);
+        if (!parsed.success) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: parsed.error.issues[0]?.message ?? 'Format pengeluaran harian tidak valid.',
+          });
+          continue;
+        }
+        if (parsed.data.id !== item.entity_id) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'ID pengeluaran harian tidak cocok.',
+          });
+          continue;
+        }
+        await store.upsertDailyExpense(user.storeId, { ...parsed.data, sync_status: 'synced' });
+      } else if (item.entity_type === 'supplier_return') {
+        const parsed = supplierReturnPushPayloadSchema.safeParse(item.payload);
+        if (!parsed.success) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: parsed.error.issues[0]?.message ?? 'Format retur supplier tidak valid.',
+          });
+          continue;
+        }
+        const { record, items: returnItems, movements } = parsed.data;
+        if (record.id !== item.entity_id || item.operation !== 'create') {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'ID atau operasi retur supplier tidak valid.',
+          });
+          continue;
+        }
+        if (record.debt_reduction_amount + record.refund_amount !== record.total_amount) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Total potongan utang dan pengembalian dana tidak sesuai nilai retur.',
+          });
+          continue;
+        }
+        const purchase = await store.getSupplierPurchase(user.storeId, record.purchase_id);
+        if (!purchase || purchase.supplier_id !== record.supplier_id) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Pembelian asal retur belum diterima server atau tidak cocok.',
+          });
+          continue;
+        }
+        const retResult = await store.appendSupplierReturn({
+          storeId: user.storeId,
+          record: {
+            ...record,
+            refund_method: record.refund_method ?? null,
+            note: record.note ?? null,
+            sync_status: 'synced',
+          },
+          items: returnItems,
+          movements: movements.map((m) => ({
+            ...m,
+            purchase_id: m.purchase_id ?? null,
+            return_id: m.return_id,
+            note: m.note ?? null,
+            sync_status: 'synced' as const,
+          })),
+        });
+        if (retResult === 'duplicate') {
+          await store.recordReceipt({
+            storeId: user.storeId,
+            idempotencyKey: item.idempotency_key,
+            entityType: item.entity_type,
+            entityId: item.entity_id,
+            actorId: user.id,
+          });
+          results.push({
+            ...baseMeta,
+            status: 'duplicate',
+            message: 'Retur supplier sudah tercatat di server.',
+          });
+          continue;
+        }
+        await store.recordAuditLog({
+          storeId: user.storeId,
+          action: 'supplier_return_recorded',
+          actorId: user.id,
+          entityType: 'supplier_return',
+          entityId: record.id,
+          reason: `Retur ke ${record.supplier_name_snapshot}: ${record.reason}`,
+          metadata: {
+            purchase_id: record.purchase_id,
+            total_amount: record.total_amount,
+            debt_reduction_amount: record.debt_reduction_amount,
+            refund_amount: record.refund_amount,
+          },
+        });
       } else if (item.entity_type === 'journal_entry') {
         // Jurnal manual khusus Admin, append-only. Server memvalidasi
         // bagan akun dan entri pembalik: jurnal asal wajib ada di toko
@@ -1794,12 +1978,12 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        if (parsed.data.reason === 'purchase') {
+        if (parsed.data.reason === 'purchase' || parsed.data.reason === 'supplier_return') {
           results.push({
             ...baseMeta,
             status: 'rejected',
             message:
-              'Riwayat stok pembelian hanya boleh masuk atomik bersama pembelian supplier.',
+              'Riwayat stok pembelian atau retur supplier hanya boleh masuk atomik bersama dokumen induknya.',
           });
           continue;
         }
@@ -1857,11 +2041,15 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        if (parsed.data.stock_movements.some((move) => move.reason === 'purchase')) {
+        if (
+          parsed.data.stock_movements.some(
+            (move) => move.reason === 'purchase' || move.reason === 'supplier_return',
+          )
+        ) {
           results.push({
             ...baseMeta,
             status: 'rejected',
-            message: 'Riwayat stok refund tidak boleh beralasan pembelian supplier.',
+            message: 'Riwayat stok refund tidak boleh beralasan pembelian atau retur supplier.',
           });
           continue;
         }

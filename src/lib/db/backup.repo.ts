@@ -117,6 +117,11 @@ export async function exportLocalBackup(
     supplier_purchase_items,
     supplier_payments,
     cashier_shifts,
+    stock_opname_sessions,
+    stock_opname_items,
+    cash_drawer_movements,
+    transaction_payments,
+    daily_expenses,
     journal_entries,
     stock_movements,
     transactions,
@@ -139,6 +144,11 @@ export async function exportLocalBackup(
     database.supplier_purchase_items.toArray(),
     database.supplier_payments.toArray(),
     database.cashier_shifts.toArray(),
+    database.stock_opname_sessions.toArray(),
+    database.stock_opname_items.toArray(),
+    database.cash_drawer_movements.toArray(),
+    database.transaction_payments.toArray(),
+    database.daily_expenses.toArray(),
     database.journal_entries.toArray(),
     database.stock_movements.toArray(),
     database.transactions.toArray(),
@@ -190,6 +200,11 @@ export async function exportLocalBackup(
       supplier_purchase_items,
       supplier_payments,
       cashier_shifts,
+      stock_opname_sessions,
+      stock_opname_items,
+      cash_drawer_movements,
+      transaction_payments,
+      daily_expenses,
       journal_entries: stripSearchTermsList(journal_entries),
       stock_movements,
       transactions: stripSearchTermsList(transactions),
@@ -272,6 +287,11 @@ export async function restoreLocalBackup(
       database.supplier_purchase_items,
       database.supplier_payments,
       database.cashier_shifts,
+      database.stock_opname_sessions,
+      database.stock_opname_items,
+      database.cash_drawer_movements,
+      database.transaction_payments,
+      database.daily_expenses,
       database.journal_entries,
       database.stock_movements,
       database.transactions,
@@ -298,6 +318,11 @@ export async function restoreLocalBackup(
       await database.supplier_purchase_items.clear();
       await database.supplier_payments.clear();
       await database.cashier_shifts.clear();
+      await database.stock_opname_sessions.clear();
+      await database.stock_opname_items.clear();
+      await database.cash_drawer_movements.clear();
+      await database.transaction_payments.clear();
+      await database.daily_expenses.clear();
       await database.journal_entries.clear();
       await database.stock_movements.clear();
       await database.transactions.clear();
@@ -347,6 +372,21 @@ export async function restoreLocalBackup(
       }
       if ((validPayload.data.cashier_shifts?.length ?? 0) > 0) {
         await database.cashier_shifts.bulkPut(validPayload.data.cashier_shifts ?? []);
+      }
+      if ((validPayload.data.stock_opname_sessions?.length ?? 0) > 0) {
+        await database.stock_opname_sessions.bulkPut(validPayload.data.stock_opname_sessions ?? []);
+      }
+      if ((validPayload.data.stock_opname_items?.length ?? 0) > 0) {
+        await database.stock_opname_items.bulkPut(validPayload.data.stock_opname_items ?? []);
+      }
+      if ((validPayload.data.cash_drawer_movements?.length ?? 0) > 0) {
+        await database.cash_drawer_movements.bulkPut(validPayload.data.cash_drawer_movements ?? []);
+      }
+      if ((validPayload.data.transaction_payments?.length ?? 0) > 0) {
+        await database.transaction_payments.bulkPut(validPayload.data.transaction_payments ?? []);
+      }
+      if ((validPayload.data.daily_expenses?.length ?? 0) > 0) {
+        await database.daily_expenses.bulkPut(validPayload.data.daily_expenses ?? []);
       }
       if ((validPayload.data.journal_entries?.length ?? 0) > 0) {
         await database.journal_entries.bulkPut(validPayload.data.journal_entries ?? []);

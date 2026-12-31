@@ -9,6 +9,7 @@ import {
   StockBadge,
 } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
+import { getExpiryStatus } from '@/lib/expiry';
 import { formatRupiah } from '@/lib/format';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
@@ -22,6 +23,7 @@ export interface ProductMobileCardListProps {
   canManageProducts: boolean;
   canAdjustStock: boolean;
   wholesaleEnabled: boolean;
+  expiryTrackingEnabled?: boolean;
   onShowHistory: (product: ProductRecord) => void;
   onAdjustStock: (product: ProductRecord) => void;
   onEditBarcode: (product: ProductRecord) => void;
@@ -36,6 +38,7 @@ export function ProductMobileCardList({
   canManageProducts,
   canAdjustStock,
   wholesaleEnabled,
+  expiryTrackingEnabled = false,
   onShowHistory,
   onAdjustStock,
   onEditBarcode,
@@ -55,6 +58,7 @@ export function ProductMobileCardList({
         products.map((p) => {
           const packPricing = resolvePackDiscountedPricing(p);
           const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
+          const expiry = expiryTrackingEnabled ? getExpiryStatus(p.expiry_date) : null;
           const containerLabel = packContainerLabel(productBaseUnit(p));
           const containerLower = containerLabel.toLowerCase();
           return (
@@ -78,6 +82,13 @@ export function ProductMobileCardList({
                     {p.barcode ? ` · ${p.barcode}` : ''} ·{' '}
                     {p.category_id ? (categoryNameById.get(p.category_id) ?? 'Umum') : 'Umum'}
                   </p>
+                  {expiry && (expiry.state === 'expired' || expiry.state === 'expiring_soon') && (
+                    <div {...stylex.props(u.mt_1)}>
+                      <Badge variant={expiry.state === 'expired' ? 'error' : 'warning'} size="xs">
+                        {expiry.label}
+                      </Badge>
+                    </div>
+                  )}
                 </div>
                 <StockBadge
                   stock={p.stock_on_hand}

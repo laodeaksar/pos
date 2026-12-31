@@ -40,7 +40,7 @@ export type SettingsTabSearch = (typeof SETTINGS_TAB_SEARCH_VALUES)[number];
 // Tab Laporan kini hanya Laporan Lanjutan. Nilai lama 'utang'/'akuntansi'
 // tetap diterima skema semata agar tautan lama dapat di-redirect ke route
 // /utang dan /akuntansi (lihat legacyLaporanRedirect).
-export const LAPORAN_TAB_SEARCH_VALUES = ['lanjutan'] as const;
+export const LAPORAN_TAB_SEARCH_VALUES = ['lanjutan', 'pengeluaran'] as const;
 export type LaporanTabSearch = (typeof LAPORAN_TAB_SEARCH_VALUES)[number];
 export const LEGACY_LAPORAN_TAB_VALUES = ['utang', 'akuntansi'] as const;
 export type LegacyLaporanTab = (typeof LEGACY_LAPORAN_TAB_VALUES)[number];
@@ -90,6 +90,8 @@ export interface RiwayatSearch {
 
 export interface LaporanSearch {
   date?: string;
+  startDate?: string;
+  endDate?: string;
   tab?: LaporanTabSearch | LegacyLaporanTab;
   section?: LaporanSectionSearch;
 }
@@ -237,6 +239,8 @@ export const riwayatSearchSchema = z
 export const laporanSearchSchema = z
   .object({
     date: optionalDateSchema,
+    startDate: optionalDateSchema,
+    endDate: optionalDateSchema,
     tab: optionalLaporanTabSchema,
     section: optionalLaporanSectionSchema,
   })

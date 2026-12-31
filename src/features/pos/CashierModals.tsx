@@ -16,6 +16,8 @@ export interface CashierModalsProps {
   checkoutSubmitting: boolean;
   checkoutError: string | null;
   onConfirmPayment: (payload: PaymentConfirmPayload) => Promise<void>;
+  splitPaymentEnabled?: boolean;
+  cashRoundingNotesEnabled?: boolean;
   creditEnabled: boolean;
   creditCustomers: CreditCustomerRecord[];
   loyaltyEnabled: boolean;
@@ -58,6 +60,8 @@ export function CashierModals({
   checkoutSubmitting,
   checkoutError,
   onConfirmPayment,
+  splitPaymentEnabled = false,
+  cashRoundingNotesEnabled = false,
   creditEnabled,
   creditCustomers,
   loyaltyEnabled,
@@ -102,6 +106,8 @@ export function CashierModals({
         submitting={checkoutSubmitting}
         errorMessage={checkoutError}
         onConfirmPayment={onConfirmPayment}
+        splitPaymentEnabled={splitPaymentEnabled}
+        cashRoundingNotesEnabled={cashRoundingNotesEnabled}
         creditEnabled={creditEnabled}
         creditCustomers={creditCustomers}
         loyaltyEnabled={loyaltyEnabled}

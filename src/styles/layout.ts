@@ -142,6 +142,12 @@ export const layout = stylex.create({
   list_decimal: {
     listStyleType: "decimal",
   },
+  max_h_72: {
+    maxHeight: "18rem",
+  },
+  max_h_80: {
+    maxHeight: "20rem",
+  },
   max_h_calc_100dvh_0_75rem: {
     maxHeight: "calc(100dvh - .75rem)",
   },
@@ -310,6 +316,9 @@ export const layout = stylex.create({
   },
   w_6: {
     width: "calc(.25rem * 6)",
+  },
+  w_34: {
+    width: "8.5rem",
   },
   w_7: {
     width: "calc(.25rem * 7)",

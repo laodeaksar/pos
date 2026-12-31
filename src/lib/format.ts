@@ -55,7 +55,14 @@ export function formatPaymentMethodLabel(
 }
 
 export function formatStockReasonLabel(
-  reason: 'initial' | 'sale' | 'refund' | 'adjustment' | 'override_sale' | 'purchase',
+  reason:
+    | 'initial'
+    | 'sale'
+    | 'refund'
+    | 'adjustment'
+    | 'override_sale'
+    | 'purchase'
+    | 'supplier_return',
 ): string {
   switch (reason) {
     case 'initial':
@@ -70,6 +77,8 @@ export function formatStockReasonLabel(
       return 'Penjualan (Override Admin)';
     case 'purchase':
       return 'Pembelian Supplier';
+    case 'supplier_return':
+      return 'Retur ke Supplier';
   }
 }
 

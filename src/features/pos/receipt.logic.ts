@@ -7,6 +7,10 @@ import { resolveTransactionItemPackDisplay } from '@/lib/pack';
 import { formatPhoneDisplay, toWhatsAppNumberId } from '@/lib/phone';
 import type { StoreSettingsRecord } from '@/lib/db/schema';
 import type { CompletedTransactionDetail } from '@/lib/db/transactions.repo';
+import {
+  allocateSplitRefundByMethod,
+  type SplitRefundAllocation,
+} from './split-payment.logic';
 
 /** Lebar struk standar aplikasi (selalu 58 mm, termasuk untuk data lama 80 mm). */
 export function effectiveReceiptWidthMm(
@@ -29,6 +33,7 @@ export interface ReceiptRefundSummary {
   netTotal: number;
   refundedUnitsTotal: number;
   itemRefundsById: Record<string, ReceiptItemRefundSummary>;
+  refundByMethod: SplitRefundAllocation[];
 }
 
 /**
@@ -36,7 +41,7 @@ export interface ReceiptRefundSummary {
  * Menangani refund tunggal, refund sebagian bertahap (ganda), hingga refund penuh.
  */
 export function computeReceiptRefundSummary(
-  detail: Pick<CompletedTransactionDetail, 'transaction' | 'items' | 'refunds'>,
+  detail: Pick<CompletedTransactionDetail, 'transaction' | 'items' | 'refunds' | 'payments'>,
 ): ReceiptRefundSummary {
   const { transaction, items } = detail;
   const refunds = detail.refunds ?? [];
@@ -93,6 +98,11 @@ export function computeReceiptRefundSummary(
       ? 'REFUND PENUH'
       : 'REFUND SEBAGIAN';
 
+  const refundByMethod =
+    transaction.is_split_payment && (detail.payments?.length ?? 0) > 0 && refundTotal > 0
+      ? allocateSplitRefundByMethod(detail.payments!, refundTotal)
+      : [];
+
   return {
     hasRefund,
     isFullRefund,
@@ -101,6 +111,7 @@ export function computeReceiptRefundSummary(
     netTotal,
     refundedUnitsTotal,
     itemRefundsById,
+    refundByMethod,
   };
 }
 
@@ -140,7 +151,13 @@ export function buildReceiptShareText(
   lines.push(`No. Struk: ${transaction.receipt_number}`);
   lines.push(`Waktu: ${formatReceiptDateTimeId(transaction.created_at)}`);
   lines.push(`Kasir: ${cashierName}`);
-  lines.push(`Bayar: ${formatPaymentMethodLabel(transaction.payment_method)}`);
+  lines.push(
+    `Bayar: ${
+      transaction.is_split_payment && (detail.payments?.length ?? 0) > 0
+        ? 'Campuran'
+        : formatPaymentMethodLabel(transaction.payment_method)
+    }`,
+  );
   if (transaction.member_name_snapshot) {
     lines.push(`Member: ${transaction.member_name_snapshot}`);
   }
@@ -149,6 +166,9 @@ export function buildReceiptShareText(
   }
   if (transaction.payment_reference) {
     lines.push(`Ref: ${transaction.payment_reference}`);
+  }
+  if (transaction.order_note) {
+    lines.push(`Catatan: ${transaction.order_note}`);
   }
   if (refundSummary.refundStatusLabel) {
     lines.push(`Status: *${refundSummary.refundStatusLabel}*`);
@@ -193,6 +213,16 @@ export function buildReceiptShareText(
       ? `Total Awal: ${formatRupiah(transaction.grand_total)}`
       : `*TOTAL: ${formatRupiah(transaction.grand_total)}*`,
   );
+  if ((transaction.rounding_amount ?? 0) !== 0) {
+    const rounding = transaction.rounding_amount!;
+    lines.push(`Pembulatan Tunai: ${rounding > 0 ? '+' : '-'}${formatRupiah(Math.abs(rounding))}`);
+    lines.push(`Total Bayar: ${formatRupiah(transaction.grand_total + rounding)}`);
+  }
+  if (transaction.is_split_payment && (detail.payments?.length ?? 0) > 0) {
+    for (const leg of detail.payments!) {
+      lines.push(`  ${formatPaymentMethodLabel(leg.payment_method)}: ${formatRupiah(leg.amount_applied)}`);
+    }
+  }
   lines.push(`Diterima: ${formatRupiah(transaction.amount_received)}`);
   if ((transaction.credit_amount ?? 0) > 0) {
     lines.push(`Sisa Utang: ${formatRupiah(transaction.credit_amount ?? 0)}`);
@@ -224,6 +254,9 @@ export function buildReceiptShareText(
         ? ` (${refundSummary.refundedUnitsTotal} item)`
         : '';
     lines.push(`Refund${unitNote}: -${formatRupiah(refundSummary.refundTotal)}`);
+    for (const alloc of refundSummary.refundByMethod) {
+      lines.push(`  ${formatPaymentMethodLabel(alloc.paymentMethod)}: -${formatRupiah(alloc.amount)}`);
+    }
     lines.push(`*TOTAL BERSIH: ${formatRupiah(refundSummary.netTotal)}*`);
   }
 
