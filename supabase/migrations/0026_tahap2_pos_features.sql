@@ -66,8 +66,9 @@ create table if not exists public.supplier_returns (
   note text,
   created_by text not null,
   created_at timestamptz not null default now(),
+  synced_at timestamptz not null default now(),
   constraint supplier_returns_split_check check (debt_reduction_amount + refund_amount = total_amount),
-  constraint supplier_returns_refund_method_check check (
+  constraint supplier_returns_refund_method_rule_check check (
     (refund_amount = 0 and refund_method is null) or (refund_amount > 0 and refund_method is not null)
   )
 );
