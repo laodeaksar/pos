@@ -28,7 +28,10 @@ export const toastStyles = stylex.create({
 export const toastLayoutStyles = stylex.create({
   container: {
     width: "clamp(16rem, calc(100vw - 2rem), 22rem)",
-    top: "4.5rem",
+    // Mobile: di bawah, di atas menu melayang, agar tidak menutupi
+    // panel Shift di layar pertama Kasir. Desktop: di bawah header.
+    top: { default: "auto", "@media (min-width: 40rem)": "4.5rem" },
+    bottom: { default: "5.5rem", "@media (min-width: 40rem)": "auto" },
     maxWidth: "calc(100vw - 2rem)",
     alignItems: "stretch",
   },

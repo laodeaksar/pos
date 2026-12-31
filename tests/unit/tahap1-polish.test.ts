@@ -327,8 +327,8 @@ describe('pengingat cadangan rutin dan label audit baru', () => {
   it('memiliki label Bahasa Indonesia untuk seluruh kode audit baru', () => {
     const expected: Record<string, string> = {
       product_csv_imported: 'Impor Produk CSV',
-      stock_opname_completed: 'Stock Opname Selesai',
-      stock_opname_cancelled: 'Stock Opname Dibatalkan',
+      stock_opname_completed: 'Stok Opname Selesai',
+      stock_opname_cancelled: 'Stok Opname Dibatalkan',
       cash_drawer_movement_recorded: 'Kas Masuk/Keluar Laci',
       expense_recorded: 'Pengeluaran Dicatat',
       expense_updated: 'Pengeluaran Diubah',

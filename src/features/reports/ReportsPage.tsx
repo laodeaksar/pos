@@ -535,11 +535,13 @@ export function ReportsPage() {
         />
         <StatCard
           label="Jumlah Transaksi"
+          size="compact"
           value={formatNumberId(summary.transactionCount)}
           sublabel={`${formatNumberId(summary.totalItemsSold)} item bersih terjual`}
         />
         <StatCard
           label="Total Diskon"
+          size="compact"
           tone={summary.discountTotal > 0 ? 'warning' : 'default'}
           value={<MoneyText variant="large" amount={summary.discountTotal} />}
           sublabel={
@@ -550,6 +552,7 @@ export function ReportsPage() {
         />
         <StatCard
           label="Total Refund"
+          size="compact"
           tone={summary.refundTotal > 0 ? 'error' : 'default'}
           value={<MoneyText variant="large" amount={summary.refundTotal} />}
           sublabel={`${formatNumberId(summary.partiallyRefundedCount + summary.refundedCount)} transaksi terdampak`}
@@ -560,13 +563,15 @@ export function ReportsPage() {
         <div {...stylex.props(u.grid, u.grid_cols_1, u.sm_grid_cols_2, u.gap_3)}>
           <StatCard
             label="Pengeluaran Operasional"
+          size="compact"
             tone={rangeSummary.totalExpenses > 0 ? 'warning' : 'default'}
             value={<MoneyText amount={rangeSummary.totalExpenses} />}
             sublabel={`${formatNumberId(rangeSummary.expenseCount)} catatan pengeluaran`}
           />
           <StatCard
             label="Laba Operasional Sederhana"
-            tone={rangeSummary.simpleNetProfit < 0 ? 'error' : 'success'}
+          size="compact"
+            tone={rangeSummary.simpleNetProfit < 0 ? 'error' : rangeSummary.simpleNetProfit > 0 ? 'success' : 'default'}
             value={<MoneyText amount={rangeSummary.simpleNetProfit} />}
             sublabel="Penjualan bersih dikurangi pengeluaran harian"
           />
@@ -590,9 +595,7 @@ export function ReportsPage() {
                     {...stylex.props(u.list_item_py_3_flush, u.flex_between, u.gap_3)}
                   >
                     <div {...stylex.props(u.flex_center_y, u.gap_2_5, u.min_w_0)}>
-                      <div {...stylex.props(u.size_9, u.rounded_lg, u.bg_base_200, u.flex_center, u.shrink_0)}>
-                        {getPaymentIcon(pm.method)}
-                      </div>
+                      {getPaymentIcon(pm.method)}
                       <div {...stylex.props(u.min_w_0)}>
                         <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.truncate)}>
                           {pm.label}

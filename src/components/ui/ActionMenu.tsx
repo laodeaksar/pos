@@ -46,7 +46,7 @@ export interface ActionMenuPosition {
   width: number;
 }
 
-const DEFAULT_MENU_WIDTH = 224;
+const DEFAULT_MENU_WIDTH = 288;
 const MENU_EDGE_MARGIN = 12;
 
 export function computeActionMenuPosition(
@@ -191,14 +191,14 @@ export function ActionMenu({
     : undefined;
 
   const menuStyle: CSSProperties = cssAnchor
-    ? ({ '--anchor-name': anchorName, width: `${menuWidth}px` } as CSSProperties)
+    ? ({ '--anchor-name': anchorName, width: `${menuWidth}px`, maxWidth: 'calc(100vw - 24px)' } as CSSProperties)
     : fallbackPos
       ? {
           top: `${fallbackPos.top}px`,
           left: `${fallbackPos.left}px`,
           width: `${fallbackPos.width}px`,
         }
-      : { width: `${menuWidth}px` };
+      : { width: `${menuWidth}px`, maxWidth: 'calc(100vw - 24px)' };
 
   const menuContent = (
     <div {...stylex.props(styles.menuList)}>

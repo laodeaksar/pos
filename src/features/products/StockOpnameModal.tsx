@@ -174,7 +174,7 @@ export function StockOpnameModal({
       return;
     }
     const confirmed = await confirm({
-      title: 'Selesaikan Stock Opname?',
+      title: 'Selesaikan Stok Opname?',
       message: (
         <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
           <strong>{formatNumberId(summary.discrepancyCount)}</strong> produk yang berselisih dari{' '}
@@ -241,7 +241,7 @@ export function StockOpnameModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Stock Opname Massal"
+      title="Stok Opname"
       description="Hitung stok fisik beberapa produk sekaligus. Selisih otomatis menjadi riwayat penyesuaian stok."
       size="lg"
       footer={

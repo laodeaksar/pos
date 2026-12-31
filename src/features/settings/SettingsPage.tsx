@@ -171,7 +171,7 @@ export function SettingsPage() {
               ? 'error'
               : offlineSession.status === 'expiring_soon'
                 ? 'warning'
-                : 'success'
+                : 'default'
           }
           value={
             offlineSession.status === 'expired'

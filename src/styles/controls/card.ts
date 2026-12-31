@@ -70,8 +70,9 @@ export const catalogCardStyles = stylex.create({
     color: `color-mix(in oklab, ${colors.baseContent} 80%, transparent)`,
   },
   addBtnSelected: {
-    backgroundColor: colors.primary,
-    color: colors.primaryContent,
+    // Netral: aksen biru cukup dari border kartu + badge jumlah.
+    backgroundColor: colors.base200,
+    color: `color-mix(in oklab, ${colors.baseContent} 80%, transparent)`,
   },
   addBtnOutOfStock: {
     backgroundColor: `color-mix(in oklab, ${colors.base200} 65%, transparent)`,
@@ -438,5 +439,13 @@ export const backupRestoreStyles = stylex.create({
   },
   storageProgressCritical: {
     color: colors.error,
+  },
+});
+
+export const catalogSectionStyles = stylex.create({
+  // Ruang aman bawah di mobile agar pill keranjang + menu melayang
+  // tidak menutupi kartu produk terakhir.
+  section: {
+    paddingBottom: { default: "9.5rem", "@media (min-width: 64rem)": "0" },
   },
 });

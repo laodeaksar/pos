@@ -274,7 +274,6 @@ export function CashierShiftPanel() {
       <div
         {...stylex.props(
           u.flex_between,
-          u.flex_wrap,
           u.gap_3,
           u.rounded_box,
           u.border_default,
@@ -293,7 +292,14 @@ export function CashierShiftPanel() {
                 : 'belum dibuka'}
             </span>
           </p>
-          <p {...stylex.props(u.mt_0_5, u.text_xs, u.text_base_content_65)}>
+          <p
+            {...stylex.props(
+              u.mt_0_5,
+              u.text_xs,
+              u.text_base_content_65,
+              u.combo_hidden_sm_block,
+            )}
+          >
             {ownOpenShift && ownSummary
               ? `Tunai ${formatRupiah(ownSummary.cashSalesTotal)} · ${formatNumberId(ownSummary.transactionCount)} transaksi · kas seharusnya ${formatRupiah(ownSummary.expectedCash)}`
               : 'Transaksi tetap dapat berjalan tanpa shift.'}
@@ -305,6 +311,7 @@ export function CashierShiftPanel() {
               <Button
                 variant="outline"
                 size="sm"
+                iconOnlyOnMobile
                 leftIcon={<ArrowDownLeft {...stylex.props(u.size_4)} aria-hidden="true" />}
                 onClick={() => openDrawerModal('cash_in')}
               >
@@ -313,6 +320,7 @@ export function CashierShiftPanel() {
               <Button
                 variant="outline"
                 size="sm"
+                iconOnlyOnMobile
                 leftIcon={<ArrowUpRight {...stylex.props(u.size_4)} aria-hidden="true" />}
                 onClick={() => openDrawerModal('cash_out')}
               >
@@ -323,6 +331,7 @@ export function CashierShiftPanel() {
           <Button
             variant="outline"
             size="sm"
+            iconOnlyOnMobile
             leftIcon={<History {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={() => setHistoryOpen(true)}
           >

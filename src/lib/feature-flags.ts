@@ -100,7 +100,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
   },
   {
     key: 'product_csv_import_export',
-    label: 'Impor & Ekspor Produk CSV',
+    label: 'Impor & Ekspor CSV',
     description:
       'Unduh template/katalog produk ke CSV dan impor atau perbarui harga produk secara massal dengan pratinjau validasi. Khusus Admin.',
     status: 'stable',
@@ -108,7 +108,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
   },
   {
     key: 'stock_opname',
-    label: 'Stock Opname Massal',
+    label: 'Stok Opname',
     description:
       'Hitung stok fisik banyak produk sekaligus, lihat selisih otomatis, simpan draf offline, dan terapkan penyesuaian stok tercatat. Khusus Admin.',
     status: 'stable',

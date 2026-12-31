@@ -50,6 +50,7 @@ export {
 export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { FormModal, type FormModalProps } from './FormModal';
 export { GuideButton, type GuideButtonProps } from './GuideButton';
+export { Keycap, type KeycapProps } from './Keycap';
 export { IconButton, type IconButtonProps, type IconButtonShape } from './IconButton';
 export { LoadingState, type LoadingStateProps } from './LoadingState';
 export {

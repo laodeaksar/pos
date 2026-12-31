@@ -109,7 +109,7 @@ function formatOutboxEntityLabel(entityType: OutboxRecord['entity_type']): strin
     case 'cash_drawer_movement':
       return 'Kas Laci Shift';
     case 'stock_opname_session':
-      return 'Stock Opname';
+      return 'Stok Opname';
     case 'daily_expense':
       return 'Pengeluaran Harian';
     case 'journal_entry':

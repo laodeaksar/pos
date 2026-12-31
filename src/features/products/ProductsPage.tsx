@@ -305,7 +305,7 @@ export function ProductsPage() {
     if (stockOpnameEnabled && canAdjustStock) {
       items.push({
         id: 'stock-opname',
-        label: 'Stock Opname',
+        label: 'Stok Opname',
         icon: <ClipboardCheck {...stylex.props(u.size_4)} aria-hidden="true" />,
         onSelect: () => setOpnameOpen(true),
       });
