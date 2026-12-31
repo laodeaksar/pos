@@ -1,8 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import type { RefObject } from 'react';
 import { Clock, ReceiptText, ScanBarcode, XCircle } from 'lucide-react';
-import { Badge, Button, EmptyState, SearchInput, Tabs } from '@/components/ui';
+import { Badge, Button, EmptyState, IconButton, SearchInput, Tabs } from '@/components/ui';
 import type { BundleRecord, ProductRecord } from '@/lib/db/schema';
+import { catalogSectionStyles } from '@/styles/controls/card';
 import { u } from '@/styles/utilities';
 import { BundleCard } from './BundleCard';
 import { ProductCard } from './ProductCard';
@@ -71,17 +72,11 @@ export function CashierCatalogSection({
   onResetFilters,
 }: CashierCatalogSectionProps) {
   return (
-    <section {...stylex.props(u.min_w_0)} data-sx="space-y-3.5">
+    <section {...stylex.props(u.min_w_0, catalogSectionStyles.section)} data-sx="space-y-3.5">
       <div
-        {...stylex.props(
-          u.flex,
-          u.flex_col,
-          u.sm_flex_row,
-          u.gap_2_5,
-          u.combo_flex_col_sm_flex_row,
-        )}
+        {...stylex.props(u.flex, u.gap_2_5)}
       >
-        <div {...stylex.props(u.flex_1)}>
+        <div {...stylex.props(u.flex_1, u.min_w_0)}>
           <SearchInput
             ref={searchInputRef}
             value={search}
@@ -93,14 +88,13 @@ export function CashierCatalogSection({
         </div>
 
         {cameraBarcodeEnabled && (
-          <Button
+          <IconButton
             variant="outline"
             size="md"
-            leftIcon={<ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />}
+            label="Pindai Kamera"
+            icon={<ScanBarcode {...stylex.props(u.size_5)} aria-hidden="true" />}
             onClick={onOpenCamera}
-          >
-            Pindai Kamera
-          </Button>
+          />
         )}
 
         {heldCartsCount > 0 && (
@@ -108,6 +102,7 @@ export function CashierCatalogSection({
             variant="outline"
             size="md"
             title="Keranjang tertunda (F4)"
+            iconOnlyOnMobile
             leftIcon={<Clock {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={onOpenHeldCarts}
           >
@@ -123,6 +118,7 @@ export function CashierCatalogSection({
             variant="outline"
             size="md"
             title="Buka struk terakhir (F9)"
+            iconOnlyOnMobile
             leftIcon={<ReceiptText {...stylex.props(u.size_4)} aria-hidden="true" />}
             onClick={onReopenLatestReceipt}
           >

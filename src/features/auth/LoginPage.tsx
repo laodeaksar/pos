@@ -115,7 +115,7 @@ export function LoginPage() {
         });
 
         showToast(
-          `Berhasil masuk sebagai ${response.user.name} (${formatUserRoleLabel(response.user.role)}).`,
+          `Masuk sebagai ${response.user.name} (${formatUserRoleLabel(response.user.role)})`,
           'success',
         );
         await navigateAfterLogin();
@@ -145,7 +145,7 @@ export function LoginPage() {
         }
 
         showToast(
-          `Masuk sebagai ${result.user.name} (${formatUserRoleLabel(result.user.role)}).`,
+          `Masuk sebagai ${result.user.name} (${formatUserRoleLabel(result.user.role)})`,
           'success',
         );
         await navigateAfterLogin();

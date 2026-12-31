@@ -202,7 +202,7 @@ export function DailyExpensesTab({
         />
         <StatCard
           label="Laba Operasional Sederhana"
-          tone={simpleNetProfit < 0 ? 'error' : 'success'}
+          tone={simpleNetProfit < 0 ? 'error' : simpleNetProfit > 0 ? 'success' : 'default'}
           value={<MoneyText amount={simpleNetProfit} />}
         />
       </div>

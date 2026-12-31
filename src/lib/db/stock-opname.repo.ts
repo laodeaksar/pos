@@ -48,11 +48,11 @@ async function assertOpnameAccess(
   assertRolePermission(
     role,
     'opname:manage',
-    'Akses ditolak: Stock Opname hanya dapat dikelola oleh Admin.',
+    'Akses ditolak: Stok Opname hanya dapat dikelola oleh Admin.',
   );
   const settings = await database.settings.get('default');
   if (!isFeatureEnabled(settings, 'stock_opname')) {
-    throw new Error('Fitur Stock Opname Massal belum aktif di Pengaturan > Fitur.');
+    throw new Error('Fitur Stok Opname belum aktif di Pengaturan > Fitur.');
   }
   const actorId = input.actor_id ?? session?.last_user_id ?? DEFAULT_LOCAL_ADMIN_ID;
   const actorName = input.actor_name?.trim() || session?.last_user_name || 'Admin';

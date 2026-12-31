@@ -98,7 +98,7 @@ export function ProductCsvModal({
         <p {...stylex.props(u.text_sm, u.text_base_content_80)}>
           <strong>{formatNumberId(preview.createCount)}</strong> produk baru akan ditambahkan dan{' '}
           <strong>{formatNumberId(preview.updateCount)}</strong> produk lama akan diperbarui
-          harganya/informasinya. Stok produk lama tidak berubah (gunakan Stock Opname untuk koreksi
+          harganya/informasinya. Stok produk lama tidak berubah (gunakan Stok Opname untuk koreksi
           stok fisik).
         </p>
       ),
@@ -139,7 +139,7 @@ export function ProductCsvModal({
     <Modal
       open={open}
       onClose={handleClose}
-      title="Impor & Ekspor Produk CSV"
+      title="Impor & Ekspor CSV"
       description="Kelola banyak produk sekaligus secara offline. Stok produk lama tidak diubah lewat impor CSV."
       size="lg"
       footer={

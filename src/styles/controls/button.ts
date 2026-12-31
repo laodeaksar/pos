@@ -168,7 +168,7 @@ export const buttonStyles = stylex.create({
     "--btn-soft-bg": "initial",
   },
   btn_xs: {
-    "--fontsize": ".6875rem",
+    "--fontsize": ".75rem",
     "--btn-p": ".5rem",
     "--size": "calc(.25rem * 6)",
   },

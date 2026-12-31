@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { CreditCard, PauseCircle, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui';
+import { Button, Keycap } from '@/components/ui';
 import { u } from '@/styles/utilities';
 import { CASHIER_SHORTCUT_LEGEND } from './keyboard-shortcuts';
 
@@ -103,8 +103,22 @@ export function CashierCartSidebar({
             ? 'Sesi Offline Berakhir'
             : `Bayar ${hasCartEntries ? `· ${finalGrandTotal.toLocaleString('id-ID')}` : ''}`}
         </Button>
-        <p {...stylex.props(u.mt_2, u.text_xs, u.text_center, u.text_base_content_60)}>
-          Pintasan: {CASHIER_SHORTCUT_LEGEND.map((item) => `${item.key} ${item.label}`).join(' · ')}
+        <p
+          {...stylex.props(
+            u.mt_2,
+            u.flex,
+            u.flex_wrap,
+            u.justify_center,
+            u.gap_2,
+            u.text_xs,
+            u.text_base_content_60,
+          )}
+        >
+          {CASHIER_SHORTCUT_LEGEND.map((item) => (
+            <span key={item.key} {...stylex.props(u.inline_flex_center_y, u.gap_1)}>
+              <Keycap>{item.key}</Keycap> {item.label}
+            </span>
+          ))}
         </p>
       </div>
     </aside>

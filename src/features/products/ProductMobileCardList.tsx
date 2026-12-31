@@ -160,7 +160,7 @@ export function ProductMobileCardList({
                       <ActionMenu
                         variant="ghost"
                         size="sm"
-                        menuWidth={248}
+                        menuWidth={288}
                         triggerLabel={`Menu barcode dan diskon ${p.name}`}
                         menuLabel={`Barcode dan diskon ${p.name}`}
                         triggerIcon={<MoreVertical {...stylex.props(u.size_4)} aria-hidden="true" />}

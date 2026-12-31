@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
-import { Banknote, Landmark, Plus, QrCode, Trash2 } from 'lucide-react';
+import { Banknote, ChevronDown, Landmark, Plus, QrCode, Trash2 } from 'lucide-react';
 import {
   Alert,
   Button,
@@ -119,6 +119,46 @@ const methodOptions: Array<{
   },
   { id: 'qris_manual', label: 'QRIS Manual', shortDesc: 'Cek bukti QRIS', icon: QrCode },
 ];
+
+/** Baris ringkas yang bisa dibuka untuk pilihan tambahan modal Pembayaran. */
+function CollapsibleSection({
+  title,
+  summary,
+  active,
+  children,
+}: {
+  title: string;
+  summary: string;
+  active?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details {...stylex.props(u.rounded_box, u.border_default, u.px_3, u.py_2_5)}>
+      <summary
+        {...stylex.props(
+          u.flex_between,
+          u.gap_3,
+          u.cursor_pointer,
+          u.text_sm,
+          u.font_semibold,
+          u.text_base_content,
+        )}
+      >
+        <span>
+          {title}
+          <span {...stylex.props(u.font_medium, active ? u.text_primary : u.text_base_content_65)}>
+            {' · '}
+            {summary}
+          </span>
+        </span>
+        <ChevronDown {...stylex.props(u.size_4, u.shrink_0, u.text_base_content_60)} aria-hidden="true" />
+      </summary>
+      <div {...stylex.props(u.mt_3)} data-sx="space-y-3">
+        {children}
+      </div>
+    </details>
+  );
+}
 
 export function PaymentModal({
   open,
@@ -339,7 +379,7 @@ export function PaymentModal({
       onSubmit={() => form.handleSubmit()}
       title="Pembayaran Transaksi"
       description={`${itemCount} item · ${
-        isOnline ? 'Tersimpan lokal lalu siap sinkron' : 'Mode Offline — tersimpan aman di perangkat'
+        isOnline ? 'Tersimpan di perangkat, siap sinkron' : 'Mode Offline — tersimpan aman di perangkat'
       }`}
       size="md"
       submitLabel="Bayar"
@@ -365,95 +405,6 @@ export function PaymentModal({
             </span>
           )}
         </div>
-
-        {loyaltyEnabled && (
-          <div
-            {...stylex.props(u.rounded_lg, u.border_default, u.px_3, u.py_2)}
-            data-sx="space-y-2"
-          >
-            <Select
-              label="Member"
-              value={selectedMemberId}
-              onChange={(e) => onSelectMember?.(e.target.value)}
-              options={[
-                { value: '', label: 'Tanpa member' },
-                ...members.map((member) => ({
-                  value: member.id,
-                  label: `${member.name} · ${member.points.toLocaleString('id-ID')} poin`,
-                })),
-              ]}
-              helperText="1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100."
-            />
-            {selectedMember && (
-              <>
-                <NumberInput
-                  label="Tukar Poin"
-                  suffixText="poin"
-                  value={pointsRedeemedInput}
-                  onValueChange={(value) => onChangePointsRedeemed?.(value)}
-                  helperText={`Saldo ${selectedMember.points.toLocaleString('id-ID')} poin · maksimal tukar ${maxRedeemable.toLocaleString('id-ID')} poin untuk transaksi ini.`}
-                  error={
-                    requestedPoints > maxRedeemable
-                      ? `Melebihi batas; yang dipakai ${effectivePointsRedeemed.toLocaleString('id-ID')} poin.`
-                      : undefined
-                  }
-                />
-                {pointsDiscountAmount > 0 && (
-                  <div
-                    {...stylex.props(
-                      u.flex,
-                      u.justify_between,
-                      u.text_success,
-                      u.font_semibold,
-                    )}
-                  >
-                    <span>
-                      Potongan poin ({effectivePointsRedeemed.toLocaleString('id-ID')} poin)
-                    </span>
-                    <MoneyText amount={-pointsDiscountAmount} />
-                  </div>
-                )}
-                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                  Poin didapat dari transaksi ini: +{pointsEarnedPreview.toLocaleString('id-ID')}{' '}
-                  poin
-                </p>
-              </>
-            )}
-          </div>
-        )}
-
-
-        {/* Mode pembayaran campuran: hanya dirender saat saklar fitur aktif */}
-        {splitPaymentEnabled && (
-          <div {...stylex.props(u.rounded_box, u.border_default, u.px_3, u.py_2_5)}>
-            <form.Field name="splitMode">
-              {(field) => (
-                <div {...stylex.props(u.flex_between, u.gap_3)}>
-                  <div>
-                    <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
-                      Bayar Campuran (Split Payment)
-                    </p>
-                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
-                      Gabungkan 2–3 metode pembayaran berbeda dalam satu transaksi.
-                    </p>
-                  </div>
-                  <Toggle
-                    aria-label="Aktifkan pembayaran campuran"
-                    checked={Boolean(field.state.value)}
-                    onChange={(e) => {
-                      const next = e.target.checked;
-                      field.handleChange(next);
-                      setSplitError(null);
-                      if (next) {
-                        setSplitLegs(createDefaultSplitLegs(grandTotal));
-                      }
-                    }}
-                  />
-                </div>
-              )}
-            </form.Field>
-          </div>
-        )}
 
         {/* Pilihan Metode Pembayaran Tunggal */}
         {!splitMode && (
@@ -665,109 +616,6 @@ export function PaymentModal({
           </div>
         )}
 
-        {/* Mode utang pelanggan: hanya dirender saat saklar fitur aktif */}
-        {creditEnabled && (
-          <div
-            {...stylex.props(u.rounded_box, u.border_default, u.p_3)}
-            data-sx="space-y-3"
-          >
-            <form.Field name="creditMode">
-              {(field) => (
-                <label
-                  {...stylex.props(u.flex, u.items_start, u.gap_3, u.cursor_pointer)}
-                >
-                  <Checkbox
-                    className={[u.mt_0_5, u.shrink_0]}
-                    checked={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.checked)}
-                  />
-                  <span {...stylex.props(u.text_sm, u.leading_snug, u.text_base_content)}>
-                    Bayar sebagian, sisa jadi <strong>utang pelanggan</strong>
-                  </span>
-                </label>
-              )}
-            </form.Field>
-            {creditMode && (
-              <>
-                <form.Field name="creditCustomerId">
-                  {(field) => (
-                    <Select
-                      label="Pelanggan Utang"
-                      value={field.state.value}
-                      onChange={(e) => field.handleChange(e.target.value)}
-                      options={[
-                        { value: '', label: 'Pilih pelanggan' },
-                        ...creditCustomers.map((customer) => ({
-                          value: customer.id,
-                          label: customer.phone
-                            ? `${customer.name} · ${formatPhoneDisplay(customer.phone)}`
-                            : customer.name,
-                        })),
-                        { value: '__new', label: '+ Pelanggan baru' },
-                      ]}
-                      error={getFieldError(field.state.meta.errors)}
-                    />
-                  )}
-                </form.Field>
-                {values.creditCustomerId === '__new' && (
-                  <>
-                    <form.Field name="newCreditCustomerName">
-                      {(field) => (
-                        <TextInput
-                          label="Nama Pelanggan Baru"
-                          required
-                          placeholder="Contoh: Ibu Sari"
-                          value={field.state.value}
-                          onBlur={field.handleBlur}
-                          onChange={(e) => field.handleChange(e.target.value)}
-                          error={getFieldError(field.state.meta.errors)}
-                        />
-                      )}
-                    </form.Field>
-                    <form.Field name="newCreditCustomerPhone">
-                      {(field) => (
-                        <PhoneInput
-                          label="Telepon"
-                          value={field.state.value ?? ''}
-                          onBlur={field.handleBlur}
-                          onValueChange={field.handleChange}
-                          error={getFieldError(field.state.meta.errors)}
-                        />
-                      )}
-                    </form.Field>
-                  </>
-                )}
-                {!splitMode && values.paymentMethod !== 'cash' && (
-                  <form.Field name="cashReceived">
-                    {(field) => (
-                      <NumberInput
-                        label="Uang Diterima"
-                        required
-                        prefixText="Rp"
-                        placeholder="0"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onValueChange={field.handleChange}
-                        helperText="Nominal yang benar-benar diterima sekarang; sisanya menjadi utang."
-                        error={getFieldError(field.state.meta.errors)}
-                      />
-                    )}
-                  </form.Field>
-                )}
-                <div
-                  {...stylex.props(u.rounded_box, u.border, u.border_warning_40, u.bg_warning_15, u.px_3, u.py_2, u.flex_between, u.gap_3)}
-                >
-                  <span {...stylex.props(u.text_sm, u.font_medium)}>Sisa Jadi Utang</span>
-                  <span {...stylex.props(u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
-                    {formatRupiah(creditRemaining)}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
         {/* Detail Tunai / Non-Tunai Tunggal */}
         {!splitMode && (values.paymentMethod === 'cash' ? (
           <div data-sx="space-y-3">
@@ -921,6 +769,217 @@ export function PaymentModal({
             </form.Field>
           </div>
         ))}
+
+        {loyaltyEnabled && (
+          <CollapsibleSection
+            title="Member"
+            active={Boolean(selectedMember)}
+            summary={
+              selectedMember
+                ? `${selectedMember.name}${pointsDiscountAmount > 0 ? ` · potongan ${formatRupiah(pointsDiscountAmount)}` : ''}`
+                : 'Tanpa member'
+            }
+          >
+          <div
+            {...stylex.props(u.min_w_0)}
+            data-sx="space-y-2"
+          >
+            <Select
+              label="Member"
+              value={selectedMemberId}
+              onChange={(e) => onSelectMember?.(e.target.value)}
+              options={[
+                { value: '', label: 'Tanpa member' },
+                ...members.map((member) => ({
+                  value: member.id,
+                  label: `${member.name} · ${member.points.toLocaleString('id-ID')} poin`,
+                })),
+              ]}
+              helperText="1 poin per Rp10.000 total bersih; 1 poin = potongan Rp100."
+            />
+            {selectedMember && (
+              <>
+                <NumberInput
+                  label="Tukar Poin"
+                  suffixText="poin"
+                  value={pointsRedeemedInput}
+                  onValueChange={(value) => onChangePointsRedeemed?.(value)}
+                  helperText={`Saldo ${selectedMember.points.toLocaleString('id-ID')} poin · maksimal tukar ${maxRedeemable.toLocaleString('id-ID')} poin untuk transaksi ini.`}
+                  error={
+                    requestedPoints > maxRedeemable
+                      ? `Melebihi batas; yang dipakai ${effectivePointsRedeemed.toLocaleString('id-ID')} poin.`
+                      : undefined
+                  }
+                />
+                {pointsDiscountAmount > 0 && (
+                  <div
+                    {...stylex.props(
+                      u.flex,
+                      u.justify_between,
+                      u.text_success,
+                      u.font_semibold,
+                    )}
+                  >
+                    <span>
+                      Potongan poin ({effectivePointsRedeemed.toLocaleString('id-ID')} poin)
+                    </span>
+                    <MoneyText amount={-pointsDiscountAmount} />
+                  </div>
+                )}
+                <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                  Poin didapat dari transaksi ini: +{pointsEarnedPreview.toLocaleString('id-ID')}{' '}
+                  poin
+                </p>
+              </>
+            )}
+          </div>
+          </CollapsibleSection>
+        )}
+
+        {splitPaymentEnabled && (
+          <CollapsibleSection
+            title="Bayar Campuran"
+            active={splitMode}
+            summary={splitMode ? `Aktif · ${formatRupiah(splitAppliedTotal)} dari ${formatRupiah(grandTotal)}` : 'Tidak dipakai'}
+          >
+          <div {...stylex.props(u.min_w_0)}>
+            <form.Field name="splitMode">
+              {(field) => (
+                <div {...stylex.props(u.flex_between, u.gap_3)}>
+                  <div>
+                    <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content)}>
+                      Bayar Campuran
+                    </p>
+                    <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      Gabungkan 2–3 metode pembayaran berbeda dalam satu transaksi.
+                    </p>
+                  </div>
+                  <Toggle
+                    aria-label="Aktifkan pembayaran campuran"
+                    checked={Boolean(field.state.value)}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      field.handleChange(next);
+                      setSplitError(null);
+                      if (next) {
+                        setSplitLegs(createDefaultSplitLegs(grandTotal));
+                      }
+                    }}
+                  />
+                </div>
+              )}
+            </form.Field>
+          </div>
+          </CollapsibleSection>
+        )}
+
+        {creditEnabled && (
+          <CollapsibleSection
+            title="Utang Pelanggan"
+            active={creditMode}
+            summary={creditMode ? `Aktif · sisa ${formatRupiah(creditRemaining)}` : 'Tidak dipakai'}
+          >
+          <div
+            {...stylex.props(u.min_w_0)}
+            data-sx="space-y-3"
+          >
+            <form.Field name="creditMode">
+              {(field) => (
+                <label
+                  {...stylex.props(u.flex, u.items_start, u.gap_3, u.cursor_pointer)}
+                >
+                  <Checkbox
+                    className={[u.mt_0_5, u.shrink_0]}
+                    checked={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(e) => field.handleChange(e.target.checked)}
+                  />
+                  <span {...stylex.props(u.text_sm, u.leading_snug, u.text_base_content)}>
+                    Bayar sebagian, sisa jadi <strong>utang pelanggan</strong>
+                  </span>
+                </label>
+              )}
+            </form.Field>
+            {creditMode && (
+              <>
+                <form.Field name="creditCustomerId">
+                  {(field) => (
+                    <Select
+                      label="Pelanggan Utang"
+                      value={field.state.value}
+                      onChange={(e) => field.handleChange(e.target.value)}
+                      options={[
+                        { value: '', label: 'Pilih pelanggan' },
+                        ...creditCustomers.map((customer) => ({
+                          value: customer.id,
+                          label: customer.phone
+                            ? `${customer.name} · ${formatPhoneDisplay(customer.phone)}`
+                            : customer.name,
+                        })),
+                        { value: '__new', label: '+ Pelanggan baru' },
+                      ]}
+                      error={getFieldError(field.state.meta.errors)}
+                    />
+                  )}
+                </form.Field>
+                {values.creditCustomerId === '__new' && (
+                  <>
+                    <form.Field name="newCreditCustomerName">
+                      {(field) => (
+                        <TextInput
+                          label="Nama Pelanggan Baru"
+                          required
+                          placeholder="Contoh: Ibu Sari"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(e) => field.handleChange(e.target.value)}
+                          error={getFieldError(field.state.meta.errors)}
+                        />
+                      )}
+                    </form.Field>
+                    <form.Field name="newCreditCustomerPhone">
+                      {(field) => (
+                        <PhoneInput
+                          label="Telepon"
+                          value={field.state.value ?? ''}
+                          onBlur={field.handleBlur}
+                          onValueChange={field.handleChange}
+                          error={getFieldError(field.state.meta.errors)}
+                        />
+                      )}
+                    </form.Field>
+                  </>
+                )}
+                {!splitMode && values.paymentMethod !== 'cash' && (
+                  <form.Field name="cashReceived">
+                    {(field) => (
+                      <NumberInput
+                        label="Uang Diterima"
+                        required
+                        prefixText="Rp"
+                        placeholder="0"
+                        value={field.state.value}
+                        onBlur={field.handleBlur}
+                        onValueChange={field.handleChange}
+                        helperText="Nominal yang benar-benar diterima sekarang; sisanya menjadi utang."
+                        error={getFieldError(field.state.meta.errors)}
+                      />
+                    )}
+                  </form.Field>
+                )}
+                <div
+                  {...stylex.props(u.rounded_box, u.border, u.border_warning_40, u.bg_warning_15, u.px_3, u.py_2, u.flex_between, u.gap_3)}
+                >
+                  <span {...stylex.props(u.text_sm, u.font_medium)}>Sisa Jadi Utang</span>
+                  <span {...stylex.props(u.text_lg, u.font_bold, u.font_money, u.tabular_nums)}>
+                    {formatRupiah(creditRemaining)}
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+          </CollapsibleSection>
+        )}
 
         {cashRoundingNotesEnabled && (
           <form.Field name="orderNote">

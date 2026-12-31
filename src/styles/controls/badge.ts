@@ -76,7 +76,7 @@ export const badgeStyles = stylex.create({
   },
   badge_xs: {
     "--size": "calc(.25rem * 4)",
-    fontSize: ".625rem",
+    fontSize: ".75rem",
   },
 });
 

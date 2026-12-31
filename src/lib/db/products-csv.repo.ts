@@ -24,7 +24,7 @@ export interface ApplyProductCsvImportResult {
  * - Kategori baru yang disebutkan di kolom `category` dibuat otomatis.
  * - Produk baru dengan stok > 0 langsung membuat `stock_movements` alasan `initial`.
  * - Produk lama diperbarui metadata/harganya (stok lama tidak ditimpa diam-diam lewat CSV;
- *   koreksi stok massal dilakukan lewat fitur Stock Opname).
+ *   koreksi stok massal dilakukan lewat fitur Stok Opname).
  * - Seluruh perubahan diantrekan ke outbox dan dicatat di audit log.
  */
 export async function applyProductCsvImport(
@@ -43,7 +43,7 @@ export async function applyProductCsvImport(
 
   const settings = await database.settings.get('default');
   if (!isFeatureEnabled(settings, 'product_csv_import_export')) {
-    throw new Error('Fitur Impor & Ekspor Produk CSV belum aktif di Pengaturan > Fitur.');
+    throw new Error('Fitur Impor & Ekspor CSV belum aktif di Pengaturan > Fitur.');
   }
 
   const validItems = items.filter((item) => item.action === 'create' || item.action === 'update');

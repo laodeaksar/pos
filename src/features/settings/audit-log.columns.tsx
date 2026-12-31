@@ -61,9 +61,9 @@ export function formatAuditActionLabel(action: AuditLogRecord['action']): string
     case 'product_csv_imported':
       return 'Impor Produk CSV';
     case 'stock_opname_completed':
-      return 'Stock Opname Selesai';
+      return 'Stok Opname Selesai';
     case 'stock_opname_cancelled':
-      return 'Stock Opname Dibatalkan';
+      return 'Stok Opname Dibatalkan';
     case 'cash_drawer_movement_recorded':
       return 'Kas Masuk/Keluar Laci';
     case 'expense_recorded':

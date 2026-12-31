@@ -112,7 +112,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback(
     (message: string, type: ToastType = 'info') => {
       const id = generateId();
-      setItems((prev) => [...prev.slice(-3), { id, type, message }]);
+      // Satu toast pada satu waktu: toast baru menggantikan yang tampil,
+      // agar sesudah login tidak ada dua toast bertumpuk menutupi isi.
+      setItems([{ id, type, message }]);
       window.setTimeout(() => {
         dismissToast(id);
       }, 4200);

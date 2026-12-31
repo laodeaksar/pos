@@ -18,10 +18,11 @@ export const typography = stylex.create({
     fontWeight: "var(--font-weight-medium)",
   },
   font_money: {
+    // Harga/angka sans tabular seperti total besar: titik ribuan terbaca
+    // menyatu (Rp68.500), kolom tetap rata karena tabular-nums.
     fontVariantNumeric: "tabular-nums",
-    fontFamily: "Geist Mono,ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace",
-    // Rapatkan sel mono agar titik ribuan tidak terlihat renggang (Rp68 .500).
-    letterSpacing: "-0.09em",
+    fontFamily: "Geist,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif",
+    letterSpacing: "-0.01em",
   },
   font_money_large: {
     fontVariantNumeric: "tabular-nums",
