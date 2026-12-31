@@ -55,7 +55,12 @@ import {
   computePointsEarned,
   computeRefundPointAdjustment,
 } from '@/lib/loyalty';
-import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import {
+  hasPackUnit,
+  normalizeProductSaleMode,
+  resolvePackSalePrice,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import {
   isWholesalePriceAbovePurchaseCost,
   normalizeAndValidateProductWholesale,
@@ -103,6 +108,7 @@ const productPayloadSchema = z.object({
   base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']).optional(),
   pack_size: z.number().positive().max(10000).nullable().optional(),
   pack_price: z.number().int().min(0).nullable().optional(),
+  sale_mode: z.enum(['both', 'unit_only', 'pack_only']).optional(),
   discount_percent: z.number().int().min(0).max(100).nullable().optional(),
   last_purchase_cost: z.number().int().min(0).nullable().optional(),
   stock_on_hand: z.number(),
@@ -535,8 +541,27 @@ export async function processSyncPushBatch(
               'Harga grosir hanya berlaku untuk penjualan dalam bentuk kemasan (pack/karung).';
             break;
           }
-          if (row.sale_unit !== 'pack') continue;
+          if (row.sale_unit !== 'pack') {
+            const serverProduct = serverProducts.get(row.product_id);
+            if (
+              serverProduct &&
+              resolveProductSaleMode(serverProduct) === 'pack_only' &&
+              user.role !== 'admin'
+            ) {
+              packInvalid = 'Produk ini hanya dijual dalam bentuk kemasan (pack/karung).';
+              break;
+            }
+            continue;
+          }
           const serverProduct = serverProducts.get(row.product_id);
+          if (
+            serverProduct &&
+            resolveProductSaleMode(serverProduct) === 'unit_only' &&
+            user.role !== 'admin'
+          ) {
+            packInvalid = 'Produk ini hanya dijual per satuan dasar.';
+            break;
+          }
           if (
             !serverProduct ||
             !hasPackUnit(serverProduct.pack_size) ||
@@ -845,6 +870,9 @@ export async function processSyncPushBatch(
           base_unit: normalizedBaseUnit,
           pack_size: normalizedPackSize,
           pack_price: hasPackUnit(normalizedPackSize) ? (parsed.data.pack_price ?? null) : null,
+          sale_mode: hasPackUnit(normalizedPackSize)
+            ? normalizeProductSaleMode(parsed.data.sale_mode ?? existing?.sale_mode)
+            : 'unit_only',
           discount_percent: hasPackUnit(normalizedPackSize)
             ? (parsed.data.discount_percent ?? null)
             : null,
@@ -862,6 +890,8 @@ export async function processSyncPushBatch(
             (existing.base_unit ?? 'pcs') === (incoming.base_unit ?? 'pcs') &&
             (existing.pack_size ?? null) === (incoming.pack_size ?? null) &&
             (existing.pack_price ?? null) === (incoming.pack_price ?? null) &&
+            normalizeProductSaleMode(existing.sale_mode) ===
+              normalizeProductSaleMode(incoming.sale_mode) &&
             (existing.discount_percent ?? null) === (incoming.discount_percent ?? null) &&
             existing.low_stock_threshold === incoming.low_stock_threshold &&
             (existing.expiry_date ?? null) === (incoming.expiry_date ?? null) &&

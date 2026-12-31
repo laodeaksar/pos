@@ -76,6 +76,10 @@ export function formatAuditActionLabel(action: AuditLogRecord['action']): string
       return 'Retur Barang Supplier';
     case 'product_expiry_updated':
       return 'Tanggal Kedaluwarsa';
+    case 'product_wholesale_updated':
+      return 'Harga Grosir Diubah';
+    case 'product_sale_mode_updated':
+      return 'Mode Penjualan Diubah';
     default:
       return action;
   }

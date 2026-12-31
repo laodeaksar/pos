@@ -466,7 +466,6 @@ export function TransactionsPage() {
           caption="Daftar riwayat transaksi lokal"
           rows={filteredRows}
           rowKey={(row) => row.transaction.id}
-          onRowClick={(row) => setSelectedTxId(row.transaction.id)}
           emptyState={
             <EmptyState
               icon={<ReceiptText {...stylex.props(u.size_6)} aria-hidden="true" />}
@@ -496,9 +495,7 @@ export function TransactionsPage() {
               key={row.transaction.id}
               {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)} data-sx="space-y-2.5"
             >
-              <button
-                type="button"
-                onClick={() => setSelectedTxId(row.transaction.id)}
+              <div
                 {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2, u.w_full, u.text_left)}
               >
                 <div {...stylex.props(u.min_w_0, u.flex_1)}>
@@ -521,7 +518,7 @@ export function TransactionsPage() {
                     </p>
                   )}
                 </div>
-              </button>
+              </div>
 
               <div {...stylex.props(u.flex_between, u.flex_wrap, u.gap_2, u.pt_2, u.border_t, u.border_base_300_70)}>
                 <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>

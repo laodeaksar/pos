@@ -5,7 +5,11 @@ import { Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { calculateLineTotal } from '@/lib/money';
-import { formatQuantityAsContainer, hasPackUnit } from '@/lib/pack';
+import {
+  canToggleCartSaleUnit,
+  formatQuantityAsContainer,
+  hasPackUnit,
+} from '@/lib/pack';
 import { baseUnitButtonLabel, packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { formatQuantity, isDecimalUnit } from '@/lib/quantity';
 import { cartQuantityInputStyles } from '@/styles/controls';
@@ -234,7 +238,7 @@ export function CartItemRow({
         </div>
 
         <div {...stylex.props(u.flex_center_y, u.gap_1)}>
-          {packSize !== null && onToggleSaleUnit && (
+          {packSize !== null && canToggleCartSaleUnit(product) && onToggleSaleUnit && (
             <Button
               variant={packPricing.isPackSale ? 'primary' : 'outline'}
               size="xs"

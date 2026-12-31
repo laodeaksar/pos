@@ -20,8 +20,6 @@ export interface ProductFormValues {
   sku: string;
   category_id: string;
   price: NumberFieldValue;
-  wholesale_price: NumberFieldValue;
-  wholesale_min_qty: NumberFieldValue;
   base_unit: BaseUnit;
   pack_size: NumberFieldValue;
   pack_price: NumberFieldValue;
@@ -30,26 +28,66 @@ export interface ProductFormValues {
   is_active: boolean;
 }
 
-export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: number | null = null) {
+export function createProductFormSchema(_isEdit: boolean) {
+  return z.object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Nama produk minimal 2 karakter.')
+      .max(120, 'Nama produk maksimal 120 karakter.'),
+    sku: z
+      .string()
+      .trim()
+      .min(2, 'Kode SKU minimal 2 karakter.')
+      .max(40, 'Kode SKU maksimal 40 karakter.'),
+    category_id: z.string(),
+    price: integerFieldSchema({
+      requiredMessage: 'Harga jual wajib diisi dengan angka bulat.',
+      integerMessage: 'Harga jual harus bilangan bulat Rupiah.',
+      min: 0,
+      minMessage: 'Harga jual tidak boleh negatif.',
+    }),
+    base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']),
+    pack_size: z
+      .union([z.number(), z.literal('')])
+      .refine(
+        (v) => v === '' || (Number.isFinite(v) && v > 1 && v <= 10000),
+        'Isi per kemasan harus lebih dari 1, atau kosongkan.',
+      ),
+    pack_price: z
+      .union([z.number(), z.literal('')])
+      .refine(
+        (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
+        'Harga per kemasan harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
+      ),
+    initial_stock: z
+      .union([z.number(), z.literal('')])
+      .refine(
+        (v) => v === '' || (Number.isFinite(v) && v >= 0),
+        'Stok awal harus angka 0 atau lebih (boleh desimal untuk kg/liter).',
+      ),
+    low_stock_threshold: integerFieldSchema({
+      requiredMessage: 'Batas stok menipis wajib diisi.',
+      integerMessage: 'Batas stok menipis harus bilangan bulat.',
+      min: 0,
+      minMessage: 'Batas stok menipis tidak boleh negatif.',
+    }),
+    is_active: z.boolean(),
+  });
+}
+
+export interface ProductWholesaleFormValues {
+  wholesale_price: NumberFieldValue;
+  wholesale_min_qty: NumberFieldValue;
+}
+
+export function createProductWholesaleSchema(
+  packSize: number | null,
+  lastPurchaseCost: number | null,
+  baseUnit: BaseUnit,
+) {
   return z
     .object({
-      name: z
-        .string()
-        .trim()
-        .min(2, 'Nama produk minimal 2 karakter.')
-        .max(120, 'Nama produk maksimal 120 karakter.'),
-      sku: z
-        .string()
-        .trim()
-        .min(2, 'Kode SKU minimal 2 karakter.')
-        .max(40, 'Kode SKU maksimal 40 karakter.'),
-      category_id: z.string(),
-      price: integerFieldSchema({
-        requiredMessage: 'Harga jual wajib diisi dengan angka bulat.',
-        integerMessage: 'Harga jual harus bilangan bulat Rupiah.',
-        min: 0,
-        minMessage: 'Harga jual tidak boleh negatif.',
-      }),
       wholesale_price: z
         .union([z.number(), z.literal('')])
         .refine(
@@ -62,39 +100,12 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
           (v) => v === '' || (Number.isSafeInteger(v) && v >= 1 && v <= 10000),
           'Min. grosir harus bilangan bulat minimal 1 kemasan, atau kosongkan.',
         ),
-      base_unit: z.enum(['pcs', 'kg', 'butir', 'liter']),
-      pack_size: z
-        .union([z.number(), z.literal('')])
-        .refine(
-          (v) => v === '' || (Number.isFinite(v) && v > 1 && v <= 10000),
-          'Isi per kemasan harus lebih dari 1, atau kosongkan.',
-        ),
-      pack_price: z
-        .union([z.number(), z.literal('')])
-        .refine(
-          (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
-          'Harga per kemasan harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
-        ),
-      initial_stock: z
-        .union([z.number(), z.literal('')])
-        .refine(
-          (v) => v === '' || (Number.isFinite(v) && v >= 0),
-          'Stok awal harus angka 0 atau lebih (boleh desimal untuk kg/liter).',
-        ),
-      low_stock_threshold: integerFieldSchema({
-        requiredMessage: 'Batas stok menipis wajib diisi.',
-        integerMessage: 'Batas stok menipis harus bilangan bulat.',
-        min: 0,
-        minMessage: 'Batas stok menipis tidak boleh negatif.',
-      }),
-      is_active: z.boolean(),
     })
     .superRefine((data, ctx) => {
-      const packSize = typeof data.pack_size === 'number' ? data.pack_size : null;
       if (!hasPackUnit(packSize)) return;
       if (typeof data.wholesale_price !== 'number') return;
 
-      const containerLower = packContainerLabel(data.base_unit).toLowerCase();
+      const containerLower = packContainerLabel(baseUnit).toLowerCase();
       if (data.wholesale_min_qty === '') {
         ctx.addIssue({
           code: 'custom',
@@ -109,6 +120,43 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
           code: 'custom',
           path: ['wholesale_price'],
           message: `Harga grosir per ${containerLower} harus lebih besar dari harga beli per ${containerLower} (${formatRupiah(packPurchaseCost)}).`,
+        });
+      }
+    });
+}
+
+export interface ProductUnitSaleFormValues {
+  sale_mode: 'both' | 'unit_only' | 'pack_only';
+  pack_size: NumberFieldValue;
+  pack_price: NumberFieldValue;
+}
+
+export function createProductUnitSaleSchema(baseUnit: BaseUnit) {
+  const container = packContainerLabel(baseUnit);
+  const containerLower = container.toLowerCase();
+  return z
+    .object({
+      sale_mode: z.enum(['both', 'unit_only', 'pack_only']),
+      pack_size: z
+        .union([z.number(), z.literal('')])
+        .refine(
+          (v) => v === '' || (Number.isSafeInteger(v) && v > 1 && v <= 10000),
+          `Isi per ${containerLower} harus bilangan bulat antara 2 sampai 10.000, atau kosongkan.`,
+        ),
+      pack_price: z
+        .union([z.number(), z.literal('')])
+        .refine(
+          (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
+          `Harga per ${containerLower} harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.`,
+        ),
+    })
+    .superRefine((data, ctx) => {
+      if (data.sale_mode !== 'unit_only' && (data.pack_size === '' || !hasPackUnit(data.pack_size))) {
+        const modeLabel = data.sale_mode === 'pack_only' ? `${container} saja` : 'Unit & Satuan';
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pack_size'],
+          message: `Isi per ${containerLower} wajib lebih dari 1 untuk mode ${modeLabel}.`,
         });
       }
     });

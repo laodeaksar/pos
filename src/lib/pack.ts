@@ -1,4 +1,4 @@
-import type { BaseUnit, SaleUnit } from '@/lib/db/schema';
+import type { BaseUnit, ProductSaleMode, SaleUnit } from '@/lib/db/schema';
 import { normalizeBaseUnit, packContainerLabel } from '@/lib/unit';
 import { calculateProductDiscountedPrice } from '@/lib/money';
 
@@ -68,6 +68,54 @@ export function formatQuantityAsContainer(
 
 export function hasPackUnit(packSize: number | null | undefined): packSize is number {
   return typeof packSize === 'number' && Number.isSafeInteger(packSize) && packSize > 1;
+}
+
+export function normalizeProductSaleMode(value: unknown): ProductSaleMode {
+  if (value === 'unit_only' || value === 'pack_only' || value === 'both') {
+    return value;
+  }
+  return 'both';
+}
+
+/**
+ * Mode penjualan efektif di kasir. Bila produk belum memiliki isi per kemasan > 1,
+ * mode efektif selalu `'unit_only'` agar kasir tidak pernah menjual kemasan kosong.
+ */
+export function resolveProductSaleMode(product: {
+  pack_size?: number | null;
+  sale_mode?: ProductSaleMode | null;
+}): ProductSaleMode {
+  if (!hasPackUnit(product.pack_size)) {
+    return 'unit_only';
+  }
+  return normalizeProductSaleMode(product.sale_mode);
+}
+
+/** Satuan awal saat produk ditambahkan ke keranjang Kasir. */
+export function defaultCartSaleUnit(product: {
+  pack_size?: number | null;
+  sale_mode?: ProductSaleMode | null;
+}): SaleUnit {
+  return resolveProductSaleMode(product) === 'pack_only' ? 'pack' : 'pcs';
+}
+
+/** Apakah kasir boleh mengganti mode satuan <-> kemasan pada baris keranjang. */
+export function canToggleCartSaleUnit(product: {
+  pack_size?: number | null;
+  sale_mode?: ProductSaleMode | null;
+}): boolean {
+  return resolveProductSaleMode(product) === 'both';
+}
+
+/** Label ringkas mode penjualan untuk menu popover, badge, dan audit. */
+export function formatProductSaleModeLabel(
+  mode: ProductSaleMode,
+  baseUnit?: BaseUnit | null,
+): string {
+  const container = packContainerLabel(normalizeBaseUnit(baseUnit));
+  if (mode === 'unit_only') return 'Satuan saja';
+  if (mode === 'pack_only') return `${container} saja`;
+  return 'Unit & Satuan';
 }
 
 /**

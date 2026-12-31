@@ -1,6 +1,11 @@
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { calculateCartTotals, type CartTotalsResult, type DiscountType } from '@/lib/money';
-import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import {
+  canToggleCartSaleUnit,
+  defaultCartSaleUnit,
+  hasPackUnit,
+  resolvePackSalePrice,
+} from '@/lib/pack';
 import { evaluateCartItemWholesale } from '@/lib/wholesale';
 import { normalizeQuantity, quantityStep } from '@/lib/quantity';
 import { productBaseUnit } from '@/lib/unit';
@@ -135,11 +140,21 @@ export function addProductToCart(
   allowExceedStock = false,
 ): AddToCartResult {
   const existing = currentItems.find((i) => i.product_id === product.id);
+  const initialSaleUnit = defaultCartSaleUnit(product);
+  const baseUnit = productBaseUnit(product);
+  const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
+  const activeSaleUnit: SaleUnit = existing?.sale_unit ?? initialSaleUnit;
   const step =
-    existing?.sale_unit === 'pack' && hasPackUnit(product.pack_size)
-      ? product.pack_size
-      : quantityStep(productBaseUnit(product));
-  const nextQty = normalizeQuantity((existing?.quantity ?? 0) + step, productBaseUnit(product));
+    activeSaleUnit === 'pack' && packSize !== null
+      ? packSize
+      : quantityStep(baseUnit);
+  const nextQty = existing
+    ? normalizeQuantity(existing.quantity + step, baseUnit)
+    : initialSaleUnit === 'pack' && packSize !== null
+      ? packSize
+      : product.stock_on_hand >= 1 || allowExceedStock
+        ? 1
+        : quantityStep(baseUnit);
 
   if (!allowExceedStock && nextQty > product.stock_on_hand) {
     return {
@@ -159,15 +174,22 @@ export function addProductToCart(
     };
   }
 
+  const packDiscountPercent =
+    initialSaleUnit === 'pack' &&
+    product.discount_percent != null &&
+    product.discount_percent > 0
+      ? product.discount_percent
+      : 0;
+
   return {
     items: [
       ...currentItems,
       {
         product_id: product.id,
-        quantity: product.stock_on_hand >= 1 || allowExceedStock ? 1 : quantityStep(productBaseUnit(product)),
-        sale_unit: 'pcs',
-        discount_type: 'none' as const,
-        discount_value: 0,
+        quantity: nextQty,
+        sale_unit: initialSaleUnit,
+        discount_type: packDiscountPercent > 0 ? ('percent' as const) : ('none' as const),
+        discount_value: packDiscountPercent > 0 ? packDiscountPercent : 0,
       },
     ],
     exceededStock: false,
@@ -209,6 +231,14 @@ export function toggleCartItemSaleUnit(
 ): AddToCartResult {
   const existing = currentItems.find((i) => i.product_id === product.id);
   if (!existing) {
+    return {
+      items: currentItems,
+      exceededStock: false,
+      availableStock: product.stock_on_hand,
+    };
+  }
+
+  if (!canToggleCartSaleUnit(product)) {
     return {
       items: currentItems,
       exceededStock: false,

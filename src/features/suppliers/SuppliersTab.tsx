@@ -321,7 +321,6 @@ export function SuppliersTab({
                   rows={supplierRows}
                   rowKey={(row) => row.supplier.id}
                   pageSize={15}
-                  onRowClick={(row) => setDetailSupplierId(row.supplier.id)}
                   columns={supplierColumns}
                 />
               </div>
@@ -362,7 +361,6 @@ export function SuppliersTab({
                   rows={data.purchases}
                   rowKey={(purchase) => purchase.id}
                   pageSize={15}
-                  onRowClick={(purchase) => setDetailPurchaseId(purchase.id)}
                   columns={purchaseColumns}
                 />
               </div>
@@ -475,7 +473,6 @@ export function SuppliersTab({
                     rows={unsettledPurchases}
                     rowKey={(purchase) => purchase.id}
                     pageSize={15}
-                    onRowClick={(purchase) => setDetailPurchaseId(purchase.id)}
                     columns={purchaseColumns}
                   />
                 </div>

@@ -16,6 +16,8 @@ export type UserRole = 'admin' | 'cashier';
 export type SaleUnit = 'pcs' | 'pack';
 /** Satuan dasar produk; stok/transaksi tercatat dalam satuan ini. */
 export type BaseUnit = 'pcs' | 'kg' | 'butir' | 'liter';
+/** Mode penjualan produk di kasir; absen pada data lama = 'both' (unit dan satuan). */
+export type ProductSaleMode = 'both' | 'unit_only' | 'pack_only';
 
 export interface CategoryRecord {
   id: string;
@@ -46,6 +48,8 @@ export interface ProductRecord {
   pack_size?: number | null;
   /** Harga khusus per pack opsional (integer Rupiah); null = harga satuan × pack_size. */
   pack_price?: number | null;
+  /** Mode jual di kasir: both (unit & satuan), unit_only (satuan dasar saja), pack_only (kemasan saja). */
+  sale_mode?: ProductSaleMode;
   /** Diskon tetap produk dalam persen 0-100; otomatis di keranjang. */
   discount_percent?: number | null;
   /**
@@ -745,7 +749,9 @@ export interface AuditLogRecord {
     | 'expense_recorded'
     | 'expense_updated'
     | 'expense_deleted'
-    | 'product_expiry_updated';
+    | 'product_expiry_updated'
+    | 'product_wholesale_updated'
+    | 'product_sale_mode_updated';
   actor_id: string;
   entity_type: string;
   entity_id: string;

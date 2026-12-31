@@ -34,26 +34,41 @@ describe('Konsistensi modal detail dan kartu HP di 5 alur utama', () => {
     expect(uiIndexSrc).not.toContain('DetailFooter');
   });
 
-  it('DataTable Member, Supplier, Pembelian, dan Pembelian Belum Lunas mendukung klik baris langsung buka detail', () => {
+  it('seluruh DataTable utama (Riwayat, Member, Utang, Supplier, dan Pembelian) membuka detail lewat tombol aksi eksplisit tanpa onRowClick', () => {
+    const transactionsSrc = readProjectFile('src/features/transactions/TransactionsPage.tsx');
+    const transactionsColsSrc = readProjectFile('src/features/transactions/transactions.columns.tsx');
     const membersSrc = readProjectFile('src/features/members/MembersTab.tsx');
+    const membersColsSrc = readProjectFile('src/features/members/members.columns.tsx');
     const memberDetailSrc = readProjectFile('src/features/members/MemberDetailModal.tsx');
-    expect(membersSrc).toContain('onRowClick={(member) => setHistoryMemberId(member.id)}');
-    expect(memberDetailSrc).toContain('Detail Member ·');
-    expect(memberDetailSrc).toContain('Nilai Tukar');
-
+    const creditSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
+    const creditColsSrc = readProjectFile('src/features/customer-credit/customer-credit.columns.tsx');
     const suppliersSrc = readProjectFile('src/features/suppliers/SuppliersTab.tsx');
     const supplierDetailSrc = readProjectFile('src/features/suppliers/SupplierDetailModal.tsx');
     const purchaseDetailSrc = readProjectFile(
       'src/features/suppliers/SupplierPurchaseDetailModal.tsx',
     );
-    expect(suppliersSrc).toContain('onRowClick={(row) => setDetailSupplierId(row.supplier.id)}');
-    expect(suppliersSrc).toContain('onRowClick={(purchase) => setDetailPurchaseId(purchase.id)}');
+    const suppliersColsSrc = readProjectFile('src/features/suppliers/suppliers.columns.tsx');
+
+    expect(transactionsSrc).not.toContain('onRowClick=');
+    expect(transactionsColsSrc).toContain('deps.onShowDetail(tx.id)');
+
+    expect(membersSrc).not.toContain('onRowClick=');
+    expect(membersColsSrc).toContain('onShowHistory(member)');
+    expect(memberDetailSrc).toContain('Detail Member ·');
+    expect(memberDetailSrc).toContain('Nilai Tukar');
+
+    expect(creditSrc).not.toContain('onRowClick=');
+    expect(creditColsSrc).toContain('onOpenDetail(credit)');
+
+    expect(suppliersSrc).not.toContain('onRowClick=');
+    expect(suppliersColsSrc).toContain('onShowDetail(supplier)');
+    expect(suppliersColsSrc).toContain('onShowDetail(purchase)');
     expect(supplierDetailSrc).toContain('Detail Supplier ·');
     expect(purchaseDetailSrc).toContain('Detail Pembelian ·');
     expect(suppliersSrc).toContain('SupplierPurchaseMobileCard');
   });
 
-  it('kartu HP Utang Pelanggan dan Supplier menampilkan info lengkap tanpa membuka detail saat kartu diketuk', () => {
+  it('kartu HP Utang Pelanggan, Supplier, Riwayat, serta Member dan Poin menampilkan info lengkap tanpa membuka detail saat kartu diketuk', () => {
     const creditTabSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
     expect(creditTabSrc).not.toContain('detailModalStyles.cardTapArea');
     expect(creditTabSrc).toContain('buildWhatsAppReminderUrl');
@@ -66,6 +81,14 @@ describe('Konsistensi modal detail dan kartu HP di 5 alur utama', () => {
 
     const suppliersTabSrc = readProjectFile('src/features/suppliers/SuppliersTab.tsx');
     expect(suppliersTabSrc).not.toContain('detailModalStyles.cardTapArea');
+
+    const membersTabSrc = readProjectFile('src/features/members/MembersTab.tsx');
+    expect(membersTabSrc).not.toContain('detailModalStyles.cardTapArea');
+    expect(membersTabSrc).toContain('onClick={() => setHistoryMemberId(member.id)}');
+
+    const transactionsSrc = readProjectFile('src/features/transactions/TransactionsPage.tsx');
+    expect(transactionsSrc).not.toContain('detailModalStyles.cardTapArea');
+    expect(transactionsSrc).toContain('onClick={() => setSelectedTxId(row.transaction.id)}');
   });
 
   it('kolom Daftar Supplier menyediakan aksi detail bila handler diberikan dan tidak sortable di kolom aksi', () => {

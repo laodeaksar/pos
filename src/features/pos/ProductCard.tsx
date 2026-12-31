@@ -4,7 +4,7 @@ import { Badge, MoneyText, StockBadge } from '@/components/ui';
 import { getExpiryStatus } from '@/lib/expiry';
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
-import { resolvePackDiscountedPricing } from '@/lib/pack';
+import { resolvePackDiscountedPricing, resolveProductSaleMode } from '@/lib/pack';
 import { formatQuantity, isDecimalUnit } from '@/lib/quantity';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
@@ -32,8 +32,18 @@ export function ProductCard({
   const expiryStatus = expiryTrackingEnabled ? getExpiryStatus(product.expiry_date) : null;
   const packPricing = resolvePackDiscountedPricing(product);
   const baseUnit = productBaseUnit(product);
+  const saleMode = resolveProductSaleMode(product);
+  const isPackOnly = saleMode === 'pack_only' && packPricing.hasPack;
   const containerLabel = packContainerLabel(baseUnit);
   const containerLower = containerLabel.toLowerCase();
+  const primaryPrice = isPackOnly
+    ? (packPricing.finalPackPrice ?? packPricing.originalPackPrice ?? product.price)
+    : product.price;
+  const primaryPriceSuffix = isPackOnly
+    ? `/${containerLower}`
+    : isDecimalUnit(baseUnit)
+      ? `/${baseUnit}`
+      : null;
   const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(product) : null;
   const hasWholesaleActive = Boolean(
     wholesaleEval?.isActive &&
@@ -52,7 +62,9 @@ export function ProductCard({
 
   const cardAriaLabel = [
     `Tambah ${product.name}`,
-    formatRupiah(product.price),
+    primaryPriceSuffix
+      ? `${formatRupiah(primaryPrice)}${primaryPriceSuffix}`
+      : formatRupiah(primaryPrice),
     `stok ${formatQuantity(product.stock_on_hand)} ${baseUnit}`,
     quantityInCart > 0 ? `${formatQuantity(quantityInCart)} di keranjang` : null,
   ]
@@ -129,9 +141,28 @@ export function ProductCard({
         {hasMetaBand && (
           <div {...stylex.props(styles.metaBand)}>
             {packPricing.hasPack &&
-              (packPricing.discountPercent > 0 &&
-              packPricing.originalPackPrice != null &&
-              packPricing.finalPackPrice != null ? (
+              (isPackOnly ? (
+                packPricing.discountPercent > 0 && packPricing.originalPackPrice != null ? (
+                  <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1)}>
+                    <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
+                      1 {containerLower} = {packPricing.packSize} {baseUnit}
+                    </span>
+                    <MoneyText
+                      amount={packPricing.originalPackPrice}
+                      className={[u.text_xs, u.text_base_content_50, u.line_through]}
+                    />
+                    <Badge variant="primary" size="xs">
+                      -{packPricing.discountPercent}%
+                    </Badge>
+                  </div>
+                ) : (
+                  <p {...stylex.props(u.text_xs, u.text_base_content_65, u.leading_snug)}>
+                    1 {containerLower} = {packPricing.packSize} {baseUnit}
+                  </p>
+                )
+              ) : packPricing.discountPercent > 0 &&
+                packPricing.originalPackPrice != null &&
+                packPricing.finalPackPrice != null ? (
                 <div data-sx="space-y-0.5">
                   <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1)}>
                     <span {...stylex.props(u.text_xs, u.text_base_content_65)}>
@@ -190,32 +221,45 @@ export function ProductCard({
         )}
       </div>
 
-      {/* Zona bawah lega: harga eceran + badge stok di kiri, tombol + berstatus di kanan */}
+      {/* Zona bawah lega: harga eceran satu baris, badge stok di kiri + tombol + di kanan */}
       <div
-        {...stylex.props(
-          u.mt_2,
-          u.pt_2,
-          u.border_t,
-          u.border_base_300_70,
-          u.flex,
-          u.items_end,
-          u.justify_between,
-          u.gap_2,
-        )}
+        {...stylex.props(u.mt_2, u.pt_2, u.border_t, u.border_base_300_70)}
+        data-sx="space-y-1.5"
       >
-        <div {...stylex.props(u.min_w_0)} data-sx="space-y-1">
-          <div {...stylex.props(u.flex, u.items_baseline, u.flex_wrap, u.gap_1)}>
-            <MoneyText
-              amount={product.price}
-              className={[u.text_sm, u.sm_text_base, u.font_bold, u.text_base_content]}
-            />
-            {isDecimalUnit(baseUnit) && (
-              <span {...stylex.props(u.text_xs, u.text_base_content_60, u.font_medium)}>
-                /{baseUnit}
-              </span>
-            )}
-          </div>
-          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1)}>
+        <div
+          {...stylex.props(
+            u.flex,
+            u.items_baseline,
+            u.flex_nowrap,
+            u.whitespace_nowrap,
+            u.gap_0_5,
+            u.min_w_0,
+          )}
+        >
+          <MoneyText
+            amount={primaryPrice}
+            className={[
+              u.combo_text_sm_sm_text_15px,
+              u.font_bold,
+              u.text_base_content,
+            ]}
+          />
+          {primaryPriceSuffix && (
+            <span
+              {...stylex.props(
+                u.text_xs,
+                u.text_base_content_60,
+                u.font_medium,
+                u.shrink_0,
+              )}
+            >
+              {primaryPriceSuffix}
+            </span>
+          )}
+        </div>
+
+        <div {...stylex.props(u.flex, u.items_end, u.justify_between, u.gap_2)}>
+          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1, u.min_w_0)}>
             <StockBadge
               stock={product.stock_on_hand}
               unit={baseUnit}
@@ -230,26 +274,26 @@ export function ProductCard({
               </Badge>
             )}
           </div>
-        </div>
 
-        <span
-          aria-hidden="true"
-          {...stylex.props(
-            u.flex_center,
-            u.size_9,
-            u.rounded_lg,
-            u.transition_colors,
-            u.shrink_0,
-            addBtnStyle,
-          )}
-          data-sx={
-            quantityInCart === 0 && !isOutOfStock
-              ? 'group-hover:bg-primary group-hover:text-primary-content'
-              : undefined
-          }
-        >
-          <Plus {...stylex.props(u.size_4)} aria-hidden="true" />
-        </span>
+          <span
+            aria-hidden="true"
+            {...stylex.props(
+              u.flex_center,
+              u.size_9,
+              u.rounded_lg,
+              u.transition_colors,
+              u.shrink_0,
+              addBtnStyle,
+            )}
+            data-sx={
+              quantityInCart === 0 && !isOutOfStock
+                ? 'group-hover:bg-primary group-hover:text-primary-content'
+                : undefined
+            }
+          >
+            <Plus {...stylex.props(u.size_4)} aria-hidden="true" />
+          </span>
+        </div>
       </div>
     </button>
   );

@@ -106,7 +106,7 @@ export function createMemberColumns({
             <IconButton
               size="sm"
               variant="ghost"
-              className={[u.text_error]}
+              className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
               label={`Hapus member ${member.name}`}
               onClick={(e) => {
                 e.stopPropagation();

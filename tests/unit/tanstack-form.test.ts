@@ -7,6 +7,7 @@ import { createAdminPinFormSchema, createPaymentFormSchema } from '@/features/po
 import {
   categorySchema,
   createProductFormSchema,
+  createProductWholesaleSchema,
   createStockAdjustmentSchema,
 } from '@/features/products/schemas';
 import { buildProductFormDefaults } from '@/features/products/ProductFormModal';
@@ -127,8 +128,6 @@ describe('Skema Zod seluruh form aplikasi', () => {
         sku: 'SMB-01',
         category_id: '',
         price: 72000,
-        wholesale_price: '',
-        wholesale_min_qty: '',
         base_unit: 'kg',
         pack_size: 25,
         pack_price: 350000,
@@ -139,79 +138,10 @@ describe('Skema Zod seluruh form aplikasi', () => {
     ).toBe(true);
     expect(
       productCreateSchema.safeParse({
-        name: 'Mie Instan',
-        sku: 'MKN-01',
-        category_id: '',
-        price: 3500,
-        wholesale_price: 38000,
-        wholesale_min_qty: 3,
-        base_unit: 'pcs',
-        pack_size: 12,
-        pack_price: 40000,
-        initial_stock: 24,
-        low_stock_threshold: 5,
-        is_active: true,
-      }).success,
-    ).toBe(true);
-    // Harga grosir diisi tanpa batas minimum -> ditolak
-    expect(
-      productCreateSchema.safeParse({
-        name: 'Mie Instan',
-        sku: 'MKN-01',
-        category_id: '',
-        price: 3500,
-        wholesale_price: 38000,
-        wholesale_min_qty: '',
-        base_unit: 'pcs',
-        pack_size: 12,
-        pack_price: 40000,
-        initial_stock: 24,
-        low_stock_threshold: 5,
-        is_active: true,
-      }).success,
-    ).toBe(false);
-    // Harga beli per satuan = 3.000 × 12 = 36.000 per pack -> grosir <= 36.000 ditolak, 36.001 diterima
-    const productEditWithCostSchema = createProductFormSchema(true, 3000);
-    expect(
-      productEditWithCostSchema.safeParse({
-        name: 'Mie Instan',
-        sku: 'MKN-01',
-        category_id: '',
-        price: 3500,
-        wholesale_price: 36000,
-        wholesale_min_qty: 3,
-        base_unit: 'pcs',
-        pack_size: 12,
-        pack_price: 40000,
-        initial_stock: 24,
-        low_stock_threshold: 5,
-        is_active: true,
-      }).success,
-    ).toBe(false);
-    expect(
-      productEditWithCostSchema.safeParse({
-        name: 'Mie Instan',
-        sku: 'MKN-01',
-        category_id: '',
-        price: 3500,
-        wholesale_price: 36001,
-        wholesale_min_qty: 3,
-        base_unit: 'pcs',
-        pack_size: 12,
-        pack_price: 40000,
-        initial_stock: 24,
-        low_stock_threshold: 5,
-        is_active: true,
-      }).success,
-    ).toBe(true);
-    expect(
-      productCreateSchema.safeParse({
         name: 'A',
         sku: 'X',
         category_id: '',
         price: '',
-        wholesale_price: '',
-        wholesale_min_qty: '',
         base_unit: 'dus',
         pack_size: '',
         pack_price: -100,
@@ -220,6 +150,16 @@ describe('Skema Zod seluruh form aplikasi', () => {
         is_active: true,
       }).success,
     ).toBe(false);
+
+    // Validasi harga grosir sekarang berada di ProductWholesaleModal (createProductWholesaleSchema)
+    const wholesaleSchema = createProductWholesaleSchema(12, null, 'pcs');
+    expect(wholesaleSchema.safeParse({ wholesale_price: 38000, wholesale_min_qty: 3 }).success).toBe(true);
+    // Harga grosir diisi tanpa batas minimum -> ditolak
+    expect(wholesaleSchema.safeParse({ wholesale_price: 38000, wholesale_min_qty: '' }).success).toBe(false);
+    // Harga beli per satuan = 3.000 × 12 = 36.000 per pack -> grosir <= 36.000 ditolak, 36.001 diterima
+    const wholesaleWithCostSchema = createProductWholesaleSchema(12, 3000, 'pcs');
+    expect(wholesaleWithCostSchema.safeParse({ wholesale_price: 36000, wholesale_min_qty: 3 }).success).toBe(false);
+    expect(wholesaleWithCostSchema.safeParse({ wholesale_price: 36001, wholesale_min_qty: 3 }).success).toBe(true);
 
     const stockSchema = createStockAdjustmentSchema(5);
     expect(stockSchema.safeParse({ direction: 'out', quantity: 6, note: 'Rusak parah' }).success).toBe(
@@ -327,6 +267,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
       'src/features/products/ProductFormModal.tsx',
       'src/features/products/ProductBarcodeModal.tsx',
       'src/features/products/ProductDiscountModal.tsx',
+      'src/features/products/ProductWholesaleModal.tsx',
+      'src/features/products/ProductUnitSaleModal.tsx',
       'src/features/products/StockAdjustmentModal.tsx',
       'src/features/products/CategoryManagerModal.tsx',
       'src/features/pos/PaymentModal.tsx',
@@ -365,6 +307,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
     expect('barcode' in newDefaults).toBe(false);
     expect('discount_percent' in newDefaults).toBe(false);
     expect('expiry_date' in newDefaults).toBe(false);
+    expect('wholesale_price' in newDefaults).toBe(false);
+    expect('wholesale_min_qty' in newDefaults).toBe(false);
 
     const editDefaults = buildProductFormDefaults(
       {

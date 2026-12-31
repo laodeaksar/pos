@@ -1,5 +1,15 @@
 import * as stylex from '@stylexjs/stylex';
-import { CalendarClock, MoreVertical, Package, Pencil, Percent, ScanBarcode, Trash2 } from 'lucide-react';
+import {
+  Boxes,
+  CalendarClock,
+  MoreVertical,
+  Package,
+  Pencil,
+  Percent,
+  ScanBarcode,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import {
   ActionMenu,
   Badge,
@@ -11,7 +21,11 @@ import {
 import type { ProductRecord } from '@/lib/db/schema';
 import { getExpiryStatus } from '@/lib/expiry';
 import { formatDateOnlyId, formatRupiah } from '@/lib/format';
-import { resolvePackDiscountedPricing } from '@/lib/pack';
+import {
+  formatProductSaleModeLabel,
+  resolvePackDiscountedPricing,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
 import { productListStyles as styles } from '@/styles/controls/table';
@@ -27,7 +41,9 @@ export interface ProductMobileCardListProps {
   onShowHistory: (product: ProductRecord) => void;
   onAdjustStock: (product: ProductRecord) => void;
   onEditBarcode: (product: ProductRecord) => void;
+  onEditUnitSale: (product: ProductRecord) => void;
   onEditDiscount: (product: ProductRecord) => void;
+  onEditWholesale: (product: ProductRecord) => void;
   onEditExpiry: (product: ProductRecord) => void;
   onEdit: (product: ProductRecord) => void;
   onDelete: (product: ProductRecord) => void;
@@ -43,7 +59,9 @@ export function ProductMobileCardList({
   onShowHistory,
   onAdjustStock,
   onEditBarcode,
+  onEditUnitSale,
   onEditDiscount,
+  onEditWholesale,
   onEditExpiry,
   onEdit,
   onDelete,
@@ -58,11 +76,25 @@ export function ProductMobileCardList({
         />
       ) : (
         products.map((p) => {
+          const baseUnit = productBaseUnit(p);
           const packPricing = resolvePackDiscountedPricing(p);
+          const saleMode = resolveProductSaleMode(p);
+          const showModeBadge = packPricing.hasPack && saleMode !== 'both';
           const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
           const expiry = expiryTrackingEnabled ? getExpiryStatus(p.expiry_date) : null;
-          const containerLabel = packContainerLabel(productBaseUnit(p));
+          const containerLabel = packContainerLabel(baseUnit);
           const containerLower = containerLabel.toLowerCase();
+          const unitSaleBadge = !packPricing.hasPack
+            ? undefined
+            : saleMode === 'both'
+              ? `1 ${containerLabel} = ${packPricing.packSize}`
+              : formatProductSaleModeLabel(saleMode, baseUnit);
+          const wholesaleBadge =
+            wholesaleEval?.configured &&
+            wholesaleEval.wholesaleMinQty != null &&
+            wholesaleEval.wholesalePrice != null
+              ? `≥${wholesaleEval.wholesaleMinQty} · ${formatRupiah(wholesaleEval.wholesalePrice)}`
+              : undefined;
           return (
             <div
               key={p.id}
@@ -111,10 +143,17 @@ export function ProductMobileCardList({
                 )}
               >
                 <div {...stylex.props(u.flex_col_box, u.min_w_0)}>
-                  <MoneyText
-                    amount={p.price}
-                    className={[u.text_base, u.font_bold, u.text_base_content]}
-                  />
+                  <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+                    <MoneyText
+                      amount={p.price}
+                      className={[u.text_base, u.font_bold, u.text_base_content]}
+                    />
+                    {showModeBadge && (
+                      <Badge variant="ghost" size="xs">
+                        {formatProductSaleModeLabel(saleMode, baseUnit)}
+                      </Badge>
+                    )}
+                  </div>
                   {packPricing.hasPack &&
                     packPricing.discountPercent > 0 &&
                     packPricing.originalPackPrice != null &&
@@ -163,7 +202,7 @@ export function ProductMobileCardList({
                         variant="ghost"
                         size="sm"
                         menuWidth={288}
-                        triggerLabel={`Menu barcode, diskon, dan kedaluwarsa ${p.name}`}
+                        triggerLabel={`Menu aksi cepat ${p.name}`}
                         menuLabel={`Aksi cepat ${p.name}`}
                         triggerIcon={<MoreVertical {...stylex.props(u.size_4)} aria-hidden="true" />}
                         items={[
@@ -179,6 +218,13 @@ export function ProductMobileCardList({
                             onSelect: () => onEditBarcode(p),
                           },
                           {
+                            id: 'unit-sale',
+                            label: 'Penjualan Unit / Satuan',
+                            icon: <Boxes {...stylex.props(u.size_4)} aria-hidden="true" />,
+                            badge: unitSaleBadge,
+                            onSelect: () => onEditUnitSale(p),
+                          },
+                          {
                             id: 'discount',
                             label: `Atur Diskon ${containerLabel}`,
                             icon: <Percent {...stylex.props(u.size_4)} aria-hidden="true" />,
@@ -189,6 +235,18 @@ export function ProductMobileCardList({
                             disabled: !packPricing.hasPack,
                             onSelect: () => onEditDiscount(p),
                           },
+                          ...(wholesaleEnabled
+                            ? [
+                                {
+                                  id: 'wholesale',
+                                  label: 'Atur Harga Grosir',
+                                  icon: <Tag {...stylex.props(u.size_4)} aria-hidden="true" />,
+                                  badge: wholesaleBadge,
+                                  disabled: !packPricing.hasPack,
+                                  onSelect: () => onEditWholesale(p),
+                                },
+                              ]
+                            : []),
                           ...(expiryTrackingEnabled
                             ? [
                                 {

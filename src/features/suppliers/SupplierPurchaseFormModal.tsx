@@ -306,7 +306,7 @@ export function SupplierPurchaseFormModal({
                             <IconButton
                               size="sm"
                               variant="ghost"
-                              className={[u.text_error]}
+                              className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                               label={`Hapus item ${index + 1}`}
                               onClick={() => itemsField.removeValue(index)}
                               icon={

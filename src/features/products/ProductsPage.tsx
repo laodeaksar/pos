@@ -36,6 +36,7 @@ import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { formatNumberId } from '@/lib/format';
+import { formatProductSaleModeLabel, resolveProductSaleMode } from '@/lib/pack';
 import { productBaseUnit } from '@/lib/unit';
 import { u } from '@/styles/utilities';
 import { CategoryManagerModal } from './CategoryManagerModal';
@@ -45,6 +46,8 @@ import { ProductFilterBar, type ProductStockFilter } from './ProductFilterBar';
 import { ProductFormModal } from './ProductFormModal';
 import { ProductMobileCardList } from './ProductMobileCardList';
 import { ProductsFeatureModals } from './ProductsFeatureModals';
+import { ProductUnitSaleModal } from './ProductUnitSaleModal';
+import { ProductWholesaleModal } from './ProductWholesaleModal';
 import { createProductColumns } from './products.columns';
 import { buildRestockList } from './restock.logic';
 import { RestockListModal } from './RestockListModal';
@@ -112,7 +115,9 @@ export function ProductsPage() {
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [adjustingProduct, setAdjustingProduct] = useState<ProductRecord | null>(null);
   const [barcodingProduct, setBarcodingProduct] = useState<ProductRecord | null>(null);
+  const [unitSaleProduct, setUnitSaleProduct] = useState<ProductRecord | null>(null);
   const [discountingProduct, setDiscountingProduct] = useState<ProductRecord | null>(null);
+  const [wholesaleProduct, setWholesaleProduct] = useState<ProductRecord | null>(null);
   const [expiringProduct, setExpiringProduct] = useState<ProductRecord | null>(null);
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -253,11 +258,30 @@ export function ProductsPage() {
   const productColumns = useMemo(
     () =>
       createProductColumns({
-        categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled, expiryTrackingEnabled,
-        onAdjustStock: setAdjustingProduct, onEditBarcode: setBarcodingProduct, onEditDiscount: setDiscountingProduct, onEditExpiry: setExpiringProduct,
-        onShowHistory: setHistoryProduct, onEdit: handleEditProduct, onDelete: (product) => void handleDeleteProduct(product),
+        categoryNameById,
+        canManageProducts,
+        canAdjustStock,
+        wholesaleEnabled,
+        expiryTrackingEnabled,
+        onAdjustStock: setAdjustingProduct,
+        onEditBarcode: setBarcodingProduct,
+        onEditUnitSale: setUnitSaleProduct,
+        onEditDiscount: setDiscountingProduct,
+        onEditWholesale: setWholesaleProduct,
+        onEditExpiry: setExpiringProduct,
+        onShowHistory: setHistoryProduct,
+        onEdit: handleEditProduct,
+        onDelete: (product) => void handleDeleteProduct(product),
       }),
-    [categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled, expiryTrackingEnabled, handleEditProduct, handleDeleteProduct],
+    [
+      categoryNameById,
+      canManageProducts,
+      canAdjustStock,
+      wholesaleEnabled,
+      expiryTrackingEnabled,
+      handleEditProduct,
+      handleDeleteProduct,
+    ],
   );
 
   const headerMenuItems = useMemo<ActionMenuItem[]>(() => {
@@ -470,7 +494,9 @@ export function ProductsPage() {
         onShowHistory={setHistoryProduct}
         onAdjustStock={setAdjustingProduct}
         onEditBarcode={setBarcodingProduct}
+        onEditUnitSale={setUnitSaleProduct}
         onEditDiscount={setDiscountingProduct}
+        onEditWholesale={setWholesaleProduct}
         onEditExpiry={setExpiringProduct}
         onEdit={handleEditProduct}
         onDelete={(product) => void handleDeleteProduct(product)}
@@ -483,7 +509,6 @@ export function ProductsPage() {
         categories={categories}
         editingProduct={editingProduct}
         defaultLowStockThreshold={defaultLowStockThreshold}
-        wholesaleEnabled={wholesaleEnabled}
         onSaved={(saved, isEdit) => {
           showToast(
             isEdit
@@ -541,6 +566,35 @@ export function ProductsPage() {
           );
         }}
       />
+
+      <ProductUnitSaleModal
+        open={unitSaleProduct !== null}
+        onClose={() => setUnitSaleProduct(null)}
+        product={unitSaleProduct}
+        onSaved={(updated) => {
+          const modeLabel = formatProductSaleModeLabel(
+            resolveProductSaleMode(updated),
+            productBaseUnit(updated),
+          );
+          showToast(`Penjualan "${updated.name}" diatur ke ${modeLabel}.`, 'success');
+        }}
+      />
+
+      {wholesaleEnabled && (
+        <ProductWholesaleModal
+          open={wholesaleProduct !== null}
+          onClose={() => setWholesaleProduct(null)}
+          product={wholesaleProduct}
+          onSaved={(updated) => {
+            showToast(
+              updated.wholesale_price != null && updated.wholesale_min_qty != null
+                ? `Harga grosir "${updated.name}" disimpan.`
+                : `Harga grosir "${updated.name}" dihapus.`,
+              'success',
+            );
+          }}
+        />
+      )}
 
       <StockHistoryModal
         open={historyProduct !== null}

@@ -124,7 +124,7 @@ export function createSupplierColumns({
             <IconButton
               size="sm"
               variant="ghost"
-              className={[u.text_error]}
+              className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
               label={`Hapus supplier ${supplier.name}`}
               onClick={(e) => {
                 e.stopPropagation();

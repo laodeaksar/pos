@@ -14,7 +14,7 @@ import { matchesProductSearch, searchProductsIndexed } from '@/lib/db/search.rep
 import { getStoreSettings, listRecentTransactions } from '@/lib/db/transactions.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { isFeatureEnabled } from '@/lib/feature-flags';
-import { hasPackUnit } from '@/lib/pack';
+import { defaultCartSaleUnit, hasPackUnit } from '@/lib/pack';
 import { useOnlineStatus } from '@/lib/pwa';
 import { u } from '@/styles/utilities';
 import type { AdminPinModalMode } from './AdminPinModal';
@@ -219,8 +219,9 @@ export function useCashierController({
 
     if (result.exceededStock) {
       const existing = cart.cartItems.find((i) => i.product_id === product.id);
+      const effectiveUnit = existing?.sale_unit ?? defaultCartSaleUnit(product);
       const step =
-        existing?.sale_unit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
+        effectiveUnit === 'pack' && hasPackUnit(product.pack_size) ? product.pack_size : 1;
       const nextRequested = (cart.quantityByProductId.get(product.id) ?? 0) + step;
       setAdminPinMode({
         kind: 'stock_override',

@@ -70,7 +70,7 @@ describe('Popover satuan ProductFormModal & label kemasan dinamis Produk & Stok'
     expect(discountCode).toContain('title={`Atur Diskon ${containerLabel}`}');
 
     const columnsCode = readFile('src/features/products/products.columns.tsx');
-    expect(columnsCode).toContain('packContainerLabel(productBaseUnit(p))');
+    expect(columnsCode).toContain('packContainerLabel(baseUnit)');
   });
 
   it('CartItemRow memakai satu tombol pengalih satuan tunggal dan label kemasan dinamis pada baris keranjang', () => {

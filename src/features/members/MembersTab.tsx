@@ -30,7 +30,6 @@ import { matchesMemberSearch, searchMembersIndexed } from '@/lib/db/search.repo'
 import { formatNumberId, formatRupiah } from '@/lib/format';
 import { POINT_VALUE_RUPIAH } from '@/lib/loyalty';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { MemberDetailModal } from './MemberDetailModal';
 import { MemberFormModal } from './MemberFormModal';
@@ -278,7 +277,6 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                   rowKey={(member) => member.id}
                   pageSize={15}
                   resetPageKey={`${searchQuery}|${statusFilter}`}
-                  onRowClick={(member) => setHistoryMemberId(member.id)}
                   columns={memberColumns}
                 />
               </div>
@@ -297,12 +295,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                       )}
                       data-sx="space-y-2.5"
                     >
-                      <button
-                        type="button"
-                        onClick={() => setHistoryMemberId(member.id)}
-                        {...stylex.props(detailModalStyles.cardTapArea)}
-                        data-sx="space-y-2.5"
-                      >
+                      <div data-sx="space-y-2.5">
                         <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                           <div {...stylex.props(u.min_w_0, u.flex_1)}>
                             <p
@@ -360,7 +353,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                             />
                           </div>
                         </div>
-                      </button>
+                      </div>
 
                       <div
                         {...stylex.props(
@@ -389,7 +382,7 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
                           <IconButton
                             size="xs"
                             variant="ghost"
-                            className={[u.text_error]}
+                            className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
                             label={`Hapus member ${member.name}`}
                             onClick={() => void handleDelete(member)}
                             icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}

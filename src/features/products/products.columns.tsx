@@ -1,11 +1,24 @@
 import * as stylex from '@stylexjs/stylex';
-import { CalendarClock, MoreVertical, Pencil, Percent, ScanBarcode, Trash2 } from 'lucide-react';
+import {
+  Boxes,
+  CalendarClock,
+  MoreVertical,
+  Pencil,
+  Percent,
+  ScanBarcode,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import { ActionMenu, Badge, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
 import { getExpiryStatus } from '@/lib/expiry';
 import { formatDateOnlyId, formatRupiah } from '@/lib/format';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
-import { resolvePackDiscountedPricing } from '@/lib/pack';
+import {
+  formatProductSaleModeLabel,
+  resolvePackDiscountedPricing,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
 import { productListStyles as styles } from '@/styles/controls/table';
 import { u } from '@/styles/utilities';
@@ -18,7 +31,9 @@ export interface ProductColumnsDeps {
   expiryTrackingEnabled?: boolean;
   onAdjustStock: (product: ProductRecord) => void;
   onEditBarcode: (product: ProductRecord) => void;
+  onEditUnitSale: (product: ProductRecord) => void;
   onEditDiscount: (product: ProductRecord) => void;
+  onEditWholesale: (product: ProductRecord) => void;
   onEditExpiry: (product: ProductRecord) => void;
   onShowHistory: (product: ProductRecord) => void;
   onEdit: (product: ProductRecord) => void;
@@ -89,9 +104,12 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       meta: { align: 'right' },
       cell: ({ row }) => {
         const p = row.original;
+        const baseUnit = productBaseUnit(p);
         const packPricing = resolvePackDiscountedPricing(p);
+        const saleMode = resolveProductSaleMode(p);
+        const showModeBadge = packPricing.hasPack && saleMode !== 'both';
         const wholesaleEval = deps.wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
-        const containerLabel = packContainerLabel(productBaseUnit(p));
+        const containerLabel = packContainerLabel(baseUnit);
         const containerLower = containerLabel.toLowerCase();
         const hasDiscountLine =
           packPricing.hasPack &&
@@ -99,10 +117,17 @@ export function createProductColumns(deps: ProductColumnsDeps) {
           packPricing.originalPackPrice != null &&
           packPricing.finalPackPrice != null;
         const hasWholesaleLine = Boolean(wholesaleEval?.configured);
-        if (hasDiscountLine || hasWholesaleLine) {
+        if (hasDiscountLine || hasWholesaleLine || showModeBadge) {
           return (
             <div {...stylex.props(u.flex_col_box, u.items_end)}>
-              <MoneyText amount={p.price} className={[u.font_semibold, u.text_base_content]} />
+              <div {...stylex.props(u.inline_flex, u.flex_nowrap, u.items_center, u.gap_1_5)}>
+                {showModeBadge && (
+                  <Badge variant="ghost" size="xs">
+                    {formatProductSaleModeLabel(saleMode, baseUnit)}
+                  </Badge>
+                )}
+                <MoneyText amount={p.price} className={[u.font_semibold, u.text_base_content]} />
+              </div>
               {hasDiscountLine &&
                 packPricing.originalPackPrice != null &&
                 packPricing.finalPackPrice != null && (
@@ -170,13 +195,27 @@ export function createProductColumns(deps: ProductColumnsDeps) {
       meta: { align: 'right' },
       cell: ({ row }) => {
         const p = row.original;
+        const baseUnit = productBaseUnit(p);
         const packPricing = resolvePackDiscountedPricing(p);
-        const containerLabel = packContainerLabel(productBaseUnit(p));
+        const saleMode = resolveProductSaleMode(p);
+        const wholesaleEval = deps.wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
+        const containerLabel = packContainerLabel(baseUnit);
         const barcodeBadge = p.barcode
           ? p.barcode.length > 14
             ? `${p.barcode.slice(0, 12)}…`
             : p.barcode
           : undefined;
+        const unitSaleBadge = !packPricing.hasPack
+          ? undefined
+          : saleMode === 'both'
+            ? `1 ${containerLabel} = ${packPricing.packSize}`
+            : formatProductSaleModeLabel(saleMode, baseUnit);
+        const wholesaleBadge =
+          wholesaleEval?.configured &&
+          wholesaleEval.wholesaleMinQty != null &&
+          wholesaleEval.wholesalePrice != null
+            ? `≥${wholesaleEval.wholesaleMinQty} · ${formatRupiah(wholesaleEval.wholesalePrice)}`
+            : undefined;
         return (
           <div {...stylex.props(u.flex_center_y, u.flex_nowrap, u.justify_end, u.gap_1)}>
             {deps.canManageProducts && (
@@ -185,7 +224,7 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                   variant="ghost"
                   size="sm"
                   menuWidth={288}
-                  triggerLabel={`Menu barcode, diskon, dan kedaluwarsa ${p.name}`}
+                  triggerLabel={`Menu aksi cepat ${p.name}`}
                   menuLabel={`Aksi cepat ${p.name}`}
                   triggerIcon={<MoreVertical {...stylex.props(u.size_4)} aria-hidden="true" />}
                   items={[
@@ -195,6 +234,13 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                       icon: <ScanBarcode {...stylex.props(u.size_4)} aria-hidden="true" />,
                       badge: barcodeBadge,
                       onSelect: () => deps.onEditBarcode(p),
+                    },
+                    {
+                      id: 'unit-sale',
+                      label: 'Penjualan Unit / Satuan',
+                      icon: <Boxes {...stylex.props(u.size_4)} aria-hidden="true" />,
+                      badge: unitSaleBadge,
+                      onSelect: () => deps.onEditUnitSale(p),
                     },
                     {
                       id: 'discount',
@@ -207,6 +253,18 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                       disabled: !packPricing.hasPack,
                       onSelect: () => deps.onEditDiscount(p),
                     },
+                    ...(deps.wholesaleEnabled
+                      ? [
+                          {
+                            id: 'wholesale',
+                            label: 'Atur Harga Grosir',
+                            icon: <Tag {...stylex.props(u.size_4)} aria-hidden="true" />,
+                            badge: wholesaleBadge,
+                            disabled: !packPricing.hasPack,
+                            onSelect: () => deps.onEditWholesale(p),
+                          },
+                        ]
+                      : []),
                     ...(deps.expiryTrackingEnabled
                       ? [
                           {

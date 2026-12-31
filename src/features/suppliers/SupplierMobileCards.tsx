@@ -108,7 +108,7 @@ export function SupplierMobileCard({
           <IconButton
             size="xs"
             variant="ghost"
-            className={[u.text_error]}
+            className={[u.text_base_content_60, u.hover_text_error, u.hover_bg_error_10]}
             label={`Hapus supplier ${supplier.name}`}
             onClick={() => onDelete(supplier)}
             icon={<Trash2 {...stylex.props(u.size_4)} aria-hidden="true" />}

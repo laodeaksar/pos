@@ -134,6 +134,9 @@ export const spacing = stylex.create({
   pb_0_5: {
     paddingBottom: "calc(.25rem * .5)",
   },
+  pb_1: {
+    paddingBottom: "calc(.25rem * 1)",
+  },
   pb_2_5: {
     paddingBottom: "calc(.25rem * 2.5)",
   },

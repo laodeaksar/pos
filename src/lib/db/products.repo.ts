@@ -1,12 +1,22 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { assertNonNegativeRupiah } from '@/lib/money';
-import { hasPackUnit } from '@/lib/pack';
+import {
+  formatProductSaleModeLabel,
+  hasPackUnit,
+  normalizeProductSaleMode,
+} from '@/lib/pack';
 import { normalizeAndValidateProductWholesale } from '@/lib/wholesale';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
-import { normalizeBaseUnit } from '@/lib/unit';
-import type { BaseUnit, ProductRecord, StockMovementRecord, UserRole } from './schema';
+import { normalizeBaseUnit, packContainerLabel } from '@/lib/unit';
+import type {
+  BaseUnit,
+  ProductRecord,
+  ProductSaleMode,
+  StockMovementRecord,
+  UserRole,
+} from './schema';
 
 export interface CreateProductInput {
   sku: string;
@@ -19,6 +29,7 @@ export interface CreateProductInput {
   base_unit?: BaseUnit;
   pack_size?: number | null;
   pack_price?: number | null;
+  sale_mode?: ProductSaleMode;
   discount_percent?: number | null;
   initial_stock: number;
   low_stock_threshold: number;
@@ -39,6 +50,7 @@ export interface UpdateProductInput {
   base_unit?: BaseUnit;
   pack_size?: number | null;
   pack_price?: number | null;
+  sale_mode?: ProductSaleMode;
   discount_percent?: number | null;
   low_stock_threshold: number;
   expiry_date?: string | null;
@@ -72,6 +84,23 @@ export interface UpdateProductBarcodeInput {
 export interface UpdateProductExpiryInput {
   product_id: string;
   expiry_date: string | null;
+  actor_id?: string;
+  actor_role?: UserRole;
+}
+
+export interface UpdateProductWholesaleInput {
+  product_id: string;
+  wholesale_price: number | null;
+  wholesale_min_qty: number | null;
+  actor_id?: string;
+  actor_role?: UserRole;
+}
+
+export interface UpdateProductUnitSaleInput {
+  product_id: string;
+  sale_mode: ProductSaleMode;
+  pack_size: number | null;
+  pack_price: number | null;
   actor_id?: string;
   actor_role?: UserRole;
 }
@@ -192,6 +221,9 @@ export async function createProduct(
     base_unit: normalizedBaseUnit,
     pack_size: normalizedPackSize,
     pack_price: normalizedPackPrice,
+    sale_mode: hasPackUnit(normalizedPackSize)
+      ? normalizeProductSaleMode(input.sale_mode)
+      : 'unit_only',
     discount_percent: normalizedDiscountPercent,
     last_purchase_cost: null,
     stock_on_hand: input.initial_stock,
@@ -346,10 +378,12 @@ export async function updateProduct(
         input.wholesale_min_qty === undefined
           ? (current.wholesale_min_qty ?? null)
           : input.wholesale_min_qty;
+      const packSizeChanged =
+        input.pack_size !== undefined && input.pack_size !== (current.pack_size ?? null);
       const wholesaleTouched =
         input.wholesale_price !== undefined ||
         input.wholesale_min_qty !== undefined ||
-        input.pack_size !== undefined;
+        packSizeChanged;
       const normalizedWholesale = !hasPackUnit(nextPackSize)
         ? { wholesale_price: null, wholesale_min_qty: null }
         : wholesaleTouched
@@ -383,6 +417,11 @@ export async function updateProduct(
         base_unit: nextBaseUnit,
         pack_size: nextPackSize,
         pack_price: nextPackPrice,
+        sale_mode: !hasPackUnit(nextPackSize)
+          ? 'unit_only'
+          : input.sale_mode !== undefined
+            ? normalizeProductSaleMode(input.sale_mode)
+            : normalizeProductSaleMode(current.sale_mode),
         discount_percent: nextDiscountPercent,
         low_stock_threshold: input.low_stock_threshold,
         expiry_date:
@@ -1004,6 +1043,264 @@ export async function updateProductExpiry(
         metadata: {
           previous_expiry_date: previousExpiry,
           next_expiry_date: nextExpiry,
+        },
+        created_at: now,
+      });
+
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `product:update:${current.id}:v${updated.version}`,
+        outboxId,
+      );
+      await database.outbox.add({
+        id: outboxId,
+        entity_type: 'product',
+        entity_id: current.id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: idempotencyKey,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
+export async function updateProductWholesale(
+  input: UpdateProductWholesaleInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengatur harga grosir produk.',
+  );
+
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+      if (!hasPackUnit(current.pack_size)) {
+        const container = packContainerLabel(normalizeBaseUnit(current.base_unit));
+        throw new Error(
+          `Atur Isi per ${container} lebih dari 1 terlebih dahulu di menu Penjualan Unit / Satuan.`,
+        );
+      }
+
+      if (input.wholesale_price != null) {
+        assertNonNegativeRupiah(input.wholesale_price, 'Harga grosir');
+      }
+
+      const normalized = normalizeAndValidateProductWholesale({
+        packSize: current.pack_size,
+        wholesalePrice: input.wholesale_price,
+        wholesaleMinQty: input.wholesale_min_qty,
+        lastPurchaseCost: current.last_purchase_cost ?? null,
+        baseUnit: normalizeBaseUnit(current.base_unit),
+      });
+
+      const prevPrice = current.wholesale_price ?? null;
+      const prevMin = current.wholesale_min_qty ?? null;
+      if (
+        prevPrice === normalized.wholesale_price &&
+        prevMin === normalized.wholesale_min_qty
+      ) {
+        updated = current;
+        return;
+      }
+
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'product',
+        current.id,
+        current.version,
+      );
+      updated = {
+        ...current,
+        wholesale_price: normalized.wholesale_price,
+        wholesale_min_qty: normalized.wholesale_min_qty,
+        version: nextVersion,
+        updated_at: now,
+      };
+      await database.products.put(updated);
+
+      const containerLower = packContainerLabel(normalizeBaseUnit(current.base_unit)).toLowerCase();
+      const reason =
+        normalized.wholesale_price === null
+          ? `Harga grosir "${current.name}" dihapus`
+          : `Harga grosir "${current.name}" diatur menjadi Rp${normalized.wholesale_price}/${containerLower} (min. ${normalized.wholesale_min_qty} ${containerLower})`;
+
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'product_wholesale_updated',
+        actor_id: actorId,
+        entity_type: 'product',
+        entity_id: current.id,
+        reason,
+        metadata: {
+          previous_wholesale_price: prevPrice,
+          previous_wholesale_min_qty: prevMin,
+          next_wholesale_price: normalized.wholesale_price,
+          next_wholesale_min_qty: normalized.wholesale_min_qty,
+        },
+        created_at: now,
+      });
+
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `product:update:${current.id}:v${updated.version}`,
+        outboxId,
+      );
+      await database.outbox.add({
+        id: outboxId,
+        entity_type: 'product',
+        entity_id: current.id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: idempotencyKey,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
+export async function updateProductUnitSale(
+  input: UpdateProductUnitSaleInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengatur mode penjualan produk.',
+  );
+
+  const requestedMode = normalizeProductSaleMode(input.sale_mode);
+  const rawPackSize =
+    input.pack_size === null || input.pack_size === undefined ? null : input.pack_size;
+  if (rawPackSize !== null && (!Number.isSafeInteger(rawPackSize) || rawPackSize <= 1 || rawPackSize > 10000)) {
+    throw new Error('Isi per kemasan harus bilangan bulat antara 2 sampai 10.000.');
+  }
+  if (input.pack_price !== null && input.pack_price !== undefined) {
+    assertNonNegativeRupiah(input.pack_price, 'Harga per kemasan');
+  }
+
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+
+      const baseUnit = normalizeBaseUnit(current.base_unit);
+      const container = packContainerLabel(baseUnit);
+      const nextPackSize = rawPackSize;
+
+      if (requestedMode !== 'unit_only' && !hasPackUnit(nextPackSize)) {
+        throw new Error(
+          `Isi per ${container} wajib lebih dari 1 untuk mode ${formatProductSaleModeLabel(requestedMode, baseUnit)}.`,
+        );
+      }
+
+      const nextMode: ProductSaleMode = hasPackUnit(nextPackSize) ? requestedMode : 'unit_only';
+      const nextPackPrice = hasPackUnit(nextPackSize) ? (input.pack_price ?? null) : null;
+      const nextDiscountPercent = hasPackUnit(nextPackSize)
+        ? normalizeProductDiscountPercent(current.discount_percent)
+        : null;
+      const normalizedWholesale = !hasPackUnit(nextPackSize)
+        ? { wholesale_price: null, wholesale_min_qty: null }
+        : {
+            wholesale_price: current.wholesale_price ?? null,
+            wholesale_min_qty: current.wholesale_min_qty ?? null,
+          };
+
+      const prevMode = normalizeProductSaleMode(current.sale_mode);
+      const prevPackSize = current.pack_size ?? null;
+      const prevPackPrice = current.pack_price ?? null;
+
+      if (
+        prevMode === nextMode &&
+        prevPackSize === nextPackSize &&
+        prevPackPrice === nextPackPrice &&
+        (current.discount_percent ?? null) === nextDiscountPercent &&
+        (current.wholesale_price ?? null) === normalizedWholesale.wholesale_price
+      ) {
+        updated = current;
+        return;
+      }
+
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'product',
+        current.id,
+        current.version,
+      );
+      updated = {
+        ...current,
+        sale_mode: nextMode,
+        pack_size: nextPackSize,
+        pack_price: nextPackPrice,
+        discount_percent: nextDiscountPercent,
+        wholesale_price: normalizedWholesale.wholesale_price,
+        wholesale_min_qty: normalizedWholesale.wholesale_min_qty,
+        version: nextVersion,
+        updated_at: now,
+      };
+      await database.products.put(updated);
+
+      const modeLabel = formatProductSaleModeLabel(nextMode, baseUnit);
+      const packSummary = hasPackUnit(nextPackSize)
+        ? ` (1 ${container.toLowerCase()} = ${nextPackSize} ${baseUnit}${nextPackPrice != null ? `, Rp${nextPackPrice}` : ', harga otomatis'})`
+        : '';
+
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'product_sale_mode_updated',
+        actor_id: actorId,
+        entity_type: 'product',
+        entity_id: current.id,
+        reason: `Mode penjualan "${current.name}" diatur ke ${modeLabel}${packSummary}`,
+        metadata: {
+          previous_sale_mode: prevMode,
+          previous_pack_size: prevPackSize,
+          previous_pack_price: prevPackPrice,
+          next_sale_mode: nextMode,
+          next_pack_size: nextPackSize,
+          next_pack_price: nextPackPrice,
         },
         created_at: now,
       });
