@@ -63,7 +63,7 @@ describe('Gelombang B: utang pelanggan (customer_credit)', () => {
   }
 
   it('selama saklar mati: logika utang ditolak, MVP tidak berubah', async () => {
-    expect(db.verno).toBe(19);
+    expect(db.verno).toBe(20);
     await expect(
       createCreditCustomer({ name: 'Ibu Sari', actor_role: 'cashier' }, db),
     ).rejects.toThrow(/Utang Pelanggan belum aktif/);

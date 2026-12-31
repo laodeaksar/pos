@@ -73,7 +73,7 @@ describe('Core POS operations (Dexie v19 + sync)', () => {
 
   it('uses schema v19 and keeps new feature workflows disabled by default', async () => {
     expect(db.verno).toBe(POS_DB_SCHEMA_VERSION);
-    expect(db.verno).toBe(19);
+    expect(db.verno).toBe(20);
 
     const preview = previewProductCsvImport(
       'sku,name,price,stock_on_hand\nCSV-1,Kopi Sachet,2000,10',

@@ -31,7 +31,7 @@ import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
-import { matchesProductSearch, searchProductsIndexed } from '@/lib/db/search.repo';
+import { searchProductsIndexed } from '@/lib/db/search.repo';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { isFeatureEnabled } from '@/lib/feature-flags';
@@ -49,6 +49,12 @@ import { ProductsFeatureModals } from './ProductsFeatureModals';
 import { ProductUnitSaleModal } from './ProductUnitSaleModal';
 import { ProductWholesaleModal } from './ProductWholesaleModal';
 import { createProductColumns } from './products.columns';
+import {
+  buildCategoryTabItems,
+  buildProductMetrics,
+  buildRestockFilterSummary,
+  filterProducts,
+} from './products-page.logic';
 import { buildRestockList } from './restock.logic';
 import { RestockListModal } from './RestockListModal';
 import { StockAdjustmentModal } from './StockAdjustmentModal';
@@ -136,10 +142,7 @@ export function ProductsPage() {
   const stockOpnameEnabled = isFeatureEnabled(data?.settings, 'stock_opname');
   const expiryTrackingEnabled = isFeatureEnabled(data?.settings, 'expiry_tracking');
 
-  const searchSuggestions = useMemo(
-    () => products.flatMap((p) => [p.name, p.sku]),
-    [products],
-  );
+  const searchSuggestions = useMemo(() => products.flatMap((p) => [p.name, p.sku]), [products]);
 
   const categoryNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -147,36 +150,9 @@ export function ProductsPage() {
     return map;
   }, [categories]);
 
-  const categoryTabItems = useMemo(() => {
-    const countByCategory = new Map<string, number>();
-    for (const p of products) {
-      if (p.category_id) {
-        countByCategory.set(p.category_id, (countByCategory.get(p.category_id) ?? 0) + 1);
-      }
-    }
-    return [
-      { value: 'all', label: 'Semua Kategori', count: products.length },
-      ...categories.map((cat) => ({
-        value: cat.id,
-        label: cat.name,
-        count: countByCategory.get(cat.id) ?? 0,
-      })),
-    ];
-  }, [products, categories]);
+  const categoryTabItems = buildCategoryTabItems(products, categories);
 
-  const metrics = useMemo(() => {
-    const active = products.filter((p) => p.is_active);
-    const lowStock = active.filter(
-      (p) => p.stock_on_hand > 0 && p.stock_on_hand <= p.low_stock_threshold,
-    );
-    const outOfStock = active.filter((p) => p.stock_on_hand <= 0);
-    return {
-      totalActive: active.length,
-      lowCount: lowStock.length,
-      outCount: outOfStock.length,
-      categoryCount: categories.length,
-    };
-  }, [products, categories]);
+  const metrics = buildProductMetrics(products, categories);
 
   const indexedProductIds = useLiveQuery(async () => {
     const q = search.trim();
@@ -185,44 +161,17 @@ export function ProductsPage() {
     return new Set(matched.map((item) => item.id));
   }, [search]);
 
-  const filteredProducts = useMemo(() => {
-    const q = search.trim();
-    return products.filter((p) => {
-      if (selectedCategory !== 'all' && p.category_id !== selectedCategory) return false;
-      if (
-        stockFilter === 'low' &&
-        !(p.stock_on_hand > 0 && p.stock_on_hand <= p.low_stock_threshold)
-      ) {
-        return false;
-      }
-      if (stockFilter === 'out' && p.stock_on_hand > 0) {
-        return false;
-      }
-      if (!q) return true;
-      if (indexedProductIds) return indexedProductIds.has(p.id);
-      return matchesProductSearch(p, q);
-    });
-  }, [products, search, selectedCategory, stockFilter, indexedProductIds]);
-
-  const restockItems = useMemo(
-    () => buildRestockList(filteredProducts, categoryNameById),
-    [filteredProducts, categoryNameById],
+  const filteredProducts = useMemo(
+    () => filterProducts(products, search, selectedCategory, stockFilter, indexedProductIds),
+    [products, search, selectedCategory, stockFilter, indexedProductIds],
   );
 
-  const restockFilterSummary = useMemo(() => {
-    const parts: string[] = [];
-    if (selectedCategory !== 'all') {
-      parts.push(`Kategori: ${categoryNameById.get(selectedCategory) ?? 'Dipilih'}`);
-    } else {
-      parts.push('Semua kategori');
-    }
-    if (stockFilter === 'low') parts.push('Status: Menipis');
-    else if (stockFilter === 'out') parts.push('Status: Habis');
-    else parts.push('Status: Semua stok');
-    const q = search.trim();
-    if (q) parts.push(`Pencarian: "${q}"`);
-    return parts.join(' · ');
-  }, [selectedCategory, categoryNameById, stockFilter, search]);
+  const restockItems = buildRestockList(filteredProducts, categoryNameById);
+
+  const restockFilterSummary = useMemo(
+    () => buildRestockFilterSummary(selectedCategory, categoryNameById, stockFilter, search),
+    [selectedCategory, categoryNameById, stockFilter, search],
+  );
 
   const handleDeleteProduct = useCallback(
     async (product: ProductRecord) => {
