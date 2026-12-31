@@ -4,101 +4,9 @@ import { BarChart3, Clock3 } from 'lucide-react';
 import { Card, EmptyState, MoneyText } from '@/components/ui';
 import type { AdvancedHourlyRow } from '@/lib/advanced-reports';
 import { formatNumberId, formatShortDateId } from '@/lib/format';
-import { colors, radii } from '@/styles/tokens.stylex';
+import { reportChartStyles } from '@/styles/controls/reports';
 import { u } from '@/styles/utilities';
 import { formatCompactRupiah, type DailyTrendPoint } from './reports.logic';
-
-const chartStyles = stylex.create({
-  wrapper: {
-    width: '100%',
-    minWidth: 0,
-  },
-  svg: {
-    display: 'block',
-    width: '100%',
-    height: 'auto',
-    overflow: 'visible',
-  },
-  gridLine: {
-    stroke: colors.base300,
-    strokeWidth: 1,
-    strokeDasharray: '3 3',
-  },
-  axisLine: {
-    stroke: colors.base300,
-    strokeWidth: 1,
-  },
-  axisText: {
-    fill: `color-mix(in oklch, ${colors.baseContent} 58%, transparent)`,
-    fontSize: '10.5px',
-    fontVariantNumeric: 'tabular-nums',
-  },
-  salesBar: {
-    fill: colors.primary,
-    transitionProperty: 'opacity',
-    transitionDuration: '140ms',
-  },
-  salesBarMuted: {
-    fill: `color-mix(in oklch, ${colors.primary} 38%, transparent)`,
-    transitionProperty: 'opacity',
-    transitionDuration: '140ms',
-  },
-  expenseBar: {
-    fill: colors.warning,
-    transitionProperty: 'opacity',
-    transitionDuration: '140ms',
-  },
-  expenseBarMuted: {
-    fill: `color-mix(in oklch, ${colors.warning} 38%, transparent)`,
-    transitionProperty: 'opacity',
-    transitionDuration: '140ms',
-  },
-  hitTarget: {
-    fill: 'transparent',
-    cursor: 'pointer',
-    outlineStyle: 'none',
-  },
-  hitTargetFocused: {
-    fill: `color-mix(in oklch, ${colors.baseContent} 5%, transparent)`,
-  },
-  legendRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '0.875rem',
-    fontSize: '0.75rem',
-    color: `color-mix(in oklch, ${colors.baseContent} 70%, transparent)`,
-  },
-  legendDotSales: {
-    width: '0.625rem',
-    height: '0.625rem',
-    borderRadius: '0.1875rem',
-    backgroundColor: colors.primary,
-    flexShrink: 0,
-  },
-  legendDotExpense: {
-    width: '0.625rem',
-    height: '0.625rem',
-    borderRadius: '0.1875rem',
-    backgroundColor: colors.warning,
-    flexShrink: 0,
-  },
-  detailBar: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '0.5rem 1rem',
-    borderRadius: radii.field,
-    backgroundColor: colors.base200,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    paddingBlock: '0.5rem',
-    paddingInline: '0.75rem',
-    fontSize: '0.75rem',
-  },
-});
 
 const SVG_WIDTH = 640;
 const SVG_HEIGHT = 210;
@@ -167,14 +75,14 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
           : 'Perkembangan harian penjualan bersih pada periode terpilih. Sentuh atau arahkan kursor pada batang untuk melihat rincian.'
       }
       actions={
-        <div {...stylex.props(chartStyles.legendRow)}>
+        <div {...stylex.props(reportChartStyles.legendRow)}>
           <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5)}>
-            <span {...stylex.props(chartStyles.legendDotSales)} aria-hidden="true" />
+            <span {...stylex.props(reportChartStyles.legendDotSales)} aria-hidden="true" />
             Penjualan Bersih
           </span>
           {showExpenses && (
             <span {...stylex.props(u.inline_flex_center_y, u.gap_1_5)}>
-              <span {...stylex.props(chartStyles.legendDotExpense)} aria-hidden="true" />
+              <span {...stylex.props(reportChartStyles.legendDotExpense)} aria-hidden="true" />
               Pengeluaran
             </span>
           )}
@@ -188,9 +96,9 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
           description="Grafik batang akan tampil otomatis setelah ada transaksi penjualan atau catatan pengeluaran."
         />
       ) : (
-        <div {...stylex.props(chartStyles.wrapper)} data-sx="space-y-3">
+        <div {...stylex.props(reportChartStyles.wrapper)} data-sx="space-y-3">
           {activePoint && (
-            <div {...stylex.props(chartStyles.detailBar)} aria-live="polite">
+            <div {...stylex.props(reportChartStyles.detailBar)} aria-live="polite">
               <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_2)}>
                 <span {...stylex.props(u.font_semibold, u.text_base_content)}>
                   {selectedIndex !== null ? formatShortDateId(activePoint.dateKey) : `Puncak: ${formatShortDateId(activePoint.dateKey)}`}
@@ -233,7 +141,7 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
             viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
             role="img"
             aria-label={`Grafik batang tren penjualan bersih untuk ${points.length} hari`}
-            {...stylex.props(chartStyles.svg)}
+            {...stylex.props(reportChartStyles.svg)}
           >
             {gridTicks.map((ratio) => {
               const y = PAD_TOP + PLOT_H - ratio * PLOT_H;
@@ -245,13 +153,13 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
                     y1={y}
                     x2={SVG_WIDTH - PAD_RIGHT}
                     y2={y}
-                    {...stylex.props(ratio === 0 ? chartStyles.axisLine : chartStyles.gridLine)}
+                    {...stylex.props(ratio === 0 ? reportChartStyles.axisLine : reportChartStyles.gridLine)}
                   />
                   <text
                     x={PAD_LEFT - 8}
                     y={y + 3.5}
                     textAnchor="end"
-                    {...stylex.props(chartStyles.axisText)}
+                    {...stylex.props(reportChartStyles.axisText)}
                   >
                     {formatCompactRupiah(tickValue)}
                   </text>
@@ -287,7 +195,7 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
                       width={singleBarW}
                       height={salesH}
                       rx={Math.min(3, singleBarW / 2)}
-                      {...stylex.props(isDimmed ? chartStyles.salesBarMuted : chartStyles.salesBar)}
+                      {...stylex.props(isDimmed ? reportChartStyles.salesBarMuted : reportChartStyles.salesBar)}
                     />
                   )}
                   {showExpenses && expH > 0 && (
@@ -297,7 +205,7 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
                       width={singleBarW}
                       height={expH}
                       rx={Math.min(3, singleBarW / 2)}
-                      {...stylex.props(isDimmed ? chartStyles.expenseBarMuted : chartStyles.expenseBar)}
+                      {...stylex.props(isDimmed ? reportChartStyles.expenseBarMuted : reportChartStyles.expenseBar)}
                     />
                   )}
                   {showXLabel && (
@@ -305,7 +213,7 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
                       x={slotX + slotWidth / 2}
                       y={SVG_HEIGHT - 8}
                       textAnchor="middle"
-                      {...stylex.props(chartStyles.axisText)}
+                      {...stylex.props(reportChartStyles.axisText)}
                     >
                       {point.label}
                     </text>
@@ -330,8 +238,8 @@ export function SalesTrendChart({ points, showExpenses = false }: SalesTrendChar
                       }
                     }}
                     {...stylex.props(
-                      chartStyles.hitTarget,
-                      isSelected && chartStyles.hitTargetFocused,
+                      reportChartStyles.hitTarget,
+                      isSelected && reportChartStyles.hitTargetFocused,
                     )}
                   />
                 </g>
@@ -382,9 +290,9 @@ export function HourlySalesChart({ rows }: HourlySalesChartProps) {
   const gridTicks = [0, 0.5, 1];
 
   return (
-    <div {...stylex.props(chartStyles.wrapper)} data-sx="space-y-3">
+    <div {...stylex.props(reportChartStyles.wrapper)} data-sx="space-y-3">
       {activeRow && (
-        <div {...stylex.props(chartStyles.detailBar)} aria-live="polite">
+        <div {...stylex.props(reportChartStyles.detailBar)} aria-live="polite">
           <span {...stylex.props(u.font_semibold, u.text_base_content)}>
             {selectedHour !== null ? 'Jam' : 'Jam Tersibuk'}{' '}
             {String(activeRow.hour).padStart(2, '0')}:00
@@ -402,7 +310,7 @@ export function HourlySalesChart({ rows }: HourlySalesChartProps) {
         viewBox={`0 0 ${SVG_WIDTH} ${SVG_HEIGHT}`}
         role="img"
         aria-label="Grafik batang penjualan per jam"
-        {...stylex.props(chartStyles.svg)}
+        {...stylex.props(reportChartStyles.svg)}
       >
         {gridTicks.map((ratio) => {
           const y = PAD_TOP + PLOT_H - ratio * PLOT_H;
@@ -413,13 +321,13 @@ export function HourlySalesChart({ rows }: HourlySalesChartProps) {
                 y1={y}
                 x2={SVG_WIDTH - PAD_RIGHT}
                 y2={y}
-                {...stylex.props(ratio === 0 ? chartStyles.axisLine : chartStyles.gridLine)}
+                {...stylex.props(ratio === 0 ? reportChartStyles.axisLine : reportChartStyles.gridLine)}
               />
               <text
                 x={PAD_LEFT - 8}
                 y={y + 3.5}
                 textAnchor="end"
-                {...stylex.props(chartStyles.axisText)}
+                {...stylex.props(reportChartStyles.axisText)}
               >
                 {formatCompactRupiah(Math.round(maxSales * ratio))}
               </text>
@@ -447,7 +355,7 @@ export function HourlySalesChart({ rows }: HourlySalesChartProps) {
                   width={barW}
                   height={barH}
                   rx={Math.min(3, barW / 2)}
-                  {...stylex.props(isDimmed ? chartStyles.salesBarMuted : chartStyles.salesBar)}
+                  {...stylex.props(isDimmed ? reportChartStyles.salesBarMuted : reportChartStyles.salesBar)}
                 />
               )}
               {showLabel && (
@@ -455,7 +363,7 @@ export function HourlySalesChart({ rows }: HourlySalesChartProps) {
                   x={slotX + slotWidth / 2}
                   y={SVG_HEIGHT - 8}
                   textAnchor="middle"
-                  {...stylex.props(chartStyles.axisText)}
+                  {...stylex.props(reportChartStyles.axisText)}
                 >
                   {String(row.hour).padStart(2, '0')}
                 </text>
@@ -480,8 +388,8 @@ export function HourlySalesChart({ rows }: HourlySalesChartProps) {
                   }
                 }}
                 {...stylex.props(
-                  chartStyles.hitTarget,
-                  isSelected && chartStyles.hitTargetFocused,
+                  reportChartStyles.hitTarget,
+                  isSelected && reportChartStyles.hitTargetFocused,
                 )}
               />
             </g>

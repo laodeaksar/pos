@@ -3,111 +3,29 @@ import { CalendarDays, Percent, ShoppingBag, TrendingUp } from 'lucide-react';
 import { MoneyText } from '@/components/ui';
 import type { PaymentMethod } from '@/lib/db/schema';
 import { formatShortDateId } from '@/lib/format';
-import { colors, radii } from '@/styles/tokens.stylex';
+import { reportInsightStyles } from '@/styles/controls/reports';
 import { u } from '@/styles/utilities';
 import type { DailyPaymentBreakdownRow, ReportInsights } from './reports.logic';
-
-const insightStyles = stylex.create({
-  strip: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gap: '0.625rem',
-    '@media (min-width: 64rem)': {
-      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-    },
-  },
-  tile: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.25rem',
-    borderRadius: radii.box,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    backgroundColor: colors.base100,
-    paddingBlock: '0.75rem',
-    paddingInline: '0.875rem',
-    minWidth: 0,
-  },
-  tileHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '0.375rem',
-    fontSize: '0.75rem',
-    fontWeight: 500,
-    color: `color-mix(in oklch, ${colors.baseContent} 65%, transparent)`,
-  },
-  tileValue: {
-    fontSize: '1rem',
-    fontWeight: 700,
-    color: colors.baseContent,
-    lineHeight: 1.25,
-  },
-  tileSub: {
-    fontSize: '0.7rem',
-    color: `color-mix(in oklch, ${colors.baseContent} 58%, transparent)`,
-  },
-  barTrack: {
-    display: 'flex',
-    width: '100%',
-    height: '0.625rem',
-    borderRadius: '9999px',
-    overflow: 'hidden',
-    backgroundColor: colors.base200,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-  },
-  segCash: {
-    backgroundColor: colors.success,
-    height: '100%',
-  },
-  segTransfer: {
-    backgroundColor: colors.info,
-    height: '100%',
-  },
-  segQris: {
-    backgroundColor: colors.primary,
-    height: '100%',
-  },
-  legendRow: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: '0.5rem 1rem',
-    fontSize: '0.75rem',
-    color: `color-mix(in oklch, ${colors.baseContent} 72%, transparent)`,
-  },
-  dot: {
-    width: '0.5rem',
-    height: '0.5rem',
-    borderRadius: '9999px',
-    flexShrink: 0,
-  },
-  dotCash: { backgroundColor: colors.success },
-  dotTransfer: { backgroundColor: colors.info },
-  dotQris: { backgroundColor: colors.primary },
-});
 
 function methodSegmentStyle(method: PaymentMethod) {
   switch (method) {
     case 'cash':
-      return insightStyles.segCash;
+      return reportInsightStyles.segCash;
     case 'bank_transfer_manual':
-      return insightStyles.segTransfer;
+      return reportInsightStyles.segTransfer;
     case 'qris_manual':
-      return insightStyles.segQris;
+      return reportInsightStyles.segQris;
   }
 }
 
 function methodDotStyle(method: PaymentMethod) {
   switch (method) {
     case 'cash':
-      return insightStyles.dotCash;
+      return reportInsightStyles.dotCash;
     case 'bank_transfer_manual':
-      return insightStyles.dotTransfer;
+      return reportInsightStyles.dotTransfer;
     case 'qris_manual':
-      return insightStyles.dotQris;
+      return reportInsightStyles.dotQris;
   }
 }
 
@@ -125,40 +43,40 @@ export function QuickReportInsights({
   const expenseRatioText = `${insights.expenseRatioPercent.toLocaleString('id-ID')}%`;
 
   return (
-    <div {...stylex.props(insightStyles.strip)}>
-      <div {...stylex.props(insightStyles.tile)}>
-        <span {...stylex.props(insightStyles.tileHeader)}>
+    <div {...stylex.props(reportInsightStyles.strip)}>
+      <div {...stylex.props(reportInsightStyles.tile)}>
+        <span {...stylex.props(reportInsightStyles.tileHeader)}>
           <ShoppingBag {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
           Rata-rata / Transaksi
         </span>
-        <span {...stylex.props(insightStyles.tileValue)}>
+        <span {...stylex.props(reportInsightStyles.tileValue)}>
           <MoneyText amount={insights.averageOrderValue} />
         </span>
-        <span {...stylex.props(insightStyles.tileSub)}>Nilai bersih per keranjang</span>
+        <span {...stylex.props(reportInsightStyles.tileSub)}>Nilai bersih per keranjang</span>
       </div>
 
-      <div {...stylex.props(insightStyles.tile)}>
-        <span {...stylex.props(insightStyles.tileHeader)}>
+      <div {...stylex.props(reportInsightStyles.tile)}>
+        <span {...stylex.props(reportInsightStyles.tileHeader)}>
           <TrendingUp {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
           Rata-rata / Hari
         </span>
-        <span {...stylex.props(insightStyles.tileValue)}>
+        <span {...stylex.props(reportInsightStyles.tileValue)}>
           <MoneyText amount={insights.averageDailySales} />
         </span>
-        <span {...stylex.props(insightStyles.tileSub)}>
+        <span {...stylex.props(reportInsightStyles.tileSub)}>
           Dari {insights.dayCount} hari terpilih
         </span>
       </div>
 
-      <div {...stylex.props(insightStyles.tile)}>
-        <span {...stylex.props(insightStyles.tileHeader)}>
+      <div {...stylex.props(reportInsightStyles.tile)}>
+        <span {...stylex.props(reportInsightStyles.tileHeader)}>
           <CalendarDays {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
           {insights.dayCount > 1 ? 'Hari Penjualan Terbaik' : 'Hari Terpilih'}
         </span>
-        <span {...stylex.props(insightStyles.tileValue, u.truncate)}>
+        <span {...stylex.props(reportInsightStyles.tileValue, u.truncate)}>
           {insights.peakDay ? formatShortDateId(insights.peakDay.dateKey) : '—'}
         </span>
-        <span {...stylex.props(insightStyles.tileSub)}>
+        <span {...stylex.props(reportInsightStyles.tileSub)}>
           {insights.peakDay ? (
             <MoneyText amount={insights.peakDay.netSales} />
           ) : (
@@ -167,14 +85,14 @@ export function QuickReportInsights({
         </span>
       </div>
 
-      <div {...stylex.props(insightStyles.tile)}>
-        <span {...stylex.props(insightStyles.tileHeader)}>
+      <div {...stylex.props(reportInsightStyles.tile)}>
+        <span {...stylex.props(reportInsightStyles.tileHeader)}>
           <Percent {...stylex.props(u.size_3_5, u.shrink_0)} aria-hidden="true" />
           {showExpenseRatio ? 'Rasio Refund / Keluar' : 'Rasio Refund'}
         </span>
         <span
           {...stylex.props(
-            insightStyles.tileValue,
+            reportInsightStyles.tileValue,
             u.font_money,
             insights.refundRatePercent >= 10 && u.text_error,
           )}
@@ -182,7 +100,7 @@ export function QuickReportInsights({
           {refundRateText}
           {showExpenseRatio ? ` · ${expenseRatioText}` : ''}
         </span>
-        <span {...stylex.props(insightStyles.tileSub)}>
+        <span {...stylex.props(reportInsightStyles.tileSub)}>
           {showExpenseRatio ? 'Dari kotor · beban dari bersih' : 'Terhadap penjualan kotor'}
         </span>
       </div>
@@ -204,7 +122,7 @@ export function PaymentShareBar({ breakdown, netSales }: PaymentShareBarProps) {
   return (
     <div {...stylex.props(u.mb_3)} data-sx="space-y-2">
       <div
-        {...stylex.props(insightStyles.barTrack)}
+        {...stylex.props(reportInsightStyles.barTrack)}
         role="img"
         aria-label={active
           .map((pm) => `${pm.label} ${Math.round((pm.netTotal / netSales) * 100)}%`)
@@ -221,13 +139,13 @@ export function PaymentShareBar({ breakdown, netSales }: PaymentShareBarProps) {
           );
         })}
       </div>
-      <div {...stylex.props(insightStyles.legendRow)}>
+      <div {...stylex.props(reportInsightStyles.legendRow)}>
         {active.map((pm) => {
           const pct = Math.round((pm.netTotal / netSales) * 100);
           return (
             <span key={pm.method} {...stylex.props(u.inline_flex_center_y, u.gap_1_5)}>
               <span
-                {...stylex.props(insightStyles.dot, methodDotStyle(pm.method))}
+                {...stylex.props(reportInsightStyles.dot, methodDotStyle(pm.method))}
                 aria-hidden="true"
               />
               <span>
