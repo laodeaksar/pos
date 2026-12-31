@@ -14,6 +14,12 @@ import {
   computeSupplierOutstanding,
   supplierPurchaseStatusFor,
 } from '@/lib/supplier-purchases';
+import {
+  hasPackUnit,
+  normalizeProductSaleMode,
+  resolveProductSaleMode,
+} from '@/lib/pack';
+import { normalizeBaseUnit } from '@/lib/unit';
 import type {
   BundleRecord,
   CashierShiftRecord,
@@ -650,26 +656,64 @@ export async function applySyncPullChanges(
 
       for (const remoteProd of pull.changes.products) {
         const localProd = await database.products.get(remoteProd.id);
+        const normalizedRemoteBaseUnit = normalizeBaseUnit(remoteProd.base_unit);
+        const normalizedRemotePackSize = remoteProd.pack_size ?? null;
+        const normalizedRemoteSaleMode = resolveProductSaleMode({
+          pack_size: normalizedRemotePackSize,
+          sale_mode:
+            remoteProd.sale_mode !== undefined
+              ? normalizeProductSaleMode(remoteProd.sale_mode)
+              : (localProd?.sale_mode ?? 'both'),
+        });
+        const normalizedRemoteProd: ProductRecord = {
+          ...remoteProd,
+          base_unit: normalizedRemoteBaseUnit,
+          pack_size: normalizedRemotePackSize,
+          pack_price: hasPackUnit(normalizedRemotePackSize)
+            ? (remoteProd.pack_price ?? null)
+            : null,
+          sale_mode: normalizedRemoteSaleMode,
+          discount_percent: hasPackUnit(normalizedRemotePackSize)
+            ? (remoteProd.discount_percent ?? null)
+            : null,
+        };
+
         if (localProd && unsyncedProductIds.has(remoteProd.id)) {
+          const normalizedLocalSaleMode = resolveProductSaleMode(localProd);
           const differs =
-            localProd.name !== remoteProd.name ||
-            localProd.sku !== remoteProd.sku ||
-            localProd.price !== remoteProd.price ||
-            localProd.low_stock_threshold !== remoteProd.low_stock_threshold ||
-            localProd.is_active !== remoteProd.is_active ||
-            localProd.deleted_at !== remoteProd.deleted_at;
+            localProd.name !== normalizedRemoteProd.name ||
+            localProd.sku !== normalizedRemoteProd.sku ||
+            localProd.price !== normalizedRemoteProd.price ||
+            (localProd.wholesale_price ?? null) !== (normalizedRemoteProd.wholesale_price ?? null) ||
+            (localProd.wholesale_min_qty ?? null) !==
+              (normalizedRemoteProd.wholesale_min_qty ?? null) ||
+            normalizeBaseUnit(localProd.base_unit) !== normalizedRemoteBaseUnit ||
+            (localProd.pack_size ?? null) !== (normalizedRemoteProd.pack_size ?? null) ||
+            (localProd.pack_price ?? null) !== (normalizedRemoteProd.pack_price ?? null) ||
+            normalizedLocalSaleMode !== normalizedRemoteSaleMode ||
+            (localProd.discount_percent ?? null) !==
+              (normalizedRemoteProd.discount_percent ?? null) ||
+            localProd.low_stock_threshold !== normalizedRemoteProd.low_stock_threshold ||
+            (localProd.expiry_date ?? null) !== (normalizedRemoteProd.expiry_date ?? null) ||
+            localProd.category_id !== normalizedRemoteProd.category_id ||
+            localProd.is_active !== normalizedRemoteProd.is_active ||
+            localProd.deleted_at !== normalizedRemoteProd.deleted_at;
 
           if (differs) {
             await upsertOpenConflict(
               database,
               {
                 entity_type: 'product',
-                entity_id: remoteProd.id,
+                entity_id: normalizedRemoteProd.id,
                 entity_label: `${localProd.name} (${localProd.sku})`,
                 local_version: localProd.version,
-                server_version: remoteProd.version,
-                local_data: { ...localProd },
-                server_data: { ...remoteProd },
+                server_version: normalizedRemoteProd.version,
+                local_data: {
+                  ...localProd,
+                  base_unit: normalizeBaseUnit(localProd.base_unit),
+                  sale_mode: normalizedLocalSaleMode,
+                },
+                server_data: { ...normalizedRemoteProd },
               },
               pull.server_time,
             );
@@ -679,11 +723,11 @@ export async function applySyncPullChanges(
         }
 
         if (!localProd) {
-          await database.products.put(remoteProd);
+          await database.products.put(normalizedRemoteProd);
           appliedProducts += 1;
-        } else if (remoteProd.version >= localProd.version) {
+        } else if (normalizedRemoteProd.version >= localProd.version) {
           await database.products.put({
-            ...remoteProd,
+            ...normalizedRemoteProd,
             // Pertahankan stock_on_hand lokal dulu; akan dihitung ulang dari seluruh movement di langkah 3
             stock_on_hand: localProd.stock_on_hand,
           });
@@ -1429,14 +1473,28 @@ export async function resolveSyncConflict(
 
         if (input.resolution === 'use_server') {
           const remote = conflict.server_data as unknown as ProductRecord;
+          const remotePackSize = remote.pack_size ?? null;
           await database.products.put({
             ...remote,
+            base_unit: normalizeBaseUnit(remote.base_unit),
+            pack_size: remotePackSize,
+            sale_mode: resolveProductSaleMode({
+              pack_size: remotePackSize,
+              sale_mode: normalizeProductSaleMode(remote.sale_mode),
+            }),
             stock_on_hand: preservedStock,
           });
         } else {
           const chosen = conflict.local_data as unknown as ProductRecord;
+          const chosenPackSize = chosen.pack_size ?? null;
           const bumped: ProductRecord = {
             ...chosen,
+            base_unit: normalizeBaseUnit(chosen.base_unit),
+            pack_size: chosenPackSize,
+            sale_mode: resolveProductSaleMode({
+              pack_size: chosenPackSize,
+              sale_mode: normalizeProductSaleMode(chosen.sale_mode),
+            }),
             stock_on_hand: preservedStock,
             version: nextVersion,
             updated_at: now,

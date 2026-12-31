@@ -182,4 +182,76 @@ describe('Integrasi Cadangan & Pemulihan Lokal JSON (Tahap 7)', () => {
     expect(await db.products.count()).toBe(initialCount);
     await db.delete();
   });
+
+  it('mempertahankan kemasan, diskon, mode jual produk dan snapshot satuan/kemasan item transaksi saat backup-restore', async () => {
+    const db = createPosDatabase(`test-backup-pack-snapshots-${Math.random()}`);
+    await ensureInitialLocalData(db, {
+      seedDemoData: true,
+      demoAdminPin: '246810',
+      demoCashierPin: '135790',
+    });
+
+    const beras = (await db.products.toArray()).find((p) => p.sku === 'SMB-001')!;
+    const configured = {
+      ...beras,
+      base_unit: 'kg' as const,
+      pack_size: 10,
+      pack_price: 600000,
+      sale_mode: 'pack_only' as const,
+      discount_percent: 5,
+      stock_on_hand: 30,
+      version: beras.version + 1,
+    };
+    await db.products.put(configured);
+
+    const tx = await completeOfflineTransaction(
+      {
+        items: [{ productId: configured.id, quantity: 10, saleUnit: 'pack' }],
+        paymentMethod: 'cash',
+        amountReceived: 600000,
+        deviceId: 'device-backup-test',
+        cashierId: DEFAULT_LOCAL_ADMIN_ID,
+      },
+      db,
+    );
+
+    const exported = await exportLocalBackup({ actorRole: 'admin' }, db);
+    await db.products.put({
+      ...configured,
+      pack_size: null,
+      pack_price: null,
+      sale_mode: 'unit_only',
+      discount_percent: null,
+    });
+    await db.transaction_items.clear();
+
+    await restoreLocalBackup(
+      {
+        payload: exported.payload,
+        sourceFilename: exported.filename,
+        actorId: DEFAULT_LOCAL_ADMIN_ID,
+        actorRole: 'admin',
+      },
+      db,
+    );
+
+    const restoredProduct = await db.products.get(configured.id);
+    expect(restoredProduct?.base_unit).toBe('kg');
+    expect(restoredProduct?.pack_size).toBe(10);
+    expect(restoredProduct?.pack_price).toBe(600000);
+    expect(restoredProduct?.sale_mode).toBe('pack_only');
+    expect(restoredProduct?.discount_percent).toBe(5);
+
+    const restoredItems = await db.transaction_items
+      .where('transaction_id')
+      .equals(tx.transaction.id)
+      .toArray();
+    expect(restoredItems).toHaveLength(1);
+    expect(restoredItems[0]?.sale_unit).toBe('pack');
+    expect(restoredItems[0]?.base_unit_snapshot).toBe('kg');
+    expect(restoredItems[0]?.pack_size_snapshot).toBe(10);
+    expect(restoredItems[0]?.pack_price_snapshot).toBe(600000);
+
+    await db.delete();
+  });
 });

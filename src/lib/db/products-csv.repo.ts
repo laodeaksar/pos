@@ -2,6 +2,8 @@ import { assertRolePermission } from '@/features/auth/auth.logic';
 import type { ProductCsvParsedItem } from '@/features/products/product-csv.logic';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import { hasPackUnit, normalizeProductSaleMode, resolveProductSaleMode } from '@/lib/pack';
+import { normalizeAndValidateProductWholesale } from '@/lib/wholesale';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
@@ -125,6 +127,27 @@ export async function applyProductCsvImport(
           (item.existingProductId ? productById.get(item.existingProductId) : undefined) ??
           productBySku.get(item.sku.toLowerCase());
 
+        const validPack = hasPackUnit(item.packSize);
+        const normalizedPackSize = validPack ? item.packSize : null;
+        const normalizedPackPrice = validPack ? item.packPrice : null;
+        const normalizedDiscountPercent =
+          validPack && item.discountPercent != null && item.discountPercent > 0
+            ? item.discountPercent
+            : null;
+        const normalizedSaleMode = resolveProductSaleMode({
+          pack_size: normalizedPackSize,
+          sale_mode: normalizeProductSaleMode(item.saleMode),
+        });
+        const normalizedWholesale = validPack
+          ? normalizeAndValidateProductWholesale({
+              packSize: normalizedPackSize,
+              wholesalePrice: item.wholesalePrice,
+              wholesaleMinQty: item.wholesaleMinQty,
+              lastPurchaseCost: existing?.last_purchase_cost ?? null,
+              baseUnit: item.baseUnit,
+            })
+          : { wholesale_price: null, wholesale_min_qty: null };
+
         if (existing) {
           const nextVersion = await resolveNextEntityVersion(
             database,
@@ -138,11 +161,13 @@ export async function applyProductCsvImport(
             name: item.name,
             category_id: categoryId ?? existing.category_id,
             price: item.price,
-            wholesale_price: item.wholesalePrice,
-            wholesale_min_qty: item.wholesalePrice !== null ? (item.wholesaleMinQty ?? 1) : null,
+            wholesale_price: normalizedWholesale.wholesale_price,
+            wholesale_min_qty: normalizedWholesale.wholesale_min_qty,
             base_unit: item.baseUnit,
-            pack_size: item.packSize,
-            pack_price: item.packSize !== null ? item.packPrice : null,
+            pack_size: normalizedPackSize,
+            pack_price: normalizedPackPrice,
+            sale_mode: normalizedSaleMode,
+            discount_percent: normalizedDiscountPercent,
             low_stock_threshold: item.lowStockThreshold,
             is_active: item.isActive,
             deleted_at: null,
@@ -180,12 +205,13 @@ export async function applyProductCsvImport(
             name: item.name,
             category_id: categoryId,
             price: item.price,
-            wholesale_price: item.wholesalePrice,
-            wholesale_min_qty: item.wholesalePrice !== null ? (item.wholesaleMinQty ?? 1) : null,
+            wholesale_price: normalizedWholesale.wholesale_price,
+            wholesale_min_qty: normalizedWholesale.wholesale_min_qty,
             base_unit: item.baseUnit,
-            pack_size: item.packSize,
-            pack_price: item.packSize !== null ? item.packPrice : null,
-            discount_percent: null,
+            pack_size: normalizedPackSize,
+            pack_price: normalizedPackPrice,
+            sale_mode: normalizedSaleMode,
+            discount_percent: normalizedDiscountPercent,
             last_purchase_cost: null,
             stock_on_hand: item.stockOnHand,
             low_stock_threshold: item.lowStockThreshold,

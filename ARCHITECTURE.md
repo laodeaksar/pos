@@ -50,7 +50,7 @@ Prinsip utama:
 |---|---|---|
 | Framework | TanStack Start (`@tanstack/react-start`) | Diminta Project Owner; full-stack React |
 | API Server | Hono (`hono`) di dalam catch-all `/api/$` TanStack Start | Ringan, berbasis Web Fetch, kompatibel penuh Cloudflare Workers (menggantikan Express) |
-| Routing | TanStack Router (file-based, `src/routes/`) + `validateSearch` (Zod v4) | Bawaan ekosistem TanStack Start; seluruh 6 rute memvalidasi search params URL, menghapus parameter bawaan, dan memakai `replace: true` |
+| Routing | TanStack Router (file-based, `src/routes/`) + `validateSearch` (Zod v4) | Bawaan ekosistem TanStack Start; seluruh rute utama dan fitur memvalidasi search params URL (filter/tanggal/tab), menghapus parameter bawaan, dan memakai `replace: true` |
 | Build tool | Vite | Jalur resmi TanStack Start dan Cloudflare |
 | Bahasa | TypeScript mode strict | Mengurangi kesalahan data uang/stok |
 | UI / styling | StyleX (`@stylexjs/stylex` + `@stylexjs/unplugin`, dipin 0.19.2) modular (`src/styles/controls/*`, `layout.ts`, `spacing.ts`, `surfaces.ts`, `typography.ts`, `responsive.ts`) | Satu-satunya sistem gaya sejak migrasi 18 Desember 2026; token tema `pos`/`pos-dark` dipertahankan persis, dipecah per domain/kontrol dan digabungkan di `src/styles/utilities.ts` |
@@ -185,22 +185,27 @@ Nama file boleh menyesuaikan konvensi TanStack Start versi yang dipakai, tetapi 
 
 ### 4.1 Validasi URL Search Params (`validateSearch`)
 
-Seluruh 6 rute halaman memasang `validateSearch` memakai skema **Zod v4** terpusat di `src/lib/route-search.ts`:
+Seluruh rute halaman utama dan fitur memasang `validateSearch` memakai skema **Zod v4** terpusat di `src/lib/route-search.ts`:
 
 | Rute | Validator | Parameter Valid (semua opsional; nilai default dihapus) |
 |---|---|---|
-| `/kasir` (`/_app/kasir`) | `validateKasirSearch` | `q` (pencarian teks), `category` (selain `'all'`) |
-| `/produk` (`/_app/produk`) | `validateProdukSearch` | `q`, `category` (selain `'all'`), `stock` (`'low' \| 'out'`) |
-| `/riwayat` (`/_app/riwayat`) | `validateRiwayatSearch` | `scope` (`'all'`), `date` (`YYYY-MM-DD` valid, dihapus saat `scope === 'all'`), `q`, `payment`, `status` |
-| `/laporan` (`/_app/laporan`) | `validateLaporanSearch` | `date` (`YYYY-MM-DD` valid; default hari ini dihapus dari URL) |
-| `/pengaturan` (`/_app/pengaturan`) | `validatePengaturanSearch` | `tab` (`'users' \| 'backup' \| 'audit' \| 'features'`; default `'store'` dihapus) |
+| `/kasir` (`/_app/kasir`) | `validateKasirSearch` | `category` (selain `'all'`) |
+| `/produk` (`/_app/produk`) | `validateProdukSearch` | `category` (selain `'all'`), `stock` (`'low' \| 'out'`) |
+| `/riwayat` (`/_app/riwayat`) | `validateRiwayatSearch` | `scope` (`'all'`), `date` (`YYYY-MM-DD` valid, dihapus saat `scope === 'all'`), `payment`, `status` |
+| `/laporan` (`/_app/laporan`) | `validateLaporanSearch` | `date`, `startDate`, `endDate` (`YYYY-MM-DD` valid), `tab` (`'lanjutan' \| 'pengeluaran'`, plus nilai lama `'utang' \| 'akuntansi'` untuk redirect), `section` |
+| `/utang` (`/_app/utang`) | `validateUtangSearch` | — (parameter `?q=` lama dibuang) |
+| `/member` (`/_app/member`) | `validateMemberSearch` | — (parameter `?q=` lama dibuang) |
+| `/supplier` (`/_app/supplier`) | `validateSupplierSearch` | `section` (`'purchases' \| 'debt'`) |
+| `/akuntansi` (`/_app/akuntansi`) | `validateAkuntansiSearch` | `date` (`YYYY-MM-DD` valid), `section` (`'buku-besar' \| 'neraca-saldo' \| 'laba-rugi' \| 'neraca' \| 'analisa' \| 'tutup-buku'`) |
+| `/pengaturan` (`/_app/pengaturan`) | `validatePengaturanSearch` | `tab` (`'users' \| 'backup' \| 'audit' \| 'features'`, plus nilai lama `'members' \| 'supplier'` untuk redirect; default `'store'` dihapus) |
 | `/login` | `validateLoginSearch` | `tab` (`'local'`; default `'online'` dihapus), `redirect` (disanitasi via `sanitizeInternalRedirect`) |
 
 Aturan teknis `validateSearch`:
 - Semua tipe hasil validasi (`KasirSearch`, `ProdukSearch`, dll.) memiliki seluruh properti opsional agar `<Link to="/kasir">` dan `redirect({ to: '/kasir' })` tidak dipaksa mengisi `search`.
 - Di Zod v4, setiap field memakai `z.unknown().optional().transform(...)` sehingga nilai tidak valid atau kosong otomatis jatuh kembali ke `undefined` tanpa melempar error halaman.
-- Halaman membaca state dari `useSearch({ from: '<routeId>' })` dan memperbarui URL melalui `useNavigate({ from: '<publicFullPath>' })` dengan `replace: true` agar tombol Back browser tidak dipenuhi riwayat ketikan/filter.
-- `sanitizeInternalRedirect` hanya mengizinkan jalur internal aplikasi (`/kasir`, `/produk`, `/riwayat`, `/laporan`, `/pengaturan` beserta query opsional) dan memblokir protokol eksternal, `//`, backslash, serta loop ke `/login`. `WorkspaceShell` meneruskan lokasi aktif saat mengalihkan pengguna belum login ke `/login`.
+- Teks pencarian (`q`) sengaja **tidak** disimpan di URL dan menjadi state lokal halaman (`/kasir`, `/produk`, `/riwayat`, `/utang`, `/member`, `/supplier`), karena navigasi router per ketikan/Backspace menyebabkan crash `SearchInput` di Chrome Android; parameter `?q=` pada tautan lama otomatis dibuang oleh skema.
+- Halaman membaca state dari `useSearch({ from: '<routeId>' })` dan memperbarui URL melalui `useNavigate({ from: '<publicFullPath>' })` dengan `replace: true` agar tombol Back browser tidak dipenuhi riwayat filter.
+- `sanitizeInternalRedirect` hanya mengizinkan jalur internal aplikasi (`/kasir`, `/produk`, `/riwayat`, `/laporan`, `/utang`, `/akuntansi`, `/member`, `/supplier`, `/pengaturan` beserta query opsional) dan memblokir protokol eksternal, `//`, backslash, serta loop ke `/login`. `WorkspaceShell` meneruskan lokasi aktif saat mengalihkan pengguna belum login ke `/login`.
 
 ## 5. Model Data Lokal (IndexedDB)
 
@@ -214,8 +219,11 @@ Semua ID adalah UUID yang dibuat di perangkat. Semua waktu disimpan sebagai ISO 
 
 - `id`, `sku` (unik), `barcode` (unik bila terisi), `name`, `category_id`
 - `price` (Rupiah bulat, tidak boleh negatif)
-- `base_unit` (satuan dasar `pcs`/`kg`/`butir`/`liter`, bawaan `pcs`; dipilih lewat popover satuan pada input Isi per Pack di form produk, tersinkron, migrasi `0018`, Dexie v14; item transaksi menyimpan `base_unit_snapshot` agar label struk riwayat tidak berubah)
-- `stock_on_hand` (hasil akhir untuk tampilan cepat)
+- `base_unit` (satuan dasar `pcs`/`kg`/`butir`/`liter`, bawaan `pcs`, dengan label wadah kemasan otomatis `Pack`/`Karung`/`Rak`/`Jerigen`; migrasi `0018`, Dexie v14). Jumlah desimal hingga 3 angka di belakang koma didukung untuk `kg` dan `liter` (migrasi `0022`), sedangkan `pcs` dan `butir` tetap bilangan bulat.
+- `pack_size` (bilangan bulat aman > 1 bila produk punya kemasan; migrasi `0015`), `pack_price` (harga per kemasan opsional/khusus atau otomatis `price * pack_size`; migrasi `0017`), `discount_percent` (0–100 khusus penjualan kemasan, tidak digabung grosir; migrasi `0016`)
+- `sale_mode` (`'both'` bawaan `Unit & Satuan`, `'unit_only'` `Satuan saja`, `'pack_only'` `<Kemasan> saja`; diatur dari popover aksi cepat produk `Penjualan Unit / Satuan`; migrasi `0027`, Dexie v20)
+- `wholesale_price` (harga grosir per kemasan; migrasi `0007`) & `wholesale_min_qty` (jumlah kemasan minimum agar harga grosir otomatis aktif; migrasi `0019`), `last_purchase_cost` (harga beli terakhir per satuan dasar dari pembelian supplier), `expiry_date` (tanggal kedaluwarsa opsional; migrasi `0026`)
+- `stock_on_hand` (hasil akhir untuk tampilan cepat; mendukung desimal 3 angka untuk `kg`/`liter`)
 - `low_stock_threshold` (bawaan 5)
 - `is_active`, `version`, `created_at`, `updated_at`, `deleted_at`
 
@@ -223,9 +231,9 @@ Semua ID adalah UUID yang dibuat di perangkat. Semua waktu disimpan sebagai ISO 
 
 ### 5.3 `stock_movements`
 
-- `id`, `product_id`, `delta` (positif/negatif), `balance_after`
-- `reason`: `initial`, `sale`, `refund`, `adjustment`, `override_sale`
-- `transaction_id` (bila terkait), `actor_id`, `note`, `created_at`
+- `id`, `product_id`, `delta` (positif/negatif; mendukung desimal untuk `kg`/`liter`), `balance_after`
+- `reason`: `initial`, `sale`, `refund`, `adjustment`, `override_sale`, `purchase`, `supplier_return`, `opname`
+- `transaction_id` / `purchase_id` (bila terkait), `actor_id`, `note`, `created_at`
 - `sync_status`: `pending`, `synced`, `failed`
 
 Perubahan stok tidak boleh diedit atau dihapus. Koreksi dibuat sebagai movement baru.
@@ -247,9 +255,11 @@ Transaksi selesai tidak boleh diedit atau dihapus.
 
 - `id`, `transaction_id`, `product_id`
 - `product_name_snapshot`, `sku_snapshot`, `unit_price_snapshot`
+- `base_unit_snapshot`, `sale_unit` (`'unit' | 'pack'`), `pack_size_snapshot`, `pack_price_snapshot`
+- `price_type` (`'retail' | 'wholesale'`), `bundle_id` (opsional bila item berasal dari paket bundle)
 - `quantity`, `discount_amount`, `line_total`
 
-Nama dan harga disalin saat penjualan agar perubahan produk tidak mengubah riwayat lama.
+Nama, SKU, satuan, kemasan, dan harga disalin saat penjualan agar perubahan produk di kemudian hari tidak mengubah riwayat maupun struk lama.
 
 ### 5.6 `refunds`
 
@@ -268,37 +278,39 @@ Antrean sinkronisasi keluar:
 
 Outbox ditulis dalam transaksi database lokal yang sama dengan perubahan datanya.
 
-### 5.8 Tabel pendukung
+### 5.8 Tabel pendukung (skema Dexie saat ini: v20)
 
-- `settings`: nama toko, pajak aktif/persen, ukuran struk, saklar fitur masa depan (`feature_flags`, kosong berarti semua mati), dan pengaturan Admin lain. Registri fitur di `src/lib/feature-flags.ts`; fitur `planned` belum punya kode dan tidak boleh menyala, perubahan saklar hanya Admin dan tercatat di audit log. Kolom server `stores.feature_flags` jsonb (migrasi `0005`).
-- Registri fitur masa depan (`src/lib/feature-flags.ts`) memuat Gelombang A `beta` (barcode kamera, struk 80 mm, label harga, harga grosir, promo bundle), Gelombang B member/poin, utang pelanggan, pembelian supplier, shift kasir, dan laporan lanjutan `beta` (Gelombang B lengkap), akuntansi lengkap Gelombang C `beta`, dan sisa Gelombang C `planned` yang butuh keputusan tersendiri (QRIS terhubung penyedia, banyak cabang, toko online/aplikasi pelanggan). Semua mati secara bawaan; `normalizeFeatureFlags` membuang kunci tak dikenal dan memaksa fitur `planned` tetap mati di klien maupun server.
-- Fitur Gelombang A berstatus `beta` (mati secara bawaan, hanya tampil saat saklar aktif): barcode kamera (`BarcodeDetector` bawaan browser), struk 80 mm (`receipt_width_mm` 58|80, migrasi `0006`), label harga produk terfilter (mode cetak `labels` terpisah dari struk), harga grosir per produk/item (`products.wholesale_price`, snapshot `price_type`, migrasi `0007`, Dexie v6), dan promo bundle (`bundles` lokal+server, komponen jsonb, diskon paket dialokasikan proporsional ke item komponen dan diverifikasi server terhadap definisi paket Admin sehingga kasir tidak tertahan aturan diskon bebas; migrasi `0008`, Dexie v7). Migrasi `0006`–`0008` belum diterapkan ke staging.
-- Member & poin loyalitas Gelombang B berstatus `beta` (mati secara bawaan, hanya tampil saat saklar aktif): `members` (nama, telepon opsional, saldo `points`, CRUD khusus Admin di menu Member & Poin (route `/member`, khusus Admin)) dan `point_ledger` append-only (saldo = jumlah delta, pola movement stok; Dexie v8, migrasi `0009` belum diterapkan ke staging). Aturan di `src/lib/loyalty.ts`: poin bertambah 1 per Rp10.000 total bersih (`grand_total` akhir), ditukar 1 poin = potongan Rp100 maksimal total sebelum potongan poin dan saldo member. Snapshot poin pada transaksi (`member_id`, `member_name_snapshot`, `points_redeemed`, `points_discount_amount` yang sudah termasuk `discount_total`, `points_earned`); potongan poin resmi diverifikasi server terhadap saldo member sehingga kasir tidak tertahan aturan diskon bebas, potongan melebihi saldo/total ditolak server. Riwayat poin transaksi/refund masuk atomik bersama transaksi/refund (RPC `save_transaction_atomic`/`save_refund_atomic` parameter `p_point_entries`), penyesuaian manual Admin sebagai entitas outbox `point_ledger` tersendiri (saldo server hanya berubah lewat ledger; pembaruan record member tidak menimpa saldo, sehingga edit member saat transaksi berpoin belum tersinkron tidak menggandakan saldo), CRUD member konflik versi seperti bundle, pull member+ledger dengan saldo dihitung ulang dari delta, dan ikut cadangan JSON. Refund menyesuaikan poin kumulatif proporsional terhadap nominal refund (penuh bila refund penuh) tercatat di `refunds.points_earned_reversed`/`points_redeemed_returned` tanpa mengubah transaksi asli; penyesuaian refund tetap berjalan walau saklar kini mati agar riwayat tidak tertinggal, sedangkan CRUD member dan poin transaksi baru ditolak repository/checkout selama saklar mati.
-- Utang pelanggan Gelombang B berstatus `beta` (mati secara bawaan, hanya tampil saat saklar aktif): `credit_customers` (nama, telepon opsional; buat boleh Kasir, ubah/hapus khusus Admin), `customer_credits` (catatan terpisah merujuk transaksi atau manual Admin; pokok, sisa terhitung, status belum/sebagian/lunas, soft delete), dan `credit_payments` append-only (cicilan nominal/waktu/pelaku/metode dan penyesuaian refund; sisa = pokok dikurangi seluruh pembayaran; Dexie v9, migrasi `0010` belum diterapkan ke staging). Aturan di `src/lib/customer-credit.ts`: transaksi hanya boleh dibayar sebagian dalam mode utang resmi (snapshot `credit_customer_id`, `credit_customer_name_snapshot`, `credit_amount`; uang diterima + sisa = `grand_total`, kembalian 0), pembayaran kurang tanpa utang resmi ditolak klien dan server, cicilan melebihi sisa ditolak, utang manual/koreksi/hapus khusus Admin tercatat audit. Utang transaksi masuk atomik bersama transaksi (RPC parameter `p_credit`) dan penyesuaian refund atomik bersama refund (`p_credit_adjustments`, tercatat di `refunds.credit_adjustment_amount`/`credit_excess_amount`; sisa tidak negatif, kelebihan dikembalikan tunai) sehingga kasir tidak tertahan; pelanggan/manual/cicilan sebagai entitas outbox tersendiri, cicilan server lewat RPC `apply_credit_payment` yang memverifikasi sisa, koreksi pokok dihitung ulang server dari pembayaran tercatat, konflik versi pelanggan/utang seperti member, pull pelanggan+utang+pembayaran dengan sisa dihitung ulang, dan ikut cadangan JSON. Daftar/laporan utang terpisah di halaman `/utang` (route tersendiri sejak 2026-12-24; tautan lama `/laporan?tab=utang` di-redirect; saklar mati mengarahkan ke `/laporan` dengan toast). Penyesuaian refund tetap berjalan walau saklar kini mati agar riwayat tidak tertinggal, sedangkan logika utang baru ditolak repository/checkout selama saklar mati.
-- Pembelian supplier Gelombang B berstatus `beta` (mati secara bawaan, hanya tampil saat saklar aktif, seluruhnya khusus Admin di Pengaturan > Supplier & Pembelian): `suppliers` (nama, telepon/alamat opsional, CRUD Admin; hapus ditolak selama masih ada utang), `supplier_purchases` (supplier, tanggal nota, total, dibayar, sisa terhitung, status belum/sebagian/lunas; tidak dapat diubah/dihapus), `supplier_purchase_items` (snapshot produk/SKU, jumlah, harga beli per satuan `unit_cost`, total baris), dan `supplier_payments` append-only (pembayaran awal atomik bersama pembelian + cicilan; sisa = total dikurangi seluruh pembayaran, overpay ditolak klien/server; Dexie v10, migrasi `0011` belum diterapkan ke staging). Aturan di `src/lib/supplier-purchases.ts`. Stok bertambah lewat `stock_movements` alasan `purchase` dengan `purchase_id`; harga beli terakhir produk di `products.last_purchase_cost` hanya berubah lewat pembelian tercatat (edit produk biasa tidak menimpanya, server mempertahankan nilai lama pada upsert produk) agar kelak dapat dipakai margin, sedangkan riwayat harga beli per pembelian tetap di item. Pembelian masuk atomik bersama item+movement+pembayaran awal (RPC `save_supplier_purchase_atomic` menghitung ulang total, memverifikasi movement persis menutup item, memperbarui stok dan harga beli terakhir server; movement alasan `purchase` yang dikirim terpisah ditolak), cicilan lewat RPC `apply_supplier_payment` yang memverifikasi sisa, CRUD supplier konflik versi seperti member, pull supplier+pembelian+item+pembayaran dengan sisa dan harga beli terakhir dihitung ulang (item pembelian paling akhir menurut tanggal nota lalu waktu catat), dan ikut cadangan JSON. Selama saklar mati logika supplier/pembelian/pembayaran ditolak repository dan UI tidak dirender; data lama tidak dihapus.
-- Shift kasir Gelombang B berstatus `beta` (mati secara bawaan, hanya tampil saat saklar aktif, panel Shift Kasir di halaman Kasir): `cashier_shifts` (kasir + snapshot nama, status terbuka/ditutup, modal awal, waktu buka/tutup, penutup, kas dihitung/seharusnya/selisih, snapshot ringkasan penjualan tunai/tunai masuk/non-tunai/jumlah transaksi/refund/refund tunai, catatan; Dexie v11, migrasi `0012` belum diterapkan ke staging). Aturan di `src/lib/cashier-shift.ts`: satu shift terbuka per kasir (repository, server, dan indeks unik parsial Postgres), kasir hanya membuka/menutup/melihat shift miliknya, Admin melihat semua dan dapat menutupkan shift kasir (tercatat `closed_by_id`) tetapi tidak membuka shift atas nama kasir lain. Atribusi transaksi: `transactions.shift_id` terisi hanya bila saklar aktif dan kasir punya shift terbuka saat checkout (snapshot akurat); transaksi tanpa `shift_id` milik kasir yang sama dalam rentang waktu shift ikut dihitung, transaksi shift lain tidak. Refund diatribusikan bila dibuat dalam rentang shift atas transaksi kasir yang sama. Kas seharusnya = modal awal + tunai masuk bersih (`grand_total` transaksi tunai lunas, `amount_received` bila dibayar sebagian utang resmi) - refund tunai (refund transaksi tunai; berutang hanya kelebihan di atas sisa utang; non-tunai tidak mengurangi laci); selisih = kas dihitung - kas seharusnya. Snapshot ringkasan disimpan saat tutup dan tidak dihitung ulang. Selama saklar mati UI tidak dirender, logika shift ditolak repository, `shift_id` transaksi null, dan kasir tetap bertransaksi tanpa shift seperti MVP (saat aktif pun tanpa shift terbuka tetap boleh). Buka shift masuk outbox mendahului transaksi yang merujuknya dan tutup shift menyusul setelah transaksi/refund; server memverifikasi pemilik/Admin, satu terbuka per kasir, transisi buka→tutup, aritmetika kas, dan shift transaksi milik kasirnya; konflik penutupan dua perangkat menjadi konflik Admin; pull shift dan ikut cadangan JSON (cadangan dengan dua shift terbuka per kasir atau transaksi merujuk shift yang tidak ada ditolak).
-- Laporan lanjutan Gelombang B berstatus `beta` (mati secara bawaan, tab Laporan > Laporan Lanjutan `?tab=lanjutan` hanya dirender saat saklar aktif; selama mati halaman Laporan persis MVP dan produk/nama kasir tidak ikut dibaca): murni membaca data lokal yang sudah ada (transaksi, item, refund, `products.last_purchase_cost`/stok, `users_cache` untuk nama kasir), tanpa tabel Dexie/Supabase, migrasi, outbox, atau sinkronisasi baru. Perhitungan fungsi murni `buildAdvancedReport` di `src/lib/advanced-reports.ts`, kolom tabel di `src/features/reports/advanced-reports.columns.tsx` (DataTable reusable), UI di `AdvancedReportsTab.tsx`. Periode inklusif berakhir pada tanggal filter laporan harian terpilih (preset tanggal terpilih/7/30 hari terakhir, rentang ditampilkan); transaksi masuk menurut tanggal lokal perangkat dan refund diatribusikan ke transaksi asalnya (tanggal/jam/kasir/produk transaksi itu, sama seperti laporan harian), walau refund dicatat hari lain. Produk terlaris: qty bersih dan omzet bersih (`line_total` dikurangi refund item); margin hanya bila `last_purchase_cost` tersedia (margin = omzet bersih − qty bersih × harga beli terakhir, harga jual rata-rata = omzet bersih ÷ qty bersih; selain itu `null`/"tidak tersedia"; diskon per transaksi dan pajak tidak dialokasikan, dan margin perkiraan karena harga beli terakhir bukan historis). Penjualan per jam memakai jam lokal perangkat (24 baris di logika, UI menampilkan jam bertransaksi) dan per kasir, keduanya total bersih `grand_total` dikurangi refund. Prediksi stok produk aktif: rata-rata harian = qty bersih periode ÷ hari kalender periode, perkiraan hari habis = stok ÷ rata-rata (ditandai `runs_out_soon` bila ≤ 7 hari, `out_of_stock` bila stok 0 dan ada penjualan, `no_sales_data` bila tanpa penjualan bersih).
-- Akuntansi lengkap Gelombang C berstatus `beta` (mati secara bawaan, halaman `/akuntansi` (route tersendiri sejak 2026-12-24, `section` di URL; tautan lama `/laporan?tab=akuntansi&section=...` di-redirect mempertahankan section/tanggal) hanya dirender saat saklar aktif, saklar mati mengarahkan ke `/laporan` dengan toast; selama mati data akuntansi tidak ikut dibaca): logika murni di `src/lib/accounting.ts` (bagan akun bawaan 12 akun, jurnal otomatis turunan, buku besar, neraca saldo, laba rugi, neraca sederhana, CSV), kolom di `src/features/accounting/accounting.columns.tsx`, UI di `src/features/accounting/` (`AccountingPage.tsx`, `AccountingTab.tsx`, `AccountingStatementPanels.tsx`, `ManualJournalModal.tsx`, dll.), repository jurnal manual `src/lib/db/journal.repo.ts`. Jurnal manual Admin append-only di `journal_entries` (Dexie v12, migrasi `0013` belum diterapkan ke staging; RLS select/insert khusus Admin toko, tanpa update/delete) ikut outbox entitas `journal_entry`, sinkronisasi penuh (server khusus Admin memvalidasi bagan akun, pencatat, dan entri pembalik: jurnal asal wajib ada, akun tertukar, nominal sama, satu pembalik per jurnal juga ditegakkan indeks unik parsial), pull gabung berdasarkan ID, audit `journal_created`/`journal_reversed`, dan cadangan JSON (pembalik tanpa asal atau ganda ditolak). Jurnal otomatis TIDAK disimpan: diturunkan saat dibaca dari transaksi (Debit Kas/Bank sebesar total bersih dibayar + Piutang sebesar sisa utang + Potongan Penjualan, Kredit Penjualan subtotal+pajak karena pajak belum dijurnal terpisah), HPP item × `last_purchase_cost` bila tersedia (selain itu ditandai tidak lengkap, tidak dikarang), refund (Debit Penjualan; Kredit Piutang sebesar penyesuaian utang dan Kas/Bank sebesar kelebihan; persediaan kembali bila HPP diketahui), cicilan utang pelanggan dari transaksi (penyesuaian refund tidak dijurnal lagi; utang manual + cicilannya dikecualikan dengan peringatan karena asal ekonominya tidak diketahui), pembelian supplier (Debit Persediaan, Kredit Kas/Bank pembayaran awal + Utang Supplier sisa; pembayaran awal tidak dijurnal lagi), dan cicilan utang supplier. Periode mengikuti tanggal akhir filter laporan (preset tanggal terpilih/7/30 hari/semua); buku besar saldo awal sebelum periode + mutasi + saldo akhir, neraca saldo dan neraca kumulatif per akhir periode (aset Kas+Bank+Piutang+Persediaan, kewajiban Utang Supplier, ekuitas Modal + laba ditahan kumulatif), laba rugi periode. Batas: HPP harga beli terakhir bukan FIFO/rata-rata, saldo awal persediaan/modal lewat jurnal manual Admin, bukan pengganti akuntan.
+- `settings`: nama toko, pajak aktif/persen, ukuran struk (selalu dinormalisasi ke standar `58` mm), tanggal kunci tutup buku akuntansi (`accounting_locked_through`, migrasi `0020`), saklar fitur masa depan (`feature_flags`, kosong berarti semua mati), dan pengaturan Admin lain. Registri fitur di `src/lib/feature-flags.ts`; fitur `planned` belum punya kode dan tidak boleh menyala, perubahan saklar hanya Admin dan tercatat di audit log. Kolom server `stores.feature_flags` jsonb (migrasi `0005`).
+- Registri fitur masa depan (`src/lib/feature-flags.ts`) memuat **18 fitur `stable`** (semuanya mati secara bawaan, offline-first) dan **3 fitur `planned`** (`qris_connected`, `multi_branch`, `online_store`). `normalizeFeatureFlags` membuang kunci tak dikenal (termasuk `receipt_80mm` yang telah dihapus) dan memaksa fitur `planned` tetap mati di klien maupun server.
+- **Katalog, harga & penjualan (`stable`):** barcode kamera (`camera_barcode`, offline dengan bingkai bidik/flash/mode beruntun/input manual), label harga produk (`price_labels`, cetak label dengan satuan dasar, harga kemasan untuk `pack_only`, dan info kemasan untuk `both`), harga grosir (`wholesale_price`: otomatis per kemasan saat jumlah kemasan mencapai `wholesale_min_qty` dan `wholesale_price` > harga beli kemasan, tidak digabung diskon kemasan, dikelola dari popover `Atur Harga Grosir`, disembunyikan saat `sale_mode === 'unit_only'`, snapshot `price_type`; migrasi `0007` & `0019`), promo bundle (`bundle_promo`: `bundles` lokal+server, komponen jsonb, diskon paket dialokasikan proporsional dan diverifikasi server; item bundle dikecualikan dari validasi `sale_mode`; migrasi `0008`), pembayaran campuran (`split_payment`: `transaction_payments` lokal+server untuk kombinasi tunai/transfer/QRIS manual; migrasi `0025`), serta pembulatan tunai & catatan pesanan (`cash_rounding_notes`: pembulatan kelipatan Rp100 khusus pembayaran tunai tunggal + kolom catatan pesanan pada transaksi; migrasi `0026`).
+- **Member & poin loyalitas (`loyalty`, `stable`):** `members` (nama, telepon opsional, saldo `points`, CRUD khusus Admin di `/member`) dan `point_ledger` append-only (saldo = jumlah delta; migrasi `0009`). Aturan di `src/lib/loyalty.ts`: 1 poin per Rp10.000 total bersih, tukar 1 poin = potongan Rp100 maksimal total sebelum potongan poin dan saldo member. Snapshot poin pada transaksi diverifikasi server terhadap saldo member, masuk atomik lewat RPC `save_transaction_atomic`/`save_refund_atomic`, penyesuaian manual Admin lewat outbox `point_ledger`, dan ikut cadangan JSON. Refund menyesuaikan poin proporsional terhadap nominal refund tanpa mengubah transaksi asli (tetap berjalan walau saklar dimatikan).
+- **Utang pelanggan (`customer_credit`, `stable`):** `credit_customers`, `customer_credits` (termasuk `due_date` opsional, migrasi `0023`), dan `credit_payments` append-only (migrasi `0010`). Aturan di `src/lib/customer-credit.ts`: transaksi hanya boleh dibayar sebagian dalam mode utang resmi (uang diterima + sisa = `grand_total`, kembalian 0), cicilan melebihi sisa ditolak, utang manual/koreksi/hapus khusus Admin tercatat audit. Masuk atomik bersama transaksi/refund dan cicilan lewat RPC `apply_credit_payment`. Halaman terpisah `/utang` (tautan lama `/laporan?tab=utang` di-redirect).
+- **Pembelian & retur supplier (`supplier_purchases` & `supplier_returns`, `stable`):** khusus Admin di halaman `/supplier` (tautan lama `/pengaturan?tab=supplier` di-redirect). Tabel `suppliers`, `supplier_purchases` (termasuk `due_date` opsional, migrasi `0023`), `supplier_purchase_items`, `supplier_payments` append-only (migrasi `0011`), serta `supplier_returns` dan `supplier_return_items` (migrasi `0026`). Pembelian menambah stok lewat movement `purchase` dan memperbarui `products.last_purchase_cost` (RPC `save_supplier_purchase_atomic`, cicilan lewat `apply_supplier_payment`); pembelian tercatat tidak dapat diubah/dihapus. Retur supplier mengurangi stok lewat movement `supplier_return` dan otomatis memotong sisa utang supplier.
+- **Shift kasir & mutasi laci (`cashier_shift` & `cash_drawer_movements`, `stable`):** `cashier_shifts` (migrasi `0012`, satu shift terbuka per kasir lewat indeks unik parsial Postgres) dan `cash_drawer_movements` (migrasi `0025`, pencatatan kas masuk/keluar laci selama shift). Kas seharusnya memperhitungkan modal awal + tunai masuk bersih + kas masuk laci − kas keluar laci − refund tunai. Transaksi tanpa shift terbuka tetap diizinkan agar kasir tidak terblokir.
+- **Stok opname, CSV & kedaluwarsa (`stock_opname`, `product_csv_import_export`, `expiry_tracking`, `stable`):** `stock_opname_sessions` dan `stock_opname_items` (migrasi `0025`) menyimpan draf hitung fisik offline hingga Admin menerapkan penyesuaian stok tercatat (`reason = 'opname'`). Impor/ekspor CSV produk (khusus Admin) mendukung `sale_mode`, `discount_percent`, `pack_size` bilangan bulat > 1, dan validasi grosir. Pelacakan kedaluwarsa (`products.expiry_date`, migrasi `0026`) menampilkan peringatan 30 hari sebelum kedaluwarsa di Produk dan Kasir tanpa memblokir penjualan.
+- **Laporan rentang tanggal, pengeluaran & laporan lanjutan (`flexible_reports_expenses` & `advanced_reports`, `stable`):** `daily_expenses` (migrasi `0025`) mencatat pengeluaran operasional harian dan ditampilkan pada tab Laporan > Pengeluaran bersama filter rentang tanggal bebas (`startDate`–`endDate`) dan laba bersih sederhana. Laporan lanjutan (`src/lib/advanced-reports.ts`, tab `?tab=lanjutan`) murni membaca data lokal (produk terlaris, perkiraan margin memakai `last_purchase_cost`, penjualan per jam/kasir, prediksi stok habis ≤ 7 hari).
+- **Akuntansi lengkap (`full_accounting`, `stable`):** halaman `/akuntansi` (tautan lama `/laporan?tab=akuntansi` di-redirect) mencakup jurnal umum, buku besar, neraca saldo, laba rugi, neraca sederhana, analisa, dan tutup buku (`accounting_locked_through`, migrasi `0020`). Logika murni di `src/lib/accounting.ts` (bagan akun bawaan 12 akun), jurnal manual Admin append-only di `journal_entries` (migrasi `0013`) dengan pembatalan entri pembalik, serta jurnal otomatis turunan saat dibaca tanpa disimpan ganda.
 - `users_cache`: ID, nama, peran, status aktif. **Jangan simpan kata sandi.**
 - `session_meta`: pengguna terakhir, waktu login online terakhir, batas sesi offline 7 hari, pemeriksa PIN yang sudah di-hash dengan salt.
 - `sync_state`: waktu sinkronisasi terakhir, kursor unduhan server, jumlah antrean, kesalahan terakhir.
+- `sync_conflicts`: daftar konflik lokal vs server yang menunggu keputusan Admin.
 - `audit_logs`: tindakan sensitif Admin, pelaku, waktu, dan alasan.
-- `cart_draft`: keranjang yang belum selesai agar tidak hilang saat browser tertutup.
+- `cart_draft`: keranjang aktif dan keranjang ditahan agar tidak hilang saat browser tertutup (otomatis diselaraskan ulang bila `sale_mode` produk berubah).
 
 ### 5.9 Migrasi lokal
 
-- Setiap perubahan skema IndexedDB menaikkan versi Dexie dan menyediakan migrasi.
+- Setiap perubahan skema IndexedDB menaikkan versi Dexie (saat ini `POS_DB_SCHEMA_VERSION = 20`) dan menyediakan migrasi non-destruktif.
 - Migrasi tidak boleh menghapus transaksi atau outbox yang belum tersinkron.
 - Uji migrasi dari versi sebelumnya sebelum rilis.
 
 ## 6. Model Data Online (Supabase Postgres)
 
-Tabel online mencerminkan data lokal, ditambah `store_id` agar siap berkembang, walaupun MVP hanya 1 toko:
+Tabel online mencerminkan data lokal, ditambah `store_id` agar siap berkembang, walaupun MVP hanya 1 toko. Seluruh perubahan skema dikelola melalui migrasi **`supabase/migrations/0001` hingga `0027`** dan divalidasi secara lokal memakai PGlite (`tests/db/validate-migrations.mjs`, termasuk ekstensi `pg_trgm` untuk migrasi `0021`):
 
-- `stores`, `profiles` (terhubung ke Supabase Auth, peran `admin`/`cashier`)
-- `categories`, `products`, `stock_movements`
-- `transactions`, `transaction_items`, `refunds`
-- `bundles`, `members`, `point_ledger`, `credit_customers`, `customer_credits`, `credit_payments`, `suppliers`, `supplier_purchases`, `supplier_purchase_items`, `supplier_payments`, `cashier_shifts`, `journal_entries` (fitur beta di balik saklar)
+- `stores`, `profiles` (terhubung ke Supabase Auth, peran `admin`/`cashier`), `login_attempts` (pembatasan percobaan login server, migrasi `0014`)
+- `categories`, `products` (termasuk `pack_size`, `discount_percent`, `pack_price`, `base_unit`, `wholesale_min_qty`, `expiry_date`, `sale_mode`, migrasi `0015`–`0019`, `0026`–`0027`), `stock_movements` (mendukung angka desimal untuk `kg`/`liter`, migrasi `0022`)
+- `transactions`, `transaction_items`, `transaction_payments`, `refunds`
+- `bundles`, `members`, `point_ledger`, `credit_customers`, `customer_credits`, `credit_payments`, `suppliers`, `supplier_purchases`, `supplier_purchase_items`, `supplier_payments`, `supplier_returns`, `supplier_return_items`, `cashier_shifts`, `cash_drawer_movements`, `journal_entries`, `stock_opname_sessions`, `stock_opname_items`, `daily_expenses` (seluruhnya fitur `stable` di balik saklar)
 - `audit_logs`, `sync_receipts`
 
 Aturan wajib:
@@ -342,7 +354,7 @@ Aturan stok:
 
 1. Ambil outbox `pending` dari yang paling lama.
 2. Kirim dalam kelompok kecil ke server function.
-3. Server memvalidasi sesi, peran, bentuk data, total uang, dan kepemilikan toko.
+3. Server memvalidasi sesi, peran, bentuk data, total uang, kepemilikan toko, serta aturan **`sale_mode` produk** secara seragam untuk Kasir maupun Admin (`unit_only` menolak penjualan kemasan, `pack_only` mewajibkan penjualan kemasan kelipatan `pack_size`, sementara item komponen paket bundle dengan `bundle_id` dikecualikan agar paket tetap sah).
 4. Server menulis data dengan kunci anti-duplikat.
 5. Server mengembalikan daftar ID yang diterima.
 6. Perangkat menandai data dan outbox sebagai `synced`/`done` hanya setelah konfirmasi server.
@@ -352,16 +364,16 @@ Kegagalan jaringan tidak menghapus data lokal. Percobaan ulang memakai jeda bert
 ### 8.2 Pull (server ke perangkat)
 
 1. Setelah push selesai, perangkat meminta perubahan sejak kursor terakhir.
-2. Perubahan produk, kategori, pengaturan, riwayat stok, **transaksi beserta itemnya, dan refund** diterapkan ke IndexedDB, sehingga riwayat dan laporan pulih setelah hapus cache atau ganti perangkat (login online sekali, sinkronisasi awal otomatis). Riwayat diunduh per halaman 500 transaksi/refund (`has_more` + kursor lanjutan) sampai habis.
+2. Perubahan produk (dengan normalisasi kompatibilitas perangkat lama untuk `base_unit`, `pack_size`, `pack_price`, `discount_percent`, dan `sale_mode`), kategori, pengaturan, riwayat stok, **transaksi beserta itemnya, dan refund** diterapkan ke IndexedDB, sehingga riwayat dan laporan pulih setelah hapus cache atau ganti perangkat (login online sekali, sinkronisasi awal otomatis). Riwayat diunduh per halaman 500 transaksi/refund (`has_more` + kursor lanjutan) sampai habis.
 3. Kursor hanya maju setelah perubahan berhasil disimpan lokal. Transaksi memakai `transactions.updated_at` (migrasi `0004`, trigger menyentuh setiap update) agar perubahan status oleh refund ikut terunduh; refund memakai `refunds.synced_at` (waktu server).
-4. Jika produk lokal yang sama juga berubah dan belum tersinkron, tampilkan konflik untuk dipilih Admin. Transaksi/refund lokal yang belum tersinkron tidak ditimpa versi server.
+4. Jika produk lokal yang sama juga berubah dan belum tersinkron, bandingkan seluruh kolom penting (termasuk `sale_mode`, `pack_size`, `pack_price`, `discount_percent`, `wholesale_price`, `wholesale_min_qty`, `base_unit`, `expiry_date`, dan `category_id`) dan tampilkan konflik untuk dipilih Admin di `ConflictResolutionModal`. Transaksi/refund lokal yang belum tersinkron tidak ditimpa versi server.
 5. Transaksi yang belum pernah tersinkron lalu cache dihapus tidak dapat dipulihkan; modal Status Offline mengingatkan untuk sinkron dulu.
 
 ### 8.3 Konflik
 
 - **Transaksi dan refund:** tidak saling menimpa; setiap catatan mempunyai UUID sendiri.
 - **Stok:** movement dari semua perangkat dijumlahkan. Jangan menimpa stok hanya dengan angka akhir dari satu perangkat.
-- **Produk/kategori/pengaturan:** gunakan `version`. Bila versi server dan lokal sama-sama berubah dari versi dasar yang sama, minta Admin memilih. Jangan menimpa diam-diam.
+- **Produk/kategori/pengaturan:** gunakan `version` dan perbandingan kolom lengkap. Bila versi server dan lokal sama-sama berubah dari versi dasar yang sama, tampilkan perbandingan rinci (nama, SKU, harga, mode jual, isi & harga kemasan, diskon kemasan, harga grosir + minimum kemasan, batas stok, status) di `ConflictResolutionModal` dan minta Admin memilih. Jangan menimpa diam-diam.
 - **Penghapusan produk:** gunakan `deleted_at` (soft delete) agar riwayat transaksi tetap utuh.
 
 ## 9. PWA dan Service Worker
@@ -461,9 +473,9 @@ Contoh pemakaian modal: pembayaran, tambah/ubah produk, diskon Admin, PIN Admin,
 
 ## 13. Cadangan dan Pemulihan
 
-- Admin dapat mengunduh cadangan JSON berisi skema versi, produk, kategori, stok, transaksi, item, refund, movement, pengaturan, dan outbox yang belum tersinkron.
+- Admin dapat mengunduh cadangan JSON berisi skema versi, produk (termasuk `base_unit`, `pack_size`, `pack_price`, `sale_mode`, `discount_percent`, harga grosir, `last_purchase_cost`, dan `expiry_date`), kategori, stok, transaksi, item (termasuk `sale_unit`, `base_unit_snapshot`, `pack_size_snapshot`, dan `pack_price_snapshot`), refund, movement, pengaturan, data fitur aktif, dan outbox yang belum tersinkron.
 - File cadangan berisi data usaha. Tampilkan peringatan agar disimpan di tempat aman.
-- Pemulihan memvalidasi versi skema dan isi file sebelum menulis.
+- Pemulihan memvalidasi versi skema dan isi file sebelum menulis, serta menormalisasi cadangan lama agar aman dipakai ulang.
 - Pemulihan tidak boleh menimpa data yang ada tanpa konfirmasi Admin yang jelas.
 - Setelah pemulihan, tampilkan ringkasan jumlah data dan status sinkronisasi.
 
@@ -491,25 +503,29 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 ### Unit
 
 - Perhitungan uang, diskon, pajak, total, dan kembalian.
+- Aturan satuan dasar, angka desimal (`kg`/`liter`), kemasan (`pack_size` bulat > 1, `pack_price`, `discount_percent`), `sale_mode`, harga grosir otomatis per kemasan, serta impor/ekspor CSV produk.
 - Ringkasan struk pasca-refund sebagian maupun penuh (`receipt.logic.ts`).
 - Aturan stok cukup/tidak cukup dan override Admin.
 - Format Rupiah dan tanggal Indonesia.
 - Validasi parameter URL (`validateSearch`) untuk seluruh rute dan sanitasi `redirect` login (`route-search.ts`).
 - Penguncian scroll berlapis (`scroll-lock.ts`) serta perilaku komponen reusable (`Calendar`, `Select`, `SearchInput`, `ConfirmProvider`, `TanStack Form`).
 
-### Integrasi lokal
+### Integrasi lokal & database
 
 - Transaksi tersimpan bersama item, movement stok, dan outbox dalam satu proses.
 - Kegagalan di tengah proses membatalkan seluruh transaksi lokal.
 - Data tetap ada setelah database lokal ditutup dan dibuka kembali.
-- Migrasi skema IndexedDB tidak menghapus antrean belum tersinkron.
+- Migrasi skema IndexedDB (hingga Dexie v20) tidak menghapus antrean belum tersinkron.
+- Cadangan dan pemulihan JSON mempertahankan kemasan, mode jual, diskon produk, serta snapshot satuan/kemasan item transaksi (termasuk cadangan lama).
+- Validasi migrasi Supabase `0001`–`0027` secara lokal memakai PGlite (`pnpm test:db` / `tests/db/validate-migrations.mjs`), termasuk idempotensi ulang dan pemeriksaan RLS.
 
 ### Sinkronisasi
 
 - Push berhasil menandai data sebagai tersinkron.
 - Push gagal tidak menghapus data lokal.
 - Pengiriman ulang transaksi yang sama tidak membuat duplikat di server.
-- Konflik produk terdeteksi dan tidak menimpa diam-diam.
+- Validasi `sale_mode` transaksi di server berjalan seragam untuk Kasir dan Admin, dengan pengecualian item komponen paket bundle.
+- Konflik produk (termasuk `sale_mode`, kemasan, diskon, grosir) terdeteksi dan tidak menimpa diam-diam.
 - Movement stok dari dua perangkat dijumlahkan dengan benar.
 
 ### End-to-end
@@ -547,22 +563,19 @@ Indikator status selalu terlihat: **Online/Offline**, jumlah menunggu sinkronisa
 13. **StyleX modular per kontrol (`src/styles/controls/*`)** memisahkan definisi gaya komponen (`button`, `input`, `select`, `calendar`, `modal`, `table`, dsb.) dan utilitas layout/spacing/surface agar mudah dirawat sambil tetap diekspor lewat satu objek `u` di `src/styles/utilities.ts`.
 14. **Scroll lock terpusat berbasis stack (`src/lib/scroll-lock.ts`)** memastikan `PinLockScreen`, menu melayang `AppShell` (mobile & desktop), `Modal`, serta popover `Select` dan `Calendar` mengunci scroll halaman belakang secara konsisten tanpa konflik saat overlay bertumpuk.
 15. **Struk 58 mm pasca-refund bersifat aditif** (`computeReceiptRefundSummary`): data transaksi awal tetap utuh untuk keperluan audit, lalu ditambah ringkasan status refund, qty item direfund, potongan nominal Refund, dan Total Bersih.
-16. **Validasi URL search params (`validateSearch`) berbasis Zod v4** diterapkan di seluruh 6 rute halaman dengan penghapusan parameter default, `replace: true` untuk pembaruan filter/pencarian, serta whitelist `sanitizeInternalRedirect` pada `/login`.
-13. **StyleX modular per kontrol (`src/styles/controls/*`)** memisahkan definisi gaya komponen (`button`, `input`, `select`, `calendar`, `modal`, `table`, dsb.) dan utilitas layout/spacing/surface agar mudah dirawat sambil tetap diekspor lewat satu objek `u` di `src/styles/utilities.ts`.
-14. **Scroll lock terpusat berbasis stack (`src/lib/scroll-lock.ts`)** memastikan `PinLockScreen`, menu melayang `AppShell` (mobile & desktop), `Modal`, serta popover `Select` dan `Calendar` mengunci scroll halaman belakang secara konsisten tanpa konflik saat overlay bertumpuk.
-15. **Struk 58 mm pasca-refund bersifat aditif** (`computeReceiptRefundSummary`): data transaksi awal tetap utuh untuk keperluan audit, lalu ditambah ringkasan status refund, qty item direfund, potongan nominal Refund, dan Total Bersih.
 16. **DataTable memakai TanStack Table v9** (`useTable` + satu `dataTableFeatures` bersama di `src/components/ui/DataTable.tsx`, hanya fitur sorting + pagination yang didaftarkan). Kolom dibuat lewat `columnHelperFor<TData>()` dan disimpan di file `*.columns.tsx` pada fitur masing-masing (`products`, `transactions`, `reports`, riwayat stok); kolom data memakai `accessor`, kolom aksi memakai `display`, `align`/`className`/`maxWidth` di `meta`. Sorting memakai accessor sebagai nilai pembanding (klik header: naik, turun, urutan awal; kolom tak terurut diberi `enableSorting: false`). Pagination opt-in lewat props `pageSize` (Produk dan Transaksi 25; modal Riwayat Stok dan Laporan tanpa pagination). Isi cell: teks biasa satu baris terpotong tiga titik bila kepanjangan (dengan `title` untuk teks penuh), badge selalu sebaris dan tidak terpisah ke bawah.
-17. **Validasi URL search params (`validateSearch`) berbasis Zod v4** diterapkan di seluruh 6 rute halaman dengan penghapusan parameter default, `replace: true` untuk pembaruan filter/pencarian, serta whitelist `sanitizeInternalRedirect` pada `/login`.
+17. **Validasi URL search params (`validateSearch`) berbasis Zod v4** diterapkan di seluruh rute utama dan fitur dengan penghapusan parameter default, `replace: true` untuk pembaruan filter, penyimpanan teks pencarian (`q`) secara lokal demi stabilitas `SearchInput` Chrome Android, serta whitelist `sanitizeInternalRedirect` pada `/login`.
+18. **Mode jual & kemasan produk (`sale_mode`, `pack_size` bulat > 1, `pack_price`, `discount_percent`, grosir otomatis per kemasan)** dijaga konsisten lintas lapisan: pengaturan cepat melalui popover produk, penyesuaian otomatis keranjang aktif/ditahan saat mode jual berubah, penyelarasan CSV/label harga/cadangan JSON, deteksi konflik lengkap, dan validasi server yang seragam untuk Kasir maupun Admin dengan pengecualian item komponen paket bundle.
 
 ## 19. Di Luar MVP
 
-Jangan bangun pada versi pertama:
+Belum tersedia atau berada di luar cakupan saat ini:
 
-- Banyak cabang dan perpindahan stok antar-cabang.
-- Loyalitas, poin, dan member di luar aturan beta `loyalty` di atas (mis. tingkatan member, kedaluwarsa poin).
-- Integrasi penyedia pembayaran QRIS/kartu.
-- Pembelian supplier dan utang-piutang supplier di luar aturan beta `supplier_purchases` di atas (mis. retur pembelian, jatuh tempo/pengingat utang, piutang supplier).
-- Akuntansi di luar aturan beta `full_accounting` di atas (mis. akun kustom, FIFO/rata-rata, jurnal pajak terpisah, tutup buku/periode terkunci, atau laporan arus kas).
-- Toko online atau aplikasi pelanggan.
-- Prediksi stok dan laporan lanjutan di luar aturan beta `advanced_reports` di atas (mis. peramalan musiman, ekspor laporan lanjutan, atau margin historis per batch pembelian).
-- Shift kasir di luar aturan beta `cashier_shift` di atas (mis. kas masuk/keluar manual di tengah shift, serah terima kas antar-shift, atau mewajibkan shift sebelum transaksi).
+- Banyak cabang dan perpindahan stok antar-cabang (`multi_branch`, `planned`).
+- Integrasi penyedia pembayaran QRIS/kartu terhubung otomatis (`qris_connected`, `planned`).
+- Toko online atau aplikasi pelanggan (`online_store`, `planned`).
+- Loyalitas di luar aturan `loyalty` saat ini (mis. tingkatan member atau kedaluwarsa poin).
+- Pembelian supplier di luar aturan `supplier_purchases`/`supplier_returns` saat ini (mis. pengingat otomatis lintas kanal atau piutang supplier non-retur).
+- Akuntansi di luar aturan `full_accounting` saat ini (mis. akun kustom, metode FIFO/rata-rata, jurnal pajak terpisah, atau laporan arus kas).
+- Laporan lanjutan di luar aturan `advanced_reports` saat ini (mis. peramalan musiman atau margin historis per batch pembelian).
+- Shift kasir di luar aturan `cashier_shift`/`cash_drawer_movements` saat ini (mis. serah terima kas antar-shift atau mewajibkan shift sebelum transaksi).

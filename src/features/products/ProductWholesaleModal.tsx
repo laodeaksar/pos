@@ -9,7 +9,7 @@ import { updateProductWholesale } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
 import { formatRupiah } from '@/lib/format';
-import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import { hasPackUnit, resolvePackSalePrice, resolveProductSaleMode } from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { resolvePackPurchaseCost } from '@/lib/wholesale';
 import {
@@ -135,7 +135,15 @@ export function ProductWholesaleModal({
             Produk.
           </Alert>
         ) : (
-          <div
+          <>
+            {resolveProductSaleMode(product) === 'unit_only' && (
+              <Alert variant="warning">
+                Produk ini sedang diatur <strong>Satuan saja</strong>. Harga grosir tidak akan
+                tampil atau diterapkan di Kasir sampai mode diubah ke{' '}
+                <strong>Unit &amp; Satuan</strong> atau <strong>{containerLabel} saja</strong>.
+              </Alert>
+            )}
+            <div
             {...stylex.props(
               u.grid,
               u.grid_cols_2,
@@ -177,7 +185,8 @@ export function ProductWholesaleModal({
                   : 'Otomatis aktif di kasir'}
               </p>
             </div>
-          </div>
+            </div>
+          </>
         )}
 
         <div data-sx="space-y-3">

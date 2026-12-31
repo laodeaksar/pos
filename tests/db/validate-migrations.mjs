@@ -5,8 +5,9 @@
  */
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 
-const db = new PGlite();
+const db = new PGlite({ extensions: { pg_trgm } });
 const assert = (cond, msg) => {
   if (!cond) throw new Error(`GAGAL: ${msg}`);
   console.log(`ok - ${msg}`);
@@ -32,7 +33,37 @@ await db.exec(`
   end $$;
 `);
 
-for (const file of ['0001_initial_pos_schema.sql', '0002_atomic_sync.sql', '0003_grants.sql', '0004_pull_history.sql', '0005_feature_flags.sql', '0006_receipt_width_80.sql', '0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql', '0013_full_accounting.sql']) {
+const ALL_MIGRATIONS = [
+  '0001_initial_pos_schema.sql',
+  '0002_atomic_sync.sql',
+  '0003_grants.sql',
+  '0004_pull_history.sql',
+  '0005_feature_flags.sql',
+  '0006_receipt_width_80.sql',
+  '0007_wholesale_price.sql',
+  '0008_bundle_promo.sql',
+  '0009_loyalty.sql',
+  '0010_customer_credit.sql',
+  '0011_supplier_purchases.sql',
+  '0012_cashier_shift.sql',
+  '0013_full_accounting.sql',
+  '0014_login_rate_limit.sql',
+  '0015_product_pack_size.sql',
+  '0016_product_discount_percent.sql',
+  '0017_product_pack_price_and_sale_unit.sql',
+  '0018_product_base_unit.sql',
+  '0019_product_wholesale_min_qty.sql',
+  '0020_accounting_locked_through.sql',
+  '0021_search_column_indexes.sql',
+  '0022_decimal_quantities.sql',
+  '0023_debt_due_dates.sql',
+  '0024_query_performance_indexes.sql',
+  '0025_core_pos_operations.sql',
+  '0026_tahap2_pos_features.sql',
+  '0027_product_sale_mode.sql',
+];
+
+for (const file of ALL_MIGRATIONS) {
   // pgcrypto tidak tersedia di PGlite; gen_random_uuid() bawaan Postgres 13+.
   const sql = readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8')
     .replace('create extension if not exists "pgcrypto";', '-- pgcrypto (Supabase)');
@@ -44,12 +75,26 @@ await db.exec(
   readFileSync(new URL('../../supabase/migrations/0002_atomic_sync.sql', import.meta.url), 'utf8'),
 );
 console.log('ok - migrasi 0002 aman dijalankan ulang');
-// 0002 mengganti RPC versi lama; terapkan ulang 0007+0008+0009+0010+0011+0012+0013 agar RPC
-// final (price_type + bundle_id + riwayat poin + utang + supplier + shift) yang diuji.
-for (const file of ['0007_wholesale_price.sql', '0008_bundle_promo.sql', '0009_loyalty.sql', '0010_customer_credit.sql', '0011_supplier_purchases.sql', '0012_cashier_shift.sql', '0013_full_accounting.sql']) {
+// 0002 mengganti RPC versi lama; terapkan ulang migrasi lanjutan yang menyentuh RPC/kolom
+// agar versi final (0007..0027) yang diuji.
+const REPLAY_AFTER_0002 = [
+  '0007_wholesale_price.sql',
+  '0008_bundle_promo.sql',
+  '0009_loyalty.sql',
+  '0010_customer_credit.sql',
+  '0011_supplier_purchases.sql',
+  '0012_cashier_shift.sql',
+  '0013_full_accounting.sql',
+  '0017_product_pack_price_and_sale_unit.sql',
+  '0018_product_base_unit.sql',
+  '0022_decimal_quantities.sql',
+  '0023_debt_due_dates.sql',
+  '0027_product_sale_mode.sql',
+];
+for (const file of REPLAY_AFTER_0002) {
   await db.exec(readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
 }
-console.log('ok - migrasi 0007+0008+0009+0010+0011+0012+0013 aman dijalankan ulang setelah 0002');
+console.log('ok - migrasi 0007..0027 (RPC & mode jual) aman dijalankan ulang setelah 0002');
 
 const storeA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const storeB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -1155,6 +1200,74 @@ assert(
   'kebijakan RLS jurnal: select Admin dan insert Admin, tanpa update/delete',
 );
 
+
+// --- Validasi migrasi 0014..0027 (kemasan, satuan dasar, desimal, operasional, sale_mode). ---
+const prodCols = await db.query(`
+  select column_name, data_type, column_default
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'products'
+    and column_name in (
+      'pack_size', 'discount_percent', 'pack_price', 'base_unit',
+      'wholesale_min_qty', 'stock_on_hand', 'expiry_date', 'sale_mode'
+    )
+  order by column_name
+`);
+assert(
+  prodCols.rows.length === 8,
+  'kolom kemasan, diskon, grosir, satuan dasar, kedaluwarsa, desimal, dan sale_mode tersedia di products',
+);
+const saleModeCol = prodCols.rows.find((row) => row.column_name === 'sale_mode');
+assert(
+  saleModeCol && String(saleModeCol.column_default).includes('both'),
+  'default kolom sale_mode pada products adalah both',
+);
+
+// Nilai sale_mode valid diterima dan nilai di luar daftar ditolak check constraint.
+await db.exec(`
+  update public.products set sale_mode = 'pack_only' where id = '${productA}';
+  update public.products set sale_mode = 'unit_only' where id = '${productA}';
+  update public.products set sale_mode = 'both' where id = '${productA}';
+`);
+console.log('ok - sale_mode both/unit_only/pack_only diterima database');
+
+let badSaleModeBlocked = false;
+try {
+  await db.exec(`update public.products set sale_mode = 'invalid_mode' where id = '${productA}';`);
+} catch {
+  badSaleModeBlocked = true;
+}
+assert(badSaleModeBlocked, 'nilai sale_mode tidak valid ditolak check constraint');
+
+// Migrasi 0027 aman dijalankan ulang (idempoten).
+await db.exec(
+  readFileSync(new URL('../../supabase/migrations/0027_product_sale_mode.sql', import.meta.url), 'utf8'),
+);
+console.log('ok - migrasi 0027_product_sale_mode.sql aman dijalankan ulang');
+
+// Pastikan kolom kuantitas desimal (0022) bertipe numeric.
+const stockCol = prodCols.rows.find((row) => row.column_name === 'stock_on_hand');
+assert(stockCol && stockCol.data_type === 'numeric', 'products.stock_on_hand mendukung desimal (numeric)');
+
+// Pastikan tabel baru dari 0014, 0025, dan 0026 mengaktifkan RLS.
+const newTablesRls = await db.query(`
+  select relname, relrowsecurity
+  from pg_class
+  where relname in (
+    'login_attempts',
+    'stock_opname_sessions',
+    'stock_opname_items',
+    'cash_drawer_movements',
+    'transaction_payments',
+    'daily_expenses',
+    'supplier_returns',
+    'supplier_return_items'
+  )
+  order by relname
+`);
+assert(
+  newTablesRls.rows.length === 8 && newTablesRls.rows.every((r) => r.relrowsecurity === true),
+  'semua tabel baru migrasi 0014..0026 ada dan RLS aktif',
+);
 
 console.log('\nSemua validasi migrasi lokal lulus.');
 await db.close();

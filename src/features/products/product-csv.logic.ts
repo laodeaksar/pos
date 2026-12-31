@@ -1,5 +1,13 @@
-import type { BaseUnit, CategoryRecord, ProductRecord } from '@/lib/db/schema';
+import type { BaseUnit, CategoryRecord, ProductRecord, ProductSaleMode } from '@/lib/db/schema';
+import {
+  formatProductSaleModeLabel,
+  hasPackUnit,
+  normalizeProductSaleMode,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import { isValidQuantity } from '@/lib/quantity';
+import { packContainerLabel } from '@/lib/unit';
+import { normalizeAndValidateProductWholesale } from '@/lib/wholesale';
 
 export const PRODUCT_CSV_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 export const PRODUCT_CSV_MAX_ROWS = 2000;
@@ -15,12 +23,15 @@ export const PRODUCT_CSV_HEADERS = [
   'base_unit',
   'pack_size',
   'pack_price',
+  'sale_mode',
+  'discount_percent',
   'stock_on_hand',
   'low_stock_threshold',
   'is_active',
 ] as const;
 
 const VALID_BASE_UNITS = new Set<BaseUnit>(['pcs', 'kg', 'butir', 'liter']);
+const VALID_SALE_MODES = new Set<ProductSaleMode>(['both', 'unit_only', 'pack_only']);
 
 /**
  * Menetralkan awalan formula spreadsheet (`=`, `+`, `-`, `@`, tab, CR)
@@ -127,6 +138,8 @@ export function generateProductCatalogCsv(
       p.base_unit ?? 'pcs',
       p.pack_size ?? '',
       p.pack_price ?? '',
+      resolveProductSaleMode(p),
+      p.discount_percent ?? '',
       p.stock_on_hand,
       p.low_stock_threshold,
       p.is_active ? 'true' : 'false',
@@ -146,10 +159,12 @@ export function generateProductTemplateCsv(): string {
       'Beras Ramos 5kg',
       'Sembako',
       75000,
-      72000,
-      5,
+      720000,
+      3,
       'pcs',
-      '',
+      10,
+      740000,
+      'both',
       '',
       20,
       5,
@@ -168,6 +183,8 @@ export function generateProductTemplateCsv(): string {
       'kg',
       25,
       410000,
+      'both',
+      5,
       50,
       10,
       'true',
@@ -194,6 +211,8 @@ export interface ProductCsvParsedItem {
   baseUnit: BaseUnit;
   packSize: number | null;
   packPrice: number | null;
+  saleMode: ProductSaleMode;
+  discountPercent: number | null;
   stockOnHand: number;
   lowStockThreshold: number;
   isActive: boolean;
@@ -361,21 +380,7 @@ export function previewProductCsvImport(
       price = parsedPrice.value;
     }
 
-    const parsedWholesale = parseOptionalInt(getCell(row, 'wholesale_price'));
-    let wholesalePrice: number | null = null;
-    if (!parsedWholesale.ok) {
-      errors.push('Harga grosir harus bilangan bulat Rupiah >= 0.');
-    } else {
-      wholesalePrice = parsedWholesale.value;
-    }
-
-    const parsedWholesaleMin = parseOptionalInt(getCell(row, 'wholesale_min_qty'));
-    let wholesaleMinQty: number | null = null;
-    if (!parsedWholesaleMin.ok || (parsedWholesaleMin.value !== null && parsedWholesaleMin.value < 1)) {
-      errors.push('Minimum grosir harus bilangan bulat >= 1.');
-    } else {
-      wholesaleMinQty = parsedWholesaleMin.value;
-    }
+    const hasCol = (key: string) => colIndex(key) >= 0;
 
     const unitRaw = cleanImportedText(getCell(row, 'base_unit')).toLowerCase();
     let baseUnit: BaseUnit = existing?.base_unit ?? 'pcs';
@@ -386,21 +391,139 @@ export function previewProductCsvImport(
         errors.push(`Satuan dasar "${unitRaw}" tidak valid (gunakan pcs, kg, butir, atau liter).`);
       }
     }
+    const containerLower = packContainerLabel(baseUnit).toLowerCase();
 
-    const parsedPackSize = parseOptionalNumber(getCell(row, 'pack_size'));
-    let packSize: number | null = null;
-    if (!parsedPackSize.ok) {
-      errors.push('Isi per pack harus angka positif.');
-    } else if (parsedPackSize.value !== null && parsedPackSize.value > 1) {
-      packSize = parsedPackSize.value;
+    let packSize: number | null =
+      !hasCol('pack_size') && existing ? (existing.pack_size ?? null) : null;
+    if (hasCol('pack_size')) {
+      const parsedPackSize = parseOptionalNumber(getCell(row, 'pack_size'));
+      if (!parsedPackSize.ok) {
+        errors.push(`Isi per ${containerLower} harus bilangan bulat positif.`);
+      } else if (parsedPackSize.value !== null) {
+        if (!Number.isSafeInteger(parsedPackSize.value)) {
+          errors.push(`Isi per ${containerLower} harus bilangan bulat (tidak boleh desimal).`);
+        } else if (parsedPackSize.value > 1) {
+          packSize = parsedPackSize.value;
+        }
+      }
+    }
+    const validPack = hasPackUnit(packSize);
+
+    let packPrice: number | null =
+      !hasCol('pack_price') && existing && validPack ? (existing.pack_price ?? null) : null;
+    if (hasCol('pack_price')) {
+      const parsedPackPrice = parseOptionalInt(getCell(row, 'pack_price'));
+      if (!parsedPackPrice.ok) {
+        errors.push(`Harga per ${containerLower} harus bilangan bulat Rupiah >= 0.`);
+      } else if (validPack && parsedPackPrice.value !== null) {
+        packPrice = parsedPackPrice.value;
+      } else {
+        packPrice = null;
+      }
     }
 
-    const parsedPackPrice = parseOptionalInt(getCell(row, 'pack_price'));
-    let packPrice: number | null = null;
-    if (!parsedPackPrice.ok) {
-      errors.push('Harga per pack harus bilangan bulat Rupiah >= 0.');
-    } else if (packSize !== null && parsedPackPrice.value !== null) {
-      packPrice = parsedPackPrice.value;
+    const saleModeRaw = cleanImportedText(getCell(row, 'sale_mode')).toLowerCase();
+    let saleMode: ProductSaleMode = validPack
+      ? resolveProductSaleMode({
+          pack_size: packSize,
+          sale_mode: existing ? normalizeProductSaleMode(existing.sale_mode) : 'both',
+        })
+      : 'unit_only';
+    if (hasCol('sale_mode') && saleModeRaw) {
+      if (!VALID_SALE_MODES.has(saleModeRaw as ProductSaleMode)) {
+        errors.push(
+          `Mode jual "${saleModeRaw}" tidak valid (gunakan both, unit_only, atau pack_only).`,
+        );
+      } else {
+        const requestedMode = saleModeRaw as ProductSaleMode;
+        if (requestedMode !== 'unit_only' && !validPack) {
+          errors.push(
+            `Mode jual ${formatProductSaleModeLabel(requestedMode, baseUnit)} membutuhkan isi per ${containerLower} bilangan bulat > 1.`,
+          );
+        } else {
+          saleMode = validPack ? requestedMode : 'unit_only';
+        }
+      }
+    }
+
+    let discountPercent: number | null =
+      !hasCol('discount_percent') && existing && validPack
+        ? (existing.discount_percent ?? null)
+        : null;
+    if (hasCol('discount_percent')) {
+      const parsedDiscount = parseOptionalInt(getCell(row, 'discount_percent'));
+      if (
+        !parsedDiscount.ok ||
+        (parsedDiscount.value !== null && parsedDiscount.value > 100)
+      ) {
+        errors.push('Diskon kemasan harus bilangan bulat 0 sampai 100.');
+      } else if (parsedDiscount.value !== null && parsedDiscount.value > 0) {
+        if (!validPack) {
+          errors.push(
+            `Diskon kemasan membutuhkan isi per ${containerLower} bilangan bulat > 1.`,
+          );
+        } else {
+          discountPercent = parsedDiscount.value;
+        }
+      } else {
+        discountPercent = null;
+      }
+    }
+
+    let wholesalePrice: number | null =
+      !hasCol('wholesale_price') && existing && validPack
+        ? (existing.wholesale_price ?? null)
+        : null;
+    let wholesaleMinQty: number | null =
+      !hasCol('wholesale_min_qty') && existing && validPack
+        ? (existing.wholesale_min_qty ?? null)
+        : null;
+    if (hasCol('wholesale_price')) {
+      const parsedWholesale = parseOptionalInt(getCell(row, 'wholesale_price'));
+      if (!parsedWholesale.ok) {
+        errors.push('Harga grosir harus bilangan bulat Rupiah >= 0.');
+      } else {
+        wholesalePrice = parsedWholesale.value;
+      }
+    }
+    if (hasCol('wholesale_min_qty')) {
+      const parsedWholesaleMin = parseOptionalInt(getCell(row, 'wholesale_min_qty'));
+      if (
+        !parsedWholesaleMin.ok ||
+        (parsedWholesaleMin.value !== null && parsedWholesaleMin.value < 1)
+      ) {
+        errors.push('Minimum grosir harus bilangan bulat >= 1.');
+      } else {
+        wholesaleMinQty = parsedWholesaleMin.value;
+      }
+    }
+    if (wholesalePrice !== null || wholesaleMinQty !== null) {
+      if (!validPack && (hasCol('wholesale_price') || hasCol('wholesale_min_qty'))) {
+        errors.push(
+          `Harga grosir membutuhkan isi per ${containerLower} bilangan bulat > 1.`,
+        );
+        wholesalePrice = null;
+        wholesaleMinQty = null;
+      } else if (!validPack) {
+        wholesalePrice = null;
+        wholesaleMinQty = null;
+      } else if (hasCol('wholesale_price') || hasCol('wholesale_min_qty') || hasCol('pack_size')) {
+        try {
+          const normalizedWholesale = normalizeAndValidateProductWholesale({
+            packSize,
+            wholesalePrice,
+            wholesaleMinQty,
+            lastPurchaseCost: existing?.last_purchase_cost ?? null,
+            baseUnit,
+          });
+          wholesalePrice = normalizedWholesale.wholesale_price;
+          wholesaleMinQty = normalizedWholesale.wholesale_min_qty;
+        } catch (err) {
+          errors.push(
+            err instanceof Error ? err.message : 'Pengaturan harga grosir tidak valid.',
+          );
+        }
+      }
     }
 
     const parsedStock = parseOptionalNumber(getCell(row, 'stock_on_hand'));
@@ -465,6 +588,8 @@ export function previewProductCsvImport(
       baseUnit,
       packSize,
       packPrice,
+      saleMode,
+      discountPercent,
       stockOnHand,
       lowStockThreshold,
       isActive,

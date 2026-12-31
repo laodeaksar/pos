@@ -347,7 +347,6 @@ export function ProductFormModal({
             {(field) => (
               <NumberInput
                 label={`Isi per ${containerLabel}`}
-                allowDecimal={currentBaseUnit === 'kg' || currentBaseUnit === 'liter'}
                 suffixAction={
                   <form.Field name="base_unit">
                     {(unitField) => {
@@ -441,7 +440,7 @@ export function ProductFormModal({
                 onBlur={field.handleBlur}
                 onValueChange={field.handleChange}
                 error={getFieldError(field.state.meta.errors)}
-                validatorHint={`Isi per ${containerLabelLower} harus bilangan bulat 1 atau lebih, atau kosongkan.`}
+                validatorHint={`Isi per ${containerLabelLower} harus bilangan bulat 2 atau lebih, atau kosongkan.`}
                 helperText={`Ketuk satuan di kanan untuk memilih pcs/kg/butir/liter. Stok tetap tercatat per ${currentBaseUnit}.`}
               />
             )}

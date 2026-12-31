@@ -9,7 +9,11 @@ import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { updateProductDiscount } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
 import { getFieldError, toIntegerOrDefault } from '@/lib/form';
-import { hasPackUnit, resolvePackDiscountedPricing } from '@/lib/pack';
+import {
+  hasPackUnit,
+  resolvePackDiscountedPricing,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import { productDiscountSchema, type ProductDiscountFormValues } from './schemas';
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -118,10 +122,19 @@ export function ProductDiscountModal({
         {!packPricing.hasPack ? (
           <Alert variant="warning">
             Diskon hanya berlaku untuk penjualan per {containerLabelLower} (tidak berlaku per satuan).
-            Atur Isi per {containerLabel} lebih dari 1 pada menu Ubah Produk terlebih dahulu.
+            Atur Isi per {containerLabel} lebih dari 1 terlebih dahulu di menu Penjualan Unit /
+            Satuan atau Ubah Produk.
           </Alert>
         ) : (
-          <div
+          <>
+            {resolveProductSaleMode(product) === 'unit_only' && (
+              <Alert variant="warning">
+                Produk ini sedang diatur <strong>Satuan saja</strong>. Diskon {containerLabelLower}{' '}
+                tidak akan tampil atau diterapkan di Kasir sampai mode diubah ke{' '}
+                <strong>Unit &amp; Satuan</strong> atau <strong>{containerLabel} saja</strong>.
+              </Alert>
+            )}
+            <div
             {...stylex.props(
               u.grid,
               u.grid_cols_2,
@@ -175,7 +188,8 @@ export function ProductDiscountModal({
                 </p>
               )}
             </div>
-          </div>
+            </div>
+          </>
         )}
 
         <form.Field name="discount_percent">

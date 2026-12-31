@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { Button, Checkbox, Modal, MoneyText } from '@/components/ui';
 import type { ProductRecord } from '@/lib/db/schema';
+import { formatRupiah } from '@/lib/format';
+import { hasPackUnit, resolvePackSalePrice, resolveProductSaleMode } from '@/lib/pack';
+import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { priceLabelsModalStyles as styles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 
@@ -100,21 +103,47 @@ export function PriceLabelsModal({ open, onClose, products }: PriceLabelsModalPr
         </div>
 
         <div id="price-labels-print-area" {...stylex.props(styles.labelGrid)}>
-          {selected.map((product) => (
-            <div key={product.id} {...stylex.props(styles.labelCard)}>
-              <p {...stylex.props(u.text_sm, u.font_bold, u.leading_tight)}>{product.name}</p>
-              <MoneyText
-                amount={product.price}
-                className={[u.text_lg, u.font_bold]}
-              />
-              <p {...stylex.props(u.text_xs, styles.barcodeText)}>
-                {product.barcode ?? product.sku}
-              </p>
-              {product.barcode && (
-                <p {...stylex.props(u.text_10px, styles.barcodeText)}>SKU {product.sku}</p>
-              )}
-            </div>
-          ))}
+          {selected.map((product) => {
+            const baseUnit = productBaseUnit(product);
+            const containerLabel = packContainerLabel(baseUnit);
+            const containerLower = containerLabel.toLowerCase();
+            const saleMode = resolveProductSaleMode(product);
+            const hasPack = hasPackUnit(product.pack_size);
+            const isPackOnly = saleMode === 'pack_only' && hasPack;
+            const packSalePrice = hasPack
+              ? resolvePackSalePrice(product.price, product.pack_size!, product.pack_price)
+              : null;
+            return (
+              <div key={product.id} {...stylex.props(styles.labelCard)}>
+                <p {...stylex.props(u.text_sm, u.font_bold, u.leading_tight)}>{product.name}</p>
+                <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1)}>
+                  <MoneyText
+                    amount={isPackOnly && packSalePrice !== null ? packSalePrice : product.price}
+                    className={[u.text_lg, u.font_bold]}
+                  />
+                  <span {...stylex.props(u.text_xs, styles.barcodeText)}>
+                    /{isPackOnly ? containerLower : baseUnit}
+                  </span>
+                </div>
+                {isPackOnly && hasPack && (
+                  <p {...stylex.props(u.text_10px, styles.barcodeText)}>
+                    1 {containerLower} = {product.pack_size} {baseUnit} ({formatRupiah(product.price)}/{baseUnit})
+                  </p>
+                )}
+                {!isPackOnly && saleMode === 'both' && hasPack && packSalePrice !== null && (
+                  <p {...stylex.props(u.text_10px, styles.barcodeText)}>
+                    1 {containerLower} ({product.pack_size} {baseUnit}): {formatRupiah(packSalePrice)}
+                  </p>
+                )}
+                <p {...stylex.props(u.text_xs, styles.barcodeText)}>
+                  {product.barcode ?? product.sku}
+                </p>
+                {product.barcode && (
+                  <p {...stylex.props(u.text_10px, styles.barcodeText)}>SKU {product.sku}</p>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </Modal>

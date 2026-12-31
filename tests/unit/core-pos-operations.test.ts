@@ -99,6 +99,34 @@ describe('Product CSV import/export logic', () => {
       categories,
     );
     expect(exported).toContain("'=FORMULA_NAME");
+    expect(exported).toContain('sale_mode');
+    expect(exported).toContain('discount_percent');
+  });
+
+  it('validates sale_mode, discount_percent, integer pack_size, and wholesale pack rules in CSV', () => {
+    const preview = previewProductCsvImport(
+      [
+        'sku,name,price,base_unit,pack_size,pack_price,sale_mode,discount_percent,wholesale_price,wholesale_min_qty',
+        'OK-1,Beras Valid,15000,kg,10,145000,pack_only,5,140000,3',
+        'DEC-1,Beras Desimal,15000,kg,2.5,35000,both,,,',
+        'WH-1,Grosir Tanpa Pack,15000,pcs,,,,0,12000,3',
+        'MD-1,Mode Tanpa Pack,15000,pcs,,,pack_only,,,',
+        'DC-1,Diskon Tanpa Pack,15000,pcs,,,,10,,',
+      ].join('\n'),
+      [],
+      [],
+    );
+
+    expect(preview.createCount).toBe(1);
+    expect(preview.errorCount).toBe(4);
+    expect(preview.items[0]?.saleMode).toBe('pack_only');
+    expect(preview.items[0]?.discountPercent).toBe(5);
+    expect(preview.items[0]?.wholesalePrice).toBe(140000);
+    expect(preview.items[0]?.wholesaleMinQty).toBe(3);
+    expect(preview.items[1]?.errors.some((e) => e.includes('bilangan bulat'))).toBe(true);
+    expect(preview.items[2]?.errors.some((e) => e.includes('Harga grosir'))).toBe(true);
+    expect(preview.items[3]?.errors.some((e) => e.includes('Mode jual'))).toBe(true);
+    expect(preview.items[4]?.errors.some((e) => e.includes('Diskon kemasan'))).toBe(true);
   });
 });
 

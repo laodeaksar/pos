@@ -79,8 +79,10 @@ export function ProductMobileCardList({
           const baseUnit = productBaseUnit(p);
           const packPricing = resolvePackDiscountedPricing(p);
           const saleMode = resolveProductSaleMode(p);
+          const isUnitOnly = saleMode === 'unit_only';
           const showModeBadge = packPricing.hasPack && saleMode !== 'both';
-          const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
+          const wholesaleEval =
+            !isUnitOnly && wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
           const expiry = expiryTrackingEnabled ? getExpiryStatus(p.expiry_date) : null;
           const containerLabel = packContainerLabel(baseUnit);
           const containerLower = containerLabel.toLowerCase();
@@ -154,7 +156,8 @@ export function ProductMobileCardList({
                       </Badge>
                     )}
                   </div>
-                  {packPricing.hasPack &&
+                  {!isUnitOnly &&
+                    packPricing.hasPack &&
                     packPricing.discountPercent > 0 &&
                     packPricing.originalPackPrice != null &&
                     packPricing.finalPackPrice != null && (

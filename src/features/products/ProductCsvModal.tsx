@@ -186,8 +186,9 @@ export function ProductCsvModal({
           </p>
           <p {...stylex.props(u.text_xs, u.text_base_content_65)}>
             Kolom wajib: sku, name, price. Kolom tambahan: barcode, category, wholesale_price,
-            wholesale_min_qty, base_unit (pcs/kg/butir/liter), pack_size, pack_price, stock_on_hand,
-            low_stock_threshold, is_active. Maksimal 2 MB / 2.000 baris.
+            wholesale_min_qty, base_unit (pcs/kg/butir/liter), pack_size (bilangan bulat &gt; 1),
+            pack_price, sale_mode (both/unit_only/pack_only), discount_percent (0-100),
+            stock_on_hand, low_stock_threshold, is_active. Maksimal 2 MB / 2.000 baris.
           </p>
           <input
             ref={fileInputRef}

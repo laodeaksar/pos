@@ -41,22 +41,22 @@ Keputusan berikut disetujui Project Owner pada 16 Desember 2026. Jangan ubah tan
 
 - Nama aplikasi: **POS Kasir Offline**.
 - Pembayaran: tunai, transfer bank manual, dan QRIS manual. Tidak ada integrasi penyedia pembayaran pada MVP.
-- Struk 58 mm melalui dialog cetak browser, layar, atau PDF. Printer tidak wajib.
+- Struk standar 58 mm melalui dialog cetak browser, layar, atau PDF (opsi struk 80 mm tidak digunakan). Printer tidak wajib.
 - Barcode scanner opsional: USB/Bluetooth mode keyboard dan kamera bila browser mendukung.
 - Pajak bawaan 0%, hanya Admin yang dapat mengaktifkan/mengubah.
-- Diskon per item/per transaksi hanya Admin atau PIN Admin.
+- Diskon per item/per transaksi hanya Admin atau PIN Admin (pengecualian hanya diskon kemasan produk, harga grosir otomatis per kemasan, promo bundle, dan potongan poin member yang aturannya ditetapkan Admin dan diverifikasi server).
 - Kasir tidak dapat menjual melebihi stok. Override hanya Admin/PIN Admin dengan alasan wajib.
 - Batas stok menipis bawaan 5 satuan, dapat diubah per produk oleh Admin.
-- Satuan dasar produk dapat dipilih Admin di form produk lewat popover satuan pada input Isi per Pack: `pcs` (bawaan), `kg`, `butir`, atau `liter` (mis. beras 1 pack = 25 kg). Stok/transaksi tetap tercatat dalam satuan dasar dan label satuan tampil konsisten di stok, pembelian supplier, keranjang kasir, dan struk (snapshot `base_unit_snapshot` pada item transaksi). Jumlah desimal didukung untuk satuan kg dan liter (mis. 0,5 kg, ketelitian 3 angka di belakang koma; pcs/butir tetap bilangan bulat) atas arahan Project Owner 30 Desember 2026.
+- Satuan dasar produk dipilih Admin di form produk lewat popover satuan pada input Isi per Kemasan: `pcs` (bawaan), `kg`, `butir`, atau `liter` (dengan label wadah otomatis `Pack`, `Karung`, `Rak`, `Jerigen`). Jumlah desimal hingga 3 angka di belakang koma didukung untuk `kg` dan `liter` (`pcs`/`butir` tetap bilangan bulat). Kemasan (`pack_size` bilangan bulat aman > 1, `pack_price` opsional/otomatis, `discount_percent` 0–100 khusus kemasan dan tidak digabung grosir), **mode jual** (`both` = `Unit & Satuan`, `unit_only` = `Satuan saja`, `pack_only` = `<Kemasan> saja`), serta harga grosir otomatis per kemasan (`wholesale_price` + `wholesale_min_qty`, dikelola dari popover aksi cepat produk) dijaga konsisten lintas Produk, Kasir, Keranjang/Keranjang Ditahan (penyesuaian otomatis saat mode berubah), Label Harga, CSV, Cadangan JSON, dan validasi server (seragam untuk Admin maupun Kasir, dengan pengecualian item komponen paket bundle). Stok/transaksi tercatat dalam satuan dasar dengan snapshot (`base_unit_snapshot`, `sale_unit`, `pack_size_snapshot`, `pack_price_snapshot`) pada item transaksi.
 - Sesi offline paling lama 7 hari, dilindungi PIN pengguna.
 - Refund hanya Admin, wajib alasan, stok kembali, transaksi asli tidak dihapus, dan struk 58 mm menampilkan nilai awal plus status refund, qty direfund, nominal potongan Refund, dan Total Bersih.
-- Konflik produk dipilih Admin; perubahan stok dijumlahkan dari riwayat movement.
+- Konflik produk (termasuk mode jual, isi/harga kemasan, diskon kemasan, dan harga grosir) ditampilkan rinci untuk dipilih Admin; perubahan stok dijumlahkan dari riwayat movement.
 - Ekspor laporan CSV dan PDF.
 - UI memakai StyleX sebagai satu-satunya sistem gaya (migrasi dari Tailwind CSS + daisyUI pada 18 Desember 2026 atas arahan Project Owner, tampilan sama). Komponen yang dipakai berulang wajib reusable, termasuk popover `Select` dan `Calendar`.
 - Tema resmi adalah `pos` (terang, bawaan) dan `pos-dark` (gelap), didefinisikan sebagai token `light-dark(...)` di `src/styles/tokens.stylex.ts` dengan nilai warna/radius yang sama persis seperti tema lama. Dark mode wajib didukung dengan pilihan Sistem/Terang/Gelap.
 - Modal umum responsif: di HP muncul dari bawah, di PC/layar `sm` ke atas muncul di tengah. Khusus dialog konfirmasi menggunakan `ConfirmProvider` dan hook `useConfirm` (mengembalikan `Promise<boolean>`) yang selalu muncul di tengah layar di semua ukuran layar, dan otomatis batal (`false`) bila backdrop diklik atau `Esc` ditekan.
 - Scroll halaman belakang wajib terkunci saat layar kasir terkunci (PIN), menu melayang (mobile maupun desktop), modal, serta popover `Select`/`Calendar` terbuka (`src/lib/scroll-lock.ts`).
-- Parameter URL (`validateSearch`) aktif di seluruh 6 halaman (`Kasir`, `Produk`, `Riwayat`, `Laporan`, `Pengaturan`, `Login`), menghapus parameter bawaan agar URL bersih, dan memakai `replace: true` agar riwayat tombol Back tetap rapi.
+- Parameter URL (`validateSearch`) aktif di seluruh rute utama dan fitur (`Kasir`, `Produk`, `Riwayat`, `Laporan`, `Pengaturan`, `Login`, `Utang`, `Member`, `Supplier`, `Akuntansi`) khusus untuk filter/tanggal/status/tab (bukan teks pencarian `q`), menghapus parameter bawaan agar URL bersih, dan memakai `replace: true` agar riwayat tombol Back tetap rapi.
 - Hosting Cloudflare Workers free tier dan Supabase free tier.
 - Tidak ada layanan berbayar pada MVP.
 
@@ -98,9 +98,14 @@ Fitur masa depan (registri resmi `src/lib/feature-flags.ts`, tab Pengaturan > Fi
 - Fitur baru wajib terdaftar di registri sebelum kodenya dibuat; status `planned` berarti belum ada kode dan saklarnya tidak boleh menyala, `beta` berarti ada kode dan konfirmasi saat Admin mengaktifkan, `stable` berarti siap dipakai umum.
 - Semua fitur masa depan mati secara bawaan. Selama mati: UI fitur tidak dirender, logika transaksinya tidak jalan, dan perilaku MVP tidak berubah; tes lama tetap hijau tanpa mengubah ekspektasi.
 - Hanya Admin yang mengubah saklar; perubahan tercatat di audit log dan ikut sinkronisasi pengaturan toko. Menonaktifkan fitur tidak menghapus data fitur dan tidak mengubah riwayat.
-- Fitur yang menyentuh uang/stok tetap tunduk keputusan terkunci: diskon/refund/override hanya Admin/PIN Admin (pengecualian hanya diskon paket bundle resmi, potongan poin member resmi, dan pembayaran sebagian utang pelanggan resmi yang diverifikasi server terhadap definisi/saldo/catatan utang Admin), transaksi selesai tidak diedit, uang integer Rupiah.
+- Fitur yang menyentuh uang/stok tetap tunduk keputusan terkunci: diskon bebas/refund/override hanya Admin/PIN Admin (pengecualian hanya diskon kemasan produk resmi, harga grosir otomatis per kemasan resmi, diskon paket bundle resmi, potongan poin member resmi, dan pembayaran sebagian utang pelanggan resmi yang diverifikasi server terhadap aturan/definisi/saldo/catatan utang Admin), transaksi selesai tidak diedit, uang integer Rupiah. Validasi `sale_mode` transaksi di server berjalan seragam untuk Kasir maupun Admin dengan pengecualian item komponen paket bundle (`bundle_id`).
 - Fitur yang butuh internet wajib menandai `requiresOnline` dan gagal dengan pesan jelas saat offline. Kredensial integrasi (mis. QRIS terhubung) tidak pernah disimpan di Pengaturan aplikasi.
-- Gelombang A berstatus `beta`: barcode kamera, struk 80 mm, label harga, harga grosir, promo bundle. Gelombang B loyalitas/member (`loyalty`) berstatus `beta` (1 poin per Rp10.000 total bersih, 1 poin = potongan Rp100) utang pelanggan (`customer_credit`) berstatus `beta` (bayar sebagian resmi di Kasir, cicilan kasir, manual/koreksi/hapus khusus Admin, laporan utang terpisah di halaman `/utang`), dan pembelian supplier (`supplier_purchases`) berstatus `beta` (khusus Admin di Pengaturan > Supplier & Pembelian; stok bertambah lewat movement alasan `purchase`, harga beli per item + harga beli terakhir produk, sisa menjadi utang supplier dengan cicilan append-only dan overpay ditolak, pembelian tercatat tidak dapat diubah/dihapus), dan shift kasir (`cashier_shift`) berstatus `beta` (panel Shift Kasir di halaman Kasir; satu shift terbuka per kasir, kasir hanya shift miliknya, Admin melihat semua dan dapat menutupkan shift kasir, kas seharusnya = modal awal + tunai masuk bersih - refund tunai selama shift, transaksi dikaitkan `shift_id` hanya bila saklar aktif dan ada shift terbuka sehingga transaksi tanpa shift tetap boleh), dan laporan lanjutan (`advanced_reports`) berstatus `beta` (tab Laporan > Laporan Lanjutan hanya saat saklar aktif, murni baca data lokal tanpa migrasi baru; periode berakhir pada tanggal filter laporan terpilih dengan preset 1/7/30 hari; produk terlaris qty+omzet bersih setelah refund, margin = omzet bersih − qty bersih × `last_purchase_cost` dan "tidak tersedia" bila harga beli belum ada, penjualan per jam zona perangkat dan per kasir total bersih, prediksi stok dari rata-rata penjualan harian periode dengan tanda habis ≤ 7 hari dan produk tanpa penjualan ditandai tidak ada data; Gelombang B lengkap `beta`), dan akuntansi lengkap Gelombang C (`full_accounting`) berstatus `beta` (halaman `/akuntansi` hanya saat saklar aktif, tautan lama tab Laporan di-redirect; bagan akun bawaan 12 akun tanpa akun kustom, jurnal manual Admin append-only di `journal_entries` Dexie v12/migrasi `0013` dengan pembatalan entri pembalik dan sinkronisasi penuh, jurnal otomatis diturunkan saat dibaca dari penjualan/HPP/refund/utang transaksi/pembelian dan pembayaran supplier tanpa disimpan ganda, HPP harga beli terakhir dan ditandai tidak lengkap bila tidak tersedia, saldo awal lewat jurnal manual, pajak belum dijurnal terpisah, utang manual dikecualikan dengan peringatan); sisa Gelombang C masih `planned`: QRIS terhubung, banyak cabang, toko online.
+- **18 fitur berstatus `stable`** di `src/lib/feature-flags.ts` (semuanya mati secara bawaan, bekerja offline, Dexie v20, migrasi Supabase `0001`–`0027`; opsi struk 80 mm sudah dihapus):
+  - Katalog & Penjualan: barcode kamera (`camera_barcode`), label harga produk (`price_labels`), harga grosir otomatis per kemasan (`wholesale_price`, dikelola via popover produk dan tidak digabung diskon kemasan), promo bundle (`bundle_promo`), pembayaran campuran/split (`split_payment`), pembulatan tunai kelipatan Rp100 & catatan pesanan (`cash_rounding_notes`).
+  - Pelanggan & Utang: member & poin loyalitas (`loyalty`, `/member`, 1 poin per Rp10.000, tukar 1 poin = Rp100), utang pelanggan (`customer_credit`, `/utang`, termasuk jatuh tempo opsional).
+  - Stok, Supplier & Shift: impor & ekspor CSV produk (`product_csv_import_export`, mendukung `sale_mode`, `discount_percent`, `pack_size` bulat > 1, dan validasi grosir), stok opname (`stock_opname`), pelacakan kedaluwarsa (`expiry_tracking`, peringatan 30 hari tanpa blokir), pembelian supplier (`supplier_purchases`, `/supplier`, termasuk jatuh tempo opsional), retur barang ke supplier (`supplier_returns`, movement `supplier_return` + potong utang otomatis), shift kasir (`cashier_shift`), dan kas masuk & keluar laci (`cash_drawer_movements`).
+  - Laporan & Akuntansi: laporan rentang tanggal & pengeluaran operasional (`flexible_reports_expenses`), laporan lanjutan & prediksi stok (`advanced_reports`, murni baca data lokal), serta akuntansi lengkap (`full_accounting`, `/akuntansi`, bagan 12 akun bawaan, jurnal manual append-only + pembalik, jurnal otomatis turunan, analisa, dan tutup buku `accounting_locked_through`).
+- **3 fitur masih `planned`** (saklar nonaktif "Belum tersedia"): QRIS terhubung penyedia (`qris_connected`), banyak cabang (`multi_branch`), dan toko online/aplikasi pelanggan (`online_store`).
 
 ## 6. Perintah Proyek
 
@@ -144,16 +149,16 @@ pnpm deploy
 ## 8. Aturan Data dan Sinkronisasi
 
 - Transaksi selesai tidak boleh diedit atau dihapus. Koreksi melalui refund terpisah.
-- Item transaksi menyimpan salinan nama, SKU, dan harga saat dijual.
+- Item transaksi menyimpan salinan nama, SKU, harga, satuan dasar (`base_unit_snapshot`), satuan jual (`sale_unit`), serta isi & harga kemasan saat dijual (`pack_size_snapshot`, `pack_price_snapshot`).
 - Perubahan stok selalu membuat `stock_movements` baru. Jangan hanya mengubah angka stok akhir.
 - Transaksi, item, pengurangan stok, movement, dan outbox harus disimpan dalam satu transaksi IndexedDB.
 - Outbox dikirim dari yang paling lama dan hanya ditandai selesai setelah server mengonfirmasi.
 - Server wajib anti-duplikat berdasarkan UUID transaksi dan movement.
-- Server menghitung ulang total dari item, diskon, dan pajak.
-- Konflik produk tidak boleh ditimpa diam-diam; tampilkan untuk dipilih Admin.
+- Server menghitung ulang total dari item, diskon, dan pajak serta menegakkan aturan `sale_mode` untuk Admin maupun Kasir (dengan pengecualian item komponen paket bundle).
+- Konflik produk tidak boleh ditimpa diam-diam; periksa perubahan kolom lengkap (termasuk mode jual, kemasan, diskon, grosir) dan tampilkan untuk dipilih Admin.
 - Penghapusan produk memakai soft delete (`deleted_at`) agar riwayat tetap utuh.
-- Perubahan skema IndexedDB wajib menaikkan versi Dexie dan menyediakan migrasi yang tidak menghapus transaksi/outbox belum tersinkron.
-- Perubahan skema Supabase wajib melalui file migrasi di `supabase/migrations/`, termasuk RLS dan kebijakan aksesnya.
+- Perubahan skema IndexedDB wajib menaikkan versi Dexie (saat ini v20) dan menyediakan migrasi yang tidak menghapus transaksi/outbox belum tersinkron.
+- Perubahan skema Supabase wajib melalui file migrasi di `supabase/migrations/` (saat ini `0001`–`0027`), termasuk RLS dan kebijakan aksesnya, serta ikut divalidasi di `tests/db/validate-migrations.mjs` (`pnpm test:db`).
 
 ## 9. Keamanan
 
@@ -200,15 +205,17 @@ pnpm deploy
 Tambah atau perbarui pengujian setiap kali mengubah logika berikut:
 
 - Uang, diskon, pajak, total, kembalian, dan perhitungan struk pasca-refund sebagian/penuh.
+- Satuan dasar, angka desimal (`kg`/`liter`), kemasan (`pack_size` bulat > 1, `pack_price`, `discount_percent`), `sale_mode`, harga grosir otomatis per kemasan, serta impor/ekspor CSV produk.
 - Stok cukup, stok tidak cukup, dan override Admin.
 - Penyimpanan transaksi lokal dan pembatalan seluruh proses bila gagal.
 - Data tetap ada setelah browser/database lokal dibuka kembali.
-- Migrasi IndexedDB.
-- Sinkronisasi berhasil, gagal, coba lagi, dan anti-duplikat.
-- Konflik produk dan penjumlahan movement stok.
+- Migrasi IndexedDB (hingga v20) dan validasi migrasi Supabase `0001`–`0027` memakai PGlite (`pnpm test:db`).
+- Cadangan dan pemulihan JSON mempertahankan pengaturan kemasan, mode jual, diskon produk, dan snapshot satuan/kemasan item transaksi (termasuk kompatibilitas cadangan lama).
+- Sinkronisasi berhasil, gagal, coba lagi, anti-duplikat, dan validasi `sale_mode` server (seragam untuk Admin & Kasir, mengecualikan item bundle).
+- Konflik produk (termasuk mode jual, kemasan, diskon, grosir) dan penjumlahan movement stok.
 - Hak Kasir vs Admin.
 - Laporan harian dan ekspor.
-- Validasi parameter URL (`validateSearch`) di semua rute, sanitasi redirect login, dan penguncian scroll overlay berlapis (`scroll-lock`).
+- Validasi parameter URL (`validateSearch`) di seluruh rute, sanitasi redirect login, dan penguncian scroll overlay berlapis (`scroll-lock`).
 - Alur end-to-end offline: buka aplikasi tanpa jaringan, transaksi, tutup/buka browser, lalu sinkron saat online.
 
 Pengujian tidak boleh bergantung pada layanan berbayar. Gunakan fake-indexeddb dan lingkungan uji lokal sebisa mungkin.

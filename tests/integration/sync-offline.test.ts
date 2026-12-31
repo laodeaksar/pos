@@ -8,8 +8,13 @@ import {
   DEFAULT_LOCAL_CASHIER_ID,
   ensureInitialLocalData,
 } from '@/lib/db/database';
-import { updateProduct } from '@/lib/db/products.repo';
 import {
+  updateProduct,
+  updateProductUnitSale,
+  updateProductWholesale,
+} from '@/lib/db/products.repo';
+import {
+  applySyncPullChanges,
   getOutboxOverview,
   resolveSyncConflict,
   retryAllFailedOutbox,
@@ -566,5 +571,387 @@ describe('Fase 3: bootstrap data awal', () => {
 
     await dbA.delete();
     await dbB.delete();
+  });
+});
+
+describe('Sinkronisasi mode jual, kemasan, dan grosir produk', () => {
+  it('mendeteksi konflik lokal saat hanya sale_mode atau harga grosir berubah dan mempertahankannya saat diselesaikan', async () => {
+    const db = createPosDatabase(`test-sync-salemode-conflict-${Math.random()}`);
+    await ensureInitialLocalData(db, {
+      seedDemoData: true,
+      demoAdminPin: '246810',
+      demoCashierPin: '135790',
+    });
+
+    const beras = (await db.products.toArray()).find((p) => p.sku === 'SMB-001')!;
+    // Set kemasan & harga awal agar valid untuk mode jual & grosir.
+    const prepared = await updateProductUnitSale(
+      {
+        product_id: beras.id,
+        sale_mode: 'pack_only',
+        pack_size: 10,
+        pack_price: beras.price * 10 - 5000,
+        actor_id: DEFAULT_LOCAL_ADMIN_ID,
+        actor_role: 'admin',
+      },
+      db,
+    );
+
+    const serverVariant = {
+      ...prepared,
+      sale_mode: 'unit_only' as const,
+      version: prepared.version + 1,
+      updated_at: new Date(Date.now() + 5000).toISOString(),
+    };
+
+    const pullSummary = await applySyncPullChanges(
+      {
+        ok: true,
+        server_time: serverVariant.updated_at,
+        next_cursor: serverVariant.updated_at,
+        has_more: false,
+        changes: {
+          categories: [],
+          products: [serverVariant],
+          stock_movements: [],
+          transactions: [],
+          transaction_items: [],
+          refunds: [],
+          settings: null,
+        },
+      },
+      db,
+    );
+    expect(pullSummary.detectedConflicts).toBe(1);
+
+    const conflicts = await db.sync_conflicts.where('status').equals('open').toArray();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]!.local_data.sale_mode).toBe('pack_only');
+    expect(conflicts[0]!.server_data.sale_mode).toBe('unit_only');
+
+    await resolveSyncConflict(
+      {
+        conflictId: conflicts[0]!.id,
+        resolution: 'keep_local',
+        actorId: DEFAULT_LOCAL_ADMIN_ID,
+        actorRole: 'admin',
+      },
+      db,
+    );
+    const afterKeepLocal = await db.products.get(beras.id);
+    expect(afterKeepLocal?.sale_mode).toBe('pack_only');
+    expect(afterKeepLocal?.pack_size).toBe(10);
+
+    // Ubah harga grosir lokal lalu terima perubahan grosir berbeda dari server.
+    const withWholesale = await updateProductWholesale(
+      {
+        product_id: beras.id,
+        wholesale_price: beras.price * 10 - 15000,
+        wholesale_min_qty: 3,
+        actor_id: DEFAULT_LOCAL_ADMIN_ID,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    const serverWholesale = {
+      ...withWholesale,
+      wholesale_price: beras.price * 10 - 20000,
+      wholesale_min_qty: 5,
+      version: withWholesale.version + 1,
+      updated_at: new Date(Date.now() + 10000).toISOString(),
+    };
+    const pullWholesale = await applySyncPullChanges(
+      {
+        ok: true,
+        server_time: serverWholesale.updated_at,
+        next_cursor: serverWholesale.updated_at,
+        has_more: false,
+        changes: {
+          categories: [],
+          products: [serverWholesale],
+          stock_movements: [],
+          transactions: [],
+          transaction_items: [],
+          refunds: [],
+          settings: null,
+        },
+      },
+      db,
+    );
+    expect(pullWholesale.detectedConflicts).toBe(1);
+
+    const wholesaleConflict = (await db.sync_conflicts.where('status').equals('open').toArray())[0]!;
+    await resolveSyncConflict(
+      {
+        conflictId: wholesaleConflict.id,
+        resolution: 'use_server',
+        actorId: DEFAULT_LOCAL_ADMIN_ID,
+        actorRole: 'admin',
+      },
+      db,
+    );
+    const afterUseServer = await db.products.get(beras.id);
+    expect(afterUseServer?.wholesale_price).toBe(serverWholesale.wholesale_price);
+    expect(afterUseServer?.wholesale_min_qty).toBe(5);
+    expect(afterUseServer?.sale_mode).toBe('pack_only');
+
+    await db.delete();
+  });
+
+  it('mempertahankan sale_mode lokal/server ketika perangkat atau server lama tidak mengirim kolom sale_mode', async () => {
+    const serverStore = new InMemorySyncStore();
+    const db = createPosDatabase(`test-sync-salemode-legacy-${Math.random()}`);
+    await ensureInitialLocalData(db, {
+      seedDemoData: true,
+      demoAdminPin: '246810',
+      demoCashierPin: '135790',
+    });
+
+    const beras = (await db.products.toArray()).find((p) => p.sku === 'SMB-001')!;
+    const configured = await updateProductUnitSale(
+      {
+        product_id: beras.id,
+        sale_mode: 'pack_only',
+        pack_size: 10,
+        pack_price: beras.price * 10,
+        actor_id: DEFAULT_LOCAL_ADMIN_ID,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    await serverStore.upsertProduct(ADMIN_USER.storeId, configured);
+
+    // Perangkat lama mendorong produk tanpa properti sale_mode.
+    const { sale_mode: _omitted, ...legacyPayload } = configured;
+    void _omitted;
+    const pushRes = await processSyncPushBatch(serverStore, ADMIN_USER, {
+      device_id: 'legacy-device',
+      items: [
+        {
+          outbox_id: 'legacy-outbox-1',
+          entity_type: 'product',
+          entity_id: configured.id,
+          operation: 'update',
+          idempotency_key: `product:legacy:${configured.id}`,
+          created_at: new Date().toISOString(),
+          payload: { ...legacyPayload, version: configured.version + 1 },
+        },
+      ],
+    });
+    expect(pushRes.results[0]?.status).toBe('accepted');
+    expect((await serverStore.getProduct(ADMIN_USER.storeId, configured.id))?.sale_mode).toBe(
+      'pack_only',
+    );
+
+    // Server lama mengirim pull tanpa kolom sale_mode: nilai lokal tetap terjaga.
+    const legacyPullProd = {
+      ...legacyPayload,
+      version: configured.version + 2,
+      updated_at: new Date(Date.now() + 8000).toISOString(),
+    };
+    await applySyncPullChanges(
+      {
+        ok: true,
+        server_time: legacyPullProd.updated_at,
+        next_cursor: legacyPullProd.updated_at,
+        has_more: false,
+        changes: {
+          categories: [],
+          products: [legacyPullProd as typeof configured],
+          stock_movements: [],
+          transactions: [],
+          transaction_items: [],
+          refunds: [],
+          settings: null,
+        },
+      },
+      db,
+    );
+    expect((await db.products.get(beras.id))?.sale_mode).toBe('pack_only');
+
+    await db.delete();
+  });
+
+  it('menolak transaksi yang melanggar sale_mode untuk Kasir maupun Admin namun menerima item komponen bundle', async () => {
+    const serverStore = new InMemorySyncStore();
+    const db = createPosDatabase(`test-sync-salemode-tx-${Math.random()}`);
+    await ensureInitialLocalData(db, {
+      seedDemoData: true,
+      demoAdminPin: '246810',
+      demoCashierPin: '135790',
+    });
+
+    const beras = (await db.products.toArray()).find((p) => p.sku === 'SMB-001')!;
+    const packOnlyBeras = await updateProductUnitSale(
+      {
+        product_id: beras.id,
+        sale_mode: 'pack_only',
+        pack_size: 10,
+        pack_price: beras.price * 10,
+        actor_id: DEFAULT_LOCAL_ADMIN_ID,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    await serverStore.upsertProduct(ADMIN_USER.storeId, {
+      ...packOnlyBeras,
+      discount_percent: null,
+    });
+
+    const buildTxPush = (opts: {
+      id: string;
+      saleUnit: 'pcs' | 'pack';
+      quantity: number;
+      bundleId?: string | null;
+      cashierId: string;
+    }) => {
+      const subtotal = packOnlyBeras.price * opts.quantity;
+      return {
+        device_id: 'device-a',
+        items: [
+          {
+            outbox_id: `outbox-${opts.id}`,
+            entity_type: 'transaction' as const,
+            entity_id: opts.id,
+            operation: 'create' as const,
+            idempotency_key: `tx:create:${opts.id}`,
+            created_at: new Date().toISOString(),
+            payload: {
+              transaction: {
+                id: opts.id,
+                receipt_number: `TRX-${opts.id.slice(0, 6)}`,
+                cashier_id: opts.cashierId,
+                device_id: 'device-a',
+                status: 'completed',
+                subtotal,
+                discount_total: 0,
+                tax_total: 0,
+                grand_total: subtotal,
+                payment_method: 'cash',
+                amount_received: subtotal,
+                change_amount: 0,
+                payment_reference: null,
+                created_at: new Date().toISOString(),
+              },
+              items: [
+                {
+                  id: `item-${opts.id}`,
+                  transaction_id: opts.id,
+                  product_id: packOnlyBeras.id,
+                  product_name_snapshot: packOnlyBeras.name,
+                  sku_snapshot: packOnlyBeras.sku,
+                  unit_price_snapshot: packOnlyBeras.price,
+                  sale_unit: opts.saleUnit,
+                  base_unit_snapshot: packOnlyBeras.base_unit,
+                  pack_size_snapshot: opts.saleUnit === 'pack' ? 10 : null,
+                  pack_price_snapshot: opts.saleUnit === 'pack' ? packOnlyBeras.price * 10 : null,
+                  price_type: 'retail',
+                  bundle_id: opts.bundleId ?? null,
+                  quantity: opts.quantity,
+                  discount_amount: 0,
+                  line_total: subtotal,
+                },
+              ],
+              stock_movements: [
+                {
+                  id: `mov-${opts.id}`,
+                  product_id: packOnlyBeras.id,
+                  delta: -opts.quantity,
+                  balance_after: packOnlyBeras.stock_on_hand - opts.quantity,
+                  reason: 'sale',
+                  transaction_id: opts.id,
+                  actor_id: opts.cashierId,
+                  note: 'Uji sale_mode',
+                  created_at: new Date().toISOString(),
+                },
+              ],
+            },
+          },
+        ],
+      };
+    };
+
+    // 1. Kasir menjual satuan eceran pada produk pack_only -> ditolak.
+    const cashierReject = await processSyncPushBatch(
+      serverStore,
+      CASHIER_USER,
+      buildTxPush({
+        id: '11111111-1111-4111-8111-aaaaaaaaaaa1',
+        saleUnit: 'pcs',
+        quantity: 2,
+        cashierId: CASHIER_USER.id,
+      }),
+    );
+    expect(cashierReject.results[0]?.status).toBe('rejected');
+    expect(cashierReject.results[0]?.message).toContain('hanya dijual per');
+
+    // 2. Admin menjual satuan eceran pada produk pack_only -> juga ditolak (selaras kasir).
+    const adminReject = await processSyncPushBatch(
+      serverStore,
+      ADMIN_USER,
+      buildTxPush({
+        id: '11111111-1111-4111-8111-aaaaaaaaaaa2',
+        saleUnit: 'pcs',
+        quantity: 2,
+        cashierId: ADMIN_USER.id,
+      }),
+    );
+    expect(adminReject.results[0]?.status).toBe('rejected');
+    expect(adminReject.results[0]?.message).toContain('hanya dijual per');
+
+    // 3. Penjualan pack dengan jumlah bukan kelipatan isi kemasan -> ditolak.
+    const nonMultipleReject = await processSyncPushBatch(
+      serverStore,
+      ADMIN_USER,
+      buildTxPush({
+        id: '11111111-1111-4111-8111-aaaaaaaaaaa3',
+        saleUnit: 'pack',
+        quantity: 5,
+        cashierId: ADMIN_USER.id,
+      }),
+    );
+    expect(nonMultipleReject.results[0]?.status).toBe('rejected');
+    expect(nonMultipleReject.results[0]?.message).toContain('kelipatan isi per kemasan');
+
+    // 4. Penjualan pack kelipatan isi kemasan -> diterima.
+    const validPack = await processSyncPushBatch(
+      serverStore,
+      CASHIER_USER,
+      buildTxPush({
+        id: '11111111-1111-4111-8111-aaaaaaaaaaa4',
+        saleUnit: 'pack',
+        quantity: 10,
+        cashierId: CASHIER_USER.id,
+      }),
+    );
+    expect(validPack.results[0]?.status).toBe('accepted');
+
+    // 5. Item komponen bundle dikecualikan dari validasi sale_mode -> diterima.
+    const nowIso = new Date().toISOString();
+    await serverStore.upsertBundle(ADMIN_USER.storeId, {
+      id: 'bundle-promo-1',
+      name: 'Paket Hemat Beras',
+      items: [{ product_id: packOnlyBeras.id, quantity: 2 }],
+      package_price: packOnlyBeras.price * 2,
+      is_active: true,
+      version: 1,
+      created_at: nowIso,
+      updated_at: nowIso,
+      deleted_at: null,
+    });
+    const bundleItemAccept = await processSyncPushBatch(
+      serverStore,
+      CASHIER_USER,
+      buildTxPush({
+        id: '11111111-1111-4111-8111-aaaaaaaaaaa5',
+        saleUnit: 'pcs',
+        quantity: 2,
+        bundleId: 'bundle-promo-1',
+        cashierId: CASHIER_USER.id,
+      }),
+    );
+    expect(bundleItemAccept.results[0]?.status).toBe('accepted');
+
+    await db.delete();
   });
 });

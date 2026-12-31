@@ -107,11 +107,14 @@ export function createProductColumns(deps: ProductColumnsDeps) {
         const baseUnit = productBaseUnit(p);
         const packPricing = resolvePackDiscountedPricing(p);
         const saleMode = resolveProductSaleMode(p);
+        const isUnitOnly = saleMode === 'unit_only';
         const showModeBadge = packPricing.hasPack && saleMode !== 'both';
-        const wholesaleEval = deps.wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
+        const wholesaleEval =
+          !isUnitOnly && deps.wholesaleEnabled ? evaluateProductWholesaleConfig(p) : null;
         const containerLabel = packContainerLabel(baseUnit);
         const containerLower = containerLabel.toLowerCase();
         const hasDiscountLine =
+          !isUnitOnly &&
           packPricing.hasPack &&
           packPricing.discountPercent > 0 &&
           packPricing.originalPackPrice != null &&

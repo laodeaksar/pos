@@ -181,9 +181,15 @@ export async function createProduct(
   if (!name) throw new Error('Nama produk wajib diisi.');
   assertNonNegativeRupiah(input.price, 'Harga jual');
   const normalizedBaseUnit = normalizeBaseUnit(input.base_unit);
-  const normalizedPackSize = input.pack_size != null && input.pack_size > 1 ? input.pack_size : (input.pack_size ?? null);
+  const normalizedPackSize = hasPackUnit(input.pack_size)
+    ? input.pack_size
+    : input.pack_size != null && !Number.isSafeInteger(input.pack_size)
+      ? (() => {
+          throw new Error('Isi per kemasan harus bilangan bulat lebih dari 1.');
+        })()
+      : (input.pack_size ?? null);
   const normalizedPackPrice =
-    normalizedPackSize != null && normalizedPackSize > 1 && input.pack_price != null
+    hasPackUnit(normalizedPackSize) && input.pack_price != null
       ? assertNonNegativeRupiah(input.pack_price, 'Harga per pack')
       : null;
   const normalizedWholesale = normalizeAndValidateProductWholesale({
@@ -360,10 +366,12 @@ export async function updateProduct(
       const nextBaseUnit = normalizeBaseUnit(input.base_unit ?? current.base_unit);
       const nextPackSize =
         input.pack_size === undefined ? (current.pack_size ?? null) : input.pack_size;
+      if (nextPackSize !== null && !Number.isSafeInteger(nextPackSize)) {
+        throw new Error('Isi per kemasan harus bilangan bulat lebih dari 1.');
+      }
       const rawNextPackPrice =
         input.pack_price === undefined ? (current.pack_price ?? null) : input.pack_price;
-      const nextPackPrice =
-        nextPackSize != null && nextPackSize > 1 ? rawNextPackPrice : null;
+      const nextPackPrice = hasPackUnit(nextPackSize) ? rawNextPackPrice : null;
       const rawNextDiscountPercent =
         input.discount_percent === undefined
           ? (current.discount_percent ?? null)
@@ -1257,7 +1265,8 @@ export async function updateProductUnitSale(
         prevPackSize === nextPackSize &&
         prevPackPrice === nextPackPrice &&
         (current.discount_percent ?? null) === nextDiscountPercent &&
-        (current.wholesale_price ?? null) === normalizedWholesale.wholesale_price
+        (current.wholesale_price ?? null) === normalizedWholesale.wholesale_price &&
+        (current.wholesale_min_qty ?? null) === normalizedWholesale.wholesale_min_qty
       ) {
         updated = current;
         return;

@@ -10,7 +10,13 @@ import type { SyncConflictRecord, SyncConflictResolution } from '@/lib/db/schema
 import { listOpenSyncConflicts, resolveSyncConflict } from '@/lib/db/sync.repo';
 import { formatDateTimeId, formatRupiah } from '@/lib/format';
 import { formatPhoneDisplay } from '@/lib/phone';
-import { normalizeBaseUnit } from '@/lib/unit';
+import {
+  formatProductSaleModeLabel,
+  hasPackUnit,
+  normalizeProductSaleMode,
+  resolveProductSaleMode,
+} from '@/lib/pack';
+import { normalizeBaseUnit, packContainerLabel } from '@/lib/unit';
 import { useSync } from './SyncProvider';
 
 export interface ConflictResolutionModalProps {
@@ -23,6 +29,33 @@ function renderVersionDetails(
   data: Record<string, unknown>,
 ): Array<{ label: string; value: string }> {
   if (conflict.entity_type === 'product') {
+    const baseUnit = normalizeBaseUnit(data.base_unit);
+    const container = packContainerLabel(baseUnit);
+    const containerLower = container.toLowerCase();
+    const packSize = typeof data.pack_size === 'number' ? data.pack_size : null;
+    const hasPack = hasPackUnit(packSize);
+    const effectiveSaleMode = resolveProductSaleMode({
+      pack_size: packSize,
+      sale_mode: normalizeProductSaleMode(data.sale_mode),
+    });
+    const packPriceLabel = !hasPack
+      ? '-'
+      : typeof data.pack_price === 'number'
+        ? formatRupiah(data.pack_price)
+        : typeof data.price === 'number'
+          ? `${formatRupiah(data.price * packSize)} (otomatis)`
+          : 'Otomatis';
+    const discountPercent =
+      hasPack && typeof data.discount_percent === 'number' && data.discount_percent > 0
+        ? `${data.discount_percent}%`
+        : '-';
+    const wholesaleLabel =
+      hasPack &&
+      typeof data.wholesale_price === 'number' &&
+      typeof data.wholesale_min_qty === 'number'
+        ? `${formatRupiah(data.wholesale_price)} (min ${data.wholesale_min_qty} ${containerLower})`
+        : '-';
+
     return [
       { label: 'Nama Produk', value: String(data.name ?? '-') },
       { label: 'Kode SKU', value: String(data.sku ?? '-') },
@@ -30,10 +63,21 @@ function renderVersionDetails(
         label: 'Harga Jual',
         value: typeof data.price === 'number' ? formatRupiah(data.price) : '-',
       },
-      { label: 'Satuan Dasar', value: normalizeBaseUnit(data.base_unit) },
+      { label: 'Satuan Dasar', value: baseUnit },
+      {
+        label: 'Mode Jual',
+        value: formatProductSaleModeLabel(effectiveSaleMode, baseUnit),
+      },
+      {
+        label: `Isi per ${container}`,
+        value: hasPack ? `${packSize} ${baseUnit}` : '-',
+      },
+      { label: `Harga per ${container}`, value: packPriceLabel },
+      { label: 'Diskon Kemasan', value: discountPercent },
+      { label: 'Harga Grosir', value: wholesaleLabel },
       {
         label: 'Batas Stok Menipis',
-        value: `${String(data.low_stock_threshold ?? 5)} ${normalizeBaseUnit(data.base_unit)}`,
+        value: `${String(data.low_stock_threshold ?? 5)} ${baseUnit}`,
       },
       {
         label: 'Status',

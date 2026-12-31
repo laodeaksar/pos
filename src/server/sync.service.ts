@@ -57,10 +57,12 @@ import {
 } from '@/lib/loyalty';
 import {
   hasPackUnit,
+  isPackMultiple,
   normalizeProductSaleMode,
   resolvePackSalePrice,
   resolveProductSaleMode,
 } from '@/lib/pack';
+import { normalizeBaseUnit, packContainerLabel } from '@/lib/unit';
 import {
   isWholesalePriceAbovePurchaseCost,
   normalizeAndValidateProductWholesale,
@@ -541,26 +543,27 @@ export async function processSyncPushBatch(
               'Harga grosir hanya berlaku untuk penjualan dalam bentuk kemasan (pack/karung).';
             break;
           }
-          if (row.sale_unit !== 'pack') {
-            const serverProduct = serverProducts.get(row.product_id);
-            if (
-              serverProduct &&
-              resolveProductSaleMode(serverProduct) === 'pack_only' &&
-              user.role !== 'admin'
-            ) {
-              packInvalid = 'Produk ini hanya dijual dalam bentuk kemasan (pack/karung).';
+          const serverProduct = serverProducts.get(row.product_id);
+          const isBundleItem = Boolean(row.bundle_id);
+          if (!isBundleItem && serverProduct) {
+            const effectiveSaleMode = resolveProductSaleMode(serverProduct);
+            const baseUnit = normalizeBaseUnit(serverProduct.base_unit);
+            const containerLower = packContainerLabel(baseUnit).toLowerCase();
+            if (effectiveSaleMode === 'unit_only' && row.sale_unit === 'pack') {
+              packInvalid = `Produk ini hanya dijual per ${baseUnit} (Satuan saja).`;
               break;
             }
-            continue;
+            if (
+              effectiveSaleMode === 'pack_only' &&
+              hasPackUnit(serverProduct.pack_size) &&
+              (row.sale_unit !== 'pack' || !isPackMultiple(row.quantity, serverProduct.pack_size))
+            ) {
+              packInvalid = `Produk ini hanya dijual per ${containerLower} (${serverProduct.pack_size} ${baseUnit}).`;
+              break;
+            }
           }
-          const serverProduct = serverProducts.get(row.product_id);
-          if (
-            serverProduct &&
-            resolveProductSaleMode(serverProduct) === 'unit_only' &&
-            user.role !== 'admin'
-          ) {
-            packInvalid = 'Produk ini hanya dijual per satuan dasar.';
-            break;
+          if (row.sale_unit !== 'pack') {
+            continue;
           }
           if (
             !serverProduct ||

@@ -8,7 +8,9 @@ import {
   type BackupPreviewSummary,
 } from '@/features/settings/backup.schema';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import { hasPackUnit, normalizeProductSaleMode, resolveProductSaleMode } from '@/lib/pack';
 import { stripSearchTermsDeep, stripSearchTermsList } from '@/lib/search-index';
+import { normalizeBaseUnit } from '@/lib/unit';
 import { APP_VERSION } from '@/lib/version';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
 import type { AuditLogRecord, OutboxRecord, UserRole } from './schema';
@@ -346,7 +348,21 @@ export async function restoreLocalBackup(
         await database.categories.bulkPut(validPayload.data.categories);
       }
       if (validPayload.data.products.length > 0) {
-        await database.products.bulkPut(validPayload.data.products);
+        const normalizedProducts = validPayload.data.products.map((product) => {
+          const validPack = hasPackUnit(product.pack_size);
+          return {
+            ...product,
+            base_unit: normalizeBaseUnit(product.base_unit),
+            pack_size: validPack ? product.pack_size : null,
+            pack_price: validPack ? (product.pack_price ?? null) : null,
+            discount_percent: validPack ? (product.discount_percent ?? null) : null,
+            sale_mode: resolveProductSaleMode({
+              pack_size: validPack ? product.pack_size : null,
+              sale_mode: normalizeProductSaleMode(product.sale_mode),
+            }),
+          };
+        });
+        await database.products.bulkPut(normalizedProducts);
       }
       if ((validPayload.data.bundles?.length ?? 0) > 0) {
         await database.bundles.bulkPut(validPayload.data.bundles ?? [] );
