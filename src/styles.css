@@ -817,3 +817,13 @@ progress[data-storage-progress]::-moz-progress-bar {
   background-color: currentColor;
   border-radius: 9999px;
 }
+
+/* Toast mobile naik ke atas pill keranjang saat keranjang terisi, agar
+   tombol keranjang + total tidak tertutup toast. Pill: bottom
+   max(0.75rem, safe-area) + 4.375rem, tinggi 3rem, jadi toast mulai
+   0.625rem di atasnya. Tanpa pill, toast tetap di 5.5rem (toast.ts). */
+@media (max-width: 39.999rem) {
+  body:has([data-mobile-cart-bar="true"]) [data-toast-list="true"] {
+    bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 8rem);
+  }
+}
