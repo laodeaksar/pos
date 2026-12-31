@@ -34,7 +34,7 @@ export function CashierMobileCart({
 }: CashierMobileCartProps) {
   return (
     <>
-      {/* Mobile Floating Cart Summary Bar + Tombol Bayar Langsung */}
+      {/* Mobile Floating Cart Summary Bar (mengambang tepat di atas menu bar bawah floating) */}
       {hasCartEntries && (
         <div
           {...stylex.props(
@@ -50,66 +50,42 @@ export function CashierMobileCart({
             u.combo_lg_hidden_flex_bottom_calc_max_0_75rem_env_safe_area_inset_bottom_4_37,
           )}
         >
-          <div {...stylex.props(u.pointer_events_auto, u.flex_center_y, u.gap_2, u.w_full, u.max_w_md)}>
-            <Button
-              variant="neutral"
-              size="lg"
-              onClick={onOpen}
-              aria-label={`Buka keranjang: ${totalItemUnits} barang, total Rp${finalGrandTotal.toLocaleString('id-ID')}`}
-              leftIcon={
-                <span
-                  {...stylex.props(
-                    u.flex_center_y,
-                    u.gap_2,
-                    u.text_sm,
-                    u.font_semibold,
-                    u.whitespace_nowrap,
-                  )}
-                >
-                  <ShoppingBag {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
-                  <span>{totalItemUnits} item</span>
-                </span>
-              }
-              className={[
-                u.flex_1,
-                u.min_w_0,
-                u.justify_between,
-                u.gap_2,
-                u.px_3_5,
-                u.py_3,
-                u.shadow_lg,
-                u.active_scale_0_99,
-                u.transition_transform,
-                styles.mobileCartBarBtn,
-              ]}
-            >
-              <span {...stylex.props(u.flex_center_y, u.whitespace_nowrap)}>
-                <MoneyText
-                  variant="large"
-                  amount={finalGrandTotal}
-                  className={[u.text_sm, u.sm_text_base, u.font_bold]}
-                />
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            onClick={onOpen}
+            leftIcon={
+              <span
+                {...stylex.props(
+                  u.flex_center_y,
+                  u.gap_2,
+                  u.text_sm,
+                  u.font_semibold,
+                  u.whitespace_nowrap,
+                )}
+              >
+                <ShoppingBag {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />
+                <span>{totalItemUnits} barang</span>
               </span>
-            </Button>
-            <Button
-              variant="primary"
-              size="lg"
-              disabled={checkoutBlockedBySession}
-              onClick={onOpenPayment}
-              leftIcon={<CreditCard {...stylex.props(u.size_4, u.shrink_0)} aria-hidden="true" />}
-              className={[
-                u.shrink_0,
-                u.px_4,
-                u.py_3,
-                u.shadow_lg,
-                u.active_scale_0_99,
-                u.transition_transform,
-                styles.mobileCartBarBtn,
-              ]}
-            >
-              {checkoutBlockedBySession ? 'Sesi Habis' : 'Bayar'}
-            </Button>
-          </div>
+            }
+            className={[
+              u.pointer_events_auto,
+              u.max_w_md,
+              u.justify_between,
+              u.gap_3,
+              u.px_4,
+              u.py_3,
+              u.shadow_lg,
+              u.active_scale_0_99,
+              u.transition_transform,
+              styles.mobileCartBarBtn,
+            ]}
+          >
+            <span {...stylex.props(u.flex_center_y, u.gap_2, u.whitespace_nowrap)}>
+              <MoneyText variant="large" amount={finalGrandTotal} className={[u.text_base, u.font_bold]} />
+            </span>
+          </Button>
         </div>
       )}
 
