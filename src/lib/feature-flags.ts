@@ -143,7 +143,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Pembulatan Tunai & Catatan Pesanan',
     description:
       'Bulatkan total pembayaran tunai tunggal ke kelipatan Rp100 terdekat dan tambahkan catatan pesanan pada struk serta riwayat transaksi.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -151,7 +151,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Pelacakan Tanggal Kedaluwarsa',
     description:
       'Simpan tanggal kedaluwarsa opsional per produk dan tampilkan peringatan 30 hari sebelum kedaluwarsa di katalog produk dan layar kasir tanpa memblokir transaksi.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
   {
@@ -159,7 +159,7 @@ export const FEATURE_REGISTRY: readonly FeatureDefinition[] = [
     label: 'Retur Barang ke Supplier',
     description:
       'Catat retur barang dari pembelian supplier dengan pengurangan stok tercatat dan pemotongan sisa utang otomatis. Khusus Admin.',
-    status: 'beta',
+    status: 'stable',
     requiresOnline: false,
   },
 

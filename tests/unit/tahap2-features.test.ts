@@ -22,11 +22,11 @@ import { processSyncPushBatch } from '@/server/sync.service';
 import { InMemorySyncStore } from '@/server/sync.store';
 
 describe('Tahap 2 features — pure logic & flags', () => {
-  it('registers 3 new beta flags disabled by default', () => {
+  it('registers 3 promoted stable flags disabled by default', () => {
     for (const key of ['cash_rounding_notes', 'expiry_tracking', 'supplier_returns'] as const) {
       const def = FEATURE_REGISTRY.find((f) => f.key === key);
       expect(def).toBeDefined();
-      expect(def?.status).toBe('beta');
+      expect(def?.status).toBe('stable');
       expect(def?.requiresOnline).toBe(false);
       expect(isFeatureEnabled({ feature_flags: {} }, key)).toBe(false);
       expect(isFeatureEnabled(null, key)).toBe(false);

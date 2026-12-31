@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { useMemo, useState } from 'react';
-import { BarChart3, Clock3, PackageSearch, TrendingUp, Users } from 'lucide-react';
+import { BarChart3, PackageSearch, TrendingUp, Users } from 'lucide-react';
 import {
   Badge,
   Calendar,
@@ -32,6 +32,7 @@ import {
   createAdvancedProductColumns,
   createStockForecastColumns,
 } from './advanced-reports.columns';
+import { HourlySalesChart } from './SalesTrendChart';
 
 export type AdvancedReportPeriodPreset = '1' | '7' | '30';
 
@@ -251,20 +252,18 @@ export function AdvancedReportsTab({
             title="Penjualan per Jam"
             subtitle="Jam mengikuti zona waktu perangkat; total bersih setelah refund. Jam tanpa transaksi tidak ditampilkan."
           >
-            <DataTable
-              key="jam"
-              caption="Penjualan per jam periode terpilih"
-              rows={activeHours}
-              rowKey={(row) => String(row.hour)}
-              emptyState={
-                <EmptyState
-                  icon={<Clock3 {...stylex.props(u.size_6)} aria-hidden="true" />}
-                  title="Belum ada transaksi pada periode ini"
-                  description="Penjualan per jam muncul setelah ada transaksi pada periode terpilih."
+            <div data-sx="space-y-4">
+              <HourlySalesChart rows={activeHours} />
+              {activeHours.length > 0 && (
+                <DataTable
+                  key="jam"
+                  caption="Penjualan per jam periode terpilih"
+                  rows={activeHours}
+                  rowKey={(row) => String(row.hour)}
+                  columns={hourlyColumns}
                 />
-              }
-              columns={hourlyColumns}
-            />
+              )}
+            </div>
           </Card>
         ) : activeSection === 'kasir' ? (
           <Card

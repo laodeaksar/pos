@@ -60,7 +60,10 @@ export function CartItemRow({
   const [editing, setEditing] = useState(false);
   const [quantityText, setQuantityText] = useState(formattedQuantity);
   const cancelEditRef = useRef(false);
-  const displayQuantityText = editing ? quantityText : formattedQuantity;
+  const currentInputValue = packPricing.isPackSale
+    ? String(packPricing.packCount)
+    : formattedQuantity;
+  const displayQuantityText = editing ? quantityText : currentInputValue;
 
   const commitQuantityText = () => {
     setEditing(false);
@@ -69,9 +72,17 @@ export function CartItemRow({
       return;
     }
     const parsed = Number(quantityText.trim().replace(',', '.'));
-    if (Number.isFinite(parsed) && parsed > 0) {
-      onSetQuantity?.(parsed);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    if (packPricing.isPackSale && packPricing.packSize) {
+      const packCount = Math.max(1, Math.round(parsed));
+      onSetQuantity?.(packCount * packPricing.packSize);
+      return;
     }
+    if (isDecimalUnit(baseUnit)) {
+      onSetQuantity?.(parsed);
+      return;
+    }
+    onSetQuantity?.(Math.max(1, Math.round(parsed)));
   };
 
   return (
@@ -151,7 +162,7 @@ export function CartItemRow({
             onClick={onDecrement}
             icon={<Minus {...stylex.props(u.size_3_5)} aria-hidden="true" />}
           />
-          {isDecimalUnit(baseUnit) && !packPricing.isPackSale && onSetQuantity ? (
+          {onSetQuantity ? (
             <span {...stylex.props(cartQuantityInputStyles.wrap)}>
               <span
                 aria-hidden="true"
@@ -161,13 +172,17 @@ export function CartItemRow({
               </span>
               <input
                 size={1}
-                aria-label={`Jumlah ${product.name} dalam ${baseUnit}`}
-                title="Klik untuk ketik jumlah"
-                inputMode="decimal"
+                aria-label={
+                  packPricing.isPackSale
+                    ? `Jumlah ${product.name} dalam ${containerLabelLower}`
+                    : `Jumlah ${product.name} dalam ${baseUnit}`
+                }
+                title="Klik atau ketuk untuk ketik jumlah"
+                inputMode={isDecimalUnit(baseUnit) && !packPricing.isPackSale ? 'decimal' : 'numeric'}
                 value={displayQuantityText}
                 onFocus={(event) => {
                   cancelEditRef.current = false;
-                  setQuantityText(formattedQuantity);
+                  setQuantityText(currentInputValue);
                   setEditing(true);
                   event.currentTarget.select();
                 }}

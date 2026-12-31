@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { CreditCard, PauseCircle, Trash2 } from 'lucide-react';
 import { Button, Keycap } from '@/components/ui';
+import { formatRupiah } from '@/lib/format';
 import { u } from '@/styles/utilities';
 import { CASHIER_SHORTCUT_LEGEND } from './keyboard-shortcuts';
 
@@ -79,7 +80,7 @@ export function CashierCartSidebar({
               leftIcon={<Trash2 {...stylex.props(u.size_3_5)} aria-hidden="true" />}
               onClick={onResetCart}
             >
-              Batal
+              Kosongkan
             </Button>
           </div>
         )}
@@ -101,7 +102,9 @@ export function CashierCartSidebar({
         >
           {checkoutBlockedBySession
             ? 'Sesi Offline Berakhir'
-            : `Bayar ${hasCartEntries ? `· ${finalGrandTotal.toLocaleString('id-ID')}` : ''}`}
+            : hasCartEntries
+              ? `Bayar · ${formatRupiah(finalGrandTotal)}`
+              : 'Bayar'}
         </Button>
         <p
           {...stylex.props(

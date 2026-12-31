@@ -592,3 +592,143 @@ export function generateRangeReportCsv(
   }
   return `\uFEFF${lines.join('\r\n')}`;
 }
+
+export interface DailyTrendPoint {
+  dateKey: string;
+  label: string;
+  transactionCount: number;
+  grossSales: number;
+  refundTotal: number;
+  netSales: number;
+  expenses: number;
+}
+
+export interface ReportInsights {
+  dayCount: number;
+  averageOrderValue: number;
+  averageDailySales: number;
+  refundRatePercent: number;
+  expenseRatioPercent: number;
+  peakDay: DailyTrendPoint | null;
+}
+
+/** Label nominal ringkas untuk sumbu grafik (mis. 0, 50rb, 1,2jt). */
+export function formatCompactRupiah(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.trunc(amount) : 0;
+  const abs = Math.abs(safe);
+  const sign = safe < 0 ? '-' : '';
+  if (abs >= 1_000_000_000) {
+    const val = (abs / 1_000_000_000).toFixed(abs >= 10_000_000_000 ? 0 : 1).replace('.', ',');
+    return `${sign}${val.replace(/,0$/, '')}M`;
+  }
+  if (abs >= 1_000_000) {
+    const val = (abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1).replace('.', ',');
+    return `${sign}${val.replace(/,0$/, '')}jt`;
+  }
+  if (abs >= 1_000) {
+    const val = (abs / 1_000).toFixed(abs >= 100_000 ? 0 : 1).replace('.', ',');
+    return `${sign}${val.replace(/,0$/, '')}rb`;
+  }
+  return `${sign}${abs}`;
+}
+
+function enumerateDateKeys(startDateKey: string, endDateKey: string, maxDays = 62): string[] {
+  const low = startDateKey <= endDateKey ? startDateKey : endDateKey;
+  const high = startDateKey <= endDateKey ? endDateKey : startDateKey;
+  const keys: string[] = [];
+  let cursor = low;
+  while (cursor <= high && keys.length < maxDays) {
+    keys.push(cursor);
+    const next = shiftLocalDateKey(cursor, 1);
+    if (next === cursor) break;
+    cursor = next;
+  }
+  return keys;
+}
+
+function shortDayAxisLabel(dateKey: string): string {
+  const parts = dateKey.split('-');
+  if (parts.length !== 3) return dateKey;
+  return `${Number(parts[2])}/${Number(parts[1])}`;
+}
+
+/**
+ * Menyusun deret tren harian lengkap (tanpa celah tanggal) untuk grafik
+ * Penjualan Bersih vs Pengeluaran Operasional.
+ */
+export function buildSalesTrendSeries(params: {
+  startDateKey: string;
+  endDateKey: string;
+  rows: DailyReportTransactionRow[];
+  expenses?: DailyExpenseRecord[];
+}): DailyTrendPoint[] {
+  const keys = enumerateDateKeys(params.startDateKey, params.endDateKey);
+  const byDate = new Map<string, DailyTrendPoint>();
+  for (const key of keys) {
+    byDate.set(key, {
+      dateKey: key,
+      label: shortDayAxisLabel(key),
+      transactionCount: 0,
+      grossSales: 0,
+      refundTotal: 0,
+      netSales: 0,
+      expenses: 0,
+    });
+  }
+
+  for (const row of params.rows) {
+    const key = getLocalDateKey(row.transaction.created_at);
+    const point = byDate.get(key);
+    if (!point) continue;
+    point.transactionCount += 1;
+    point.grossSales += row.transaction.grand_total;
+    point.refundTotal += row.refundTotal;
+    point.netSales += row.netTotal;
+  }
+
+  for (const exp of params.expenses ?? []) {
+    if (exp.deleted_at !== null) continue;
+    const point = byDate.get(exp.expense_date);
+    if (!point) continue;
+    point.expenses += Math.max(0, Math.trunc(exp.amount));
+  }
+
+  return keys.map((key) => byDate.get(key)!);
+}
+
+/**
+ * Menghitung ringkasan cepat dari hasil laporan untuk membantu Admin
+ * membaca kesehatan penjualan toko dalam sekali lihat.
+ */
+export function buildReportInsights(
+  summary: DailyReportSummary,
+  trendSeries: DailyTrendPoint[],
+  totalExpenses = 0,
+): ReportInsights {
+  const dayCount = Math.max(1, trendSeries.length);
+  const averageOrderValue =
+    summary.transactionCount > 0 ? Math.round(summary.netSales / summary.transactionCount) : 0;
+  const averageDailySales = Math.round(summary.netSales / dayCount);
+  const refundRatePercent =
+    summary.grossSales > 0 ? Math.round((summary.refundTotal / summary.grossSales) * 1000) / 10 : 0;
+  const expenseRatioPercent =
+    summary.netSales > 0 ? Math.round((totalExpenses / summary.netSales) * 1000) / 10 : 0;
+
+  let peakDay: DailyTrendPoint | null = null;
+  for (const point of trendSeries) {
+    if (point.netSales <= 0) continue;
+    if (!peakDay || point.netSales > peakDay.netSales) {
+      peakDay = point;
+    }
+  }
+
+  return {
+    dayCount,
+    averageOrderValue,
+    averageDailySales,
+    refundRatePercent,
+    expenseRatioPercent,
+    peakDay,
+  };
+}
+

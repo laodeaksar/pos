@@ -50,9 +50,19 @@ export function ProductCard({
         ? styles.addBtnOutOfStock
         : styles.addBtnIdle;
 
+  const cardAriaLabel = [
+    `Tambah ${product.name}`,
+    formatRupiah(product.price),
+    `stok ${formatQuantity(product.stock_on_hand)} ${baseUnit}`,
+    quantityInCart > 0 ? `${formatQuantity(quantityInCart)} di keranjang` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
   return (
     <button
       type="button"
+      aria-label={cardAriaLabel}
       onClick={() => onAdd(product)}
       {...stylex.props(
         u.relative,

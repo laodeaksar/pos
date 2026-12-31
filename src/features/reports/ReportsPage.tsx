@@ -64,9 +64,13 @@ import {
 import { DailyExpensesTab } from './DailyExpensesTab';
 import { DailyReportPrintSheet } from './DailyReportPrintSheet';
 import { createReportColumns } from './reports.columns';
+import { PaymentShareBar, QuickReportInsights } from './QuickReportInsights';
+import { SalesTrendChart } from './SalesTrendChart';
 import {
   buildDailyReportSummary,
   buildRangeReportSummary,
+  buildReportInsights,
+  buildSalesTrendSeries,
   generateDailyReportCsv,
   generateRangeReportCsv,
   getLocalDateKey,
@@ -221,6 +225,21 @@ export function ReportsPage() {
       data.refunds,
     );
   }, [data, selectedDate, rangeSummary]);
+
+  const trendSeries = useMemo(() => {
+    if (!data || !summary) return [];
+    return buildSalesTrendSeries({
+      startDateKey: data.rangeStart,
+      endDateKey: data.rangeEnd,
+      rows: summary.rows,
+      expenses: flexExpensesEnabled ? data.expenses : undefined,
+    });
+  }, [data, summary, flexExpensesEnabled]);
+
+  const insights = useMemo(() => {
+    if (!summary) return null;
+    return buildReportInsights(summary, trendSeries, rangeSummary?.totalExpenses ?? 0);
+  }, [summary, trendSeries, rangeSummary?.totalExpenses]);
 
   // Didefinisikan sebelum return awal LoadingState: closure kolom di bawah
   // dibuat pada render pertama, jadi handler tidak boleh berada setelah
@@ -611,6 +630,20 @@ export function ReportsPage() {
         </div>
       )}
 
+      {insights && (
+        <QuickReportInsights
+          insights={insights}
+          showExpenseRatio={Boolean(rangeSummary)}
+        />
+      )}
+
+      {trendSeries.length > 0 && (
+        <SalesTrendChart
+          points={trendSeries}
+          showExpenses={Boolean(rangeSummary)}
+        />
+      )}
+
       {/* Grid: Rincian per Metode Pembayaran & Produk Terlaris */}
       <div {...stylex.props(u.grid, u.grid_cols_1, u.lg_grid_cols_12, u.gap_4, u.combo_grid_cols_1_lg_grid_cols_12)}>
         <div {...stylex.props(u.lg_col_span_7)}>
@@ -618,6 +651,10 @@ export function ReportsPage() {
             title="Total per Metode Pembayaran"
             subtitle="Rekap penerimaan Tunai, Transfer Bank Manual, dan QRIS Manual pada tanggal terpilih."
           >
+            <PaymentShareBar
+              breakdown={summary.paymentBreakdown}
+              netSales={summary.netSales}
+            />
             <div data-sx="divide-y divide-base-300">
               {summary.paymentBreakdown.map((pm) => {
                 const sharePercent =
