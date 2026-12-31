@@ -4,6 +4,7 @@ import { assertNonNegativeRupiah } from '@/lib/money';
 import { hasPackUnit } from '@/lib/pack';
 import { normalizeAndValidateProductWholesale } from '@/lib/wholesale';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import { normalizeBaseUnit } from '@/lib/unit';
 import type { BaseUnit, ProductRecord, StockMovementRecord, UserRole } from './schema';
 
@@ -64,6 +65,13 @@ export interface UpdateProductDiscountInput {
 export interface UpdateProductBarcodeInput {
   product_id: string;
   barcode: string | null;
+  actor_id?: string;
+  actor_role?: UserRole;
+}
+
+export interface UpdateProductExpiryInput {
+  product_id: string;
+  expiry_date: string | null;
   actor_id?: string;
   actor_role?: UserRole;
 }
@@ -357,6 +365,12 @@ export async function updateProduct(
               wholesale_min_qty: rawNextWholesaleMinQty,
             };
 
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'product',
+        id,
+        current.version,
+      );
       updated = {
         ...current,
         sku,
@@ -378,7 +392,7 @@ export async function updateProduct(
               ? input.expiry_date.trim()
               : null,
         is_active: input.is_active,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
 
@@ -397,13 +411,19 @@ export async function updateProduct(
         });
       }
 
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `product:update:${id}:v${updated.version}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'product',
         entity_id: id,
         operation: 'update',
         payload: { ...updated },
-        idempotency_key: `product:update:${id}:v${updated.version}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,
@@ -435,22 +455,34 @@ export async function softDeleteProduct(
       throw new Error('Produk tidak ditemukan.');
     }
 
+    const nextVersion = await resolveNextEntityVersion(
+      database,
+      'product',
+      id,
+      current.version,
+    );
     const next: ProductRecord = {
       ...current,
       is_active: false,
-      version: current.version + 1,
+      version: nextVersion,
       updated_at: now,
       deleted_at: now,
     };
 
     await database.products.put(next);
+    const outboxId = generateId();
+    const idempotencyKey = await resolveUniqueIdempotencyKey(
+      database,
+      `product:delete:${id}:v${next.version}`,
+      outboxId,
+    );
     await database.outbox.add({
-      id: generateId(),
+      id: outboxId,
       entity_type: 'product',
       entity_id: id,
       operation: 'delete',
       payload: { ...next },
-      idempotency_key: `product:delete:${id}:v${next.version}`,
+      idempotency_key: idempotencyKey,
       attempt_count: 0,
       last_error: null,
       next_retry_at: null,
@@ -535,10 +567,16 @@ export async function fillMissingPurchaseCosts(
       }
 
       for (const { current, purchase_cost } of resolved) {
+        const nextVersion = await resolveNextEntityVersion(
+          database,
+          'product',
+          current.id,
+          current.version,
+        );
         const updated: ProductRecord = {
           ...current,
           last_purchase_cost: purchase_cost,
-          version: current.version + 1,
+          version: nextVersion,
           updated_at: now,
         };
         await database.products.put(updated);
@@ -558,13 +596,19 @@ export async function fillMissingPurchaseCosts(
           created_at: now,
         });
 
+        const outboxId = generateId();
+        const idempotencyKey = await resolveUniqueIdempotencyKey(
+          database,
+          `product:update:${current.id}:v${updated.version}`,
+          outboxId,
+        );
         await database.outbox.add({
-          id: generateId(),
+          id: outboxId,
           entity_type: 'product',
           entity_id: current.id,
           operation: 'update',
           payload: { ...updated },
-          idempotency_key: `product:update:${current.id}:v${updated.version}`,
+          idempotency_key: idempotencyKey,
           attempt_count: 0,
           last_error: null,
           next_retry_at: null,
@@ -743,10 +787,16 @@ export async function updateProductDiscount(
         return;
       }
 
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'product',
+        current.id,
+        current.version,
+      );
       updated = {
         ...current,
         discount_percent: nextDiscountPercent,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
 
@@ -771,13 +821,19 @@ export async function updateProductDiscount(
         created_at: now,
       });
 
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `product:update:${current.id}:v${updated.version}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'product',
         entity_id: current.id,
         operation: 'update',
         payload: { ...updated },
-        idempotency_key: `product:update:${current.id}:v${updated.version}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,
@@ -838,22 +894,133 @@ export async function updateProductBarcode(
         return;
       }
 
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'product',
+        current.id,
+        current.version,
+      );
       updated = {
         ...current,
         barcode: nextBarcode,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
 
       await database.products.put(updated);
 
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `product:update:${current.id}:v${updated.version}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'product',
         entity_id: current.id,
         operation: 'update',
         payload: { ...updated },
-        idempotency_key: `product:update:${current.id}:v${updated.version}`,
+        idempotency_key: idempotencyKey,
+        attempt_count: 0,
+        last_error: null,
+        next_retry_at: null,
+        created_at: now,
+        status: 'pending',
+      });
+
+      const pendingCount = await database.outbox.where('status').equals('pending').count();
+      await database.sync_state.update('current', { pending_count: pendingCount });
+    },
+  );
+
+  return updated;
+}
+
+export async function updateProductExpiry(
+  input: UpdateProductExpiryInput,
+  database: PosDatabase = getPosDatabase(),
+): Promise<ProductRecord> {
+  const actorRole = await resolveActorRole(input.actor_role, database);
+  assertRolePermission(
+    actorRole,
+    'products:manage',
+    'Akses ditolak: hanya Admin yang dapat mengatur tanggal kedaluwarsa produk.',
+  );
+
+  const trimmed = input.expiry_date?.trim() ?? '';
+  if (trimmed && !/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    throw new Error('Format tanggal kedaluwarsa harus YYYY-MM-DD.');
+  }
+  const nextExpiry = trimmed ? trimmed : null;
+  const now = nowUtcIso();
+  const actorId = input.actor_id ?? DEFAULT_LOCAL_ADMIN_ID;
+  let updated!: ProductRecord;
+
+  await database.transaction(
+    'rw',
+    [database.products, database.audit_logs, database.outbox, database.sync_state],
+    async () => {
+      const current = await database.products.get(input.product_id);
+      if (!current || current.deleted_at !== null) {
+        throw new Error('Produk tidak ditemukan.');
+      }
+
+      const previousExpiry = current.expiry_date?.trim() || null;
+      if (previousExpiry === nextExpiry) {
+        updated = current;
+        return;
+      }
+
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'product',
+        current.id,
+        current.version,
+      );
+      updated = {
+        ...current,
+        expiry_date: nextExpiry,
+        version: nextVersion,
+        updated_at: now,
+      };
+
+      await database.products.put(updated);
+
+      const reason =
+        nextExpiry === null
+          ? `Tanggal kedaluwarsa "${current.name}" dihapus (sebelumnya ${previousExpiry})`
+          : previousExpiry
+            ? `Tanggal kedaluwarsa "${current.name}" diubah dari ${previousExpiry} menjadi ${nextExpiry}`
+            : `Tanggal kedaluwarsa "${current.name}" diatur menjadi ${nextExpiry}`;
+
+      await database.audit_logs.add({
+        id: generateId(),
+        action: 'product_expiry_updated',
+        actor_id: actorId,
+        entity_type: 'product',
+        entity_id: current.id,
+        reason,
+        metadata: {
+          previous_expiry_date: previousExpiry,
+          next_expiry_date: nextExpiry,
+        },
+        created_at: now,
+      });
+
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `product:update:${current.id}:v${updated.version}`,
+        outboxId,
+      );
+      await database.outbox.add({
+        id: outboxId,
+        entity_type: 'product',
+        entity_id: current.id,
+        operation: 'update',
+        payload: { ...updated },
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,

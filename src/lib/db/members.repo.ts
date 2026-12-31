@@ -8,6 +8,7 @@ import {
   normalizeStoredPhone,
 } from '@/lib/phone';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type { MemberRecord, PointLedgerRecord, UserRole } from './schema';
 
 export interface MemberInput {
@@ -115,13 +116,19 @@ async function enqueueMemberOutbox(
   operation: 'create' | 'update' | 'delete',
   now: string,
 ): Promise<void> {
+  const outboxId = generateId();
+  const idempotencyKey = await resolveUniqueIdempotencyKey(
+    database,
+    `member:${operation}:${record.id}:v${record.version}`,
+    outboxId,
+  );
   await database.outbox.add({
-    id: generateId(),
+    id: outboxId,
     entity_type: 'member',
     entity_id: record.id,
     operation,
     payload: { ...record },
-    idempotency_key: `member:${operation}:${record.id}:v${record.version}`,
+    idempotency_key: idempotencyKey,
     attempt_count: 0,
     last_error: null,
     next_retry_at: null,
@@ -260,13 +267,19 @@ export async function updateMember(
           `Alasan penyesuaian poin minimal ${MIN_ADJUSTMENT_REASON_LENGTH} karakter.`,
         );
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'member',
+        id,
+        current.version,
+      );
       updated = {
         ...current,
         name,
         phone,
         points,
         is_active: input.is_active ?? current.is_active,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
       await database.members.put(updated);
@@ -344,10 +357,16 @@ export async function softDeleteMember(
     async () => {
       const current = await database.members.get(id);
       if (!current || current.deleted_at !== null) throw new Error('Member tidak ditemukan.');
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'member',
+        id,
+        current.version,
+      );
       const next: MemberRecord = {
         ...current,
         is_active: false,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
         deleted_at: now,
       };

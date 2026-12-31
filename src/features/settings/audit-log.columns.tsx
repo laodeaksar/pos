@@ -74,6 +74,8 @@ export function formatAuditActionLabel(action: AuditLogRecord['action']): string
       return 'Pengeluaran Dihapus';
     case 'supplier_return_recorded':
       return 'Retur Barang Supplier';
+    case 'product_expiry_updated':
+      return 'Tanggal Kedaluwarsa';
     default:
       return action;
   }

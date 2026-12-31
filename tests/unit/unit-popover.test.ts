@@ -59,7 +59,7 @@ describe('Popover satuan ProductFormModal & label kemasan dinamis Produk & Stok'
     expect(formCode).toContain('packContainerLabel(currentBaseUnit)');
     expect(formCode).toContain('label={`Isi per ${containerLabel}`}');
     expect(formCode).toContain('label={`Harga per ${containerLabel}`}');
-    expect(formCode).toContain('label={`Diskon ${containerLabel} %`}');
+    expect(formCode).not.toContain('label={`Diskon ${containerLabel} %`}');
     expect(formCode).toContain('placeholder={packSizeExamplePlaceholder(currentBaseUnit)}');
     expect(formCode).not.toContain('label="Isi per Pack"');
     expect(formCode).not.toContain('label="Harga per Pack"');

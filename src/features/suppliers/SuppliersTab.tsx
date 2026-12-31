@@ -33,7 +33,6 @@ import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { formatNumberId } from '@/lib/format';
 import { buildSupplierPurchaseSummary } from '@/lib/supplier-purchases';
-import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { SupplierDetailModal } from './SupplierDetailModal';
 import { SupplierFormModal } from './SupplierFormModal';
@@ -432,57 +431,27 @@ export function SuppliersTab({
               <div data-sx="divide-y divide-base-300">
                 {summary.perSupplier
                   .filter((row) => row.outstandingTotal > 0)
-                  .map((row) => {
-                    const canOpenSupplier = supplierRows.some(
-                      (item) => item.supplier.id === row.supplierId,
-                    );
-                    return canOpenSupplier ? (
-                      <button
-                        key={row.supplierId}
-                        type="button"
-                        onClick={() => setDetailSupplierId(row.supplierId)}
-                        {...stylex.props(
-                          detailModalStyles.cardTapArea,
-                          u.list_item_py_2_5_flush,
-                          u.flex_between,
-                          u.gap_2,
-                          u.text_sm,
-                          u.text_base_content,
-                          u.hover_bg_base_200_45,
-                          u.transition_colors,
-                        )}
-                      >
-                        <span {...stylex.props(u.min_w_0, u.truncate)}>
-                          {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian belum
-                          lunas
-                        </span>
-                        <MoneyText
-                          amount={row.outstandingTotal}
-                          className={[u.font_bold, u.text_warning, u.shrink_0]}
-                        />
-                      </button>
-                    ) : (
-                      <div
-                        key={row.supplierId}
-                        {...stylex.props(
-                          u.list_item_py_2_5_flush,
-                          u.flex_between,
-                          u.gap_2,
-                          u.text_sm,
-                          u.text_base_content,
-                        )}
-                      >
-                        <span {...stylex.props(u.min_w_0, u.truncate)}>
-                          {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian belum
-                          lunas
-                        </span>
-                        <MoneyText
-                          amount={row.outstandingTotal}
-                          className={[u.font_bold, u.text_warning, u.shrink_0]}
-                        />
-                      </div>
-                    );
-                  })}
+                  .map((row) => (
+                    <div
+                      key={row.supplierId}
+                      {...stylex.props(
+                        u.list_item_py_2_5_flush,
+                        u.flex_between,
+                        u.gap_2,
+                        u.text_sm,
+                        u.text_base_content,
+                      )}
+                    >
+                      <span {...stylex.props(u.min_w_0, u.truncate)}>
+                        {row.supplierName} · {formatNumberId(row.unsettledCount)} pembelian belum
+                        lunas
+                      </span>
+                      <MoneyText
+                        amount={row.outstandingTotal}
+                        className={[u.font_bold, u.text_warning, u.shrink_0]}
+                      />
+                    </div>
+                  ))}
               </div>
             )}
           </Card>

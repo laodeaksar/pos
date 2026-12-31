@@ -1,7 +1,9 @@
 import type { BundleRecord, CategoryRecord, ProductRecord } from '@/lib/db/schema';
+import { formatDateOnlyId } from '@/lib/format';
 import { BundleManagerModal } from './BundleManagerModal';
 import { PriceLabelsModal } from './PriceLabelsModal';
 import { ProductCsvModal } from './ProductCsvModal';
+import { ProductExpiryModal } from './ProductExpiryModal';
 import { StockOpnameModal } from './StockOpnameModal';
 
 export interface ProductsFeatureModalsProps {
@@ -24,6 +26,9 @@ export interface ProductsFeatureModalsProps {
   canAdjustStock: boolean;
   opnameOpen: boolean;
   onCloseOpname: () => void;
+  expiryTrackingEnabled: boolean;
+  expiringProduct: ProductRecord | null;
+  onCloseExpiring: () => void;
   onNotify: (message: string) => void;
 }
 
@@ -48,6 +53,9 @@ export function ProductsFeatureModals({
   canAdjustStock,
   opnameOpen,
   onCloseOpname,
+  expiryTrackingEnabled,
+  expiringProduct,
+  onCloseExpiring,
   onNotify,
 }: ProductsFeatureModalsProps) {
   return (
@@ -81,6 +89,20 @@ export function ProductsFeatureModals({
           products={products}
           categories={categories}
           onCompleted={onNotify}
+        />
+      )}
+      {expiryTrackingEnabled && (
+        <ProductExpiryModal
+          open={expiringProduct !== null}
+          onClose={onCloseExpiring}
+          product={expiringProduct}
+          onSaved={(updated) => {
+            onNotify(
+              updated.expiry_date
+                ? `Kedaluwarsa "${updated.name}" diatur ke ${formatDateOnlyId(updated.expiry_date)}.`
+                : `Tanggal kedaluwarsa "${updated.name}" dihapus.`,
+            );
+          }}
         />
       )}
     </>

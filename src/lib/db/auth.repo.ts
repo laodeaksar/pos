@@ -18,6 +18,7 @@ import {
   verifyPinHash,
   type PosDatabase,
 } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   AuditLogRecord,
   AuthMode,
@@ -586,7 +587,12 @@ export async function updateStoreSettings(
     [database.settings, database.outbox, database.audit_logs, database.sync_state],
     async () => {
       const current = await database.settings.get('default');
-      const nextVersion = (current?.version ?? 0) + 1;
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'settings',
+        'default',
+        current?.version ?? 0,
+      );
 
       updated = {
         id: 'default',
@@ -606,13 +612,20 @@ export async function updateStoreSettings(
 
       await database.settings.put(updated);
 
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `settings:update:default:v${nextVersion}`,
+        outboxId,
+      );
+
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'settings',
         entity_id: 'default',
         operation: 'update',
         payload: { ...updated },
-        idempotency_key: `settings:update:default:v${nextVersion}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,
@@ -691,7 +704,12 @@ export async function updateFeatureFlag(
       } else {
         delete flags[input.key];
       }
-      const nextVersion = current.version + 1;
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'settings',
+        'default',
+        current.version,
+      );
       updated = {
         ...current,
         feature_flags: flags,
@@ -700,13 +718,19 @@ export async function updateFeatureFlag(
       };
 
       await database.settings.put(updated);
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `settings:update:default:v${nextVersion}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'settings',
         entity_id: 'default',
         operation: 'update',
         payload: { ...updated },
-        idempotency_key: `settings:update:default:v${nextVersion}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,

@@ -1786,12 +1786,53 @@ export async function processSyncPushBatch(
           });
           continue;
         }
+        let computedReturnTotal = 0;
+        let returnItemMismatch: string | null = null;
+        for (const returnItem of returnItems) {
+          if (
+            returnItem.return_id !== record.id ||
+            returnItem.purchase_id !== record.purchase_id
+          ) {
+            returnItemMismatch = 'Item retur tidak sesuai dengan dokumen retur atau pembelian asal.';
+            break;
+          }
+          const expectedLineTotal = Math.round(returnItem.quantity * returnItem.unit_cost);
+          if (returnItem.line_total !== expectedLineTotal) {
+            returnItemMismatch = 'Total baris item retur tidak sesuai hasil perhitungan ulang server.';
+            break;
+          }
+          computedReturnTotal += expectedLineTotal;
+        }
+        if (returnItemMismatch) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: returnItemMismatch,
+          });
+          continue;
+        }
+        if (computedReturnTotal !== record.total_amount) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Total nilai retur tidak sesuai dengan jumlah nilai item retur.',
+          });
+          continue;
+        }
         const purchase = await store.getSupplierPurchase(user.storeId, record.purchase_id);
         if (!purchase || purchase.supplier_id !== record.supplier_id) {
           results.push({
             ...baseMeta,
             status: 'rejected',
             message: 'Pembelian asal retur belum diterima server atau tidak cocok.',
+          });
+          continue;
+        }
+        if (record.debt_reduction_amount > purchase.outstanding_amount) {
+          results.push({
+            ...baseMeta,
+            status: 'rejected',
+            message: 'Potongan utang retur melebihi sisa utang pembelian saat ini.',
           });
           continue;
         }

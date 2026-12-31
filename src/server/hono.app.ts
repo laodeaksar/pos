@@ -13,6 +13,7 @@ import {
   setUserServerAccess,
   serializeClearSessionCookie,
   serializeSessionCookie,
+  UUID_PATTERN,
   type VerifiedServerUser,
 } from './auth';
 import { isSupabaseAuthConfigured } from './supabase.server';
@@ -92,12 +93,22 @@ export const requireSameOriginMiddleware: MiddlewareHandler<ApiEnv> = async (c, 
   if (origin) {
     let originHost = '';
     try {
-      originHost = new URL(origin).host;
+      originHost = new URL(origin).host.toLowerCase();
     } catch {
       return c.json({ ok: false, message: 'Origin permintaan tidak valid.' }, 403);
     }
-    const requestHost = c.req.header('host') ?? new URL(c.req.url).host;
+    const forwardedHost = c.req.header('x-forwarded-host')?.split(',')[0]?.trim().toLowerCase();
+    const requestHost = (
+      forwardedHost ||
+      c.req.header('host')?.trim().toLowerCase() ||
+      new URL(c.req.url).host.toLowerCase()
+    );
     if (originHost !== requestHost) {
+      return c.json({ ok: false, message: 'Permintaan lintas situs ditolak.' }, 403);
+    }
+  } else {
+    const fetchSite = c.req.header('sec-fetch-site')?.trim().toLowerCase();
+    if (fetchSite === 'cross-site') {
       return c.json({ ok: false, message: 'Permintaan lintas situs ditolak.' }, 403);
     }
   }
@@ -135,13 +146,38 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     await next();
   });
 
-  // Batas ukuran body sebelum parse JSON (batch sinkronisasi maks 50 item).
+  // Batas ukuran body sebelum parse JSON (batch sinkronisasi maks 50 item),
+  // termasuk pemeriksaan streaming untuk permintaan chunked tanpa Content-Length.
   const MAX_BODY_BYTES = 1_000_000;
   app.use('*', async (c, next) => {
     if (c.req.method === 'POST' || c.req.method === 'PUT' || c.req.method === 'PATCH') {
-      const length = Number(c.req.header('content-length') ?? '0');
-      if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
-        return c.json({ ok: false, message: 'Data permintaan terlalu besar.' }, 413);
+      const lengthHeader = c.req.header('content-length');
+      if (lengthHeader !== undefined) {
+        const length = Number(lengthHeader);
+        if (Number.isFinite(length) && length > MAX_BODY_BYTES) {
+          return c.json({ ok: false, message: 'Data permintaan terlalu besar.' }, 413);
+        }
+      }
+      if (c.req.raw.body) {
+        const reader = c.req.raw.clone().body?.getReader();
+        if (reader) {
+          let totalBytes = 0;
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              totalBytes += value?.byteLength ?? 0;
+              if (totalBytes > MAX_BODY_BYTES) {
+                await reader.cancel().catch(() => undefined);
+                return c.json({ ok: false, message: 'Data permintaan terlalu besar.' }, 413);
+              }
+            }
+          } catch {
+            return c.json({ ok: false, message: 'Data permintaan tidak dapat dibaca.' }, 400);
+          } finally {
+            reader.releaseLock();
+          }
+        }
       }
     }
     await next();
@@ -230,9 +266,13 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
       if (!body || typeof body.userId !== 'string' || typeof body.active !== 'boolean') {
         return c.json({ ok: false, message: 'Permintaan tidak valid.' }, 400);
       }
+      const normalizedUserId = body.userId.trim();
+      if (!UUID_PATTERN.test(normalizedUserId)) {
+        return c.json({ ok: false, message: 'Format identitas pengguna tidak valid.' }, 400);
+      }
       const result = await setUserServerAccess({
         admin: c.get('authUser'),
-        userId: body.userId,
+        userId: normalizedUserId,
         active: body.active,
       });
       if (!result.ok) {

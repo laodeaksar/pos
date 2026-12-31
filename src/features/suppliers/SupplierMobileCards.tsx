@@ -6,7 +6,6 @@ import { dueStatusLabel, evaluateDueStatus, formatDueDateId } from '@/lib/due-da
 import { formatDateOnlyId, formatNumberId } from '@/lib/format';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { formatSupplierPurchaseStatusLabel } from '@/lib/supplier-purchases';
-import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import type { SupplierRow } from './suppliers.columns';
 
@@ -33,12 +32,7 @@ export function SupplierMobileCard({
       {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)}
       data-sx="space-y-2.5"
     >
-      <button
-        type="button"
-        onClick={() => onShowDetail(supplier.id)}
-        {...stylex.props(detailModalStyles.cardTapArea)}
-        data-sx="space-y-2.5"
-      >
+      <div data-sx="space-y-2.5">
         <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
           <div {...stylex.props(u.min_w_0, u.flex_1)}>
             <p
@@ -92,7 +86,7 @@ export function SupplierMobileCard({
             />
           </div>
         </div>
-      </button>
+      </div>
 
       <div {...stylex.props(u.border_t_default, u.pt_2_5, u.flex_between, u.gap_2)}>
         <Button
@@ -146,12 +140,7 @@ export function SupplierPurchaseMobileCard({
       {...stylex.props(u.rounded_box, u.border_default, u.bg_base_100, u.p_3_5)}
       data-sx="space-y-2.5"
     >
-      <button
-        type="button"
-        onClick={() => onShowDetail(purchase.id)}
-        {...stylex.props(detailModalStyles.cardTapArea)}
-        data-sx="space-y-2.5"
-      >
+      <div data-sx="space-y-2.5">
         <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
           <div {...stylex.props(u.min_w_0, u.flex_1)}>
             <p {...stylex.props(u.font_semibold, u.text_sm, u.text_base_content, u.truncate)}>
@@ -221,7 +210,7 @@ export function SupplierPurchaseMobileCard({
             )}
           </div>
         )}
-      </button>
+      </div>
 
       <div {...stylex.props(u.border_t_default, u.pt_2_5, u.flex_between, u.gap_2)}>
         <Button

@@ -744,7 +744,8 @@ export interface AuditLogRecord {
     | 'cash_drawer_movement_recorded'
     | 'expense_recorded'
     | 'expense_updated'
-    | 'expense_deleted';
+    | 'expense_deleted'
+    | 'product_expiry_updated';
   actor_id: string;
   entity_type: string;
   entity_id: string;

@@ -68,6 +68,7 @@ describe('DataTable TanStack Table', () => {
       onAdjustStock: () => undefined,
       onEditBarcode: () => undefined,
       onEditDiscount: () => undefined,
+      onEditExpiry: () => undefined,
       onShowHistory: () => undefined,
       onEdit: () => undefined,
       onDelete: () => undefined,

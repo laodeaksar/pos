@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Pencil, Plus, Trash2, Wallet } from 'lucide-react';
+import { Pencil, Trash2, Wallet } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -9,6 +9,7 @@ import {
   Calendar,
   Card,
   EmptyState,
+  GuideButton,
   Modal,
   MoneyText,
   NumberInput,
@@ -38,6 +39,8 @@ export interface DailyExpensesTabProps {
   todayKey: string;
   expenses: DailyExpenseRecord[];
   netSales: number;
+  createOpen?: boolean;
+  onCreateOpenChange?: (open: boolean) => void;
 }
 
 export function DailyExpensesTab({
@@ -46,6 +49,8 @@ export function DailyExpensesTab({
   todayKey,
   expenses,
   netSales,
+  createOpen = false,
+  onCreateOpenChange,
 }: DailyExpensesTabProps) {
   const { user, can } = useAuth();
   const { showToast } = useToast();
@@ -77,7 +82,13 @@ export function DailyExpensesTab({
   const totalExpenses = expenses.reduce((sum, e) => sum + e.amount, 0);
   const simpleNetProfit = netSales - totalExpenses;
 
-  const openCreate = () => {
+  const closeModal = () => {
+    setModalOpen(false);
+    onCreateOpenChange?.(false);
+  };
+
+  useEffect(() => {
+    if (!createOpen) return;
     setEditing(null);
     setExpenseDate(endDate <= todayKey ? endDate : todayKey);
     setCategory(DAILY_EXPENSE_CATEGORIES[0]);
@@ -87,7 +98,7 @@ export function DailyExpensesTab({
     setLinkShiftId('');
     setError(null);
     setModalOpen(true);
-  };
+  }, [createOpen, endDate, todayKey]);
 
   const openEdit = (item: DailyExpenseRecord) => {
     setEditing(item);
@@ -144,7 +155,7 @@ export function DailyExpensesTab({
         );
         showToast(`Pengeluaran ${formatRupiah(numericAmount)} tercatat.`, 'success');
       }
-      setModalOpen(false);
+      closeModal();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan pengeluaran.');
     } finally {
@@ -204,18 +215,23 @@ export function DailyExpensesTab({
           label="Laba Operasional Sederhana"
           tone={simpleNetProfit < 0 ? 'error' : simpleNetProfit > 0 ? 'success' : 'default'}
           value={<MoneyText amount={simpleNetProfit} />}
+          action={
+            <GuideButton
+              label="Info perhitungan laba operasional sederhana"
+              title="Laba Operasional Sederhana"
+              description={`Periode ${
+                startDate === endDate
+                  ? formatDateOnlyId(startDate)
+                  : `${formatDateOnlyId(startDate)} s.d. ${formatDateOnlyId(endDate)}`
+              }`}
+              items={[
+                'Dihitung dari Penjualan Bersih dikurangi total Pengeluaran Harian pada periode aktif.',
+                'Nilai ini belum memperhitungkan harga pokok barang (HPP).',
+              ]}
+            />
+          }
         />
       </div>
-
-      <Alert variant="info">
-        Laba operasional sederhana = Penjualan Bersih dikurangi Pengeluaran Harian pada periode{' '}
-        <strong>
-          {startDate === endDate
-            ? formatDateOnlyId(startDate)
-            : `${formatDateOnlyId(startDate)} s.d. ${formatDateOnlyId(endDate)}`}
-        </strong>
-        . Nilai ini belum memperhitungkan harga pokok barang (HPP).
-      </Alert>
 
       <Card
         title="Daftar Pengeluaran Operasional"
@@ -223,18 +239,6 @@ export function DailyExpensesTab({
           canManage
             ? 'Catat biaya rutin seperti listrik, plastik, ongkir, atau upah harian langsung offline.'
             : 'Hanya Admin yang dapat menambah, mengubah, atau menghapus catatan pengeluaran.'
-        }
-        actions={
-          canManage ? (
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
-              onClick={openCreate}
-            >
-              Catat Pengeluaran
-            </Button>
-          ) : undefined
         }
       >
         {expenses.length === 0 ? (
@@ -293,13 +297,13 @@ export function DailyExpensesTab({
       <Modal
         open={modalOpen}
         onClose={() => {
-          if (!submitting) setModalOpen(false);
+          if (!submitting) closeModal();
         }}
         title={editing ? 'Ubah Pengeluaran' : 'Catat Pengeluaran Harian'}
         size="sm"
         footer={
           <>
-            <Button variant="ghost" disabled={submitting} onClick={() => setModalOpen(false)}>
+            <Button variant="ghost" disabled={submitting} onClick={closeModal}>
               Batal
             </Button>
             <Button variant="primary" disabled={submitting} onClick={() => void handleSave()}>

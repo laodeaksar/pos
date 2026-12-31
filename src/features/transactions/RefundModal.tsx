@@ -16,6 +16,7 @@ import {
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { AdminPinPromptModal } from '@/features/pos/AdminPinPromptModal';
+import { allocateSplitRefundByMethod } from '@/features/pos/split-payment.logic';
 import { computeRefundCreditAdjustment } from '@/lib/customer-credit';
 import { getActiveCreditByTransactionId } from '@/lib/db/credits.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -30,7 +31,7 @@ import type {
   TransactionItemRecord,
   TransactionRecord,
 } from '@/lib/db/schema';
-import { formatNumberId, formatRupiah } from '@/lib/format';
+import { formatNumberId, formatPaymentMethodLabel, formatRupiah } from '@/lib/format';
 import { computeRefundPointAdjustment } from '@/lib/loyalty';
 import { getFieldError } from '@/lib/form';
 import { resolveTransactionItemPackDisplay } from '@/lib/pack';
@@ -216,6 +217,23 @@ export function RefundModal({
           refundTotal: preview.refundTotal,
         })
       : null;
+
+  const splitPayments = useLiveQuery(async () => {
+    if (!open || !transaction?.is_split_payment) return [];
+    return getPosDatabase()
+      .transaction_payments.where('transaction_id')
+      .equals(transaction.id)
+      .toArray();
+  }, [open, transaction?.id, transaction?.is_split_payment]);
+
+  const splitRefundPreview = useMemo(() => {
+    if (!transaction?.is_split_payment || !splitPayments || splitPayments.length === 0 || !preview) {
+      return [];
+    }
+    const creditCut = creditAdjustmentPreview?.adjustmentAmount ?? 0;
+    const cashableRefund = Math.max(0, preview.refundTotal - creditCut);
+    return cashableRefund > 0 ? allocateSplitRefundByMethod(splitPayments, cashableRefund) : [];
+  }, [transaction?.is_split_payment, splitPayments, preview, creditAdjustmentPreview?.adjustmentAmount]);
 
   if (!transaction || !preview) return null;
 
@@ -512,6 +530,18 @@ export function RefundModal({
                   dikembalikan tunai ke pelanggan dan tercatat jelas.
                 </p>
               )}
+            </div>
+          )}
+
+          {splitRefundPreview.length > 0 && (
+            <div {...stylex.props(u.text_xs, u.text_base_content_75)} data-sx="space-y-1">
+              <p {...stylex.props(u.font_semibold)}>Rincian pengembalian per metode (proporsional):</p>
+              {splitRefundPreview.map((alloc) => (
+                <div key={alloc.paymentMethod} {...stylex.props(u.flex_between, u.gap_2)}>
+                  <span>{formatPaymentMethodLabel(alloc.paymentMethod)}</span>
+                  <MoneyText amount={alloc.amount} />
+                </div>
+              ))}
             </div>
           )}
 

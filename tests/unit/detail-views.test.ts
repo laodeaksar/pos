@@ -53,11 +53,19 @@ describe('Konsistensi modal detail dan kartu HP di 5 alur utama', () => {
     expect(suppliersSrc).toContain('SupplierPurchaseMobileCard');
   });
 
-  it('kartu HP Utang Pelanggan menampilkan jatuh tempo, tombol WhatsApp, dan area ketuk buka detail', () => {
+  it('kartu HP Utang Pelanggan dan Supplier menampilkan info lengkap tanpa membuka detail saat kartu diketuk', () => {
     const creditTabSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
-    expect(creditTabSrc).toContain('detailModalStyles.cardTapArea');
+    expect(creditTabSrc).not.toContain('detailModalStyles.cardTapArea');
     expect(creditTabSrc).toContain('buildWhatsAppReminderUrl');
     expect(creditTabSrc).toContain('dueStatusLabel');
+    expect(creditTabSrc).toContain('Bayar & Detail');
+
+    const supplierCardsSrc = readProjectFile('src/features/suppliers/SupplierMobileCards.tsx');
+    expect(supplierCardsSrc).not.toContain('detailModalStyles.cardTapArea');
+    expect(supplierCardsSrc).toContain('onClick={() => onShowDetail(purchase.id)}');
+
+    const suppliersTabSrc = readProjectFile('src/features/suppliers/SuppliersTab.tsx');
+    expect(suppliersTabSrc).not.toContain('detailModalStyles.cardTapArea');
   });
 
   it('kolom Daftar Supplier menyediakan aksi detail bila handler diberikan dan tidak sortable di kolom aksi', () => {

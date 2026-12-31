@@ -52,7 +52,7 @@ interface SupabaseProfileRow {
 
 export const SESSION_COOKIE_NAME = 'pos_session';
 const SESSION_COOKIE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function normalizeServerRole(raw: unknown): UserRole | null {
   return raw === 'admin' || raw === 'cashier' ? raw : null;
@@ -143,6 +143,24 @@ export function extractSessionCookie(request: Request): string | null {
 const loginFailures = new Map<string, { count: number; resetAt: number }>();
 const LOGIN_MAX_FAILURES = 5;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_TRACKED_KEYS = 2_000;
+
+export function pruneExpiredLoginFailures(now = Date.now()): void {
+  for (const [key, entry] of loginFailures) {
+    if (entry.resetAt <= now) {
+      loginFailures.delete(key);
+    }
+  }
+  if (loginFailures.size > LOGIN_MAX_TRACKED_KEYS) {
+    const overflow = loginFailures.size - LOGIN_MAX_TRACKED_KEYS;
+    let removed = 0;
+    for (const key of loginFailures.keys()) {
+      loginFailures.delete(key);
+      removed += 1;
+      if (removed >= overflow) break;
+    }
+  }
+}
 
 export function loginRateLimitKey(request: Request, email: string): string {
   const ip =
@@ -154,11 +172,16 @@ export function loginRateLimitKey(request: Request, email: string): string {
 
 export function isLoginRateLimited(key: string, now = Date.now()): boolean {
   const entry = loginFailures.get(key);
-  if (!entry || entry.resetAt <= now) return false;
+  if (!entry) return false;
+  if (entry.resetAt <= now) {
+    loginFailures.delete(key);
+    return false;
+  }
   return entry.count >= LOGIN_MAX_FAILURES;
 }
 
 export function recordLoginFailure(key: string, now = Date.now()): void {
+  pruneExpiredLoginFailures(now);
   const entry = loginFailures.get(key);
   if (!entry || entry.resetAt <= now) {
     loginFailures.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });

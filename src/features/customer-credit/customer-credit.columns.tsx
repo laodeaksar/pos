@@ -173,13 +173,24 @@ export function createCustomerCreditColumns({
                   dueDate: credit.due_date,
                 });
                 return url ? (
-                  <IconButton
-                    size="xs"
-                    variant="ghost"
-                    label={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
-                    icon={<MessageCircle {...stylex.props(u.size_4, u.text_success)} aria-hidden="true" />}
-                    onClick={() => window.open(url, '_blank', 'noopener,noreferrer')}
-                  />
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
+                    title={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
+                    {...stylex.props(
+                      u.btn,
+                      u.btn_square,
+                      u.btn_ghost,
+                      u.btn_xs,
+                      u.size_8,
+                      u.min_h_8,
+                      u.shrink_0,
+                    )}
+                  >
+                    <MessageCircle {...stylex.props(u.size_4, u.text_success)} aria-hidden="true" />
+                  </a>
                 ) : null;
               })()}
             <IconButton

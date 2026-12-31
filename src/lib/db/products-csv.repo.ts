@@ -3,6 +3,7 @@ import type { ProductCsvParsedItem } from '@/features/products/product-csv.logic
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   CategoryRecord,
   OutboxRecord,
@@ -125,6 +126,12 @@ export async function applyProductCsvImport(
           productBySku.get(item.sku.toLowerCase());
 
         if (existing) {
+          const nextVersion = await resolveNextEntityVersion(
+            database,
+            'product',
+            existing.id,
+            existing.version,
+          );
           const updated: ProductRecord = {
             ...existing,
             barcode: item.barcode,
@@ -139,19 +146,25 @@ export async function applyProductCsvImport(
             low_stock_threshold: item.lowStockThreshold,
             is_active: item.isActive,
             deleted_at: null,
-            version: existing.version + 1,
+            version: nextVersion,
             updated_at: now,
           };
           await database.products.put(updated);
           productById.set(updated.id, updated);
           productBySku.set(updated.sku.toLowerCase(), updated);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `product:update:${updated.id}:v${updated.version}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'product',
             entity_id: updated.id,
             operation: 'update',
             payload: { ...updated },
-            idempotency_key: `product:update:${updated.id}:v${updated.version}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,

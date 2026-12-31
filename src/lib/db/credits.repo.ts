@@ -9,6 +9,7 @@ import {
   normalizeStoredPhone,
 } from '@/lib/phone';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   CreditCustomerRecord,
   CreditPaymentRecord,
@@ -150,13 +151,19 @@ export async function enqueueCreditCustomerOutbox(
   operation: 'create' | 'update' | 'delete',
   now: string,
 ): Promise<void> {
+  const outboxId = generateId();
+  const idempotencyKey = await resolveUniqueIdempotencyKey(
+    database,
+    `credit_customer:${operation}:${record.id}:v${record.version}`,
+    outboxId,
+  );
   await database.outbox.add({
-    id: generateId(),
+    id: outboxId,
     entity_type: 'credit_customer',
     entity_id: record.id,
     operation,
     payload: { ...record },
-    idempotency_key: `credit_customer:${operation}:${record.id}:v${record.version}`,
+    idempotency_key: idempotencyKey,
     attempt_count: 0,
     last_error: null,
     next_retry_at: null,
@@ -171,13 +178,19 @@ async function enqueueCreditOutbox(
   operation: 'create' | 'update' | 'delete',
   now: string,
 ): Promise<void> {
+  const outboxId = generateId();
+  const idempotencyKey = await resolveUniqueIdempotencyKey(
+    database,
+    `customer_credit:${operation}:${record.id}:v${record.version}`,
+    outboxId,
+  );
   await database.outbox.add({
-    id: generateId(),
+    id: outboxId,
     entity_type: 'customer_credit',
     entity_id: record.id,
     operation,
     payload: { ...record },
-    idempotency_key: `customer_credit:${operation}:${record.id}:v${record.version}`,
+    idempotency_key: idempotencyKey,
     attempt_count: 0,
     last_error: null,
     next_retry_at: null,
@@ -240,12 +253,18 @@ export async function updateCreditCustomer(
       if (!current || current.deleted_at !== null) {
         throw new Error('Pelanggan utang tidak ditemukan.');
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'credit_customer',
+        id,
+        current.version,
+      );
       updated = {
         ...current,
         name,
         phone,
         is_active: input.is_active ?? current.is_active,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
       await database.credit_customers.put(updated);
@@ -271,10 +290,16 @@ export async function softDeleteCreditCustomer(
       if (!current || current.deleted_at !== null) {
         throw new Error('Pelanggan utang tidak ditemukan.');
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'credit_customer',
+        id,
+        current.version,
+      );
       const next: CreditCustomerRecord = {
         ...current,
         is_active: false,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
         deleted_at: now,
       };
@@ -386,10 +411,16 @@ export async function updateCreditDueDate(
       if (!current || current.deleted_at !== null) {
         throw new Error('Utang pelanggan tidak ditemukan.');
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'customer_credit',
+        current.id,
+        current.version,
+      );
       saved = {
         ...current,
         due_date: input.dueDate,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
       await database.customer_credits.put(saved);
@@ -565,12 +596,18 @@ export async function correctCustomerCredit(
         );
       }
       const outstanding = input.principalAmount - alreadyApplied;
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'customer_credit',
+        credit.id,
+        credit.version,
+      );
       updated = {
         ...credit,
         principal_amount: input.principalAmount,
         outstanding_amount: outstanding,
         status: creditStatusFor(input.principalAmount, outstanding),
-        version: credit.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
       await database.customer_credits.put(updated);
@@ -614,9 +651,15 @@ export async function softDeleteCustomerCredit(
       if (!credit || credit.deleted_at !== null) {
         throw new Error('Utang tidak ditemukan atau sudah dihapus Admin.');
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'customer_credit',
+        credit.id,
+        credit.version,
+      );
       const next: CustomerCreditRecord = {
         ...credit,
-        version: credit.version + 1,
+        version: nextVersion,
         updated_at: now,
         deleted_at: now,
       };

@@ -8,9 +8,11 @@ import {
   Download,
   FileText,
   Landmark,
+  Plus,
   QrCode,
 } from 'lucide-react';
 import {
+  ActionMenu,
   Alert,
   Badge,
   Button,
@@ -25,6 +27,7 @@ import {
   Tabs,
   useToast,
 } from '@/components/ui';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { ReceiptModal } from '@/features/pos/ReceiptModal';
 import { listCachedUsers } from '@/lib/db/auth.repo';
 import { getPosDatabase } from '@/lib/db/database';
@@ -83,6 +86,8 @@ function getPaymentIcon(method: PaymentMethod) {
 
 export function ReportsPage() {
   const { showToast } = useToast();
+  const { can } = useAuth();
+  const canManageExpenses = can('expenses:manage');
   const db = getPosDatabase();
 
   const todayKey = getLocalDateKey(new Date());
@@ -138,6 +143,7 @@ export function ReportsPage() {
   );
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
   const [advancedPreset, setAdvancedPreset] = useState<AdvancedReportPeriodPreset>('7');
+  const [createExpenseOpen, setCreateExpenseOpen] = useState(false);
 
   const { data, error: dataError } = usePosLiveQueryState(async () => {
     const settings = await getStoreSettings(db);
@@ -341,6 +347,31 @@ export function ReportsPage() {
     }, 1500);
   };
 
+  const [todayYear, todayMonth] = todayKey.split('-').map(Number);
+  const prevMonthStart = getLocalDateKey(new Date(todayYear!, todayMonth! - 2, 1));
+  const prevMonthEnd = getLocalDateKey(new Date(todayYear!, todayMonth! - 1, 0));
+  const thisMonthStart = `${todayKey.slice(0, 7)}-01`;
+  const sevenDaysStart = shiftLocalDateKey(todayKey, -6);
+
+  type ReportDatePreset = 'today' | '7d' | 'this_month' | 'last_month' | '';
+  const activeDatePreset: ReportDatePreset =
+    startDate === todayKey && endDate === todayKey
+      ? 'today'
+      : startDate === sevenDaysStart && endDate === todayKey
+        ? '7d'
+        : startDate === thisMonthStart && endDate === todayKey
+          ? 'this_month'
+          : startDate === prevMonthStart && endDate === prevMonthEnd
+            ? 'last_month'
+            : '';
+
+  const handleDatePresetChange = (preset: ReportDatePreset) => {
+    if (preset === 'today') setDateRange(todayKey, todayKey);
+    else if (preset === '7d') setDateRange(sevenDaysStart, todayKey);
+    else if (preset === 'this_month') setDateRange(thisMonthStart, todayKey);
+    else if (preset === 'last_month') setDateRange(prevMonthStart, prevMonthEnd);
+  };
+
   return (
     <div data-sx="space-y-5">
       <PageHeader
@@ -353,20 +384,37 @@ export function ReportsPage() {
         actions={
           activeTab === 'lanjutan' ? undefined : (
             <>
-              <Button
+              {activeTab === 'pengeluaran' && canManageExpenses && (
+                <Button
+                  variant="primary"
+                  leftIcon={<Plus {...stylex.props(u.size_4)} aria-hidden="true" />}
+                  onClick={() => setCreateExpenseOpen(true)}
+                >
+                  Catat Pengeluaran
+                </Button>
+              )}
+              <ActionMenu
+                triggerText="Ekspor"
+                triggerLabel="Menu ekspor laporan"
+                menuLabel="Pilih format ekspor laporan"
+                triggerIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
                 variant="outline"
-                leftIcon={<Download {...stylex.props(u.size_4)} aria-hidden="true" />}
-                onClick={handleExportCsv}
-              >
-                Ekspor CSV
-              </Button>
-              <Button
-                variant="primary"
-                leftIcon={<FileText {...stylex.props(u.size_4)} aria-hidden="true" />}
-                onClick={handleExportPdf}
-              >
-                Simpan PDF / Cetak
-              </Button>
+                menuWidth={224}
+                items={[
+                  {
+                    id: 'csv',
+                    label: 'Ekspor CSV',
+                    icon: <Download {...stylex.props(u.size_4)} aria-hidden="true" />,
+                    onSelect: handleExportCsv,
+                  },
+                  {
+                    id: 'pdf',
+                    label: 'Simpan PDF / Cetak',
+                    icon: <FileText {...stylex.props(u.size_4)} aria-hidden="true" />,
+                    onSelect: handleExportPdf,
+                  },
+                ]}
+              />
             </>
           )
         }
@@ -432,6 +480,8 @@ export function ReportsPage() {
             todayKey={todayKey}
             expenses={data.expenses}
             netSales={summary.netSales}
+            createOpen={createExpenseOpen}
+            onCreateOpenChange={setCreateExpenseOpen}
           />
         </>
       ) : (
@@ -457,35 +507,18 @@ export function ReportsPage() {
                 todayKey={todayKey}
                 ariaLabel="Sampai tanggal laporan"
               />
-              <Button size="xs" variant="ghost" onClick={() => setDateRange(todayKey, todayKey)}>
-                Hari Ini
-              </Button>
-              <Button
+              <Tabs<ReportDatePreset>
                 size="xs"
-                variant="ghost"
-                onClick={() => setDateRange(shiftLocalDateKey(todayKey, -6), todayKey)}
-              >
-                7 Hari
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => setDateRange(`${todayKey.slice(0, 7)}-01`, todayKey)}
-              >
-                Bulan Ini
-              </Button>
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => {
-                  const [y, m] = todayKey.split('-').map(Number);
-                  const firstPrev = new Date(y!, m! - 2, 1);
-                  const lastPrev = new Date(y!, m! - 1, 0);
-                  setDateRange(getLocalDateKey(firstPrev), getLocalDateKey(lastPrev));
-                }}
-              >
-                Bulan Lalu
-              </Button>
+                ariaLabel="Preset rentang tanggal laporan"
+                value={activeDatePreset}
+                onChange={handleDatePresetChange}
+                items={[
+                  { value: 'today', label: 'Hari Ini' },
+                  { value: '7d', label: '7 Hari' },
+                  { value: 'this_month', label: 'Bulan Ini' },
+                  { value: 'last_month', label: 'Bulan Lalu' },
+                ]}
+              />
             </>
           ) : (
             <>

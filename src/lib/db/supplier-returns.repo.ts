@@ -178,7 +178,6 @@ export async function recordSupplierReturn(
         await database.products.update(product.id, {
           stock_on_hand: nextStock,
           updated_at: now,
-          version: product.version + 1,
         });
 
         const movement: StockMovementRecord = {

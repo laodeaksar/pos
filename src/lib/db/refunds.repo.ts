@@ -1,5 +1,6 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
+import { allocateSplitRefundByMethod, type SplitRefundAllocation } from '@/features/pos/split-payment.logic';
 import { computeRefundCreditAdjustment, creditStatusFor } from '@/lib/customer-credit';
 import { computeRefundPointAdjustment } from '@/lib/loyalty';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
@@ -56,6 +57,7 @@ export interface CreatedRefundResult {
   movements: StockMovementRecord[];
   pointEntries?: PointLedgerRecord[];
   creditAdjustments?: CreditPaymentRecord[];
+  refundByMethod?: SplitRefundAllocation[];
 }
 
 /**
@@ -210,12 +212,14 @@ export async function createOfflineRefund(
   let savedMovements: StockMovementRecord[] = [];
   let savedPointEntries: PointLedgerRecord[] = [];
   let savedCreditAdjustments: CreditPaymentRecord[] = [];
+  let refundByMethod: SplitRefundAllocation[] = [];
 
   await database.transaction(
     'rw',
     [
       database.transactions,
       database.transaction_items,
+      database.transaction_payments,
       database.refunds,
       database.products,
       database.members,
@@ -476,6 +480,20 @@ export async function createOfflineRefund(
         });
       }
 
+      if (transaction.is_split_payment && preview.refundTotal > 0) {
+        const txPayments = await database.transaction_payments
+          .where('transaction_id')
+          .equals(transaction.id)
+          .toArray();
+        if (txPayments.length > 0) {
+          const nonCreditRefund = Math.max(0, preview.refundTotal - creditAdjustment.adjustmentAmount);
+          refundByMethod =
+            nonCreditRefund > 0
+              ? allocateSplitRefundByMethod(txPayments, nonCreditRefund)
+              : [];
+        }
+      }
+
       await database.audit_logs.add({
         id: generateId(),
         action: 'refund',
@@ -491,6 +509,14 @@ export async function createOfflineRefund(
           points_redeemed_returned: pointAdjustment.pointsRedeemedReturned,
           credit_adjustment_amount: creditAdjustment.adjustmentAmount,
           credit_excess_amount: creditAdjustment.excessAmount,
+          ...(refundByMethod.length > 0
+            ? {
+                refund_by_method: refundByMethod.map((entry) => ({
+                  payment_method: entry.paymentMethod,
+                  amount: entry.amount,
+                })),
+              }
+            : {}),
           full_refund: preview.willBeFullRefund,
           items_count: refundItems.reduce((sum, i) => sum + i.quantity, 0),
         },
@@ -529,6 +555,7 @@ export async function createOfflineRefund(
     movements: savedMovements,
     pointEntries: savedPointEntries,
     creditAdjustments: savedCreditAdjustments,
+    ...(refundByMethod.length > 0 ? { refundByMethod } : {}),
   };
 }
 

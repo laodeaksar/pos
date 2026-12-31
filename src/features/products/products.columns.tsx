@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
-import { MoreVertical, Pencil, Percent, ScanBarcode, Trash2 } from 'lucide-react';
+import { CalendarClock, MoreVertical, Pencil, Percent, ScanBarcode, Trash2 } from 'lucide-react';
 import { ActionMenu, Badge, IconButton, MoneyText, StockBadge, columnHelperFor } from '@/components/ui';
 import { getExpiryStatus } from '@/lib/expiry';
-import { formatRupiah } from '@/lib/format';
+import { formatDateOnlyId, formatRupiah } from '@/lib/format';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import type { ProductRecord } from '@/lib/db/schema';
 import { resolvePackDiscountedPricing } from '@/lib/pack';
@@ -19,6 +19,7 @@ export interface ProductColumnsDeps {
   onAdjustStock: (product: ProductRecord) => void;
   onEditBarcode: (product: ProductRecord) => void;
   onEditDiscount: (product: ProductRecord) => void;
+  onEditExpiry: (product: ProductRecord) => void;
   onShowHistory: (product: ProductRecord) => void;
   onEdit: (product: ProductRecord) => void;
   onDelete: (product: ProductRecord) => void;
@@ -184,8 +185,8 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                   variant="ghost"
                   size="sm"
                   menuWidth={288}
-                  triggerLabel={`Menu barcode dan diskon ${p.name}`}
-                  menuLabel={`Barcode dan diskon ${p.name}`}
+                  triggerLabel={`Menu barcode, diskon, dan kedaluwarsa ${p.name}`}
+                  menuLabel={`Aksi cepat ${p.name}`}
                   triggerIcon={<MoreVertical {...stylex.props(u.size_4)} aria-hidden="true" />}
                   items={[
                     {
@@ -206,6 +207,17 @@ export function createProductColumns(deps: ProductColumnsDeps) {
                       disabled: !packPricing.hasPack,
                       onSelect: () => deps.onEditDiscount(p),
                     },
+                    ...(deps.expiryTrackingEnabled
+                      ? [
+                          {
+                            id: 'expiry',
+                            label: 'Atur Kedaluwarsa',
+                            icon: <CalendarClock {...stylex.props(u.size_4)} aria-hidden="true" />,
+                            badge: p.expiry_date ? formatDateOnlyId(p.expiry_date) : undefined,
+                            onSelect: () => deps.onEditExpiry(p),
+                          },
+                        ]
+                      : []),
                   ]}
                 />
                 <IconButton

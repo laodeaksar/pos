@@ -266,6 +266,13 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
     if (tx.tax_total > 0) warnings.taxIncludedInSales = true;
     const txPayments = paymentsByTx.get(tx.id);
     const debitLines: AccountingJournalLine[] = [];
+    const roundingAmount =
+      !tx.is_split_payment && tx.payment_method === 'cash'
+        ? Math.trunc(tx.rounding_amount ?? 0)
+        : 0;
+    const effectiveRounding =
+      roundingAmount < 0 ? -Math.min(paidAmount, Math.abs(roundingAmount)) : roundingAmount;
+    const adjustedPaidAmount = paidAmount + effectiveRounding;
     if (tx.is_split_payment && txPayments && txPayments.length > 0) {
       let cashDebit = 0;
       let bankDebit = 0;
@@ -281,7 +288,7 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
         debitLines.push(line(paymentAccount(tx.payment_method), paidAmount, 0));
       }
     } else {
-      debitLines.push(line(paymentAccount(tx.payment_method), paidAmount, 0));
+      debitLines.push(line(paymentAccount(tx.payment_method), adjustedPaidAmount, 0));
     }
     entries.push({
       id: `auto:sale:${tx.id}`,
@@ -294,6 +301,8 @@ export function buildAccountingJournal(input: AccountingInput): AccountingJourna
         ...debitLines,
         line('receivable', creditAmount, 0),
         line('sales_discount', tx.discount_total, 0),
+        line('other_expense', effectiveRounding < 0 ? Math.abs(effectiveRounding) : 0, 0),
+        line('other_income', 0, effectiveRounding > 0 ? effectiveRounding : 0),
         line('sales', 0, tx.subtotal + tx.tax_total),
       ]),
       manualEntryId: null,

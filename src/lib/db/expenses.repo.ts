@@ -3,6 +3,7 @@ import { isValidDateKey } from '@/lib/date-range';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   CashDrawerMovementRecord,
   DailyExpenseRecord,
@@ -90,6 +91,63 @@ function validateExpenseFields(input: {
 async function refreshPendingCount(database: PosDatabase): Promise<void> {
   const pendingCount = await database.outbox.where('status').equals('pending').count();
   await database.sync_state.update('current', { pending_count: pendingCount });
+}
+
+async function appendDrawerAdjustment(
+  database: PosDatabase,
+  params: {
+    linkedMovementId: string;
+    expenseId: string;
+    category: string;
+    note: string;
+    type: 'cash_in' | 'cash_out';
+    amount: number;
+    actorId: string;
+    actorName: string;
+    now: string;
+  },
+): Promise<{ adjusted: boolean; shiftClosed: boolean; movementId: string | null }> {
+  if (params.amount <= 0) {
+    return { adjusted: false, shiftClosed: false, movementId: null };
+  }
+  const originalMovement = await database.cash_drawer_movements.get(params.linkedMovementId);
+  if (!originalMovement) {
+    return { adjusted: false, shiftClosed: false, movementId: null };
+  }
+  const shift = await database.cashier_shifts.get(originalMovement.shift_id);
+  if (!shift || shift.status !== 'open') {
+    return { adjusted: false, shiftClosed: true, movementId: null };
+  }
+  const movementId = generateId();
+  const movement: CashDrawerMovementRecord = {
+    id: movementId,
+    shift_id: shift.id,
+    cashier_id: shift.cashier_id,
+    type: params.type,
+    amount: params.amount,
+    category: params.category.slice(0, 80),
+    note: params.note.slice(0, 400),
+    expense_id: params.expenseId,
+    actor_id: params.actorId,
+    actor_name_snapshot: params.actorName,
+    created_at: params.now,
+    sync_status: 'pending',
+  };
+  await database.cash_drawer_movements.add(movement);
+  await database.outbox.add({
+    id: generateId(),
+    entity_type: 'cash_drawer_movement',
+    entity_id: movementId,
+    operation: 'create',
+    payload: { ...movement },
+    idempotency_key: `cash_drawer_movement:create:${movementId}`,
+    attempt_count: 0,
+    last_error: null,
+    next_retry_at: null,
+    created_at: params.now,
+    status: 'pending',
+  });
+  return { adjusted: true, shiftClosed: false, movementId };
 }
 
 export async function listExpensesByDateRange(
@@ -184,13 +242,19 @@ export async function recordDailyExpense(
         sync_status: 'pending',
       };
       await database.daily_expenses.add(record);
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `daily_expense:create:${record.id}:v1`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'daily_expense',
         entity_id: record.id,
         operation: 'create',
         payload: { ...record },
-        idempotency_key: `daily_expense:create:${record.id}:v1`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,
@@ -231,12 +295,25 @@ export async function updateDailyExpense(
 
   await database.transaction(
     'rw',
-    [database.daily_expenses, database.outbox, database.audit_logs, database.sync_state],
+    [
+      database.daily_expenses,
+      database.cashier_shifts,
+      database.cash_drawer_movements,
+      database.outbox,
+      database.audit_logs,
+      database.sync_state,
+    ],
     async () => {
       const existing = await database.daily_expenses.get(input.expenseId);
       if (!existing || existing.deleted_at !== null) {
         throw new Error('Data pengeluaran tidak ditemukan.');
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'daily_expense',
+        existing.id,
+        existing.version,
+      );
       updated = {
         ...existing,
         expense_date: input.expenseDate,
@@ -244,18 +321,48 @@ export async function updateDailyExpense(
         amount: input.amount,
         payment_method: input.paymentMethod,
         note,
-        version: existing.version + 1,
+        version: nextVersion,
         updated_at: now,
         sync_status: 'pending',
       };
       await database.daily_expenses.put(updated);
+
+      let drawerAdjustmentId: string | null = null;
+      let shiftClosedDuringEdit = false;
+      if (existing.drawer_movement_id) {
+        const previousCashAmount = existing.payment_method === 'cash' ? existing.amount : 0;
+        const nextCashAmount = updated.payment_method === 'cash' ? updated.amount : 0;
+        const delta = nextCashAmount - previousCashAmount;
+        if (delta !== 0) {
+          const adj = await appendDrawerAdjustment(database, {
+            linkedMovementId: existing.drawer_movement_id,
+            expenseId: existing.id,
+            category: updated.category,
+            note: `Koreksi pengeluaran: ${updated.note}`,
+            type: delta > 0 ? 'cash_out' : 'cash_in',
+            amount: Math.abs(delta),
+            actorId: actor.actorId,
+            actorName: actor.actorName,
+            now,
+          });
+          drawerAdjustmentId = adj.movementId;
+          shiftClosedDuringEdit = adj.shiftClosed;
+        }
+      }
+
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `daily_expense:update:${updated.id}:v${updated.version}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'daily_expense',
         entity_id: updated.id,
         operation: 'update',
         payload: { ...updated },
-        idempotency_key: `daily_expense:update:${updated.id}:v${updated.version}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,
@@ -269,7 +376,14 @@ export async function updateDailyExpense(
         entity_type: 'daily_expense',
         entity_id: updated.id,
         reason: `Perubahan pengeluaran Rp${existing.amount.toLocaleString('id-ID')} -> Rp${updated.amount.toLocaleString('id-ID')} (${updated.category})`,
-        metadata: { previous_amount: existing.amount, new_amount: updated.amount },
+        metadata: {
+          previous_amount: existing.amount,
+          new_amount: updated.amount,
+          previous_payment_method: existing.payment_method,
+          new_payment_method: updated.payment_method,
+          drawer_adjustment_movement_id: drawerAdjustmentId,
+          shift_already_closed: shiftClosedDuringEdit,
+        },
         created_at: now,
       });
       await refreshPendingCount(database);
@@ -295,27 +409,65 @@ export async function softDeleteDailyExpense(
 
   await database.transaction(
     'rw',
-    [database.daily_expenses, database.outbox, database.audit_logs, database.sync_state],
+    [
+      database.daily_expenses,
+      database.cashier_shifts,
+      database.cash_drawer_movements,
+      database.outbox,
+      database.audit_logs,
+      database.sync_state,
+    ],
     async () => {
       const existing = await database.daily_expenses.get(expenseId);
       if (!existing || existing.deleted_at !== null) {
         throw new Error('Data pengeluaran tidak ditemukan.');
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'daily_expense',
+        existing.id,
+        existing.version,
+      );
       deleted = {
         ...existing,
         deleted_at: now,
-        version: existing.version + 1,
+        version: nextVersion,
         updated_at: now,
         sync_status: 'pending',
       };
       await database.daily_expenses.put(deleted);
+
+      let drawerReversalId: string | null = null;
+      let shiftClosedDuringDelete = false;
+      if (existing.drawer_movement_id && existing.payment_method === 'cash') {
+        const rev = await appendDrawerAdjustment(database, {
+          linkedMovementId: existing.drawer_movement_id,
+          expenseId: existing.id,
+          category: existing.category,
+          note: `Pembatalan pengeluaran (${trimmedReason}): ${existing.note}`,
+          type: 'cash_in',
+          amount: existing.amount,
+          actorId: actor.actorId,
+          actorName: actor.actorName,
+          now,
+        });
+        drawerReversalId = rev.movementId;
+        shiftClosedDuringDelete = rev.shiftClosed;
+      }
+
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `daily_expense:delete:${deleted.id}:v${deleted.version}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'daily_expense',
         entity_id: deleted.id,
         operation: 'delete',
         payload: { ...deleted },
-        idempotency_key: `daily_expense:delete:${deleted.id}:v${deleted.version}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,
@@ -329,7 +481,12 @@ export async function softDeleteDailyExpense(
         entity_type: 'daily_expense',
         entity_id: deleted.id,
         reason: `Pengeluaran dihapus (${trimmedReason}): Rp${existing.amount.toLocaleString('id-ID')} ${existing.note}`,
-        metadata: { amount: existing.amount, category: existing.category },
+        metadata: {
+          amount: existing.amount,
+          category: existing.category,
+          drawer_reversal_movement_id: drawerReversalId,
+          shift_already_closed: shiftClosedDuringDelete,
+        },
         created_at: now,
       });
       await refreshPendingCount(database);

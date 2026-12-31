@@ -46,7 +46,6 @@ export interface ProductFormModalProps {
   editingProduct: ProductRecord | null;
   defaultLowStockThreshold?: number;
   wholesaleEnabled?: boolean;
-  expiryTrackingEnabled?: boolean;
   onSaved: (product: ProductRecord, isEdit: boolean) => void;
 }
 
@@ -70,12 +69,8 @@ export function buildProductFormDefaults(
       base_unit: normalizeBaseUnit(editingProduct.base_unit),
       pack_size: editingProduct.pack_size ?? '',
       pack_price: editingProduct.pack_price ?? '',
-      discount_percent: hasPackUnit(editingProduct.pack_size)
-        ? (editingProduct.discount_percent ?? '')
-        : '',
       initial_stock: editingProduct.stock_on_hand,
       low_stock_threshold: editingProduct.low_stock_threshold,
-      expiry_date: editingProduct.expiry_date ?? '',
       is_active: editingProduct.is_active,
     };
   }
@@ -89,10 +84,8 @@ export function buildProductFormDefaults(
     base_unit: 'pcs',
     pack_size: '',
     pack_price: '',
-    discount_percent: '',
     initial_stock: '',
     low_stock_threshold: defaultLowStockThreshold,
-    expiry_date: '',
     is_active: true,
   };
 }
@@ -104,7 +97,6 @@ export function ProductFormModal({
   editingProduct,
   defaultLowStockThreshold = 5,
   wholesaleEnabled = false,
-  expiryTrackingEnabled = false,
   onSaved,
 }: ProductFormModalProps) {
   const { user } = useAuth();
@@ -167,10 +159,6 @@ export function ProductFormModal({
           wholesalePrice !== null && value.wholesale_min_qty !== ''
             ? toIntegerOrDefault(value.wholesale_min_qty, 1)
             : null;
-        const discountPercent =
-          hasPackUnit(packSize) && value.discount_percent !== ''
-            ? toIntegerOrDefault(value.discount_percent, 0)
-            : null;
         const initialStock = value.initial_stock === '' ? 0 : Number(value.initial_stock);
         const lowStockThreshold = toIntegerOrDefault(
           value.low_stock_threshold,
@@ -188,9 +176,7 @@ export function ProductFormModal({
               base_unit: value.base_unit,
               pack_size: packSize,
               pack_price: packPrice,
-              discount_percent: discountPercent,
               low_stock_threshold: lowStockThreshold,
-              expiry_date: expiryTrackingEnabled ? value.expiry_date || null : undefined,
               is_active: value.is_active,
               actor_id: user?.id,
               actor_role: user?.role,
@@ -206,10 +192,8 @@ export function ProductFormModal({
               base_unit: value.base_unit,
               pack_size: packSize,
               pack_price: packPrice,
-              discount_percent: discountPercent,
               initial_stock: initialStock,
               low_stock_threshold: lowStockThreshold,
-              expiry_date: expiryTrackingEnabled ? value.expiry_date || null : null,
               is_active: value.is_active,
               actor_id: user?.id,
               actor_role: user?.role,
@@ -565,44 +549,7 @@ export function ProductFormModal({
           </div>
         )}
 
-        <form.Field name="discount_percent">
-          {(field) => (
-            <NumberInput
-              label={`Diskon ${containerLabel} %`}
-              suffixText="%"
-              placeholder={packEnabled ? 'Contoh: 10' : `Isi ${containerLabelLower} > 1 dulu`}
-              disabled={!packEnabled}
-              value={packEnabled ? field.state.value : ''}
-              onBlur={field.handleBlur}
-              onValueChange={field.handleChange}
-              error={packEnabled ? getFieldError(field.state.meta.errors) : undefined}
-              validatorHint={`Diskon ${containerLabelLower} harus 0-100 persen, atau kosongkan.`}
-              helperText={
-                packEnabled
-                  ? `Hanya berlaku otomatis saat dijual per ${containerLabel} di kasir (tidak berlaku untuk ${currentBaseUnit}).`
-                  : `Aktif setelah Isi per ${containerLabel} diisi lebih dari 1.`
-              }
-            />
-          )}
-        </form.Field>
-
         {!isEdit && lowStockField}
-
-        {expiryTrackingEnabled && (
-          <form.Field name="expiry_date">
-            {(field) => (
-              <TextInput
-                type="date"
-                label="Tanggal Kedaluwarsa"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(e) => field.handleChange(e.target.value)}
-                error={getFieldError(field.state.meta.errors)}
-                helperText="Kasir menampilkan peringatan 30 hari sebelum tanggal kedaluwarsa tanpa memblokir transaksi."
-              />
-            )}
-          </form.Field>
-        )}
 
         <form.Field name="is_active">
           {(field) => (

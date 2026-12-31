@@ -9,7 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
-import { MoreHorizontal } from 'lucide-react';
+import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import {
   supportsCssAnchorPositioning,
   supportsPopoverApi,
@@ -33,6 +33,7 @@ export interface ActionMenuItem {
 export interface ActionMenuProps {
   items: ActionMenuItem[];
   triggerLabel: string;
+  triggerText?: string;
   menuLabel?: string;
   triggerIcon?: ReactNode;
   menuWidth?: number;
@@ -80,6 +81,7 @@ export function computeActionMenuPosition(
 export function ActionMenu({
   items,
   triggerLabel,
+  triggerText,
   menuLabel,
   triggerIcon,
   menuWidth = DEFAULT_MENU_WIDTH,
@@ -248,18 +250,33 @@ export function ActionMenu({
         onClick={!popoverMode ? () => setOpen((prev) => !prev) : undefined}
         {...stylex.props(
           u.btn,
-          u.btn_square,
+          !triggerText && u.btn_square,
           variant === 'ghost' ? u.btn_ghost : u.btn_outline,
-          size === 'sm' ? [u.btn_sm, u.size_10, u.min_h_10] : [u.size_11, u.min_h_11],
+          triggerText
+            ? [size === 'sm' && u.btn_sm, u.gap_1_5]
+            : size === 'sm'
+              ? [u.btn_sm, u.size_10, u.min_h_10]
+              : [u.size_11, u.min_h_11],
           u.shrink_0,
           !popoverMode && open && styles.triggerOpen,
         )}
       >
-        {triggerIcon ?? (
-          <MoreHorizontal
-            {...stylex.props(size === 'sm' ? u.size_4 : u.size_5)}
-            aria-hidden="true"
-          />
+        {triggerText ? (
+          <>
+            {triggerIcon}
+            <span>{triggerText}</span>
+            <ChevronDown
+              {...stylex.props(size === 'sm' ? u.size_3_5 : u.size_4, u.opacity_70)}
+              aria-hidden="true"
+            />
+          </>
+        ) : (
+          triggerIcon ?? (
+            <MoreHorizontal
+              {...stylex.props(size === 'sm' ? u.size_4 : u.size_5)}
+              aria-hidden="true"
+            />
+          )
         )}
       </button>
 

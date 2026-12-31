@@ -8,6 +8,7 @@ import {
 } from '@/lib/phone';
 import { supplierPurchaseStatusFor } from '@/lib/supplier-purchases';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   PaymentMethod,
   StockMovementRecord,
@@ -157,13 +158,19 @@ async function enqueueSupplierOutbox(
   operation: 'create' | 'update' | 'delete',
   now: string,
 ): Promise<void> {
+  const outboxId = generateId();
+  const idempotencyKey = await resolveUniqueIdempotencyKey(
+    database,
+    `supplier:${operation}:${record.id}:v${record.version}`,
+    outboxId,
+  );
   await database.outbox.add({
-    id: generateId(),
+    id: outboxId,
     entity_type: 'supplier',
     entity_id: record.id,
     operation,
     payload: { ...record },
-    idempotency_key: `supplier:${operation}:${record.id}:v${record.version}`,
+    idempotency_key: idempotencyKey,
     attempt_count: 0,
     last_error: null,
     next_retry_at: null,
@@ -222,13 +229,19 @@ export async function updateSupplier(
     async () => {
       const current = await database.suppliers.get(id);
       if (!current || current.deleted_at !== null) throw new Error('Supplier tidak ditemukan.');
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'supplier',
+        id,
+        current.version,
+      );
       updated = {
         ...current,
         name,
         phone,
         address,
         is_active: input.is_active ?? current.is_active,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
       await database.suppliers.put(updated);
@@ -263,10 +276,16 @@ export async function softDeleteSupplier(
           `Supplier "${current.name}" masih memiliki utang Rp${outstanding.toLocaleString('id-ID')}. Lunasi utangnya atau nonaktifkan supplier, jangan dihapus.`,
         );
       }
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'supplier',
+        id,
+        current.version,
+      );
       const next: SupplierRecord = {
         ...current,
         is_active: false,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
         deleted_at: now,
       };

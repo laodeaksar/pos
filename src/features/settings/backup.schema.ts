@@ -23,6 +23,8 @@ import type {
   SupplierPurchaseItemRecord,
   SupplierPurchaseRecord,
   SupplierRecord,
+  SupplierReturnItemRecord,
+  SupplierReturnRecord,
   TransactionItemRecord,
   TransactionPaymentRecord,
   TransactionRecord,
@@ -57,6 +59,7 @@ const productBackupSchema = z.object({
   last_purchase_cost: z.number().int().min(0).nullable().optional().default(null),
   stock_on_hand: z.number(),
   low_stock_threshold: z.number().int().min(0),
+  expiry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().default(null),
   is_active: z.boolean(),
   version: z.number().int().min(1),
   created_at: isoStringSchema,
@@ -210,6 +213,36 @@ const supplierPaymentBackupSchema = z.object({
   sync_status: syncStatusSchema,
 });
 
+const supplierReturnBackupSchema = z.object({
+  id: z.string().min(1),
+  purchase_id: z.string().min(1),
+  supplier_id: z.string().min(1),
+  supplier_name_snapshot: z.string().min(1).max(120),
+  return_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  total_amount: z.number().int().min(0),
+  debt_reduction_amount: z.number().int().min(0),
+  refund_amount: z.number().int().min(0),
+  refund_method: z.enum(['cash', 'bank_transfer_manual', 'qris_manual']).nullable(),
+  reason: z.string().min(1).max(500),
+  note: z.string().max(400).nullable(),
+  created_by: z.string().min(1),
+  created_at: isoStringSchema,
+  sync_status: syncStatusSchema,
+});
+
+const supplierReturnItemBackupSchema = z.object({
+  id: z.string().min(1),
+  return_id: z.string().min(1),
+  purchase_id: z.string().min(1),
+  purchase_item_id: z.string().min(1),
+  product_id: z.string().min(1),
+  product_name_snapshot: z.string().min(1).max(200),
+  sku_snapshot: z.string().min(1).max(80),
+  quantity: z.number().positive(),
+  unit_cost: z.number().int().min(0),
+  line_total: z.number().int().min(0),
+});
+
 const cashierShiftBackupSchema = z.object({
   id: z.string().min(1),
   cashier_id: z.string().min(1),
@@ -331,9 +364,18 @@ const stockMovementBackupSchema = z.object({
   product_id: z.string().min(1),
   delta: z.number().refine((n) => n !== 0, 'Delta stok tidak boleh 0.'),
   balance_after: z.number(),
-  reason: z.enum(['initial', 'sale', 'refund', 'adjustment', 'override_sale', 'purchase']),
+  reason: z.enum([
+    'initial',
+    'sale',
+    'refund',
+    'adjustment',
+    'override_sale',
+    'purchase',
+    'supplier_return',
+  ]),
   transaction_id: z.string().min(1).nullable(),
   purchase_id: z.string().min(1).nullable().optional().default(null),
+  return_id: z.string().min(1).nullable().optional().default(null),
   actor_id: z.string().min(1),
   note: z.string().max(400).nullable(),
   created_at: isoStringSchema,
@@ -364,6 +406,8 @@ const transactionBackupSchema = z.object({
   credit_amount: z.number().int().min(0).optional().default(0),
   shift_id: z.string().nullable().optional().default(null),
   is_split_payment: z.boolean().optional().default(false),
+  rounding_amount: z.number().int().optional().default(0),
+  order_note: z.string().max(500).nullable().optional().default(null),
   sync_status: syncStatusSchema,
   created_at: isoStringSchema,
   synced_at: isoStringSchema.nullable(),
@@ -421,6 +465,7 @@ const outboxBackupSchema = z.object({
     'supplier',
     'supplier_purchase',
     'supplier_payment',
+    'supplier_return',
     'cashier_shift',
     'cash_drawer_movement',
     'stock_opname_session',
@@ -478,6 +523,7 @@ const auditLogBackupSchema = z.object({
     'credit_deleted',
     'supplier_purchase_recorded',
     'supplier_payment',
+    'supplier_return_recorded',
     'shift_opened',
     'shift_closed',
     'journal_created',
@@ -493,6 +539,7 @@ const auditLogBackupSchema = z.object({
     'expense_recorded',
     'expense_updated',
     'expense_deleted',
+    'product_expiry_updated',
   ]),
   actor_id: z.string().min(1),
   entity_type: z.string().min(1).max(80),
@@ -525,6 +572,8 @@ export const backupFileSchema = z.object({
       .optional()
       .default([]),
     supplier_payments: z.array(supplierPaymentBackupSchema).optional().default([]),
+    supplier_returns: z.array(supplierReturnBackupSchema).optional().default([]),
+    supplier_return_items: z.array(supplierReturnItemBackupSchema).optional().default([]),
     cashier_shifts: z.array(cashierShiftBackupSchema).optional().default([]),
     stock_opname_sessions: z.array(stockOpnameSessionBackupSchema).optional().default([]),
     stock_opname_items: z.array(stockOpnameItemBackupSchema).optional().default([]),
@@ -562,6 +611,8 @@ export interface BackupPayload {
     supplier_purchases?: SupplierPurchaseRecord[];
     supplier_purchase_items?: SupplierPurchaseItemRecord[];
     supplier_payments?: SupplierPaymentRecord[];
+    supplier_returns?: SupplierReturnRecord[];
+    supplier_return_items?: SupplierReturnItemRecord[];
     cashier_shifts?: CashierShiftRecord[];
     stock_opname_sessions?: StockOpnameSessionRecord[];
     stock_opname_items?: StockOpnameItemRecord[];
@@ -708,6 +759,8 @@ export function parseAndValidateBackupJson(rawText: string): ParseBackupResult {
     [payload.data.supplier_purchases ?? [], 'pembelian supplier'],
     [payload.data.supplier_purchase_items ?? [], 'item pembelian supplier'],
     [payload.data.supplier_payments ?? [], 'pembayaran utang supplier'],
+    [payload.data.supplier_returns ?? [], 'retur supplier'],
+    [payload.data.supplier_return_items ?? [], 'item retur supplier'],
     [payload.data.cashier_shifts ?? [], 'shift kasir'],
     [payload.data.journal_entries ?? [], 'jurnal akuntansi'],
     [payload.data.outbox, 'antrean sinkronisasi'],
@@ -727,6 +780,17 @@ export function parseAndValidateBackupJson(rawText: string): ParseBackupResult {
         ok: false,
         message:
           'Ada item pembelian supplier yang tidak memiliki pembelian induk di dalam file cadangan.',
+      };
+    }
+  }
+
+  const returnIds = new Set((payload.data.supplier_returns ?? []).map((row) => row.id));
+  for (const item of payload.data.supplier_return_items ?? []) {
+    if (!returnIds.has(item.return_id)) {
+      return {
+        ok: false,
+        message:
+          'Ada item retur supplier yang tidak memiliki nota retur induk di dalam file cadangan.',
       };
     }
   }

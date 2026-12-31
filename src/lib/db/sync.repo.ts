@@ -8,6 +8,7 @@ import {
 } from '@/features/sync/sync.types';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { DEFAULT_LOCAL_ADMIN_ID, getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import { computeCreditOutstanding, creditStatusFor } from '@/lib/customer-credit';
 import {
   computeSupplierOutstanding,
@@ -87,35 +88,45 @@ export async function listOpenSyncConflicts(
 export async function enqueueUnsyncedAuditLogs(
   database: PosDatabase = getPosDatabase(),
 ): Promise<number> {
-  const pending = await database.audit_logs
-    .where('[sync_status+created_at]')
-    .between(['pending', Dexie.minKey], ['pending', Dexie.maxKey])
-    .limit(100)
-    .toArray();
-  if (pending.length === 0) return 0;
+  let enqueuedCount = 0;
   await database.transaction('rw', [database.audit_logs, database.outbox], async () => {
+    const pending = await database.audit_logs
+      .where('[sync_status+created_at]')
+      .between(['pending', Dexie.minKey], ['pending', Dexie.maxKey])
+      .limit(100)
+      .toArray();
+    if (pending.length === 0) return;
+
     for (const entry of pending) {
-      const { sync_enqueued: _enqueued, sync_status: _syncStatus, ...payload } = entry;
-      await database.outbox.add({
-        id: generateId(),
-        entity_type: 'audit_log',
-        entity_id: entry.id,
-        operation: 'create',
-        payload: { ...payload },
-        idempotency_key: `audit_log:create:${entry.id}`,
-        attempt_count: 0,
-        last_error: null,
-        next_retry_at: null,
-        created_at: entry.created_at,
-        status: 'pending',
-      });
+      const idempotencyKey = `audit_log:create:${entry.id}`;
+      const existingOutbox = await database.outbox
+        .where('idempotency_key')
+        .equals(idempotencyKey)
+        .first();
+      if (!existingOutbox) {
+        const { sync_enqueued: _enqueued, sync_status: _syncStatus, ...payload } = entry;
+        await database.outbox.add({
+          id: generateId(),
+          entity_type: 'audit_log',
+          entity_id: entry.id,
+          operation: 'create',
+          payload: { ...payload },
+          idempotency_key: idempotencyKey,
+          attempt_count: 0,
+          last_error: null,
+          next_retry_at: null,
+          created_at: entry.created_at,
+          status: 'pending',
+        });
+        enqueuedCount += 1;
+      }
       await database.audit_logs.update(entry.id, {
         sync_enqueued: true,
         sync_status: 'synced',
       });
     }
   });
-  return pending.length;
+  return enqueuedCount;
 }
 
 /**
@@ -1390,7 +1401,12 @@ export async function resolveSyncConflict(
         throw new Error('Konflik sinkronisasi tidak ditemukan atau sudah diselesaikan.');
       }
 
-      const nextVersion = Math.max(conflict.local_version, conflict.server_version) + 1;
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        conflict.entity_type,
+        conflict.entity_id,
+        Math.max(conflict.local_version, conflict.server_version),
+      );
 
       // Tutup outbox lama yang bentrok untuk entitas ini
       const relatedOutbox = await database.outbox
@@ -1426,13 +1442,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.products.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `product:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'product',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `product:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1451,13 +1473,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.categories.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `category:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'category',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `category:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1476,13 +1504,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.bundles.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `bundle:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'bundle',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `bundle:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1501,13 +1535,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.members.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `member:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'member',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `member:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1528,13 +1568,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.credit_customers.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `credit_customer:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'credit_customer',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `credit_customer:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1562,13 +1608,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.customer_credits.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `customer_credit:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'customer_credit',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `customer_credit:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1587,13 +1639,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.suppliers.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `supplier:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'supplier',
             entity_id: bumped.id,
             operation: bumped.deleted_at ? 'delete' : 'update',
             payload: { ...bumped },
-            idempotency_key: `supplier:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1616,13 +1674,19 @@ export async function resolveSyncConflict(
             sync_status: 'pending',
           };
           await database.cashier_shifts.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `cashier_shift:resolve:${bumped.id}:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'cashier_shift',
             entity_id: bumped.id,
             operation: 'update',
             payload: { ...bumped },
-            idempotency_key: `cashier_shift:resolve:${bumped.id}:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,
@@ -1641,13 +1705,19 @@ export async function resolveSyncConflict(
             updated_at: now,
           };
           await database.settings.put(bumped);
+          const outboxId = generateId();
+          const idempotencyKey = await resolveUniqueIdempotencyKey(
+            database,
+            `settings:resolve:default:v${nextVersion}`,
+            outboxId,
+          );
           await database.outbox.add({
-            id: generateId(),
+            id: outboxId,
             entity_type: 'settings',
             entity_id: 'default',
             operation: 'update',
             payload: { ...bumped },
-            idempotency_key: `settings:resolve:default:v${nextVersion}`,
+            idempotency_key: idempotencyKey,
             attempt_count: 0,
             last_error: null,
             next_retry_at: null,

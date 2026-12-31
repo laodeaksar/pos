@@ -8,6 +8,7 @@ import {
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   CashDrawerMovementRecord,
   CashDrawerMovementType,
@@ -111,13 +112,19 @@ async function enqueueShiftOutbox(
   operation: 'create' | 'update',
   now: string,
 ): Promise<void> {
+  const outboxId = generateId();
+  const idempotencyKey = await resolveUniqueIdempotencyKey(
+    database,
+    `cashier_shift:${operation}:${record.id}:v${record.version}`,
+    outboxId,
+  );
   await database.outbox.add({
-    id: generateId(),
+    id: outboxId,
     entity_type: 'cashier_shift',
     entity_id: record.id,
     operation,
     payload: { ...record },
-    idempotency_key: `cashier_shift:${operation}:${record.id}:v${record.version}`,
+    idempotency_key: idempotencyKey,
     attempt_count: 0,
     last_error: null,
     next_retry_at: null,
@@ -246,6 +253,12 @@ export async function closeCashierShift(
         drawerMovements,
         splitPayments,
       );
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'cashier_shift',
+        shift.id,
+        shift.version,
+      );
       closed = {
         ...shift,
         status: 'closed',
@@ -263,7 +276,7 @@ export async function closeCashierShift(
         cash_in_total: summary.cashInTotal,
         cash_out_total: summary.cashOutTotal,
         note,
-        version: shift.version + 1,
+        version: nextVersion,
         updated_at: now,
         sync_status: 'pending',
       };

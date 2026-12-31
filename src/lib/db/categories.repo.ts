@@ -1,6 +1,7 @@
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type { CategoryRecord, UserRole } from './schema';
 
 async function resolveCategoryActorRole(
@@ -60,13 +61,19 @@ export async function createCategory(
     }
 
     await database.categories.add(record);
+    const outboxId = generateId();
+    const idempotencyKey = await resolveUniqueIdempotencyKey(
+      database,
+      `category:create:${id}:v1`,
+      outboxId,
+    );
     await database.outbox.add({
-      id: generateId(),
+      id: outboxId,
       entity_type: 'category',
       entity_id: id,
       operation: 'create',
       payload: { ...record },
-      idempotency_key: `category:create:${id}:v1`,
+      idempotency_key: idempotencyKey,
       attempt_count: 0,
       last_error: null,
       next_retry_at: null,
@@ -116,21 +123,33 @@ export async function updateCategory(
       throw new Error(`Kategori "${trimmed}" sudah ada.`);
     }
 
+    const nextVersion = await resolveNextEntityVersion(
+      database,
+      'category',
+      id,
+      current.version,
+    );
     updated = {
       ...current,
       name: trimmed,
-      version: current.version + 1,
+      version: nextVersion,
       updated_at: now,
     };
 
     await database.categories.put(updated);
+    const outboxId = generateId();
+    const idempotencyKey = await resolveUniqueIdempotencyKey(
+      database,
+      `category:update:${id}:v${updated.version}`,
+      outboxId,
+    );
     await database.outbox.add({
-      id: generateId(),
+      id: outboxId,
       entity_type: 'category',
       entity_id: id,
       operation: 'update',
       payload: { ...updated },
-      idempotency_key: `category:update:${id}:v${updated.version}`,
+      idempotency_key: idempotencyKey,
       attempt_count: 0,
       last_error: null,
       next_retry_at: null,
@@ -168,10 +187,16 @@ export async function softDeleteCategory(
         throw new Error('Kategori tidak ditemukan.');
       }
 
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'category',
+        id,
+        current.version,
+      );
       const next: CategoryRecord = {
         ...current,
         is_active: false,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
         deleted_at: now,
       };
@@ -189,13 +214,19 @@ export async function softDeleteCategory(
         }
       }
 
+      const outboxId = generateId();
+      const idempotencyKey = await resolveUniqueIdempotencyKey(
+        database,
+        `category:delete:${id}:v${next.version}`,
+        outboxId,
+      );
       await database.outbox.add({
-        id: generateId(),
+        id: outboxId,
         entity_type: 'category',
         entity_id: id,
         operation: 'delete',
         payload: { ...next },
-        idempotency_key: `category:delete:${id}:v${next.version}`,
+        idempotency_key: idempotencyKey,
         attempt_count: 0,
         last_error: null,
         next_retry_at: null,

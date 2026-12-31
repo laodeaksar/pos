@@ -2,6 +2,7 @@ import { assertRolePermission } from '@/features/auth/auth.logic';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { assertNonNegativeRupiah } from '@/lib/money';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type { BundleItemRecord, BundleRecord, ProductRecord, UserRole } from './schema';
 
 export interface BundleInput {
@@ -71,13 +72,19 @@ async function enqueueBundleOutbox(
   operation: 'create' | 'update' | 'delete',
   now: string,
 ): Promise<void> {
+  const outboxId = generateId();
+  const idempotencyKey = await resolveUniqueIdempotencyKey(
+    database,
+    `bundle:${operation}:${record.id}:v${record.version}`,
+    outboxId,
+  );
   await database.outbox.add({
-    id: generateId(),
+    id: outboxId,
     entity_type: 'bundle',
     entity_id: record.id,
     operation,
     payload: { ...record },
-    idempotency_key: `bundle:${operation}:${record.id}:v${record.version}`,
+    idempotency_key: idempotencyKey,
     attempt_count: 0,
     last_error: null,
     next_retry_at: null,
@@ -136,13 +143,19 @@ export async function updateBundle(
     async () => {
       const current = await database.bundles.get(id);
       if (!current || current.deleted_at !== null) throw new Error('Paket tidak ditemukan.');
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'bundle',
+        id,
+        current.version,
+      );
       updated = {
         ...current,
         name,
         items,
         package_price: input.package_price,
         is_active: input.is_active ?? current.is_active,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
       };
       await database.bundles.put(updated);
@@ -166,10 +179,16 @@ export async function softDeleteBundle(
     async () => {
       const current = await database.bundles.get(id);
       if (!current || current.deleted_at !== null) throw new Error('Paket tidak ditemukan.');
+      const nextVersion = await resolveNextEntityVersion(
+        database,
+        'bundle',
+        id,
+        current.version,
+      );
       const next: BundleRecord = {
         ...current,
         is_active: false,
-        version: current.version + 1,
+        version: nextVersion,
         updated_at: now,
         deleted_at: now,
       };

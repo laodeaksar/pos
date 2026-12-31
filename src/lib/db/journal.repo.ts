@@ -12,6 +12,7 @@ import { localDateUpperBoundUtcIso } from '@/lib/date-range';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
 import { getPosDatabase, type PosDatabase } from './database';
+import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   CreditPaymentRecord,
   CustomerCreditRecord,
@@ -315,20 +316,32 @@ export async function approveYearEndClosing(
     async () => {
     const current = await database.settings.get('default');
     if (!current) throw new Error('Pengaturan toko belum tersedia di perangkat ini.');
+    const nextVersion = await resolveNextEntityVersion(
+      database,
+      'settings',
+      'default',
+      current.version,
+    );
     const updated = {
       ...current,
       accounting_locked_through: closingDateKey,
-      version: current.version + 1,
+      version: nextVersion,
       updated_at: now,
     };
     await database.settings.put(updated);
+    const outboxId = generateId();
+    const idempotencyKey = await resolveUniqueIdempotencyKey(
+      database,
+      `settings:update:default:v${updated.version}`,
+      outboxId,
+    );
     await database.outbox.add({
-      id: generateId(),
+      id: outboxId,
       entity_type: 'settings',
       entity_id: 'default',
       operation: 'update',
       payload: { ...updated },
-      idempotency_key: `settings:update:default:v${updated.version}`,
+      idempotency_key: idempotencyKey,
       attempt_count: 0,
       last_error: null,
       next_retry_at: null,

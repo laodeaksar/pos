@@ -113,6 +113,7 @@ export function ProductsPage() {
   const [adjustingProduct, setAdjustingProduct] = useState<ProductRecord | null>(null);
   const [barcodingProduct, setBarcodingProduct] = useState<ProductRecord | null>(null);
   const [discountingProduct, setDiscountingProduct] = useState<ProductRecord | null>(null);
+  const [expiringProduct, setExpiringProduct] = useState<ProductRecord | null>(null);
   const [historyProduct, setHistoryProduct] = useState<ProductRecord | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [bundlesOpen, setBundlesOpen] = useState(false);
@@ -253,7 +254,7 @@ export function ProductsPage() {
     () =>
       createProductColumns({
         categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled, expiryTrackingEnabled,
-        onAdjustStock: setAdjustingProduct, onEditBarcode: setBarcodingProduct, onEditDiscount: setDiscountingProduct,
+        onAdjustStock: setAdjustingProduct, onEditBarcode: setBarcodingProduct, onEditDiscount: setDiscountingProduct, onEditExpiry: setExpiringProduct,
         onShowHistory: setHistoryProduct, onEdit: handleEditProduct, onDelete: (product) => void handleDeleteProduct(product),
       }),
     [categoryNameById, canManageProducts, canAdjustStock, wholesaleEnabled, expiryTrackingEnabled, handleEditProduct, handleDeleteProduct],
@@ -470,6 +471,7 @@ export function ProductsPage() {
         onAdjustStock={setAdjustingProduct}
         onEditBarcode={setBarcodingProduct}
         onEditDiscount={setDiscountingProduct}
+        onEditExpiry={setExpiringProduct}
         onEdit={handleEditProduct}
         onDelete={(product) => void handleDeleteProduct(product)}
       />
@@ -482,7 +484,6 @@ export function ProductsPage() {
         editingProduct={editingProduct}
         defaultLowStockThreshold={defaultLowStockThreshold}
         wholesaleEnabled={wholesaleEnabled}
-        expiryTrackingEnabled={expiryTrackingEnabled}
         onSaved={(saved, isEdit) => {
           showToast(
             isEdit
@@ -580,6 +581,9 @@ export function ProductsPage() {
         canAdjustStock={canAdjustStock}
         opnameOpen={opnameOpen}
         onCloseOpname={() => setOpnameOpen(false)}
+        expiryTrackingEnabled={expiryTrackingEnabled}
+        expiringProduct={expiringProduct}
+        onCloseExpiring={() => setExpiringProduct(null)}
         onNotify={(msg) => showToast(msg, 'success')}
       />
     </div>

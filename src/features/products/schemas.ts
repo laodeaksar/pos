@@ -25,10 +25,8 @@ export interface ProductFormValues {
   base_unit: BaseUnit;
   pack_size: NumberFieldValue;
   pack_price: NumberFieldValue;
-  discount_percent: NumberFieldValue;
   initial_stock: NumberFieldValue;
   low_stock_threshold: NumberFieldValue;
-  expiry_date: string;
   is_active: boolean;
 }
 
@@ -77,12 +75,6 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
           (v) => v === '' || (Number.isSafeInteger(v) && v >= 0),
           'Harga per kemasan harus bilangan bulat Rupiah 0 atau lebih, atau kosongkan.',
         ),
-      discount_percent: z
-        .union([z.number(), z.literal('')])
-        .refine(
-          (v) => v === '' || (Number.isSafeInteger(v) && v >= 0 && v <= 100),
-          'Diskon produk harus 0-100 persen, atau kosongkan.',
-        ),
       initial_stock: z
         .union([z.number(), z.literal('')])
         .refine(
@@ -95,12 +87,6 @@ export function createProductFormSchema(isEdit: boolean, lastPurchaseCost: numbe
         min: 0,
         minMessage: 'Batas stok menipis tidak boleh negatif.',
       }),
-      expiry_date: z
-        .string()
-        .refine(
-          (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v),
-          'Format tanggal kedaluwarsa harus YYYY-MM-DD.',
-        ),
       is_active: z.boolean(),
     })
     .superRefine((data, ctx) => {
@@ -184,4 +170,18 @@ export interface ProductBarcodeFormValues {
 
 export const productBarcodeSchema = z.object({
   barcode: z.string().trim().max(64, 'Barcode maksimal 64 karakter.'),
+});
+
+export interface ProductExpiryFormValues {
+  expiry_date: string;
+}
+
+export const productExpirySchema = z.object({
+  expiry_date: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v),
+      'Format tanggal kedaluwarsa harus YYYY-MM-DD.',
+    ),
 });

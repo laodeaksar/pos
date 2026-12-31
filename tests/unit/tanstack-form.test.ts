@@ -132,10 +132,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
         base_unit: 'kg',
         pack_size: 25,
         pack_price: 350000,
-        discount_percent: '',
         initial_stock: 10,
         low_stock_threshold: 5,
-        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(true);
@@ -150,10 +148,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
         base_unit: 'pcs',
         pack_size: 12,
         pack_price: 40000,
-        discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
-        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(true);
@@ -169,10 +165,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
         base_unit: 'pcs',
         pack_size: 12,
         pack_price: 40000,
-        discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
-        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(false);
@@ -189,10 +183,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
         base_unit: 'pcs',
         pack_size: 12,
         pack_price: 40000,
-        discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
-        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(false);
@@ -207,10 +199,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
         base_unit: 'pcs',
         pack_size: 12,
         pack_price: 40000,
-        discount_percent: '',
         initial_stock: 24,
         low_stock_threshold: 5,
-        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(true);
@@ -225,10 +215,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
         base_unit: 'dus',
         pack_size: '',
         pack_price: -100,
-        discount_percent: '',
         initial_stock: '',
         low_stock_threshold: '',
-        expiry_date: '',
         is_active: true,
       }).success,
     ).toBe(false);
@@ -375,6 +363,8 @@ describe('Skema Zod seluruh form aplikasi', () => {
     expect(newDefaults.low_stock_threshold).toBe(5);
     expect(newDefaults.category_id).toBe('cat-1');
     expect('barcode' in newDefaults).toBe(false);
+    expect('discount_percent' in newDefaults).toBe(false);
+    expect('expiry_date' in newDefaults).toBe(false);
 
     const editDefaults = buildProductFormDefaults(
       {

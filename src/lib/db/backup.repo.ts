@@ -116,6 +116,8 @@ export async function exportLocalBackup(
     supplier_purchases,
     supplier_purchase_items,
     supplier_payments,
+    supplier_returns,
+    supplier_return_items,
     cashier_shifts,
     stock_opname_sessions,
     stock_opname_items,
@@ -143,6 +145,8 @@ export async function exportLocalBackup(
     database.supplier_purchases.toArray(),
     database.supplier_purchase_items.toArray(),
     database.supplier_payments.toArray(),
+    database.supplier_returns.toArray(),
+    database.supplier_return_items.toArray(),
     database.cashier_shifts.toArray(),
     database.stock_opname_sessions.toArray(),
     database.stock_opname_items.toArray(),
@@ -199,6 +203,8 @@ export async function exportLocalBackup(
       supplier_purchases: stripSearchTermsList(supplier_purchases),
       supplier_purchase_items,
       supplier_payments,
+      supplier_returns,
+      supplier_return_items,
       cashier_shifts,
       stock_opname_sessions,
       stock_opname_items,
@@ -286,6 +292,8 @@ export async function restoreLocalBackup(
       database.supplier_purchases,
       database.supplier_purchase_items,
       database.supplier_payments,
+      database.supplier_returns,
+      database.supplier_return_items,
       database.cashier_shifts,
       database.stock_opname_sessions,
       database.stock_opname_items,
@@ -317,6 +325,8 @@ export async function restoreLocalBackup(
       await database.supplier_purchases.clear();
       await database.supplier_purchase_items.clear();
       await database.supplier_payments.clear();
+      await database.supplier_returns.clear();
+      await database.supplier_return_items.clear();
       await database.cashier_shifts.clear();
       await database.stock_opname_sessions.clear();
       await database.stock_opname_items.clear();
@@ -369,6 +379,14 @@ export async function restoreLocalBackup(
       }
       if ((validPayload.data.supplier_payments?.length ?? 0) > 0) {
         await database.supplier_payments.bulkPut(validPayload.data.supplier_payments ?? []);
+      }
+      if ((validPayload.data.supplier_returns?.length ?? 0) > 0) {
+        await database.supplier_returns.bulkPut(validPayload.data.supplier_returns ?? []);
+      }
+      if ((validPayload.data.supplier_return_items?.length ?? 0) > 0) {
+        await database.supplier_return_items.bulkPut(
+          validPayload.data.supplier_return_items ?? [],
+        );
       }
       if ((validPayload.data.cashier_shifts?.length ?? 0) > 0) {
         await database.cashier_shifts.bulkPut(validPayload.data.cashier_shifts ?? []);

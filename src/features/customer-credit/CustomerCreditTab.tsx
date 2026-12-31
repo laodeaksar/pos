@@ -34,7 +34,6 @@ import {
   formatDueDateId,
 } from '@/lib/due-date';
 import { customerCreditLayoutStyles as layoutStyles } from '@/styles/controls/card';
-import { detailModalStyles } from '@/styles/controls/modal';
 import { u } from '@/styles/utilities';
 import { CreditCorrectionModal } from './CreditCorrectionModal';
 import { createCustomerCreditColumns } from './customer-credit.columns';
@@ -432,12 +431,7 @@ export function CustomerCreditTab({
                   )}
                   data-sx="space-y-2.5"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setDetailCreditId(credit.id)}
-                    {...stylex.props(detailModalStyles.cardTapArea)}
-                    data-sx="space-y-2.5"
-                  >
+                  <div data-sx="space-y-2.5">
                     {/* Header Kartu */}
                     <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
                       <div {...stylex.props(u.min_w_0, u.flex_1)}>
@@ -507,7 +501,7 @@ export function CustomerCreditTab({
                         )}
                       </div>
                     )}
-                  </button>
+                  </div>
 
                   {/* Aksi Kartu */}
                   <div
@@ -528,18 +522,27 @@ export function CustomerCreditTab({
                     </Button>
                     <div {...stylex.props(u.flex_center_y, u.gap_1)}>
                       {whatsappUrl && (
-                        <IconButton
-                          size="xs"
-                          variant="ghost"
-                          label={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
-                          icon={
-                            <MessageCircle
-                              {...stylex.props(u.size_4, u.text_success)}
-                              aria-hidden="true"
-                            />
-                          }
-                          onClick={() => window.open(whatsappUrl, '_blank', 'noopener,noreferrer')}
-                        />
+                        <a
+                          href={whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
+                          title={`Kirim pengingat WhatsApp ke ${credit.customer_name_snapshot}`}
+                          {...stylex.props(
+                            u.btn,
+                            u.btn_square,
+                            u.btn_ghost,
+                            u.btn_xs,
+                            u.size_8,
+                            u.min_h_8,
+                            u.shrink_0,
+                          )}
+                        >
+                          <MessageCircle
+                            {...stylex.props(u.size_4, u.text_success)}
+                            aria-hidden="true"
+                          />
+                        </a>
                       )}
                       {isAdmin && (
                         <>
