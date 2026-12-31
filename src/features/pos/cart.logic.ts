@@ -4,7 +4,9 @@ import {
   canToggleCartSaleUnit,
   defaultCartSaleUnit,
   hasPackUnit,
+  isPackMultiple,
   resolvePackSalePrice,
+  resolveProductSaleMode,
 } from '@/lib/pack';
 import { evaluateCartItemWholesale } from '@/lib/wholesale';
 import { normalizeQuantity, quantityStep } from '@/lib/quantity';
@@ -211,14 +213,16 @@ export function decrementProductInCart(
     };
   }
 
-  const step =
-    existing.sale_unit === 'pack' && hasPackUnit(product.pack_size)
-      ? product.pack_size
-      : quantityStep(productBaseUnit(product));
+  const baseUnit = productBaseUnit(product);
+  const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
+  const isPackMode =
+    (existing.sale_unit === 'pack' || resolveProductSaleMode(product) === 'pack_only') &&
+    packSize !== null;
+  const step = isPackMode ? packSize : quantityStep(baseUnit);
   return updateCartItemQuantity(
     currentItems,
     product,
-    normalizeQuantity(existing.quantity - step, productBaseUnit(product)),
+    normalizeQuantity(existing.quantity - step, baseUnit),
     allowExceedStock,
   );
 }
@@ -319,13 +323,20 @@ export function updateCartItemQuantity(
   nextQuantity: number,
   allowExceedStock = false,
 ): AddToCartResult {
-  nextQuantity = normalizeQuantity(nextQuantity, productBaseUnit(product));
+  const baseUnit = productBaseUnit(product);
+  nextQuantity = normalizeQuantity(nextQuantity, baseUnit);
   if (nextQuantity <= 0) {
     return {
       items: currentItems.filter((item) => item.product_id !== product.id),
       exceededStock: false,
       availableStock: product.stock_on_hand,
     };
+  }
+
+  const saleMode = resolveProductSaleMode(product);
+  const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
+  if (saleMode === 'pack_only' && packSize !== null && !isPackMultiple(nextQuantity, packSize)) {
+    nextQuantity = Math.max(1, Math.round(nextQuantity / packSize)) * packSize;
   }
 
   if (!allowExceedStock && nextQuantity > product.stock_on_hand) {
@@ -338,11 +349,120 @@ export function updateCartItemQuantity(
 
   return {
     items: currentItems.map((item) =>
-      item.product_id === product.id ? { ...item, quantity: nextQuantity } : item,
+      item.product_id === product.id
+        ? {
+            ...item,
+            quantity: nextQuantity,
+            ...(saleMode === 'pack_only' && packSize !== null ? { sale_unit: 'pack' as const } : {}),
+          }
+        : item,
     ),
     exceededStock: false,
     availableStock: product.stock_on_hand,
   };
+}
+
+export interface ReconcileCartSaleModesResult {
+  items: CartDraftItem[];
+  changedProductNames: string[];
+}
+
+/**
+ * Menyelaraskan item keranjang/draf/keranjang tertunda terhadap mode penjualan produk terbaru.
+ * Bersifat idempoten: mengembalikan referensi array asli bila tidak ada item yang berubah.
+ */
+export function reconcileCartItemsWithSaleModes(
+  items: CartDraftItem[],
+  productMap: Map<string, ProductRecord>,
+): ReconcileCartSaleModesResult {
+  let changed = false;
+  const changedProductNames: string[] = [];
+
+  const nextItems = items.map((item) => {
+    const product = productMap.get(item.product_id);
+    if (!product) return item;
+
+    const saleMode = resolveProductSaleMode(product);
+    const packSize = hasPackUnit(product.pack_size) ? product.pack_size : null;
+    const productDiscountPercent =
+      product.discount_percent != null && product.discount_percent > 0
+        ? product.discount_percent
+        : 0;
+
+    if (saleMode === 'unit_only' && item.sale_unit === 'pack') {
+      changed = true;
+      changedProductNames.push(product.name);
+      const isOfficialPackDiscount =
+        productDiscountPercent > 0 &&
+        item.discount_type === 'percent' &&
+        item.discount_value === productDiscountPercent;
+      return {
+        ...item,
+        sale_unit: 'pcs' as const,
+        ...(isOfficialPackDiscount
+          ? { discount_type: 'none' as const, discount_value: 0 }
+          : {}),
+      };
+    }
+
+    if (saleMode === 'pack_only' && packSize !== null) {
+      const needsUnitSwitch = item.sale_unit !== 'pack';
+      const needsQtyRound = !isPackMultiple(item.quantity, packSize);
+      if (needsUnitSwitch || needsQtyRound) {
+        changed = true;
+        changedProductNames.push(product.name);
+        const targetPacks = Math.max(1, Math.ceil(item.quantity / packSize));
+        const targetQty = targetPacks * packSize;
+        const shouldApplyPackDiscount =
+          productDiscountPercent > 0 && item.discount_type === 'none';
+        return {
+          ...item,
+          sale_unit: 'pack' as const,
+          quantity: targetQty,
+          ...(shouldApplyPackDiscount
+            ? { discount_type: 'percent' as const, discount_value: productDiscountPercent }
+            : {}),
+        };
+      }
+    }
+
+    return item;
+  });
+
+  return {
+    items: changed ? nextItems : items,
+    changedProductNames,
+  };
+}
+
+/**
+ * Menghitung jumlah item ringkasan untuk subtotal dan tombol keranjang HP.
+ * Baris kemasan penuh dihitung sebagai jumlah kemasan (mis. 1 karung = 1, bukan 25 kg).
+ */
+export function computeCartDisplayItemCount(
+  items: CartDraftItem[],
+  productMap: Map<string, ProductRecord>,
+  bundleExpansions: ReadonlyArray<{ lines: ReadonlyArray<{ quantity: number }> }> = [],
+): number {
+  const itemSum = items.reduce((acc, item) => {
+    const product = productMap.get(item.product_id);
+    if (
+      product &&
+      item.sale_unit === 'pack' &&
+      hasPackUnit(product.pack_size) &&
+      isPackMultiple(item.quantity, product.pack_size)
+    ) {
+      return acc + Math.round(item.quantity / product.pack_size);
+    }
+    return acc + item.quantity;
+  }, 0);
+
+  const bundleSum = bundleExpansions.reduce(
+    (acc, expansion) => acc + expansion.lines.reduce((sum, line) => sum + line.quantity, 0),
+    0,
+  );
+
+  return Math.round((itemSum + bundleSum) * 1000) / 1000;
 }
 
 export function removeCartItem(

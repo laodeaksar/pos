@@ -1,14 +1,16 @@
 import * as stylex from '@stylexjs/stylex';
 import { useRef, useState } from 'react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
-import { Button, IconButton, MoneyText } from '@/components/ui';
+import { Badge, Button, IconButton, MoneyText } from '@/components/ui';
 import type { CartDraftItem, ProductRecord, SaleUnit } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
 import { calculateLineTotal } from '@/lib/money';
 import {
   canToggleCartSaleUnit,
+  formatProductSaleModeLabel,
   formatQuantityAsContainer,
   hasPackUnit,
+  resolveProductSaleMode,
 } from '@/lib/pack';
 import { baseUnitButtonLabel, packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { formatQuantity, isDecimalUnit } from '@/lib/quantity';
@@ -46,6 +48,10 @@ export function CartItemRow({
   const packPricing = cartItemEffectivePackPricing(item, product, wholesaleEnabled);
   const effectiveDiscount = resolveCartItemEffectiveDiscount(item, product, wholesaleEnabled);
   const baseUnit = productBaseUnit(product);
+  const saleMode = resolveProductSaleMode(product);
+  const isUnitOnly = saleMode === 'unit_only';
+  const isPackOnly = saleMode === 'pack_only' && packSize !== null;
+  const showLockedModeBadge = packSize !== null && saleMode !== 'both';
   const baseUnitLabel = baseUnitButtonLabel(baseUnit);
   const containerLabel = packContainerLabel(baseUnit);
   const containerLabelLower = containerLabel.toLowerCase();
@@ -77,9 +83,10 @@ export function CartItemRow({
     }
     const parsed = Number(quantityText.trim().replace(',', '.'));
     if (!Number.isFinite(parsed) || parsed <= 0) return;
-    if (packPricing.isPackSale && packPricing.packSize) {
+    if ((packPricing.isPackSale && packPricing.packSize) || (isPackOnly && packSize !== null)) {
+      const effectivePackSize = packPricing.packSize ?? packSize!;
       const packCount = Math.max(1, Math.round(parsed));
-      onSetQuantity?.(packCount * packPricing.packSize);
+      onSetQuantity?.(packCount * effectivePackSize);
       return;
     }
     if (isDecimalUnit(baseUnit)) {
@@ -93,9 +100,16 @@ export function CartItemRow({
     <div {...stylex.props(u.list_item_py_3_tight)} data-sx="space-y-2">
       <div {...stylex.props(u.flex, u.items_start, u.justify_between, u.gap_2)}>
         <div {...stylex.props(u.min_w_0)}>
-          <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>
-            {product.name}
-          </p>
+          <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1_5)}>
+            <p {...stylex.props(u.text_sm, u.font_semibold, u.text_base_content, u.leading_snug)}>
+              {product.name}
+            </p>
+            {showLockedModeBadge && (
+              <Badge variant="ghost" size="xs">
+                {formatProductSaleModeLabel(saleMode, baseUnit)}
+              </Badge>
+            )}
+          </div>
           <p {...stylex.props(u.text_xs, u.text_base_content_65, u.mt_0_5)}>
             {packPricing.isPackSale && packPricing.packPrice != null ? (
               <>
@@ -109,7 +123,7 @@ export function CartItemRow({
             ) : (
               <>
                 <MoneyText amount={unitPrice} /> × {formatQuantity(item.quantity)} {baseUnit}
-                {packSize !== null && item.quantity >= packSize
+                {!isUnitOnly && packSize !== null && item.quantity >= packSize
                   ? ` (${formatQuantityAsContainer(item.quantity, packSize, baseUnit)})`
                   : ''}
               </>

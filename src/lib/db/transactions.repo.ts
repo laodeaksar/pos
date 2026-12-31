@@ -22,7 +22,12 @@ import {
   calculateCashChange,
   type DiscountType,
 } from '@/lib/money';
-import { hasPackUnit, resolvePackSalePrice } from '@/lib/pack';
+import {
+  hasPackUnit,
+  isPackMultiple,
+  resolvePackSalePrice,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateCartItemWholesale } from '@/lib/wholesale';
 import { defaultCreditDueDate } from '@/lib/due-date';
@@ -362,13 +367,29 @@ export async function completeOfflineTransaction(
           const baseUnit = productBaseUnit(prod);
           const containerLower = packContainerLabel(baseUnit).toLowerCase();
 
+          if (!item.bundleId) {
+            const effectiveSaleMode = resolveProductSaleMode(prod);
+            if (effectiveSaleMode === 'unit_only' && item.saleUnit === 'pack') {
+              throw new Error(
+                `Produk ${prod.name} hanya dijual per ${baseUnit} (Satuan saja).`,
+              );
+            }
+            if (effectiveSaleMode === 'pack_only' && hasPackUnit(prod.pack_size)) {
+              if (item.saleUnit !== 'pack' || !isPackMultiple(item.quantity, prod.pack_size)) {
+                throw new Error(
+                  `Produk ${prod.name} hanya dijual per ${containerLower} (${prod.pack_size} ${baseUnit}).`,
+                );
+              }
+            }
+          }
+
           if (item.saleUnit === 'pack') {
             if (!hasPackUnit(prod.pack_size)) {
               throw new Error(
                 `Produk ${prod.name} tidak memiliki isi per ${containerLower} (> 1) untuk dijual per ${containerLower}.`,
               );
             }
-            if (Math.abs(item.quantity / prod.pack_size - Math.round(item.quantity / prod.pack_size)) > 1e-9) {
+            if (!isPackMultiple(item.quantity, prod.pack_size)) {
               throw new Error(
                 `Jumlah ${prod.name} (${item.quantity} ${baseUnit}) harus kelipatan isi per ${containerLower} (${prod.pack_size} ${baseUnit}).`,
               );

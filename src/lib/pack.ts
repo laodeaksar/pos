@@ -119,6 +119,18 @@ export function formatProductSaleModeLabel(
 }
 
 /**
+ * Format badge jumlah di keranjang pada kartu produk mode kemasan saja.
+ * Contoh: (25, 25, 'kg') -> "1 karung", (30, 25, 'kg') -> "1 karung + 5 kg".
+ */
+export function formatPackOnlyCartBadge(
+  quantity: number,
+  packSize: number,
+  baseUnit?: BaseUnit | null,
+): string {
+  return formatQuantityAsContainer(quantity, packSize, baseUnit);
+}
+
+/**
  * Harga jual 1 kemasan (bilangan bulat Rupiah).
  * Jika Admin mengisi harga khusus per kemasan, pakai nilai tersebut;
  * selain itu otomatis memakai harga satuan × isi per kemasan.

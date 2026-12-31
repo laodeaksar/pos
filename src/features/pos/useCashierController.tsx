@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useConfirm, useToast, type CameraScanOutcome } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -141,6 +141,21 @@ export function useCashierController({
     });
   }, [products, search, selectedCategory, indexedProductIds]);
 
+  const handleSaleModeReconciled = useCallback(
+    (productNames: string[]) => {
+      const uniqueNames = Array.from(new Set(productNames));
+      const preview =
+        uniqueNames.length === 1
+          ? uniqueNames[0]
+          : `${uniqueNames.slice(0, 2).join(', ')}${uniqueNames.length > 2 ? ` +${uniqueNames.length - 2} lainnya` : ''}`;
+      showToast(
+        `Item keranjang disesuaikan ke mode penjualan terbaru: ${preview}.`,
+        'warning',
+      );
+    },
+    [showToast],
+  );
+
   const cart = useCashierCartDraft({
     db,
     productMap,
@@ -150,6 +165,7 @@ export function useCashierController({
     bundleEnabled,
     wholesaleEnabled,
     loyaltyEnabled,
+    onSaleModeReconciled: handleSaleModeReconciled,
   });
 
   const held = useCashierHeldCarts({

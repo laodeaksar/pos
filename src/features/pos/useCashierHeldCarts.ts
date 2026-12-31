@@ -7,6 +7,7 @@ import type {
   ProductRecord,
 } from '@/lib/db/schema';
 import type { DiscountType } from '@/lib/money';
+import { reconcileCartItemsWithSaleModes } from './cart.logic';
 import {
   addHeldCart,
   createHeldCartEntry,
@@ -132,12 +133,13 @@ export function useCashierHeldCarts({
 
     const availableItems = entry.items.filter((item) => productMap.has(item.product_id));
     const skippedCount = entry.items.length - availableItems.length;
+    const reconciled = reconcileCartItemsWithSaleModes(availableItems, productMap);
     const availableBundles = bundleEnabled
       ? entry.bundles.filter((b) => bundles.some((rec) => rec.id === b.bundle_id))
       : [];
 
     onApplyResumedCart({
-      items: availableItems,
+      items: reconciled.items,
       bundles: availableBundles,
       transaction_discount_type: entry.transaction_discount_type,
       transaction_discount_value: entry.transaction_discount_value,
@@ -152,11 +154,16 @@ export function useCashierHeldCarts({
     persistHeldCarts(nextHeld);
     setHeldCartsModalOpen(false);
 
-    if (skippedCount > 0) {
-      showToast(
-        `Keranjang dilanjutkan (${skippedCount} produk tidak lagi tersedia dan dilewati).`,
-        'warning',
-      );
+    const adjustedCount = reconciled.changedProductNames.length;
+    if (skippedCount > 0 || adjustedCount > 0) {
+      const notes: string[] = [];
+      if (skippedCount > 0) {
+        notes.push(`${skippedCount} produk tidak lagi tersedia dan dilewati`);
+      }
+      if (adjustedCount > 0) {
+        notes.push(`${adjustedCount} produk disesuaikan ke mode penjualan terbaru`);
+      }
+      showToast(`Keranjang dilanjutkan (${notes.join(', ')}).`, 'warning');
     } else {
       showToast(
         entry.label ? `Keranjang "${entry.label}" dilanjutkan.` : 'Keranjang dilanjutkan.',

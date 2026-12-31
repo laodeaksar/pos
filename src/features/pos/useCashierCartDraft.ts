@@ -17,7 +17,12 @@ import {
   maxRedeemablePoints,
 } from '@/lib/loyalty';
 import type { DiscountType } from '@/lib/money';
-import { computeLiveCartTotals, evaluateStockViolations } from './cart.logic';
+import {
+  computeCartDisplayItemCount,
+  computeLiveCartTotals,
+  evaluateStockViolations,
+  reconcileCartItemsWithSaleModes,
+} from './cart.logic';
 
 export interface UseCashierCartDraftOptions {
   db: PosDatabase;
@@ -28,6 +33,7 @@ export interface UseCashierCartDraftOptions {
   bundleEnabled: boolean;
   wholesaleEnabled: boolean;
   loyaltyEnabled: boolean;
+  onSaleModeReconciled?: (productNames: string[]) => void;
 }
 
 export function useCashierCartDraft({
@@ -39,6 +45,7 @@ export function useCashierCartDraft({
   bundleEnabled,
   wholesaleEnabled,
   loyaltyEnabled,
+  onSaleModeReconciled,
 }: UseCashierCartDraftOptions) {
   const [cartHydrated, setCartHydrated] = useState(false);
   const [cartItems, setCartItems] = useState<CartDraftItem[]>([]);
@@ -110,6 +117,16 @@ export function useCashierCartDraft({
     pointsRedeemedInput,
     db,
   ]);
+
+  // Selaraskan otomatis draf/keranjang aktif bila Admin mengubah mode jual produk.
+  useEffect(() => {
+    if (!cartHydrated || productMap.size === 0 || cartItems.length === 0) return;
+    const result = reconcileCartItemsWithSaleModes(cartItems, productMap);
+    if (result.changedProductNames.length > 0) {
+      setCartItems(result.items);
+      onSaleModeReconciled?.(result.changedProductNames);
+    }
+  }, [cartHydrated, cartItems, productMap, onSaleModeReconciled]);
 
   const quantityByProductId = useMemo(() => {
     const map = new Map<string, number>();
@@ -189,13 +206,8 @@ export function useCashierCartDraft({
   const pointsEarnedPreview = selectedMember ? computePointsEarned(finalGrandTotal) : 0;
 
   const totalItemUnits = useMemo(
-    () =>
-      cartItems.reduce((acc, item) => acc + item.quantity, 0) +
-      bundleExpansions.reduce(
-        (acc, e) => acc + e.lines.reduce((sum, line) => sum + line.quantity, 0),
-        0,
-      ),
-    [cartItems, bundleExpansions],
+    () => computeCartDisplayItemCount(cartItems, productMap, bundleExpansions),
+    [cartItems, productMap, bundleExpansions],
   );
 
   const hasCartEntries = cartItems.length > 0 || cartBundles.length > 0;

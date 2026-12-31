@@ -4,7 +4,11 @@ import { Badge, MoneyText, StockBadge } from '@/components/ui';
 import { getExpiryStatus } from '@/lib/expiry';
 import type { ProductRecord } from '@/lib/db/schema';
 import { formatRupiah } from '@/lib/format';
-import { resolvePackDiscountedPricing, resolveProductSaleMode } from '@/lib/pack';
+import {
+  formatPackOnlyCartBadge,
+  resolvePackDiscountedPricing,
+  resolveProductSaleMode,
+} from '@/lib/pack';
 import { formatQuantity, isDecimalUnit } from '@/lib/quantity';
 import { packContainerLabel, productBaseUnit } from '@/lib/unit';
 import { evaluateProductWholesaleConfig } from '@/lib/wholesale';
@@ -33,6 +37,7 @@ export function ProductCard({
   const packPricing = resolvePackDiscountedPricing(product);
   const baseUnit = productBaseUnit(product);
   const saleMode = resolveProductSaleMode(product);
+  const isUnitOnly = saleMode === 'unit_only';
   const isPackOnly = saleMode === 'pack_only' && packPricing.hasPack;
   const containerLabel = packContainerLabel(baseUnit);
   const containerLower = containerLabel.toLowerCase();
@@ -44,14 +49,21 @@ export function ProductCard({
     : isDecimalUnit(baseUnit)
       ? `/${baseUnit}`
       : null;
-  const wholesaleEval = wholesaleEnabled ? evaluateProductWholesaleConfig(product) : null;
+  const wholesaleEval =
+    !isUnitOnly && wholesaleEnabled ? evaluateProductWholesaleConfig(product) : null;
   const hasWholesaleActive = Boolean(
     wholesaleEval?.isActive &&
       wholesaleEval.wholesaleMinQty !== null &&
       wholesaleEval.wholesalePrice !== null,
   );
+  const showPackMeta = !isUnitOnly && packPricing.hasPack;
   const hasMetaBand =
-    packPricing.hasPack || hasWholesaleActive || Boolean(wholesaleEval?.blockedByPurchaseCost);
+    showPackMeta || hasWholesaleActive || Boolean(wholesaleEval?.blockedByPurchaseCost);
+
+  const cartQtyBadgeLabel =
+    isPackOnly && packPricing.packSize !== null
+      ? formatPackOnlyCartBadge(quantityInCart, packPricing.packSize, baseUnit)
+      : formatQuantity(quantityInCart);
 
   const addBtnStyle =
     quantityInCart > 0
@@ -66,7 +78,7 @@ export function ProductCard({
       ? `${formatRupiah(primaryPrice)}${primaryPriceSuffix}`
       : formatRupiah(primaryPrice),
     `stok ${formatQuantity(product.stock_on_hand)} ${baseUnit}`,
-    quantityInCart > 0 ? `${formatQuantity(quantityInCart)} di keranjang` : null,
+    quantityInCart > 0 ? `${cartQtyBadgeLabel} di keranjang` : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -115,10 +127,11 @@ export function ProductCard({
                   u.font_bold,
                   u.font_money,
                   u.tabular_nums,
+                  u.whitespace_nowrap,
                   u.shrink_0,
                 )}
               >
-                {formatQuantity(quantityInCart)}
+                {cartQtyBadgeLabel}
               </span>
             )}
           </div>
@@ -140,7 +153,7 @@ export function ProductCard({
         {/* Zona tengah lebar penuh: kemasan, diskon pack, & grosir agar tidak terpotong di HP */}
         {hasMetaBand && (
           <div {...stylex.props(styles.metaBand)}>
-            {packPricing.hasPack &&
+            {showPackMeta &&
               (isPackOnly ? (
                 packPricing.discountPercent > 0 && packPricing.originalPackPrice != null ? (
                   <div {...stylex.props(u.flex_center_y, u.flex_wrap, u.gap_1)}>

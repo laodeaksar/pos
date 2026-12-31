@@ -2,7 +2,13 @@ import 'fake-indexeddb/auto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addProductToCart, toggleCartItemSaleUnit } from '@/features/pos/cart.logic';
+import {
+  addProductToCart,
+  computeCartDisplayItemCount,
+  reconcileCartItemsWithSaleModes,
+  toggleCartItemSaleUnit,
+  updateCartItemQuantity,
+} from '@/features/pos/cart.logic';
 import {
   createProductUnitSaleSchema,
   createProductWholesaleSchema,
@@ -15,9 +21,11 @@ import {
   updateProductWholesale,
 } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
+import { completeOfflineTransaction } from '@/lib/db/transactions.repo';
 import {
   canToggleCartSaleUnit,
   defaultCartSaleUnit,
+  formatPackOnlyCartBadge,
   formatProductSaleModeLabel,
   resolveProductSaleMode,
 } from '@/lib/pack';
@@ -256,5 +264,215 @@ describe('Mode penjualan produk (unit/satuan) dan popover grosir', () => {
 
     const cartRowSrc = readProjectFile('src/features/pos/CartItemRow.tsx');
     expect(cartRowSrc).toContain('canToggleCartSaleUnit(product)');
+    expect(cartRowSrc).toContain('showLockedModeBadge');
+    expect(cartRowSrc).toContain('!isUnitOnly && packSize !== null && item.quantity >= packSize');
+
+    const productCardSrc = readProjectFile('src/features/pos/ProductCard.tsx');
+    expect(productCardSrc).toContain('isUnitOnly');
+    expect(productCardSrc).toContain('!isUnitOnly && wholesaleEnabled');
+    expect(productCardSrc).toContain('formatPackOnlyCartBadge');
+  });
+
+  it('menyelaraskan badge kemasan, jumlah item keranjang, rekonsiliasi draf, dan penguncian kelipatan kemasan', () => {
+    expect(formatPackOnlyCartBadge(25, 25, 'kg')).toBe('1 karung');
+    expect(formatPackOnlyCartBadge(50, 25, 'kg')).toBe('2 karung');
+    expect(formatPackOnlyCartBadge(30, 25, 'kg')).toBe('1 karung + 5 kg');
+
+    const packOnlyProduct: ProductRecord = {
+      id: 'prod-beras-pack',
+      sku: 'BRS-P',
+      barcode: null,
+      name: 'Beras Karung',
+      category_id: null,
+      price: 15000,
+      base_unit: 'kg',
+      pack_size: 25,
+      pack_price: 350000,
+      discount_percent: 5,
+      sale_mode: 'pack_only',
+      stock_on_hand: 100,
+      low_stock_threshold: 10,
+      is_active: true,
+      version: 1,
+      created_at: '2026-01-01T00:00:00.000Z',
+      updated_at: '2026-01-01T00:00:00.000Z',
+      deleted_at: null,
+    };
+
+    const unitOnlyProduct: ProductRecord = {
+      ...packOnlyProduct,
+      id: 'prod-beras-unit',
+      sku: 'BRS-U',
+      name: 'Beras Ecer',
+      sale_mode: 'unit_only',
+    };
+
+    const productMap = new Map<string, ProductRecord>([
+      [packOnlyProduct.id, packOnlyProduct],
+      [unitOnlyProduct.id, unitOnlyProduct],
+    ]);
+
+    // 1. Rekonsiliasi item usang: pcs -> pack_only (bulat ke atas kelipatan kemasan + diskon kemasan otomatis)
+    //    dan pack -> unit_only (kembali ke pcs + lepas diskon kemasan otomatis produk)
+    const staleItems = [
+      {
+        product_id: packOnlyProduct.id,
+        quantity: 10,
+        sale_unit: 'pcs' as const,
+        discount_type: 'none' as const,
+        discount_value: 0,
+      },
+      {
+        product_id: unitOnlyProduct.id,
+        quantity: 25,
+        sale_unit: 'pack' as const,
+        discount_type: 'percent' as const,
+        discount_value: 5,
+      },
+    ];
+
+    const reconciled = reconcileCartItemsWithSaleModes(staleItems, productMap);
+    expect(reconciled.changedProductNames).toEqual(['Beras Karung', 'Beras Ecer']);
+    expect(reconciled.items[0]).toMatchObject({
+      sale_unit: 'pack',
+      quantity: 25,
+      discount_type: 'percent',
+      discount_value: 5,
+    });
+    expect(reconciled.items[1]).toMatchObject({
+      sale_unit: 'pcs',
+      quantity: 25,
+      discount_type: 'none',
+      discount_value: 0,
+    });
+
+    // Idempoten: pemanggilan kedua tidak mengubah referensi array
+    const secondPass = reconcileCartItemsWithSaleModes(reconciled.items, productMap);
+    expect(secondPass.changedProductNames).toEqual([]);
+    expect(secondPass.items).toBe(reconciled.items);
+
+    // 2. Diskon manual Admin tetap terjaga saat beralih pack -> unit_only
+    const manualDiscountPass = reconcileCartItemsWithSaleModes(
+      [
+        {
+          product_id: unitOnlyProduct.id,
+          quantity: 25,
+          sale_unit: 'pack',
+          discount_type: 'nominal',
+          discount_value: 10000,
+        },
+      ],
+      productMap,
+    );
+    expect(manualDiscountPass.items[0]).toMatchObject({
+      sale_unit: 'pcs',
+      discount_type: 'nominal',
+      discount_value: 10000,
+    });
+
+    // 3. Penguncian input manual kelipatan kemasan untuk mode pack_only
+    const lockedQty = updateCartItemQuantity(
+      [{ product_id: packOnlyProduct.id, quantity: 25, sale_unit: 'pack', discount_type: 'none', discount_value: 0 }],
+      packOnlyProduct,
+      40,
+    );
+    expect(lockedQty.items[0]?.quantity).toBe(50);
+
+    // 4. Hitung jumlah item ringkasan: 1 karung (25 kg) dihitung 1, bukan 25
+    expect(
+      computeCartDisplayItemCount(
+        [
+          { product_id: packOnlyProduct.id, quantity: 25, sale_unit: 'pack', discount_type: 'none', discount_value: 0 },
+          { product_id: unitOnlyProduct.id, quantity: 2, sale_unit: 'pcs', discount_type: 'none', discount_value: 0 },
+        ],
+        productMap,
+      ),
+    ).toBe(3);
+  });
+
+  it('menolak transaksi offline yang melanggar sale_mode produk untuk item non-bundle', async () => {
+    await db.session_meta.put({
+      id: 'current',
+      is_authenticated: true,
+      last_user_id: 'admin-test',
+      last_user_name: 'Admin Uji',
+      last_user_role: 'admin',
+      last_online_login_at: new Date().toISOString(),
+      offline_session_max_days: 7,
+      admin_pin_hash: '',
+      admin_pin_salt: '',
+      pin_failed_attempts: 0,
+      pin_locked_until: null,
+    });
+
+    const packOnly = await createProduct(
+      {
+        sku: 'PCK-ONLY',
+        barcode: null,
+        name: 'Gula Karung',
+        category_id: null,
+        price: 16000,
+        base_unit: 'kg',
+        pack_size: 25,
+        pack_price: 380000,
+        initial_stock: 100,
+        low_stock_threshold: 5,
+        is_active: true,
+        sale_mode: 'pack_only',
+        actor_role: 'admin',
+      },
+      db,
+    );
+
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [{ productId: packOnly.id, quantity: 5, saleUnit: 'pcs' }],
+          paymentMethod: 'cash',
+          amountReceived: 100000,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/hanya dijual per karung/i);
+
+    const unitOnly = await createProduct(
+      {
+        sku: 'UNT-ONLY',
+        barcode: null,
+        name: 'Gula Ecer',
+        category_id: null,
+        price: 16000,
+        base_unit: 'kg',
+        pack_size: 25,
+        pack_price: 380000,
+        initial_stock: 100,
+        low_stock_threshold: 5,
+        is_active: true,
+        sale_mode: 'unit_only',
+        actor_role: 'admin',
+      },
+      db,
+    );
+
+    await expect(
+      completeOfflineTransaction(
+        {
+          items: [{ productId: unitOnly.id, quantity: 25, saleUnit: 'pack' }],
+          paymentMethod: 'cash',
+          amountReceived: 400000,
+        },
+        db,
+      ),
+    ).rejects.toThrow(/Satuan saja/i);
+
+    const validPackTx = await completeOfflineTransaction(
+      {
+        items: [{ productId: packOnly.id, quantity: 25, saleUnit: 'pack' }],
+        paymentMethod: 'cash',
+        amountReceived: 400000,
+      },
+      db,
+    );
+    expect(validPackTx.transaction.grand_total).toBe(380000);
   });
 });
