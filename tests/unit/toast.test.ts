@@ -22,4 +22,19 @@ describe('Toast close button & consistent width layout', () => {
     expect(source).toContain('label="Tutup notifikasi"');
     expect(source).not.toContain('u.sm_w_auto');
   });
+
+  it('toast mobile naik ke atas pill keranjang saat keranjang terisi', () => {
+    const cartSource = fs.readFileSync(
+      path.resolve(process.cwd(), 'src/features/pos/CashierMobileCart.tsx'),
+      'utf8',
+    );
+    const globalCss = fs.readFileSync(path.resolve(process.cwd(), 'src/styles.css'), 'utf8');
+    expect(cartSource).toContain('data-mobile-cart-bar="true"');
+    expect(globalCss).toContain(
+      'body:has([data-mobile-cart-bar="true"]) [data-toast-list="true"]',
+    );
+    expect(globalCss).toContain(
+      'bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 8rem);',
+    );
+  });
 });

@@ -37,6 +37,7 @@ export function CashierMobileCart({
       {/* Mobile Floating Cart Summary Bar (mengambang tepat di atas menu bar bawah floating) */}
       {hasCartEntries && (
         <div
+          data-mobile-cart-bar="true"
           {...stylex.props(
             u.lg_hidden,
             u.fixed,
