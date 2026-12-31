@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { colors, radii } from '@/styles/tokens.stylex';
+import { productUnitSaleOptionStyles as optionStyles } from '@/styles/controls/product-unit-sale';
 import { u } from '@/styles/utilities';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { revalidateLogic, useForm, useSelector } from '@tanstack/react-form';
@@ -15,33 +15,6 @@ import { createProductUnitSaleSchema, type ProductUnitSaleFormValues } from './s
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-const optionStyles = stylex.create({
-  group: {
-    display: 'grid',
-    gap: '0.5rem',
-  },
-  card: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '0.125rem',
-    width: '100%',
-    paddingBlock: '0.625rem',
-    paddingInline: '0.75rem',
-    textAlign: 'left',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.base300,
-    borderRadius: radii.box,
-    backgroundColor: colors.base100,
-    cursor: 'pointer',
-    transitionProperty: 'border-color, background-color',
-    transitionDuration: '150ms',
-  },
-  cardSelected: {
-    borderColor: colors.primary,
-    backgroundColor: `color-mix(in oklab, ${colors.primary} 8%, ${colors.base100})`,
-  },
-});
 
 export interface ProductUnitSaleModalProps {
   open: boolean;

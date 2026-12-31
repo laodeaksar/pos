@@ -231,7 +231,7 @@ describe('Integrasi query terindeks Dexie v17 & Supabase pull', () => {
     try {
       await upgraded.open();
       expect(upgraded.verno).toBe(POS_DB_SCHEMA_VERSION);
-      expect(upgraded.verno).toBe(19);
+      expect(upgraded.verno).toBe(20);
 
       // Data lama utuh
       expect((await upgraded.transactions.get('tx-v16'))?.receipt_number).toBe('TRX-V16-001');

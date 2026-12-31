@@ -941,7 +941,7 @@ export class PosDatabase extends Dexie {
   }
 }
 
-export const POS_DB_SCHEMA_VERSION = 19;
+export const POS_DB_SCHEMA_VERSION = 20;
 
 export type PosDbLifecycleEvent = 'versionchange' | 'blocked';
 
