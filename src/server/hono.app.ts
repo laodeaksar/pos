@@ -360,8 +360,10 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
 
   app.get('/sync/pull', requireSyncRateLimit, requireAuthMiddleware, async (c) => {
     const rawCursor = c.req.query('cursor');
+    const rawHistoryOnly = c.req.query('history_only');
     const parsedQuery = syncPullQuerySchema.safeParse({
       cursor: rawCursor ? rawCursor : undefined,
+      history_only: rawHistoryOnly ? rawHistoryOnly : undefined,
     });
 
     if (!parsedQuery.success) {
@@ -386,7 +388,14 @@ export function createApiApp(options?: CreateApiAppOptions): Hono<ApiEnv> {
     }
 
     const authUser = c.get('authUser');
-    const result = await processSyncPull(store, authUser, parsedQuery.data.cursor ?? null);
+    const historyOnly =
+      parsedQuery.data.history_only === '1' || parsedQuery.data.history_only === 'true';
+    const result = await processSyncPull(
+      store,
+      authUser,
+      parsedQuery.data.cursor ?? null,
+      historyOnly ? { historyOnly: true } : undefined,
+    );
     return c.json(result, 200);
   });
 

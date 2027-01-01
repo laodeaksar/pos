@@ -63,7 +63,7 @@ export function CashierPage() {
       isLocked,
       hasCartEntries: cashier.hasCartEntries,
       heldCartsCount: cashier.heldCarts.length,
-      hasLatestTransaction: cashier.liveData?.latestTransaction !== null && cashier.liveData !== undefined,
+      hasLatestTransaction: cashier.latestTransaction !== null,
       checkoutBlockedBySession: cashier.checkoutBlockedBySession,
     });
     if (!action) return;
@@ -160,7 +160,7 @@ export function CashierPage() {
           searchSuggestions={cashier.searchSuggestions}
           cameraBarcodeEnabled={cashier.cameraBarcodeEnabled}
           onOpenCamera={() => cashier.setCameraOpen(true)}
-          hasLatestTransaction={cashier.liveData.latestTransaction !== null}
+          hasLatestTransaction={cashier.latestTransaction !== null}
           onReopenLatestReceipt={() => void cashier.handleReopenLatestReceipt()}
           heldCartsCount={cashier.heldCarts.length}
           onOpenHeldCarts={() => cashier.setHeldCartsModalOpen(true)}

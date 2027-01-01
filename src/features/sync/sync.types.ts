@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { computeCashRounding } from '@/lib/cash-rounding';
 import type {
   AuditLogRecord,
   BundleRecord,
@@ -75,6 +76,7 @@ export type SyncPushRequest = z.infer<typeof syncPushRequestSchema>;
 
 export const syncPullQuerySchema = z.object({
   cursor: z.string().datetime({ offset: true }).optional(),
+  history_only: z.enum(['0', '1', 'true', 'false']).optional(),
 });
 
 export interface SyncPushItemResult {
@@ -592,7 +594,11 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
   const creditAmount = transaction.credit_amount ?? 0;
   const credit = payload.credit ?? null;
   const splitPayments = payload.payments ?? [];
+  const roundingAmount = transaction.rounding_amount ?? 0;
   if (transaction.is_split_payment || splitPayments.length > 0) {
+    if (roundingAmount !== 0) {
+      return { ok: false, message: 'Pembulatan tunai tidak berlaku untuk pembayaran campuran.' };
+    }
     if (splitPayments.length < 2) {
       return { ok: false, message: 'Pembayaran campuran membutuhkan minimal 2 metode.' };
     }
@@ -624,6 +630,9 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
       return { ok: false, message: 'Nominal diterima atau kembalian pembayaran campuran tidak valid.' };
     }
   } else if (creditAmount > 0 || credit) {
+    if (roundingAmount !== 0) {
+      return { ok: false, message: 'Pembulatan tunai tidak berlaku untuk transaksi utang pelanggan.' };
+    }
     // Pembayaran sebagian resmi: hanya sah bila ada catatan utang yang
     // persis menutup kekurangan dan merujuk transaksi/pelanggan ini.
     if (!credit || creditAmount <= 0) {
@@ -655,15 +664,33 @@ export function verifyTransactionTotalsOnServer(payload: VerifiedTransactionPush
       return { ok: false, message: 'Transaksi utang tidak boleh memiliki kembalian.' };
     }
   } else if (transaction.payment_method === 'cash') {
-    if (transaction.amount_received < transaction.grand_total) {
+    if (roundingAmount !== 0) {
+      const officialRounding = computeCashRounding(transaction.grand_total, {
+        enabled: true,
+        paymentMethod: 'cash',
+      });
+      if (roundingAmount !== officialRounding.roundingAmount) {
+        return {
+          ok: false,
+          message: 'Nominal pembulatan tunai tidak sesuai aturan kelipatan Rp100.',
+        };
+      }
+    }
+    const payableTotal = transaction.grand_total + roundingAmount;
+    if (transaction.amount_received < payableTotal) {
       return { ok: false, message: 'Nominal tunai diterima kurang dari total transaksi.' };
     }
-    const expectedChange = transaction.amount_received - transaction.grand_total;
+    const expectedChange = transaction.amount_received - payableTotal;
     if (transaction.change_amount !== expectedChange) {
       return { ok: false, message: 'Nominal kembalian tunai tidak sesuai hasil perhitungan ulang.' };
     }
-  } else if (transaction.amount_received < transaction.grand_total) {
-    return { ok: false, message: 'Nominal pembayaran manual tidak sesuai total transaksi.' };
+  } else {
+    if (roundingAmount !== 0) {
+      return { ok: false, message: 'Pembulatan tunai hanya berlaku untuk pembayaran tunai.' };
+    }
+    if (transaction.amount_received < transaction.grand_total) {
+      return { ok: false, message: 'Nominal pembayaran manual tidak sesuai total transaksi.' };
+    }
   }
 
   return { ok: true };

@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { u } from '@/styles/utilities';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   Printer,
@@ -161,6 +161,22 @@ export function TransactionsPage() {
   const [receiptDetail, setReceiptDetail] = useState<CompletedTransactionDetail | null>(null);
 
   const trimmedSearch = search.trim();
+  const [debouncedAllScopeSearch, setDebouncedAllScopeSearch] = useState('');
+  useEffect(() => {
+    if (dateScope !== 'all') {
+      setDebouncedAllScopeSearch('');
+      return;
+    }
+    if (!trimmedSearch) {
+      setDebouncedAllScopeSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedAllScopeSearch(trimmedSearch);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [dateScope, trimmedSearch]);
+
   const { data, error: dataError } = usePosLiveQueryState(async () => {
     const activePayment = paymentFilter !== 'all' ? paymentFilter : undefined;
     const activeStatus = statusFilter !== 'all' ? statusFilter : undefined;
@@ -176,8 +192,8 @@ export function TransactionsPage() {
             },
             db,
           )
-        : trimmedSearch
-          ? searchTransactionIdsIndexed(trimmedSearch, db).then((matchedIds) =>
+        : debouncedAllScopeSearch
+          ? searchTransactionIdsIndexed(debouncedAllScopeSearch, db).then((matchedIds) =>
               listHistorySnapshotByTransactionIds(
                 matchedIds,
                 { paymentMethod: activePayment, status: activeStatus },
@@ -191,7 +207,7 @@ export function TransactionsPage() {
       getStoreSettings(db),
     ]);
     return { ...snapshot, settings };
-  }, [dateScope, selectedDate, paymentFilter, statusFilter, dateScope === 'all' ? trimmedSearch : '']);
+  }, [dateScope, selectedDate, paymentFilter, statusFilter, debouncedAllScopeSearch]);
 
   const enrichedRows = useMemo<EnrichedTransactionRow[]>(() => {
     if (!data) return [];
@@ -240,11 +256,6 @@ export function TransactionsPage() {
     [enrichedRows],
   );
 
-  const indexedTxIds = useLiveQuery(async () => {
-    if (dateScope === 'all' || !trimmedSearch) return null;
-    return searchTransactionIdsIndexed(trimmedSearch, db);
-  }, [dateScope, trimmedSearch]);
-
   const selectedTxIsSplit = Boolean(selectedTxId && rowById.get(selectedTxId)?.transaction.is_split_payment);
   const selectedTxPayments = useLiveQuery(
     () => (selectedTxId && selectedTxIsSplit ? db.transaction_payments.where('transaction_id').equals(selectedTxId).toArray() : []),
@@ -265,13 +276,12 @@ export function TransactionsPage() {
         return false;
       }
       if (!q) return true;
-      if (indexedTxIds) return indexedTxIds.has(tx.id);
       return (
         matchesTransactionHeaderSearch(tx, q) ||
         row.items.some((item) => matchesTransactionItemSearch(item, q))
       );
     });
-  }, [enrichedRows, dateScope, selectedDate, paymentFilter, statusFilter, search, indexedTxIds]);
+  }, [enrichedRows, dateScope, selectedDate, paymentFilter, statusFilter, search]);
 
   const summary = useMemo(() => {
     let grossTotal = 0;

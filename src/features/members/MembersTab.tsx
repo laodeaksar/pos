@@ -26,7 +26,7 @@ import {
   softDeleteMember,
 } from '@/lib/db/members.repo';
 import type { MemberRecord } from '@/lib/db/schema';
-import { matchesMemberSearch, searchMembersIndexed } from '@/lib/db/search.repo';
+import { matchesMemberSearch } from '@/lib/db/search.repo';
 import { formatNumberId, formatRupiah } from '@/lib/format';
 import { POINT_VALUE_RUPIAH } from '@/lib/loyalty';
 import { formatPhoneDisplay } from '@/lib/phone';
@@ -87,13 +87,6 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
     };
   }, [members]);
 
-  const indexedMemberIds = useLiveQuery(async () => {
-    const q = searchQuery.trim();
-    if (!q) return null;
-    const matched = await searchMembersIndexed(q, { includeInactive: true }, db);
-    return new Set(matched.map((item) => item.id));
-  }, [searchQuery]);
-
   const filteredMembers = useMemo(() => {
     const list = members ?? [];
     const trimmedQuery = searchQuery.trim();
@@ -101,10 +94,9 @@ export function MembersTab({ addMemberSignal = 0 }: { addMemberSignal?: number }
       if (statusFilter === 'active' && !member.is_active) return false;
       if (statusFilter === 'inactive' && member.is_active) return false;
       if (!trimmedQuery) return true;
-      if (indexedMemberIds) return indexedMemberIds.has(member.id);
       return matchesMemberSearch(member, trimmedQuery);
     });
-  }, [members, searchQuery, statusFilter, indexedMemberIds]);
+  }, [members, searchQuery, statusFilter]);
 
   const closeForm = useCallback(() => {
     setFormOpen(false);

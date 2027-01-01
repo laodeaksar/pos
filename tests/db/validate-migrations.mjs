@@ -61,6 +61,8 @@ const ALL_MIGRATIONS = [
   '0025_core_pos_operations.sql',
   '0026_tahap2_pos_features.sql',
   '0027_product_sale_mode.sql',
+  '0028_cash_rounding_sync.sql',
+  '0029_query_optimization_indexes.sql',
 ];
 
 for (const file of ALL_MIGRATIONS) {
@@ -90,11 +92,12 @@ const REPLAY_AFTER_0002 = [
   '0022_decimal_quantities.sql',
   '0023_debt_due_dates.sql',
   '0027_product_sale_mode.sql',
+  '0028_cash_rounding_sync.sql',
 ];
 for (const file of REPLAY_AFTER_0002) {
   await db.exec(readFileSync(new URL(`../../supabase/migrations/${file}`, import.meta.url), 'utf8'));
 }
-console.log('ok - migrasi 0007..0027 (RPC & mode jual) aman dijalankan ulang setelah 0002');
+console.log('ok - migrasi 0007..0028 (RPC, mode jual & pembulatan tunai) aman dijalankan ulang setelah 0002');
 
 const storeA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const storeB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -1267,6 +1270,193 @@ const newTablesRls = await db.query(`
 assert(
   newTablesRls.rows.length === 8 && newTablesRls.rows.every((r) => r.relrowsecurity === true),
   'semua tabel baru migrasi 0014..0026 ada dan RLS aktif',
+);
+
+// --- Validasi migrasi 0028 (save_transaction_atomic dengan pembulatan tunai & catatan pesanan). ---
+await db.exec(`select set_config('test.uid', '${cashierA}', false)`);
+async function callRoundingTx({
+  id,
+  key,
+  grandTotal,
+  roundingAmount,
+  amountReceived,
+  changeAmount,
+  paymentMethod = 'cash',
+  orderNote = null,
+}) {
+  const rows = await db.query(
+    `select public.save_transaction_atomic($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb) as result`,
+    [
+      storeA,
+      cashierA,
+      key,
+      `hash-${key}`,
+      JSON.stringify({
+        id,
+        receipt_number: `TRX-RND-${key}`,
+        cashier_id: cashierA,
+        device_id: 'dev-db',
+        status: 'completed',
+        subtotal: grandTotal,
+        discount_total: 0,
+        tax_total: 0,
+        grand_total: grandTotal,
+        payment_method: paymentMethod,
+        amount_received: amountReceived,
+        change_amount: changeAmount,
+        rounding_amount: roundingAmount,
+        order_note: orderNote,
+        payment_reference: null,
+        created_at: new Date().toISOString(),
+      }),
+      JSON.stringify([
+        {
+          id: generateShiftUuid(),
+          transaction_id: id,
+          product_id: productA,
+          product_name_snapshot: 'Beras A',
+          sku_snapshot: 'SKU-A',
+          unit_price_snapshot: grandTotal,
+          quantity: 1,
+          discount_amount: 0,
+          line_total: grandTotal,
+        },
+      ]),
+      JSON.stringify([
+        {
+          id: generateShiftUuid(),
+          product_id: productA,
+          delta: -1,
+          balance_after: 0,
+          reason: 'sale',
+          transaction_id: id,
+          actor_id: cashierA,
+          note: null,
+          created_at: new Date().toISOString(),
+        },
+      ]),
+      '[]',
+      null,
+    ],
+  );
+  return rows.rows[0].result;
+}
+
+const rndTxDownExactId = '28282828-1111-4111-8111-111111111111';
+assert(
+  (await callRoundingTx({
+    id: rndTxDownExactId,
+    key: 'tx-rnd-down-exact',
+    grandTotal: 15040,
+    roundingAmount: -40,
+    amountReceived: 15000,
+    changeAmount: 0,
+    orderNote: 'Tanpa kantong',
+  })) === 'accepted',
+  'RPC 0028 menerima tunai pembulatan turun (-40) dengan uang pas 15.000',
+);
+const rndDownRow = await db.query(
+  `select rounding_amount, order_note from public.transactions where id = $1`,
+  [rndTxDownExactId],
+);
+assert(
+  Number(rndDownRow.rows[0].rounding_amount) === -40 &&
+    rndDownRow.rows[0].order_note === 'Tanpa kantong',
+  'RPC 0028 menyimpan rounding_amount dan order_note secara atomik ke public.transactions',
+);
+
+const rndTxUpId = '28282828-2222-4222-8222-222222222222';
+assert(
+  (await callRoundingTx({
+    id: rndTxUpId,
+    key: 'tx-rnd-up',
+    grandTotal: 15060,
+    roundingAmount: 40,
+    amountReceived: 20000,
+    changeAmount: 4900,
+  })) === 'accepted',
+  'RPC 0028 menerima tunai pembulatan naik (+40) dengan kembalian 4.900',
+);
+
+let forgedRoundingBlocked = false;
+try {
+  await callRoundingTx({
+    id: '28282828-3333-4333-8333-333333333333',
+    key: 'tx-rnd-forged',
+    grandTotal: 15040,
+    roundingAmount: -540,
+    amountReceived: 14500,
+    changeAmount: 0,
+  });
+} catch {
+  forgedRoundingBlocked = true;
+}
+assert(forgedRoundingBlocked, 'RPC 0028 menolak rounding_amount di luar aturan resmi Rp100');
+
+let badChangeRoundingBlocked = false;
+try {
+  await callRoundingTx({
+    id: '28282828-4444-4444-8444-444444444444',
+    key: 'tx-rnd-bad-change',
+    grandTotal: 15040,
+    roundingAmount: -40,
+    amountReceived: 20000,
+    changeAmount: 4960,
+  });
+} catch {
+  badChangeRoundingBlocked = true;
+}
+assert(badChangeRoundingBlocked, 'RPC 0028 menolak kembalian yang tidak memperhitungkan pembulatan');
+
+let nonCashRoundingBlocked = false;
+try {
+  await callRoundingTx({
+    id: '28282828-5555-4555-8555-555555555555',
+    key: 'tx-rnd-qris',
+    grandTotal: 15040,
+    roundingAmount: -40,
+    amountReceived: 15000,
+    changeAmount: 0,
+    paymentMethod: 'qris_manual',
+  });
+} catch {
+  nonCashRoundingBlocked = true;
+}
+assert(nonCashRoundingBlocked, 'RPC 0028 menolak pembulatan pada metode non-tunai');
+
+await db.exec(`select set_config('test.uid', '', false)`);
+await db.exec(
+  readFileSync(new URL('../../supabase/migrations/0028_cash_rounding_sync.sql', import.meta.url), 'utf8'),
+);
+console.log('ok - migrasi 0028_cash_rounding_sync.sql aman dijalankan ulang');
+
+// --- Validasi migrasi 0029 (indeks optimasi kueri sinkronisasi & relasional). ---
+await db.exec(
+  readFileSync(
+    new URL('../../supabase/migrations/0029_query_optimization_indexes.sql', import.meta.url),
+    'utf8',
+  ),
+);
+console.log('ok - migrasi 0029_query_optimization_indexes.sql aman dijalankan ulang');
+
+const expectedOptIndexes = [
+  'idx_supplier_returns_store_synced',
+  'idx_tx_items_store_tx',
+  'idx_supplier_purchase_items_store_purchase',
+  'idx_supplier_payments_store_purchase',
+  'idx_supplier_return_items_store_product',
+  'idx_stock_movements_store_tx',
+  'idx_stock_movements_store_return',
+  'idx_customer_credits_store_tx',
+  'idx_point_ledger_store_tx',
+];
+const optIndexes = await db.query(
+  `select indexname from pg_indexes where schemaname = 'public' and indexname = any($1::text[]) order by indexname`,
+  [expectedOptIndexes],
+);
+assert(
+  optIndexes.rows.length === expectedOptIndexes.length,
+  `seluruh ${expectedOptIndexes.length} indeks optimasi migrasi 0029 terpasang di Postgres`,
 );
 
 console.log('\nSemua validasi migrasi lokal lulus.');

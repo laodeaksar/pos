@@ -1,6 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { useConfirm, useToast, type CameraScanOutcome } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { listBundles } from '@/lib/db/bundles.repo';
@@ -10,7 +9,7 @@ import { getPosDatabase } from '@/lib/db/database';
 import { listMembers } from '@/lib/db/members.repo';
 import { listProducts } from '@/lib/db/products.repo';
 import type { MemberRecord, ProductRecord, SaleUnit } from '@/lib/db/schema';
-import { matchesProductSearch, searchProductsIndexed } from '@/lib/db/search.repo';
+import { matchesProductSearch } from '@/lib/db/search.repo';
 import { getStoreSettings, listRecentTransactions } from '@/lib/db/transactions.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { isFeatureEnabled } from '@/lib/feature-flags';
@@ -49,16 +48,16 @@ export function useCashierController({
   const checkoutBlockedBySession = !offlineSession.canCreateTransactions;
 
   const { data: liveData, error: liveDataError } = usePosLiveQueryState(async () => {
-    const [products, categories, settings, latestTransactions, bundles, members, creditCustomers] =
-      await Promise.all([
-        listProducts({ includeInactive: false }, db),
-        listActiveCategories(db),
-        getStoreSettings(db),
-        listRecentTransactions(1, db),
-        listBundles({}, db),
-        listMembers({}, db),
-        listCreditCustomers({}, db),
-      ]);
+    const settings = await getStoreSettings(db);
+    const [products, categories, bundles, members, creditCustomers] = await Promise.all([
+      listProducts({ includeInactive: false }, db),
+      listActiveCategories(db),
+      isFeatureEnabled(settings, 'bundle_promo') ? listBundles({}, db) : Promise.resolve([]),
+      isFeatureEnabled(settings, 'loyalty') ? listMembers({}, db) : Promise.resolve([]),
+      isFeatureEnabled(settings, 'customer_credit')
+        ? listCreditCustomers({}, db)
+        : Promise.resolve([]),
+    ]);
     return {
       products,
       categories,
@@ -66,8 +65,14 @@ export function useCashierController({
       bundles,
       members,
       creditCustomers,
-      latestTransaction: latestTransactions[0] ?? null,
     };
+  }, []);
+
+  // Dipisahkan dari katalog agar transaksi baru tidak memicu muat ulang seluruh
+  // produk/kategori/bundle/member di layar Kasir setiap kali checkout.
+  const { data: latestTransaction = null } = usePosLiveQueryState(async () => {
+    const latest = await listRecentTransactions(1, db);
+    return latest[0] ?? null;
   }, []);
 
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
@@ -124,22 +129,14 @@ export function useCashierController({
     ];
   }, [products, categories]);
 
-  const indexedProductIds = useLiveQuery(async () => {
-    const q = search.trim();
-    if (!q) return null;
-    const matched = await searchProductsIndexed(q, { includeInactive: false }, db);
-    return new Set(matched.map((item) => item.id));
-  }, [search]);
-
   const filteredProducts = useMemo(() => {
     const q = search.trim();
     return products.filter((p) => {
       if (selectedCategory !== 'all' && p.category_id !== selectedCategory) return false;
       if (!q) return true;
-      if (indexedProductIds) return indexedProductIds.has(p.id);
       return matchesProductSearch(p, q);
     });
-  }, [products, search, selectedCategory, indexedProductIds]);
+  }, [products, search, selectedCategory]);
 
   const handleSaleModeReconciled = useCallback(
     (productNames: string[]) => {
@@ -221,7 +218,7 @@ export function useCashierController({
     stockOverrides: cart.stockOverrides,
     stockOverrideReason: cart.stockOverrideReason,
     stockViolations: cart.stockViolations,
-    latestTransaction: liveData?.latestTransaction ?? null,
+    latestTransaction,
     searchInputRef,
     setStockOverrides: cart.setStockOverrides,
     setMobileCartOpen,
@@ -459,6 +456,7 @@ export function useCashierController({
     splitPaymentEnabled,
     cashRoundingNotesEnabled,
     expiryTrackingEnabled,
+    latestTransaction,
     cartItems: cart.cartItems,
     bundleExpansions: cart.bundleExpansions,
     totals: cart.totals,

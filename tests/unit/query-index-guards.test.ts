@@ -141,5 +141,52 @@ describe('Penjaga arsitektur query & indeks (anti full-table scan)', () => {
     expect(syncStore).toContain('audit_logs?${storeFilter}${createdFilter}');
     expect(syncStore).toContain('txIdChunks.map');
     expect(syncStore).toContain('purchaseIdChunks.map');
+    expect(syncStore).toContain('options?.historyOnly');
+    expect(syncStore).toContain('getExistingReceipts');
+    expect(syncStore).toContain('getProductsByIds');
+    expect(syncStore).toContain('getBundlesByIds');
+  });
+
+  it('products.repo memakai kueri berindeks untuk SKU/barcode, bukan full-table scan toArray()', () => {
+    const productsRepo = readProjectFile('src/lib/db/products.repo.ts');
+    const lookupAndWriteSlice = productsRepo.slice(
+      productsRepo.indexOf('export async function findProductByCode'),
+    );
+    expect(lookupAndWriteSlice).not.toContain('database.products.toArray()');
+    expect(lookupAndWriteSlice).toContain(".where('sku').equalsIgnoreCase");
+    expect(lookupAndWriteSlice).toMatch(/\.where\('barcode'\)\s*\.equalsIgnoreCase/);
+  });
+
+  it('SyncProvider memakai getSyncBadgeCounts ringan dan sync.queries memakai kunci stabil + AbortSignal', () => {
+    const syncProvider = readProjectFile('src/features/sync/SyncProvider.tsx');
+    const syncQueries = readProjectFile('src/features/sync/sync.queries.ts');
+    expect(syncProvider).toContain('getSyncBadgeCounts');
+    expect(syncProvider).not.toContain('getOutboxOverview');
+    expect(syncProvider).not.toContain('onSettled');
+    expect(syncQueries).toContain('queryKey: queryKeys.syncStatus');
+    expect(syncQueries).toContain('({ signal }) => fetchSyncServerStatus(signal)');
+  });
+
+  it('migrasi Supabase 0029 lengkap, idempoten (if not exists), dan non-destruktif', () => {
+    const sql = readProjectFile('supabase/migrations/0029_query_optimization_indexes.sql');
+    const lower = sql.toLowerCase();
+
+    const expectedIndexes = [
+      'idx_supplier_returns_store_synced',
+      'idx_tx_items_store_tx',
+      'idx_supplier_purchase_items_store_purchase',
+      'idx_supplier_payments_store_purchase',
+      'idx_supplier_return_items_store_product',
+      'idx_stock_movements_store_tx',
+      'idx_stock_movements_store_return',
+      'idx_customer_credits_store_tx',
+      'idx_point_ledger_store_tx',
+    ];
+    for (const indexName of expectedIndexes) {
+      expect(sql).toContain(`create index if not exists ${indexName}`);
+    }
+    expect(lower).not.toMatch(/\bdrop\s+(table|index|column)\b/);
+    expect(lower).not.toMatch(/\btruncate\b/);
+    expect(lower).not.toMatch(/\bdelete\s+from\b/);
   });
 });

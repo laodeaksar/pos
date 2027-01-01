@@ -38,7 +38,7 @@ export function filterProducts(
   search: string,
   selectedCategory: string,
   stockFilter: ProductStockFilter,
-  indexedProductIds: Set<string> | null | undefined,
+  indexedProductIds?: Set<string> | null,
 ) {
   const q = search.trim();
   return products.filter((p) => {

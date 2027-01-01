@@ -1,7 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ClipboardCheck,
   ClipboardList,
@@ -31,7 +30,6 @@ import { listActiveCategories } from '@/lib/db/categories.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import { listProducts, softDeleteProduct } from '@/lib/db/products.repo';
 import type { ProductRecord } from '@/lib/db/schema';
-import { searchProductsIndexed } from '@/lib/db/search.repo';
 import { getStoreSettings } from '@/lib/db/transactions.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { isFeatureEnabled } from '@/lib/feature-flags';
@@ -70,11 +68,13 @@ export function ProductsPage() {
   const db = getPosDatabase();
 
   const { data, error: dataError } = usePosLiveQueryState(async () => {
-    const [products, categories, settings, bundles] = await Promise.all([
+    const settings = await getStoreSettings(db);
+    const [products, categories, bundles] = await Promise.all([
       listProducts({ includeInactive: true }, db),
       listActiveCategories(db),
-      getStoreSettings(db),
-      listBundles({ includeInactive: true }, db),
+      isFeatureEnabled(settings, 'bundle_promo')
+        ? listBundles({ includeInactive: true }, db)
+        : Promise.resolve([]),
     ]);
     return { products, categories, settings, bundles };
   }, []);
@@ -150,23 +150,22 @@ export function ProductsPage() {
     return map;
   }, [categories]);
 
-  const categoryTabItems = buildCategoryTabItems(products, categories);
-
-  const metrics = buildProductMetrics(products, categories);
-
-  const indexedProductIds = useLiveQuery(async () => {
-    const q = search.trim();
-    if (!q) return null;
-    const matched = await searchProductsIndexed(q, { includeInactive: true }, db);
-    return new Set(matched.map((item) => item.id));
-  }, [search]);
-
-  const filteredProducts = useMemo(
-    () => filterProducts(products, search, selectedCategory, stockFilter, indexedProductIds),
-    [products, search, selectedCategory, stockFilter, indexedProductIds],
+  const categoryTabItems = useMemo(
+    () => buildCategoryTabItems(products, categories),
+    [products, categories],
   );
 
-  const restockItems = buildRestockList(filteredProducts, categoryNameById);
+  const metrics = useMemo(() => buildProductMetrics(products, categories), [products, categories]);
+
+  const filteredProducts = useMemo(
+    () => filterProducts(products, search, selectedCategory, stockFilter),
+    [products, search, selectedCategory, stockFilter],
+  );
+
+  const restockItems = useMemo(
+    () => buildRestockList(filteredProducts, categoryNameById),
+    [filteredProducts, categoryNameById],
+  );
 
   const restockFilterSummary = useMemo(
     () => buildRestockFilterSummary(selectedCategory, categoryNameById, stockFilter, search),

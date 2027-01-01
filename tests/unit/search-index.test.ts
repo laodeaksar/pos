@@ -107,21 +107,24 @@ describe('Utilitas indeks pencarian (search-index) & migrasi SQL 0021', () => {
     expect(sql).not.toMatch(/drop\s+table|truncate\s+/i);
   });
 
-  it('seluruh halaman pencarian utama memakai query lokal terindeks dari search.repo.ts', () => {
-    expect(readProjectFile('src/features/pos/useCashierController.tsx')).toContain(
-      'searchProductsIndexed(',
-    );
-    expect(readProjectFile('src/features/products/ProductsPage.tsx')).toContain(
-      'searchProductsIndexed(',
-    );
-    expect(readProjectFile('src/features/transactions/TransactionsPage.tsx')).toContain(
-      'searchTransactionIdsIndexed(',
-    );
-    expect(readProjectFile('src/features/members/MembersTab.tsx')).toContain(
-      'searchMembersIndexed(',
-    );
-    expect(readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx')).toContain(
-      'searchCustomerCreditsIndexed(',
-    );
+  it('halaman Riwayat Semua Hari memakai query lokal terindeks sementara katalog yang sudah dimuat disaring langsung di memori', () => {
+    const cashierSrc = readProjectFile('src/features/pos/useCashierController.tsx');
+    const productsSrc = readProjectFile('src/features/products/ProductsPage.tsx');
+    const transactionsSrc = readProjectFile('src/features/transactions/TransactionsPage.tsx');
+    const membersSrc = readProjectFile('src/features/members/MembersTab.tsx');
+    const creditsSrc = readProjectFile('src/features/customer-credit/CustomerCreditTab.tsx');
+
+    // Riwayat mode "Semua Hari" tidak memuat seluruh transaksi ke memori sehingga tetap memakai indeks lokal.
+    expect(transactionsSrc).toContain('searchTransactionIdsIndexed(');
+
+    // Katalog Kasir, Produk, Member, dan Utang sudah berada di memori sehingga tidak memicu query IndexedDB per ketikan.
+    expect(cashierSrc).toContain('matchesProductSearch(');
+    expect(cashierSrc).not.toContain('searchProductsIndexed(');
+    expect(productsSrc).toContain('filterProducts(');
+    expect(productsSrc).not.toContain('searchProductsIndexed(');
+    expect(membersSrc).toContain('matchesMemberSearch(');
+    expect(membersSrc).not.toContain('searchMembersIndexed(');
+    expect(creditsSrc).toContain('filterCustomerCredits(');
+    expect(creditsSrc).not.toContain('searchCustomerCreditsIndexed(');
   });
 });

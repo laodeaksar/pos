@@ -43,8 +43,31 @@ export function pullHistoryPage<T extends { pull_at: string }>(
   return { page, hasMore, lastAt: page.at(-1)?.pull_at ?? null };
 }
 
+function chunkIds(values: string[], size = 100): string[][] {
+  const unique = Array.from(new Set(values));
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += size) {
+    chunks.push(unique.slice(i, i + size));
+  }
+  return chunks;
+}
+
+/**
+ * Membangun filter PostgREST `in.(...)` secara aman dengan mengutip dan
+ * meng-escape setiap nilai (termasuk karakter koma, tanda kurung, titik dua,
+ * backslash, dan kutip) sebelum URL-encoding.
+ */
+function toPostgrestInFilter(values: string[]): string {
+  const encoded = values.map((value) => {
+    const escaped = value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return encodeURIComponent(`"${escaped}"`);
+  });
+  return `in.(${encoded.join(',')})`;
+}
+
 export interface SyncPersistenceStore {
   hasReceipt(storeId: string, idempotencyKey: string): Promise<boolean>;
+  getExistingReceipts?(storeId: string, idempotencyKeys: string[]): Promise<Set<string>>;
   recordReceipt(input: {
     storeId: string;
     idempotencyKey: string;
@@ -57,9 +80,11 @@ export interface SyncPersistenceStore {
   upsertCategory(storeId: string, category: CategoryRecord): Promise<void>;
 
   getProduct(storeId: string, id: string): Promise<ProductRecord | null>;
+  getProductsByIds?(storeId: string, ids: string[]): Promise<Map<string, ProductRecord>>;
   upsertProduct(storeId: string, product: ProductRecord): Promise<void>;
 
   getBundle(storeId: string, id: string): Promise<BundleRecord | null>;
+  getBundlesByIds?(storeId: string, ids: string[]): Promise<Map<string, BundleRecord>>;
   upsertBundle(storeId: string, bundle: BundleRecord): Promise<void>;
 
   getMember(storeId: string, id: string): Promise<MemberRecord | null>;
@@ -183,7 +208,11 @@ export interface SyncPersistenceStore {
     creditAdjustments?: CreditPaymentRecord[];
   }): Promise<'accepted' | 'duplicate' | 'conflict'>;
 
-  pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges>;
+  pullChangesSince(
+    storeId: string,
+    cursor: string | null,
+    options?: { historyOnly?: boolean },
+  ): Promise<SyncPullChanges>;
 
   recordAuditLog(input: {
     storeId: string;
@@ -265,6 +294,24 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     return rows.length > 0;
   }
 
+  async getExistingReceipts(storeId: string, idempotencyKeys: string[]): Promise<Set<string>> {
+    const chunks = chunkIds(idempotencyKeys, 100);
+    if (chunks.length === 0) return new Set();
+    const storeFilter = `store_id=eq.${encodeURIComponent(storeId)}`;
+    const results = await Promise.all(
+      chunks.map((keys) =>
+        this.getJson<Array<{ idempotency_key: string }>>(
+          `sync_receipts?${storeFilter}&idempotency_key=${toPostgrestInFilter(keys)}&select=idempotency_key`,
+        ),
+      ),
+    );
+    const found = new Set<string>();
+    for (const rows of results) {
+      for (const row of rows) found.add(row.idempotency_key);
+    }
+    return found;
+  }
+
   async recordReceipt(input: {
     storeId: string;
     idempotencyKey: string;
@@ -300,27 +347,48 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     );
   }
 
+  private readonly productSelect =
+    'id,sku,barcode,name,category_id,price,wholesale_price,wholesale_min_qty,base_unit,pack_size,pack_price,sale_mode,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,expiry_date,is_active,version,created_at,updated_at,deleted_at';
+
+  private mapProductRow(row: ProductRecord): ProductRecord {
+    return {
+      ...row,
+      price: Number(row.price),
+      wholesale_price: row.wholesale_price == null ? null : Number(row.wholesale_price),
+      wholesale_min_qty: row.wholesale_min_qty == null ? null : Number(row.wholesale_min_qty),
+      base_unit: normalizeBaseUnit(row.base_unit),
+      pack_size: row.pack_size == null ? null : Number(row.pack_size),
+      pack_price: row.pack_price == null ? null : Number(row.pack_price),
+      sale_mode: normalizeProductSaleMode(row.sale_mode),
+      discount_percent: row.discount_percent == null ? null : Number(row.discount_percent),
+      last_purchase_cost: row.last_purchase_cost == null ? null : Number(row.last_purchase_cost),
+    };
+  }
+
   async getProduct(storeId: string, id: string): Promise<ProductRecord | null> {
     const rows = await this.getJson<ProductRecord[]>(
-      `products?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=id,sku,barcode,name,category_id,price,wholesale_price,wholesale_min_qty,base_unit,pack_size,pack_price,sale_mode,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,expiry_date,is_active,version,created_at,updated_at,deleted_at&limit=1`,
+      `products?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(id)}&select=${this.productSelect}&limit=1`,
     );
     const row = rows[0];
-    return row
-      ? {
-          ...row,
-          price: Number(row.price),
-          wholesale_price: row.wholesale_price == null ? null : Number(row.wholesale_price),
-          wholesale_min_qty:
-            row.wholesale_min_qty == null ? null : Number(row.wholesale_min_qty),
-          base_unit: normalizeBaseUnit(row.base_unit),
-          pack_size: row.pack_size == null ? null : Number(row.pack_size),
-          pack_price: row.pack_price == null ? null : Number(row.pack_price),
-          sale_mode: normalizeProductSaleMode(row.sale_mode),
-          discount_percent: row.discount_percent == null ? null : Number(row.discount_percent),
-          last_purchase_cost:
-            row.last_purchase_cost == null ? null : Number(row.last_purchase_cost),
-        }
-      : null;
+    return row ? this.mapProductRow(row) : null;
+  }
+
+  async getProductsByIds(storeId: string, ids: string[]): Promise<Map<string, ProductRecord>> {
+    const chunks = chunkIds(ids, 100);
+    if (chunks.length === 0) return new Map();
+    const storeFilter = `store_id=eq.${encodeURIComponent(storeId)}`;
+    const results = await Promise.all(
+      chunks.map((chunk) =>
+        this.getJson<ProductRecord[]>(
+          `products?${storeFilter}&id=${toPostgrestInFilter(chunk)}&select=${this.productSelect}`,
+        ),
+      ),
+    );
+    const map = new Map<string, ProductRecord>();
+    for (const rows of results) {
+      for (const row of rows) map.set(row.id, this.mapProductRow(row));
+    }
+    return map;
   }
 
   async upsertProduct(storeId: string, product: ProductRecord): Promise<void> {
@@ -337,6 +405,26 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     );
     const row = rows[0];
     return row ? { ...row, package_price: Number(row.package_price) } : null;
+  }
+
+  async getBundlesByIds(storeId: string, ids: string[]): Promise<Map<string, BundleRecord>> {
+    const chunks = chunkIds(ids, 100);
+    if (chunks.length === 0) return new Map();
+    const storeFilter = `store_id=eq.${encodeURIComponent(storeId)}`;
+    const results = await Promise.all(
+      chunks.map((chunk) =>
+        this.getJson<BundleRecord[]>(
+          `bundles?${storeFilter}&id=${toPostgrestInFilter(chunk)}&select=id,name,items,package_price,is_active,version,created_at,updated_at,deleted_at`,
+        ),
+      ),
+    );
+    const map = new Map<string, BundleRecord>();
+    for (const rows of results) {
+      for (const row of rows) {
+        map.set(row.id, { ...row, package_price: Number(row.package_price) });
+      }
+    }
+    return map;
   }
 
   async upsertBundle(storeId: string, bundle: BundleRecord): Promise<void> {
@@ -1058,16 +1146,27 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         : null,
     })) as 'accepted' | 'duplicate' | 'conflict';
 
-    if (atomicResult === 'accepted' && input.payments && input.payments.length > 0) {
-      await this.patchJson(
-        `transactions?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(transaction.id)}`,
-        { is_split_payment: true },
-      );
-      await this.postJson(
-        'transaction_payments',
-        input.payments.map((leg) => ({ ...leg, store_id: storeId })),
-        'resolution=ignore-duplicates,return=minimal',
-      );
+    if (atomicResult === 'accepted') {
+      const hasSplit = Boolean(input.payments && input.payments.length > 0);
+      const roundingAmount = transaction.rounding_amount ?? 0;
+      const orderNote = transaction.order_note ?? null;
+      const extraPatch: Record<string, unknown> = {};
+      if (hasSplit) extraPatch.is_split_payment = true;
+      if (roundingAmount !== 0) extraPatch.rounding_amount = roundingAmount;
+      if (orderNote) extraPatch.order_note = orderNote;
+      if (Object.keys(extraPatch).length > 0) {
+        await this.patchJson(
+          `transactions?store_id=eq.${encodeURIComponent(storeId)}&id=eq.${encodeURIComponent(transaction.id)}`,
+          extraPatch,
+        );
+      }
+      if (hasSplit && input.payments) {
+        await this.postJson(
+          'transaction_payments',
+          input.payments.map((leg) => ({ ...leg, store_id: storeId })),
+          'resolution=ignore-duplicates,return=minimal',
+        );
+      }
     }
 
     return atomicResult;
@@ -1217,12 +1316,154 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
     });
   }
 
-  async pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges> {
+  async pullChangesSince(
+    storeId: string,
+    cursor: string | null,
+    options?: { historyOnly?: boolean },
+  ): Promise<SyncPullChanges> {
     const storeFilter = `store_id=eq.${encodeURIComponent(storeId)}`;
     const updatedFilter = cursor ? `&updated_at=gt.${encodeURIComponent(cursor)}` : '';
     const syncedFilter = cursor ? `&synced_at=gt.${encodeURIComponent(cursor)}` : '';
     const createdFilter = cursor ? `&created_at=gt.${encodeURIComponent(cursor)}` : '';
     const pageLimit = PULL_HISTORY_PAGE_SIZE + 1;
+    const txSelect =
+      'id,receipt_number,cashier_id,device_id,status,subtotal,discount_total,tax_total,grand_total,payment_method,amount_received,change_amount,payment_reference,member_id,member_name_snapshot,points_redeemed,points_discount_amount,points_earned,credit_customer_id,credit_customer_name_snapshot,credit_amount,shift_id,is_split_payment,rounding_amount,order_note,created_at,synced_at,updated_at';
+    const refundSelect =
+      'id,transaction_id,admin_id,reason,refund_total,points_earned_reversed,points_redeemed_returned,credit_adjustment_amount,credit_excess_amount,items,created_at,synced_at';
+
+    // Halaman lanjutan (page > 0): cukup unduh transaksi & refund beserta anak-anaknya
+    // tanpa mengulang kueri ~20 tabel master/pengaturan yang sudah diambil di halaman pertama.
+    if (options?.historyOnly) {
+      const [rawTransactions, rawRefunds] = await Promise.all([
+        this.getJson<Array<Omit<TransactionRecord, 'sync_status'> & { updated_at: string }>>(
+          `transactions?${storeFilter}${updatedFilter}&select=${txSelect}&order=updated_at.asc&limit=${pageLimit}`,
+        ),
+        this.getJson<Array<Omit<RefundRecord, 'sync_status'> & { synced_at: string }>>(
+          `refunds?${storeFilter}${syncedFilter}&select=${refundSelect}&order=synced_at.asc&limit=${pageLimit}`,
+        ),
+      ]);
+
+      const txPage = pullHistoryPage(
+        rawTransactions.map((tx) => ({ ...tx, pull_at: tx.updated_at })),
+      );
+      const refundPage = pullHistoryPage(
+        rawRefunds.map((r) => ({ ...r, pull_at: r.synced_at })),
+      );
+      const hasMore = txPage.hasMore || refundPage.hasMore;
+      const cursorCandidates = [
+        txPage.hasMore ? txPage.lastAt : null,
+        refundPage.hasMore ? refundPage.lastAt : null,
+      ].filter((v): v is string => Boolean(v));
+      const nextCursor = cursorCandidates.length ? cursorCandidates.sort()[0] : undefined;
+
+      const transactions: TransactionRecord[] = txPage.page.map(
+        ({ updated_at: _updatedAt, pull_at: _pullAt, ...tx }) => ({
+          ...tx,
+          subtotal: Number(tx.subtotal),
+          discount_total: Number(tx.discount_total),
+          tax_total: Number(tx.tax_total),
+          grand_total: Number(tx.grand_total),
+          amount_received: Number(tx.amount_received),
+          change_amount: Number(tx.change_amount),
+          points_redeemed: Number(tx.points_redeemed ?? 0),
+          points_discount_amount: Number(tx.points_discount_amount ?? 0),
+          points_earned: Number(tx.points_earned ?? 0),
+          credit_amount: Number(tx.credit_amount ?? 0),
+          rounding_amount: Number(tx.rounding_amount ?? 0),
+          order_note: tx.order_note ?? null,
+          shift_id: tx.shift_id ?? null,
+          sync_status: 'synced' as const,
+        }),
+      );
+
+      const txIdChunks = chunkIds(
+        transactions.map((tx) => tx.id),
+        100,
+      );
+      const splitTxChunks = chunkIds(
+        transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id),
+        100,
+      );
+
+      const [txItemChunks, txPaymentChunks] = await Promise.all([
+        Promise.all(
+          txIdChunks.map((ids) =>
+            this.getJson<TransactionItemRecord[]>(
+              `transaction_items?${storeFilter}&transaction_id=${toPostgrestInFilter(ids)}&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,base_unit_snapshot,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
+            ),
+          ),
+        ),
+        Promise.all(
+          splitTxChunks.map((ids) =>
+            this.getJson<TransactionPaymentRecord[]>(
+              `transaction_payments?${storeFilter}&transaction_id=${toPostgrestInFilter(ids)}&select=id,transaction_id,payment_method,amount_applied,amount_received,payment_reference,created_at`,
+            ),
+          ),
+        ),
+      ]);
+
+      const transaction_items: TransactionItemRecord[] = txItemChunks.flatMap((rows) =>
+        rows.map((item) => ({
+          ...item,
+          unit_price_snapshot: Number(item.unit_price_snapshot),
+          sale_unit: (item.sale_unit === 'pack' ? 'pack' : 'pcs') as 'pcs' | 'pack',
+          base_unit_snapshot: normalizeBaseUnit(item.base_unit_snapshot),
+          pack_size_snapshot:
+            item.pack_size_snapshot == null ? null : Number(item.pack_size_snapshot),
+          pack_price_snapshot:
+            item.pack_price_snapshot == null ? null : Number(item.pack_price_snapshot),
+          discount_amount: Number(item.discount_amount),
+          line_total: Number(item.line_total),
+        })),
+      );
+      const transaction_payments: TransactionPaymentRecord[] = txPaymentChunks.flatMap((rows) =>
+        rows.map((p) => ({
+          ...p,
+          amount_applied: Number(p.amount_applied),
+          amount_received: Number(p.amount_received),
+        })),
+      );
+
+      return {
+        categories: [],
+        products: [],
+        bundles: [],
+        members: [],
+        point_ledger: [],
+        credit_customers: [],
+        customer_credits: [],
+        credit_payments: [],
+        suppliers: [],
+        supplier_purchases: [],
+        supplier_purchase_items: [],
+        supplier_payments: [],
+        supplier_returns: [],
+        supplier_return_items: [],
+        cashier_shifts: [],
+        cash_drawer_movements: [],
+        stock_opname_sessions: [],
+        stock_opname_items: [],
+        daily_expenses: [],
+        journal_entries: [],
+        audit_logs: [],
+        stock_movements: [],
+        transactions,
+        transaction_items,
+        transaction_payments,
+        refunds: refundPage.page.map(({ synced_at: _syncedAt, pull_at: _pullAt, ...r }) => ({
+          ...r,
+          refund_total: Number(r.refund_total),
+          points_earned_reversed: Number(r.points_earned_reversed ?? 0),
+          points_redeemed_returned: Number(r.points_redeemed_returned ?? 0),
+          credit_adjustment_amount: Number(r.credit_adjustment_amount ?? 0),
+          credit_excess_amount: Number(r.credit_excess_amount ?? 0),
+          sync_status: 'synced' as const,
+        })),
+        settings: null,
+        has_more: hasMore,
+        next_cursor: nextCursor,
+      };
+    }
 
     const [categories, products, bundles, members, rawPointLedger, creditCustomers, customerCredits, rawCreditPayments, suppliers, supplierPurchases, rawSupplierPayments, rawSupplierReturns, cashierShifts, rawDrawerMovements, stockOpnameSessions, dailyExpenses, rawJournalEntries, rawAuditLogs, rawMovements, settings, rawTransactions, rawRefunds] =
       await Promise.all([
@@ -1230,7 +1471,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
           `categories?${storeFilter}${updatedFilter}&select=id,name,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
         ),
         this.getJson<ProductRecord[]>(
-          `products?${storeFilter}${updatedFilter}&select=id,sku,barcode,name,category_id,price,wholesale_price,wholesale_min_qty,base_unit,pack_size,pack_price,sale_mode,discount_percent,last_purchase_cost,stock_on_hand,low_stock_threshold,expiry_date,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
+          `products?${storeFilter}${updatedFilter}&select=${this.productSelect}&order=updated_at.asc`,
         ),
         this.getJson<BundleRecord[]>(
           `bundles?${storeFilter}${updatedFilter}&select=id,name,items,package_price,is_active,version,created_at,updated_at,deleted_at&order=updated_at.asc`,
@@ -1289,10 +1530,10 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         ),
         this.getSettings(storeId),
         this.getJson<Array<Omit<TransactionRecord, 'sync_status'> & { updated_at: string }>>(
-          `transactions?${storeFilter}${updatedFilter}&select=id,receipt_number,cashier_id,device_id,status,subtotal,discount_total,tax_total,grand_total,payment_method,amount_received,change_amount,payment_reference,member_id,member_name_snapshot,points_redeemed,points_discount_amount,points_earned,credit_customer_id,credit_customer_name_snapshot,credit_amount,shift_id,is_split_payment,rounding_amount,order_note,created_at,synced_at,updated_at&order=updated_at.asc&limit=${pageLimit}`,
+          `transactions?${storeFilter}${updatedFilter}&select=${txSelect}&order=updated_at.asc&limit=${pageLimit}`,
         ),
         this.getJson<Array<Omit<RefundRecord, 'sync_status'> & { synced_at: string }>>(
-          `refunds?${storeFilter}${syncedFilter}&select=id,transaction_id,admin_id,reason,refund_total,points_earned_reversed,points_redeemed_returned,credit_adjustment_amount,credit_excess_amount,items,created_at,synced_at&order=synced_at.asc&limit=${pageLimit}`,
+          `refunds?${storeFilter}${syncedFilter}&select=${refundSelect}&order=synced_at.asc&limit=${pageLimit}`,
         ),
       ]);
 
@@ -1331,28 +1572,68 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
       }),
     );
 
-    // Item mengikuti transaksi & pembelian pada pull ini; potongan 100 ID diambil paralel.
-    const txIdChunks: string[][] = [];
-    for (let i = 0; i < transactions.length; i += 100) {
-      txIdChunks.push(transactions.slice(i, i + 100).map((tx) => tx.id));
-    }
-    const purchaseIdChunks: string[][] = [];
-    for (let i = 0; i < supplierPurchases.length; i += 100) {
-      purchaseIdChunks.push(supplierPurchases.slice(i, i + 100).map((purchase) => purchase.id));
-    }
+    // Seluruh tabel anak (item transaksi, pembayaran campuran, item pembelian, item opname,
+    // dan item retur supplier) diambil paralel dalam satu tahap untuk menghilangkan waterfall.
+    const txIdChunks = chunkIds(
+      transactions.map((tx) => tx.id),
+      100,
+    );
+    const splitTxChunks = chunkIds(
+      transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id),
+      100,
+    );
+    const purchaseIdChunks = chunkIds(
+      supplierPurchases.map((purchase) => purchase.id),
+      100,
+    );
+    const opnameSessionChunks = chunkIds(
+      stockOpnameSessions.map((s) => s.id),
+      100,
+    );
+    const returnIdChunks = chunkIds(
+      rawSupplierReturns.map((ret) => ret.id),
+      100,
+    );
 
-    const [txItemChunks, purchaseItemChunks] = await Promise.all([
+    const [
+      txItemChunks,
+      txPaymentChunks,
+      purchaseItemChunks,
+      opnameItemChunks,
+      returnItemChunks,
+    ] = await Promise.all([
       Promise.all(
         txIdChunks.map((ids) =>
           this.getJson<TransactionItemRecord[]>(
-            `transaction_items?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,base_unit_snapshot,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
+            `transaction_items?${storeFilter}&transaction_id=${toPostgrestInFilter(ids)}&select=id,transaction_id,product_id,product_name_snapshot,sku_snapshot,unit_price_snapshot,sale_unit,base_unit_snapshot,pack_size_snapshot,pack_price_snapshot,price_type,bundle_id,quantity,discount_amount,line_total`,
+          ),
+        ),
+      ),
+      Promise.all(
+        splitTxChunks.map((ids) =>
+          this.getJson<TransactionPaymentRecord[]>(
+            `transaction_payments?${storeFilter}&transaction_id=${toPostgrestInFilter(ids)}&select=id,transaction_id,payment_method,amount_applied,amount_received,payment_reference,created_at`,
           ),
         ),
       ),
       Promise.all(
         purchaseIdChunks.map((ids) =>
           this.getJson<SupplierPurchaseItemRecord[]>(
-            `supplier_purchase_items?${storeFilter}&purchase_id=in.(${ids.join(',')})&select=id,purchase_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
+            `supplier_purchase_items?${storeFilter}&purchase_id=${toPostgrestInFilter(ids)}&select=id,purchase_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
+          ),
+        ),
+      ),
+      Promise.all(
+        opnameSessionChunks.map((ids) =>
+          this.getJson<StockOpnameItemRecord[]>(
+            `stock_opname_items?${storeFilter}&session_id=${toPostgrestInFilter(ids)}&select=id,session_id,product_id,product_name_snapshot,sku_snapshot,base_unit_snapshot,system_stock,physical_stock,variance,note`,
+          ),
+        ),
+      ),
+      Promise.all(
+        returnIdChunks.map((ids) =>
+          this.getJson<SupplierReturnItemRecord[]>(
+            `supplier_return_items?${storeFilter}&return_id=${toPostgrestInFilter(ids)}&select=id,return_id,purchase_id,purchase_item_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
           ),
         ),
       ),
@@ -1372,32 +1653,6 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         line_total: Number(item.line_total),
       })),
     );
-
-    const splitTxIds = transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id);
-    const splitTxChunks: string[][] = [];
-    for (let i = 0; i < splitTxIds.length; i += 100) {
-      splitTxChunks.push(splitTxIds.slice(i, i + 100));
-    }
-    const opnameSessionChunks: string[][] = [];
-    for (let i = 0; i < stockOpnameSessions.length; i += 100) {
-      opnameSessionChunks.push(stockOpnameSessions.slice(i, i + 100).map((s) => s.id));
-    }
-    const [txPaymentChunks, opnameItemChunks] = await Promise.all([
-      Promise.all(
-        splitTxChunks.map((ids) =>
-          this.getJson<TransactionPaymentRecord[]>(
-            `transaction_payments?${storeFilter}&transaction_id=in.(${ids.join(',')})&select=id,transaction_id,payment_method,amount_applied,amount_received,payment_reference,created_at`,
-          ),
-        ),
-      ),
-      Promise.all(
-        opnameSessionChunks.map((ids) =>
-          this.getJson<StockOpnameItemRecord[]>(
-            `stock_opname_items?${storeFilter}&session_id=in.(${ids.join(',')})&select=id,session_id,product_id,product_name_snapshot,sku_snapshot,base_unit_snapshot,system_stock,physical_stock,variance,note`,
-          ),
-        ),
-      ),
-    ]);
     const transaction_payments: TransactionPaymentRecord[] = txPaymentChunks.flatMap((rows) =>
       rows.map((p) => ({
         ...p,
@@ -1414,10 +1669,17 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         variance: Number(it.variance),
       })),
     );
-
     const supplier_purchase_items: SupplierPurchaseItemRecord[] = purchaseItemChunks.flatMap((rows) =>
       rows.map((item) => ({
         ...item,
+        unit_cost: Number(item.unit_cost),
+        line_total: Number(item.line_total),
+      })),
+    );
+    const supplier_return_items: SupplierReturnItemRecord[] = returnItemChunks.flatMap((rows) =>
+      rows.map((item) => ({
+        ...item,
+        quantity: Number(item.quantity),
         unit_cost: Number(item.unit_cost),
         line_total: Number(item.line_total),
       })),
@@ -1468,32 +1730,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         refund_amount: Number(ret.refund_amount),
         sync_status: 'synced' as const,
       })),
-      supplier_return_items:
-        rawSupplierReturns.length === 0
-          ? []
-          : (
-              await Promise.all(
-                rawSupplierReturns
-                  .reduce<string[][]>((chunks, ret, idx) => {
-                    const c = Math.floor(idx / 100);
-                    if (!chunks[c]) chunks[c] = [];
-                    chunks[c].push(ret.id);
-                    return chunks;
-                  }, [])
-                  .map((ids) =>
-                    this.getJson<SupplierReturnItemRecord[]>(
-                      `supplier_return_items?${storeFilter}&return_id=in.(${ids.join(',')})&select=id,return_id,purchase_id,purchase_item_id,product_id,product_name_snapshot,sku_snapshot,quantity,unit_cost,line_total`,
-                    ),
-                  ),
-              )
-            ).flatMap((rows) =>
-              rows.map((item) => ({
-                ...item,
-                quantity: Number(item.quantity),
-                unit_cost: Number(item.unit_cost),
-                line_total: Number(item.line_total),
-              })),
-            ),
+      supplier_return_items,
       cashier_shifts: cashierShifts.map((shift) => this.mapCashierShiftRow(shift)),
       cash_drawer_movements: rawDrawerMovements.map((row) => ({
         ...row,
@@ -1516,20 +1753,7 @@ export class SupabaseSyncStore implements SyncPersistenceStore {
         this.mapJournalEntryRow(entry as JournalEntryRecord),
       ),
       audit_logs: rawAuditLogs,
-      products: products.map((prod) => ({
-        ...prod,
-        price: Number(prod.price),
-        wholesale_price: prod.wholesale_price == null ? null : Number(prod.wholesale_price),
-        wholesale_min_qty:
-          prod.wholesale_min_qty == null ? null : Number(prod.wholesale_min_qty),
-        base_unit: normalizeBaseUnit(prod.base_unit),
-        pack_size: prod.pack_size == null ? null : Number(prod.pack_size),
-        pack_price: prod.pack_price == null ? null : Number(prod.pack_price),
-        sale_mode: normalizeProductSaleMode(prod.sale_mode),
-        discount_percent: prod.discount_percent == null ? null : Number(prod.discount_percent),
-        last_purchase_cost:
-          prod.last_purchase_cost == null ? null : Number(prod.last_purchase_cost),
-      })),
+      products: products.map((prod) => this.mapProductRow(prod)),
       stock_movements,
       transactions,
       transaction_items,
@@ -1619,6 +1843,16 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     return this.receipts.get(storeId)?.has(idempotencyKey) ?? false;
   }
 
+  async getExistingReceipts(storeId: string, idempotencyKeys: string[]): Promise<Set<string>> {
+    const storeSet = this.receipts.get(storeId);
+    const found = new Set<string>();
+    if (!storeSet) return found;
+    for (const key of idempotencyKeys) {
+      if (storeSet.has(key)) found.add(key);
+    }
+    return found;
+  }
+
   async recordReceipt(input: { storeId: string; idempotencyKey: string }): Promise<void> {
     let set = this.receipts.get(input.storeId);
     if (!set) {
@@ -1640,12 +1874,32 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     return this.getMap(this.products, storeId).get(id) ?? null;
   }
 
+  async getProductsByIds(storeId: string, ids: string[]): Promise<Map<string, ProductRecord>> {
+    const storeMap = this.getMap(this.products, storeId);
+    const found = new Map<string, ProductRecord>();
+    for (const id of ids) {
+      const product = storeMap.get(id);
+      if (product) found.set(id, { ...product });
+    }
+    return found;
+  }
+
   async upsertProduct(storeId: string, product: ProductRecord): Promise<void> {
     this.getMap(this.products, storeId).set(product.id, { ...product });
   }
 
   async getBundle(storeId: string, id: string): Promise<BundleRecord | null> {
     return this.getMap(this.bundles, storeId).get(id) ?? null;
+  }
+
+  async getBundlesByIds(storeId: string, ids: string[]): Promise<Map<string, BundleRecord>> {
+    const storeMap = this.getMap(this.bundles, storeId);
+    const found = new Map<string, BundleRecord>();
+    for (const id of ids) {
+      const bundle = storeMap.get(id);
+      if (bundle) found.set(id, { ...bundle });
+    }
+    return found;
   }
 
   async upsertBundle(storeId: string, bundle: BundleRecord): Promise<void> {
@@ -2273,8 +2527,80 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     if (!map.has(entry.id)) map.set(entry.id, { ...entry });
   }
 
-  async pullChangesSince(storeId: string, cursor: string | null): Promise<SyncPullChanges> {
+  async pullChangesSince(
+    storeId: string,
+    cursor: string | null,
+    options?: { historyOnly?: boolean },
+  ): Promise<SyncPullChanges> {
     this.lastTickMs = Math.max(this.lastTickMs, Date.now());
+    const txRows = Array.from(this.getMap(this.transactions, storeId).values())
+      .map((tx) => ({
+        ...tx,
+        pull_at: this.transactionReceivedAt.get(tx.id) ?? tx.synced_at ?? tx.created_at,
+      }))
+      .filter((tx) => !cursor || tx.pull_at > cursor)
+      .sort((a, b) => a.pull_at.localeCompare(b.pull_at));
+    const refundRows = Array.from(this.getMap(this.refunds, storeId).values())
+      .map((r) => ({ ...r, pull_at: this.refundReceivedAt.get(r.id) ?? r.created_at }))
+      .filter((r) => !cursor || r.pull_at > cursor)
+      .sort((a, b) => a.pull_at.localeCompare(b.pull_at));
+
+    const txPage = pullHistoryPage(txRows);
+    const refundPage = pullHistoryPage(refundRows);
+    const hasMore = txPage.hasMore || refundPage.hasMore;
+    const cursorCandidates = [
+      txPage.hasMore ? txPage.lastAt : null,
+      refundPage.hasMore ? refundPage.lastAt : null,
+    ].filter((v): v is string => Boolean(v));
+
+    const transactions = txPage.page.map(({ pull_at: _pullAt, ...tx }) => ({
+      ...tx,
+      sync_status: 'synced' as const,
+    }));
+    const transaction_items = transactions.flatMap(
+      (tx) => this.transactionItems.get(tx.id) ?? [],
+    );
+    const transaction_payments = transactions.flatMap(
+      (tx) => this.transactionPayments.get(tx.id) ?? [],
+    );
+
+    if (options?.historyOnly) {
+      return {
+        categories: [],
+        products: [],
+        bundles: [],
+        members: [],
+        point_ledger: [],
+        credit_customers: [],
+        customer_credits: [],
+        credit_payments: [],
+        suppliers: [],
+        supplier_purchases: [],
+        supplier_purchase_items: [],
+        supplier_payments: [],
+        supplier_returns: [],
+        supplier_return_items: [],
+        cashier_shifts: [],
+        cash_drawer_movements: [],
+        stock_opname_sessions: [],
+        stock_opname_items: [],
+        daily_expenses: [],
+        journal_entries: [],
+        audit_logs: [],
+        stock_movements: [],
+        transactions,
+        transaction_items,
+        transaction_payments,
+        refunds: refundPage.page.map(({ pull_at: _pullAt, ...r }) => ({
+          ...r,
+          sync_status: 'synced' as const,
+        })),
+        settings: null,
+        has_more: hasMore,
+        next_cursor: cursorCandidates.length ? cursorCandidates.sort()[0] : undefined,
+      };
+    }
+
     const cats = Array.from(this.getMap(this.categories, storeId).values()).filter(
       (c) => !cursor || c.updated_at > cursor,
     );
@@ -2352,36 +2678,6 @@ export class InMemorySyncStore implements SyncPersistenceStore {
     });
     const setting = this.settings.get(storeId) ?? null;
 
-    const txRows = Array.from(this.getMap(this.transactions, storeId).values())
-      .map((tx) => ({
-        ...tx,
-        pull_at: this.transactionReceivedAt.get(tx.id) ?? tx.synced_at ?? tx.created_at,
-      }))
-      .filter((tx) => !cursor || tx.pull_at > cursor)
-      .sort((a, b) => a.pull_at.localeCompare(b.pull_at));
-    const refundRows = Array.from(this.getMap(this.refunds, storeId).values())
-      .map((r) => ({ ...r, pull_at: this.refundReceivedAt.get(r.id) ?? r.created_at }))
-      .filter((r) => !cursor || r.pull_at > cursor)
-      .sort((a, b) => a.pull_at.localeCompare(b.pull_at));
-
-    const txPage = pullHistoryPage(txRows);
-    const refundPage = pullHistoryPage(refundRows);
-    const hasMore = txPage.hasMore || refundPage.hasMore;
-    const cursorCandidates = [
-      txPage.hasMore ? txPage.lastAt : null,
-      refundPage.hasMore ? refundPage.lastAt : null,
-    ].filter((v): v is string => Boolean(v));
-
-    const transactions = txPage.page.map(({ pull_at: _pullAt, ...tx }) => ({
-      ...tx,
-      sync_status: 'synced' as const,
-    }));
-    const transaction_items = transactions.flatMap(
-      (tx) => this.transactionItems.get(tx.id) ?? [],
-    );
-    const transaction_payments = transactions.flatMap(
-      (tx) => this.transactionPayments.get(tx.id) ?? [],
-    );
     const cash_drawer_movements = Array.from(
       this.getMap(this.cashDrawerMovements, storeId).values(),
     ).filter((row) => !cursor || row.created_at > cursor);

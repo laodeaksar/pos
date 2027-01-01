@@ -14,9 +14,13 @@ import type {
   SyncStatusResponse,
 } from './sync.types';
 
+export interface SyncPullOptions {
+  historyOnly?: boolean;
+}
+
 export interface SyncTransport {
   push(request: SyncPushRequest): Promise<SyncPushResponse>;
-  pull(cursor: string | null): Promise<SyncPullResponse>;
+  pull(cursor: string | null, options?: SyncPullOptions): Promise<SyncPullResponse>;
 }
 
 export interface SyncCycleSummary {
@@ -106,11 +110,12 @@ export function countTotalPulledRecords(
   );
 }
 
-export async function fetchSyncServerStatus(): Promise<SyncStatusResponse> {
+export async function fetchSyncServerStatus(signal?: AbortSignal): Promise<SyncStatusResponse> {
   try {
     const resp = await fetch('/api/sync/status', {
       method: 'GET',
       cache: 'no-store',
+      signal,
     });
     if (!resp.ok) {
       return {
@@ -165,8 +170,11 @@ export function createHttpSyncTransport(): SyncTransport {
       return payload;
     },
 
-    async pull(cursor: string | null): Promise<SyncPullResponse> {
-      const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    async pull(cursor: string | null, options?: SyncPullOptions): Promise<SyncPullResponse> {
+      const params = new URLSearchParams();
+      if (cursor) params.set('cursor', cursor);
+      if (options?.historyOnly) params.set('history_only', '1');
+      const query = params.toString() ? `?${params.toString()}` : '';
       const resp = await fetch(`/api/sync/pull${query}`, {
         method: 'GET',
         credentials: 'same-origin',
@@ -298,7 +306,10 @@ export async function runFullSyncCycle(options: {
       detectedConflicts: 0,
     };
     for (let page = 0; page < 200; page += 1) {
-      const pullResp = await options.transport.pull(cursor);
+      const pullResp = await options.transport.pull(
+        cursor,
+        page > 0 ? { historyOnly: true } : undefined,
+      );
       const pullSummary = await applySyncPullChanges(pullResp, database);
       totals.appliedCategories += pullSummary.appliedCategories;
       totals.appliedProducts += pullSummary.appliedProducts;

@@ -9,6 +9,7 @@ import {
   ensureInitialLocalData,
 } from '@/lib/db/database';
 import {
+  createProduct,
   updateProduct,
   updateProductUnitSale,
   updateProductWholesale,
@@ -459,7 +460,7 @@ describe('Integrasi Sinkronisasi Offline-First (Tahap 6)', () => {
     const upgradedDb = createPosDatabase(dbName);
     await upgradedDb.open();
 
-    expect(upgradedDb.verno).toBe(20);
+    expect(upgradedDb.verno).toBe(21);
     expect((await upgradedDb.transactions.get('legacy-tx-1'))?.receipt_number).toBe(
       'TRX-LEGACY-0001',
     );
@@ -953,5 +954,136 @@ describe('Sinkronisasi mode jual, kemasan, dan grosir produk', () => {
     expect(bundleItemAccept.results[0]?.status).toBe('accepted');
 
     await db.delete();
+  });
+
+  it('sinkronisasi push & pull transaksi tunai dengan pembulatan Rp100 (bayar pas dan kembalian) serta catatan pesanan berhasil utuh', async () => {
+    const db = createPosDatabase(`test_sync_cash_rounding_${Math.random()}`);
+    const dbB = createPosDatabase(`test_sync_cash_rounding_b_${Math.random()}`);
+    const serverStore = new InMemorySyncStore();
+
+    await ensureInitialLocalData(db, {
+      seedDemoData: true,
+      demoAdminPin: '246810',
+      demoCashierPin: '135790',
+    });
+    await ensureInitialLocalData(dbB);
+
+    // Aktifkan saklar pembulatan tunai & catatan pesanan
+    const currentSettings = (await db.settings.get('default'))!;
+    await db.settings.put({
+      ...currentSettings,
+      feature_flags: {
+        ...(currentSettings.feature_flags ?? {}),
+        cash_rounding_notes: true,
+      },
+      version: currentSettings.version + 1,
+      updated_at: new Date().toISOString(),
+    });
+
+    // Buat produk dengan harga ganjil (15.040 dan 15.060)
+    const prodDown = await createProduct(
+      {
+        sku: 'RND-001',
+        name: 'Produk Pembulatan Turun',
+        category_id: null,
+        price: 15040,
+        initial_stock: 20,
+        low_stock_threshold: 5,
+        actor_id: DEFAULT_LOCAL_ADMIN_ID,
+        actor_role: 'admin',
+      },
+      db,
+    );
+    const prodUp = await createProduct(
+      {
+        sku: 'RND-002',
+        name: 'Produk Pembulatan Naik',
+        category_id: null,
+        price: 15060,
+        initial_stock: 20,
+        low_stock_threshold: 5,
+        actor_id: DEFAULT_LOCAL_ADMIN_ID,
+        actor_role: 'admin',
+      },
+      db,
+    );
+
+    // Bootstrap produk awal ke server
+    const adminTransport = createDirectTransport(serverStore, ADMIN_USER);
+    await runFullSyncCycle({ transport: adminTransport, database: db });
+
+    // Transaksi 1: pembulatan turun (-40) dengan kembalian 5.000 + catatan pesanan
+    const tx1 = await completeOfflineTransaction(
+      {
+        items: [{ productId: prodDown.id, quantity: 1 }],
+        paymentMethod: 'cash',
+        amountReceived: 20000,
+        orderNote: 'Tanpa kantong plastik',
+        cashierId: ADMIN_USER.id,
+      },
+      db,
+    );
+    expect(tx1.transaction.rounding_amount).toBe(-40);
+    expect(tx1.transaction.change_amount).toBe(5000);
+
+    // Transaksi 2: pembulatan turun (-40) dengan uang pas 15.000 (< grand_total 15.040)
+    const tx2 = await completeOfflineTransaction(
+      {
+        items: [{ productId: prodDown.id, quantity: 1 }],
+        paymentMethod: 'cash',
+        amountReceived: 15000,
+        cashierId: ADMIN_USER.id,
+      },
+      db,
+    );
+    expect(tx2.transaction.rounding_amount).toBe(-40);
+    expect(tx2.transaction.change_amount).toBe(0);
+
+    // Transaksi 3: pembulatan naik (+40) dengan kembalian 4.900
+    const tx3 = await completeOfflineTransaction(
+      {
+        items: [{ productId: prodUp.id, quantity: 1 }],
+        paymentMethod: 'cash',
+        amountReceived: 20000,
+        cashierId: ADMIN_USER.id,
+      },
+      db,
+    );
+    expect(tx3.transaction.rounding_amount).toBe(40);
+    expect(tx3.transaction.change_amount).toBe(4900);
+
+    // Sinkronisasi ke server: ketiga transaksi harus diterima tanpa error kembalian
+    const syncRes = await runFullSyncCycle({ transport: adminTransport, database: db });
+    expect(syncRes.ok).toBe(true);
+    expect(syncRes.pushedRejected).toBe(0);
+    expect(syncRes.pushedAccepted).toBeGreaterThanOrEqual(3);
+
+    // Pull ke perangkat B: rounding_amount & order_note pulih utuh
+    await runFullSyncCycle({ transport: adminTransport, database: dbB });
+    const pulledTx1 = await dbB.transactions.get(tx1.transaction.id);
+    const pulledTx2 = await dbB.transactions.get(tx2.transaction.id);
+    const pulledTx3 = await dbB.transactions.get(tx3.transaction.id);
+    expect(pulledTx1).toMatchObject({
+      grand_total: 15040,
+      rounding_amount: -40,
+      amount_received: 20000,
+      change_amount: 5000,
+      order_note: 'Tanpa kantong plastik',
+    });
+    expect(pulledTx2).toMatchObject({
+      grand_total: 15040,
+      rounding_amount: -40,
+      amount_received: 15000,
+      change_amount: 0,
+    });
+    expect(pulledTx3).toMatchObject({
+      grand_total: 15060,
+      rounding_amount: 40,
+      amount_received: 20000,
+      change_amount: 4900,
+    });
+
+    await db.delete();
+    await dbB.delete();
   });
 });

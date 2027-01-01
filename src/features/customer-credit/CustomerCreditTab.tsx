@@ -23,7 +23,6 @@ import {
   listCreditCustomers,
   listCustomerCredits,
 } from '@/lib/db/credits.repo';
-import { searchCustomerCreditsIndexed } from '@/lib/db/search.repo';
 import { getPosDatabase } from '@/lib/db/database';
 import type { CustomerCreditRecord } from '@/lib/db/schema';
 import { formatDateTimeId, formatNumberId } from '@/lib/format';
@@ -92,24 +91,10 @@ export function CustomerCreditTab({
     [data],
   );
 
-  const indexedCreditIds = useLiveQuery(async () => {
-    const q = search.trim();
-    if (!q) return null;
-    const matched = await searchCustomerCreditsIndexed(q, db);
-    return new Set(matched.map((item) => item.id));
-  }, [search]);
-
   const filteredCredits = useMemo(() => {
     if (!data) return [];
-    const q = search.trim();
-    if (q && indexedCreditIds) {
-      return data.credits.filter((credit) => {
-        if (statusFilter !== 'all' && credit.status !== statusFilter) return false;
-        return indexedCreditIds.has(credit.id);
-      });
-    }
     return filterCustomerCredits(data.credits, { search, status: statusFilter });
-  }, [data, search, statusFilter, indexedCreditIds]);
+  }, [data, search, statusFilter]);
 
   const customerSuggestions = useMemo(() => {
     if (!data) return [];

@@ -11,6 +11,7 @@ import { getPosDatabase, type PosDatabase } from './database';
 import { resolveNextEntityVersion, resolveUniqueIdempotencyKey } from './outbox.helper';
 import type {
   PaymentMethod,
+  ProductRecord,
   StockMovementRecord,
   SupplierPaymentRecord,
   SupplierPurchaseItemRecord,
@@ -369,6 +370,13 @@ export async function recordSupplierPurchase(
         throw new Error(`Supplier "${supplier.name}" nonaktif; aktifkan dulu untuk mencatat pembelian.`);
       }
 
+      const uniqueProductIds = Array.from(new Set(input.items.map((line) => line.productId)));
+      const fetchedProducts = await database.products.bulkGet(uniqueProductIds);
+      const productById = new Map<string, ProductRecord>();
+      for (const product of fetchedProducts) {
+        if (product) productById.set(product.id, product);
+      }
+
       const purchaseId = generateId();
       const items: SupplierPurchaseItemRecord[] = [];
       const qtyByProduct = new Map<string, number>();
@@ -381,7 +389,7 @@ export async function recordSupplierPurchase(
         if (!Number.isSafeInteger(line.unitCost) || line.unitCost < 0) {
           throw new Error('Harga beli item harus bilangan bulat Rupiah dan tidak boleh negatif.');
         }
-        const product = await database.products.get(line.productId);
+        const product = productById.get(line.productId);
         if (!product || product.deleted_at !== null) {
           throw new Error('Produk item pembelian tidak ditemukan.');
         }
@@ -432,8 +440,9 @@ export async function recordSupplierPurchase(
       };
 
       const movements: StockMovementRecord[] = [];
+      const productsToUpdate: ProductRecord[] = [];
       for (const [productId, quantity] of qtyByProduct.entries()) {
-        const product = await database.products.get(productId);
+        const product = productById.get(productId);
         if (!product) throw new Error('Produk item pembelian tidak ditemukan.');
         const balanceAfter = Math.round((product.stock_on_hand + quantity) * 1000) / 1000;
         movements.push({
@@ -453,12 +462,15 @@ export async function recordSupplierPurchase(
         // produk (seperti penyesuaian stok manual): perubahan stok
         // tersinkron lewat movement pembelian, harga beli lewat RPC
         // pembelian; edit produk biasa tidak menimpa harga beli.
-        await database.products.put({
+        productsToUpdate.push({
           ...product,
           stock_on_hand: balanceAfter,
           last_purchase_cost: lastCostByProduct.get(productId) ?? product.last_purchase_cost ?? null,
           updated_at: now,
         });
+      }
+      if (productsToUpdate.length > 0) {
+        await database.products.bulkPut(productsToUpdate);
       }
 
       const initialPayment: SupplierPaymentRecord | null =

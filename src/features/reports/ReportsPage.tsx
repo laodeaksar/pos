@@ -171,25 +171,20 @@ export function ReportsPage() {
     );
 
     const splitTxIds = snapshot.transactions.filter((tx) => tx.is_split_payment).map((tx) => tx.id);
-    const splitPayments: TransactionPaymentRecord[] =
+    // Data produk & kasir hanya dibaca saat tab Laporan Lanjutan benar-benar aktif,
+    // sehingga tab Ringkasan Harian tidak ikut membaca seluruh katalog produk.
+    const [splitPayments, expenses, products, cashiers] = await Promise.all([
       splitTxIds.length > 0
-        ? await db.transaction_payments.where('transaction_id').anyOf(splitTxIds).toArray()
-        : [];
-
-    const expenses: DailyExpenseRecord[] = flexExpensesEnabledNow
-      ? await listExpensesByDateRange(rangeStart, rangeEnd, db)
-      : [];
-
-    // Data tambahan hanya dibaca bila Laporan Lanjutan aktif; selama
-    // saklar mati jalur data halaman persis seperti MVP.
-    let products: ProductRecord[] = [];
-    let cashiers: UserCacheRecord[] = [];
-    if (advancedEnabledNow) {
-      [products, cashiers] = await Promise.all([
-        listProducts({ includeInactive: true, includeDeleted: true }, db),
-        listCachedUsers(db),
-      ]);
-    }
+        ? db.transaction_payments.where('transaction_id').anyOf(splitTxIds).toArray()
+        : Promise.resolve<TransactionPaymentRecord[]>([]),
+      flexExpensesEnabledNow
+        ? listExpensesByDateRange(rangeStart, rangeEnd, db)
+        : Promise.resolve<DailyExpenseRecord[]>([]),
+      isAdvancedView
+        ? listProducts({ includeInactive: true, includeDeleted: true }, db)
+        : Promise.resolve<ProductRecord[]>([]),
+      isAdvancedView ? listCachedUsers(db) : Promise.resolve<UserCacheRecord[]>([]),
+    ]);
     return {
       ...snapshot,
       settings,

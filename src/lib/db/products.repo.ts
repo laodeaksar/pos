@@ -157,13 +157,11 @@ export async function findProductByCode(
   const bySku = await database.products.where('sku').equalsIgnoreCase(trimmed).first();
   if (isSellable(bySku)) return bySku;
 
-  const normalized = trimmed.toLowerCase();
-  const all = await listProducts({ includeInactive: false }, database);
-  return all.find(
-    (p) =>
-      p.sku.toLowerCase() === normalized ||
-      (p.barcode !== null && p.barcode.toLowerCase() === normalized),
-  );
+  const byCaseInsensitiveBarcode = await database.products
+    .where('barcode')
+    .equalsIgnoreCase(trimmed)
+    .toArray();
+  return byCaseInsensitiveBarcode.find(isSellable);
 }
 
 export async function createProduct(
@@ -249,11 +247,14 @@ export async function createProduct(
     'rw',
     [database.products, database.stock_movements, database.outbox, database.sync_state],
     async () => {
-      const existing = await database.products.toArray();
-      if (existing.some((p) => p.sku.toLowerCase() === sku.toLowerCase())) {
+      const [existingBySku, existingByBarcode] = await Promise.all([
+        database.products.where('sku').equalsIgnoreCase(sku).first(),
+        barcode ? database.products.where('barcode').equals(barcode).toArray() : Promise.resolve([]),
+      ]);
+      if (existingBySku) {
         throw new Error(`Kode SKU "${sku}" sudah digunakan produk lain.`);
       }
-      if (barcode && existing.some((p) => p.deleted_at === null && p.barcode === barcode)) {
+      if (barcode && existingByBarcode.some((p) => p.deleted_at === null)) {
         throw new Error(`Barcode "${barcode}" sudah digunakan produk lain.`);
       }
 
@@ -355,11 +356,16 @@ export async function updateProduct(
       }
 
       const nextBarcode = barcodeProvided ? requestedBarcode : current.barcode;
-      const existing = await database.products.toArray();
-      if (existing.some((p) => p.id !== id && p.sku.toLowerCase() === sku.toLowerCase())) {
+      const [existingBySku, existingByBarcode] = await Promise.all([
+        database.products.where('sku').equalsIgnoreCase(sku).toArray(),
+        nextBarcode
+          ? database.products.where('barcode').equals(nextBarcode).toArray()
+          : Promise.resolve([]),
+      ]);
+      if (existingBySku.some((p) => p.id !== id)) {
         throw new Error(`Kode SKU "${sku}" sudah digunakan produk lain.`);
       }
-      if (nextBarcode && existing.some((p) => p.id !== id && p.deleted_at === null && p.barcode === nextBarcode)) {
+      if (nextBarcode && existingByBarcode.some((p) => p.id !== id && p.deleted_at === null)) {
         throw new Error(`Barcode "${nextBarcode}" sudah digunakan produk lain.`);
       }
 
@@ -925,12 +931,11 @@ export async function updateProductBarcode(
       }
 
       if (nextBarcode) {
-        const existing = await database.products.toArray();
-        if (
-          existing.some(
-            (p) => p.id !== current.id && p.deleted_at === null && p.barcode === nextBarcode,
-          )
-        ) {
+        const existingByBarcode = await database.products
+          .where('barcode')
+          .equals(nextBarcode)
+          .toArray();
+        if (existingByBarcode.some((p) => p.id !== current.id && p.deleted_at === null)) {
           throw new Error(`Barcode "${nextBarcode}" sudah digunakan produk lain.`);
         }
       }

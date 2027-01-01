@@ -859,6 +859,61 @@ export class PosDatabase extends Dexie {
         'id, expense_date, category, payment_method, drawer_movement_id, deleted_at, sync_status, updated_at, [expense_date+deleted_at]',
     });
 
+    // Migrasi v21: indeks komposit tambahan untuk optimasi query lokal
+    // (produk aktif terurut, pergerakan stok per transaksi, dan retur supplier per pembelian).
+    // Non-destruktif: seluruh data lama, transaksi, stok, dan outbox tetap utuh.
+    this.version(21).stores({
+      categories: 'id, name, is_active, deleted_at, updated_at, *search_terms',
+      products:
+        'id, &sku, barcode, name, category_id, expiry_date, is_active, deleted_at, updated_at, [is_active+name], *search_terms',
+      stock_movements:
+        'id, product_id, transaction_id, purchase_id, return_id, reason, sync_status, created_at, [product_id+created_at], [transaction_id+created_at]',
+      transactions:
+        'id, &receipt_number, cashier_id, status, payment_method, payment_reference, sync_status, created_at, member_id, credit_customer_id, shift_id, [sync_status+created_at], [cashier_id+created_at], [payment_method+created_at], [status+created_at], *search_terms',
+      transaction_items:
+        'id, transaction_id, product_id, product_name_snapshot, sku_snapshot, *search_terms',
+      refunds: 'id, transaction_id, sync_status, created_at',
+      outbox: 'id, &idempotency_key, entity_type, entity_id, status, created_at, [status+created_at]',
+      settings: 'id',
+      users_cache: 'id, role, is_active',
+      session_meta: 'id',
+      sync_state: 'id',
+      sync_conflicts:
+        'id, entity_type, entity_id, status, detected_at, [status+detected_at], [entity_type+entity_id+status]',
+      audit_logs: 'id, action, entity_id, sync_status, created_at, [sync_status+created_at]',
+      cart_draft: 'id',
+      bundles: 'id, name, is_active, deleted_at, updated_at, *search_terms',
+      members: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+      point_ledger: 'id, member_id, transaction_id, refund_id, reason, sync_status, created_at',
+      credit_customers: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+      customer_credits:
+        'id, customer_id, customer_name_snapshot, transaction_id, source, status, due_date, deleted_at, updated_at, created_at, [status+due_date], [source+created_at], *search_terms',
+      credit_payments:
+        'id, credit_id, customer_id, kind, refund_id, sync_status, created_at, [kind+created_at]',
+      suppliers: 'id, name, phone, is_active, deleted_at, updated_at, *search_terms',
+      supplier_purchases:
+        'id, supplier_id, supplier_name_snapshot, purchase_date, status, due_date, sync_status, updated_at, created_at, [status+due_date], [supplier_id+purchase_date], *search_terms',
+      supplier_purchase_items: 'id, purchase_id, product_id',
+      supplier_payments:
+        'id, purchase_id, supplier_id, kind, sync_status, created_at, [kind+created_at]',
+      supplier_returns:
+        'id, purchase_id, supplier_id, return_date, sync_status, created_at, [supplier_id+return_date], [purchase_id+created_at]',
+      supplier_return_items: 'id, return_id, purchase_id, purchase_item_id, product_id',
+      cashier_shifts:
+        'id, cashier_id, status, sync_status, opened_at, updated_at, [cashier_id+status], [cashier_id+opened_at]',
+      journal_entries:
+        'id, entry_date, debit_account, credit_account, reversal_of_id, sync_status, created_at, *search_terms',
+      stock_opname_sessions:
+        'id, status, created_by, sync_status, created_at, completed_at, [status+created_at]',
+      stock_opname_items: 'id, session_id, product_id, [session_id+product_id]',
+      cash_drawer_movements:
+        'id, shift_id, cashier_id, type, expense_id, sync_status, created_at, [shift_id+created_at], [cashier_id+created_at]',
+      transaction_payments:
+        'id, transaction_id, payment_method, [transaction_id+payment_method]',
+      daily_expenses:
+        'id, expense_date, category, payment_method, drawer_movement_id, deleted_at, sync_status, updated_at, [expense_date+deleted_at]',
+    });
+
     this.attachSearchIndexHooks();
   }
 
@@ -941,7 +996,7 @@ export class PosDatabase extends Dexie {
   }
 }
 
-export const POS_DB_SCHEMA_VERSION = 20;
+export const POS_DB_SCHEMA_VERSION = 21;
 
 export type PosDbLifecycleEvent = 'versionchange' | 'blocked';
 

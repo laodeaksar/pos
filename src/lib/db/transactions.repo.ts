@@ -927,7 +927,7 @@ export async function getTransactionDetail(
 ): Promise<CompletedTransactionDetail | null> {
   const transaction = await database.transactions.get(transactionId);
   if (!transaction) return null;
-  const [items, movements, payments, refundsRaw, pointEntries] = await Promise.all([
+  const [items, movements, payments, refundsRaw, pointEntries, credits] = await Promise.all([
     database.transaction_items.where('transaction_id').equals(transactionId).toArray(),
     database.stock_movements.where('transaction_id').equals(transactionId).toArray(),
     transaction.is_split_payment
@@ -935,12 +935,9 @@ export async function getTransactionDetail(
       : Promise.resolve([]),
     database.refunds.where('transaction_id').equals(transactionId).toArray(),
     database.point_ledger.where('transaction_id').equals(transactionId).toArray(),
+    database.customer_credits.where('transaction_id').equals(transactionId).toArray(),
   ]);
   const refunds = refundsRaw.sort((a, b) => a.created_at.localeCompare(b.created_at));
-  const credits = await database.customer_credits
-    .where('transaction_id')
-    .equals(transactionId)
-    .toArray();
   return {
     transaction,
     items,

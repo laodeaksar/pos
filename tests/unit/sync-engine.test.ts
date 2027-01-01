@@ -135,6 +135,95 @@ describe('Verifikasi total transaksi di server', () => {
     wrongChange.transaction.change_amount = 5000;
     expect(verifyTransactionTotalsOnServer(wrongChange).ok).toBe(false);
   });
+
+  it('menerima transaksi tunai dengan pembulatan Rp100 (turun, naik, maupun uang pas)', () => {
+    // Pembulatan turun: grand_total = 15.040, rounding = -40, bayar = 15.000, terima = 20.000, kembalian = 5.000
+    const roundDown = makeValidTransactionPayload();
+    roundDown.items[0]!.unit_price_snapshot = 15040;
+    roundDown.items[0]!.quantity = 1;
+    roundDown.items[0]!.discount_amount = 0;
+    roundDown.items[0]!.line_total = 15040;
+    roundDown.transaction.subtotal = 15040;
+    roundDown.transaction.discount_total = 0;
+    roundDown.transaction.grand_total = 15040;
+    roundDown.transaction.rounding_amount = -40;
+    roundDown.transaction.amount_received = 20000;
+    roundDown.transaction.change_amount = 5000;
+    expect(verifyTransactionTotalsOnServer(roundDown)).toEqual({ ok: true });
+
+    // Pembulatan turun dengan uang pas (amount_received = 15.000 < grand_total = 15.040)
+    const roundDownExact = structuredClone(roundDown);
+    roundDownExact.transaction.amount_received = 15000;
+    roundDownExact.transaction.change_amount = 0;
+    expect(verifyTransactionTotalsOnServer(roundDownExact)).toEqual({ ok: true });
+
+    // Pembulatan naik: grand_total = 15.060, rounding = +40, bayar = 15.100, terima = 20.000, kembalian = 4.900
+    const roundUp = structuredClone(roundDown);
+    roundUp.items[0]!.unit_price_snapshot = 15060;
+    roundUp.items[0]!.line_total = 15060;
+    roundUp.transaction.subtotal = 15060;
+    roundUp.transaction.grand_total = 15060;
+    roundUp.transaction.rounding_amount = 40;
+    roundUp.transaction.amount_received = 20000;
+    roundUp.transaction.change_amount = 4900;
+    expect(verifyTransactionTotalsOnServer(roundUp)).toEqual({ ok: true });
+
+    // Pembulatan naik kurang bayar (terima 15.060 < payable 15.100) -> ditolak
+    const roundUpUnderpaid = structuredClone(roundUp);
+    roundUpUnderpaid.transaction.amount_received = 15060;
+    roundUpUnderpaid.transaction.change_amount = 0;
+    expect(verifyTransactionTotalsOnServer(roundUpUnderpaid).ok).toBe(false);
+  });
+
+  it('menolak pembulatan palsu atau pembulatan pada non-tunai, split, dan utang', () => {
+    // Pembulatan tidak sesuai aturan kelipatan Rp100
+    const forged = makeValidTransactionPayload();
+    forged.items[0]!.unit_price_snapshot = 15040;
+    forged.items[0]!.quantity = 1;
+    forged.items[0]!.discount_amount = 0;
+    forged.items[0]!.line_total = 15040;
+    forged.transaction.subtotal = 15040;
+    forged.transaction.discount_total = 0;
+    forged.transaction.grand_total = 15040;
+    forged.transaction.rounding_amount = -540;
+    forged.transaction.amount_received = 15000;
+    forged.transaction.change_amount = 500;
+    expect(verifyTransactionTotalsOnServer(forged).ok).toBe(false);
+
+    // Non-tunai (QRIS) dengan rounding != 0 ditolak
+    const nonCash = structuredClone(forged);
+    nonCash.transaction.payment_method = 'qris_manual';
+    nonCash.transaction.rounding_amount = -40;
+    nonCash.transaction.amount_received = 15040;
+    nonCash.transaction.change_amount = 0;
+    expect(verifyTransactionTotalsOnServer(nonCash).ok).toBe(false);
+
+    // Split payment dengan rounding != 0 ditolak
+    const splitRounded = structuredClone(forged);
+    splitRounded.transaction.is_split_payment = true;
+    splitRounded.transaction.rounding_amount = -40;
+    splitRounded.payments = [
+      {
+        id: 'pay-1',
+        transaction_id: splitRounded.transaction.id,
+        payment_method: 'cash',
+        amount_applied: 10040,
+        amount_received: 10040,
+        payment_reference: null,
+        created_at: splitRounded.transaction.created_at,
+      },
+      {
+        id: 'pay-2',
+        transaction_id: splitRounded.transaction.id,
+        payment_method: 'qris_manual',
+        amount_applied: 5000,
+        amount_received: 5000,
+        payment_reference: 'QR-1',
+        created_at: splitRounded.transaction.created_at,
+      },
+    ];
+    expect(verifyTransactionTotalsOnServer(splitRounded).ok).toBe(false);
+  });
 });
 
 describe('Jadwal retry bertahap (exponential backoff)', () => {

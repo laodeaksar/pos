@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { assertRolePermission } from '@/features/auth/auth.logic';
 import { isFeatureEnabled } from '@/lib/feature-flags';
 import { generateId, nowUtcIso } from '@/lib/ids';
@@ -40,8 +41,11 @@ export async function listSupplierReturnsByPurchase(
   purchaseId: string,
   database: PosDatabase = getPosDatabase(),
 ): Promise<SupplierReturnRecord[]> {
-  const rows = await database.supplier_returns.where('purchase_id').equals(purchaseId).toArray();
-  return rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return database.supplier_returns
+    .where('[purchase_id+created_at]')
+    .between([purchaseId, Dexie.minKey], [purchaseId, Dexie.maxKey])
+    .reverse()
+    .toArray();
 }
 
 export async function listSupplierReturnItemsByPurchase(

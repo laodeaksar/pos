@@ -87,13 +87,20 @@ export function transactionBelongsToShift(
 
 /** Tunai yang benar-benar masuk laci dari satu transaksi tunai. */
 export function cashReceivedFromTransaction(
-  transaction: Pick<TransactionRecord, 'payment_method' | 'amount_received' | 'grand_total'>,
+  transaction: Pick<
+    TransactionRecord,
+    'payment_method' | 'amount_received' | 'grand_total' | 'rounding_amount' | 'credit_amount'
+  >,
 ): number {
   if (transaction.payment_method !== 'cash') return 0;
-  return Math.min(
-    Math.max(0, Math.trunc(transaction.amount_received)),
-    Math.max(0, Math.trunc(transaction.grand_total)),
-  );
+  const received = Math.max(0, Math.trunc(transaction.amount_received));
+  const grandTotal = Math.max(0, Math.trunc(transaction.grand_total));
+  if ((transaction.credit_amount ?? 0) > 0) {
+    return Math.min(received, grandTotal);
+  }
+  const rounding = Math.trunc(transaction.rounding_amount ?? 0);
+  const payableTotal = Math.max(0, grandTotal + rounding);
+  return Math.min(received, payableTotal);
 }
 
 /** Tunai yang keluar dari laci untuk satu refund. */

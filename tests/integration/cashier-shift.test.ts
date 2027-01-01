@@ -77,7 +77,7 @@ describe('Gelombang B: shift kasir (cashier_shift)', () => {
   }
 
   it('selama saklar mati: logika shift ditolak, transaksi MVP tanpa shift tetap jalan', async () => {
-    expect(db.verno).toBe(20);
+    expect(db.verno).toBe(21);
     await expect(openCashierShift({ openingCash: 100000, ...CASHIER_ACTOR }, db)).rejects.toThrow(
       /Shift Kasir belum aktif/,
     );
@@ -323,6 +323,62 @@ describe('Gelombang B: shift kasir (cashier_shift)', () => {
       cashOutTotal: 0,
       expectedCash: 90000,
     });
+  });
+
+  it('kas masuk laci shift memperhitungkan pembulatan tunai (turun maupun naik) sementara omzet tetap grand_total', () => {
+    const shift = {
+      id: 'shift-round',
+      cashier_id: 'kasir-1',
+      opening_cash: 100000,
+      opened_at: '2026-12-31T01:00:00.000Z',
+      closed_at: '2026-12-31T09:00:00.000Z',
+    };
+    const txRoundDown: TransactionRecord = {
+      id: 'tx-rd',
+      receipt_number: 'TRX-RD',
+      cashier_id: 'kasir-1',
+      device_id: 'dev-1',
+      status: 'completed',
+      subtotal: 15040,
+      discount_total: 0,
+      tax_total: 0,
+      grand_total: 15040,
+      rounding_amount: -40,
+      payment_method: 'cash',
+      amount_received: 20000,
+      change_amount: 5000,
+      payment_reference: null,
+      shift_id: 'shift-round',
+      sync_status: 'pending',
+      created_at: '2026-12-31T02:00:00.000Z',
+      synced_at: null,
+    };
+    const txRoundUp: TransactionRecord = {
+      ...txRoundDown,
+      id: 'tx-ru',
+      receipt_number: 'TRX-RU',
+      subtotal: 15060,
+      grand_total: 15060,
+      rounding_amount: 40,
+      amount_received: 20000,
+      change_amount: 4900,
+      created_at: '2026-12-31T03:00:00.000Z',
+    };
+    const txRoundDownExact: TransactionRecord = {
+      ...txRoundDown,
+      id: 'tx-rde',
+      receipt_number: 'TRX-RDE',
+      amount_received: 15000,
+      change_amount: 0,
+      created_at: '2026-12-31T04:00:00.000Z',
+    };
+
+    const summary = computeShiftSummary(shift, [txRoundDown, txRoundUp, txRoundDownExact], []);
+    // Omzet = 15.040 + 15.060 + 15.040 = 45.140
+    expect(summary.cashSalesTotal).toBe(45140);
+    // Kas fisik masuk laci = 15.000 + 15.100 + 15.000 = 45.100
+    expect(summary.cashReceivedTotal).toBe(45100);
+    expect(summary.expectedCash).toBe(145100);
   });
 
   it('kasir hanya shift miliknya; Admin lihat semua dan dapat menutupkan shift kasir', async () => {

@@ -278,6 +278,102 @@ export async function processSyncPushBatch(
   const serverTime = new Date().toISOString();
   const results: SyncPushItemResult[] = [];
 
+  // Cache khusus satu batch permintaan ini (terisolasi per user.storeId) untuk menghilangkan N+1.
+  const productCache = new Map<string, ProductRecord | null>();
+  const bundleCache = new Map<string, BundleRecord | null>();
+  let settingsLoaded = false;
+  let cachedSettings: StoreSettingsRecord | null = null;
+
+  const getProductsBatch = async (ids: string[]): Promise<Map<string, ProductRecord>> => {
+    const missing = Array.from(new Set(ids)).filter((id) => !productCache.has(id));
+    if (missing.length > 0) {
+      if (store.getProductsByIds) {
+        const fetched = await store.getProductsByIds(user.storeId, missing);
+        for (const id of missing) {
+          productCache.set(id, fetched.get(id) ?? null);
+        }
+      } else {
+        const fetched = await Promise.all(
+          missing.map((id) => store.getProduct(user.storeId, id)),
+        );
+        missing.forEach((id, idx) => {
+          productCache.set(id, fetched[idx] ?? null);
+        });
+      }
+    }
+    const resolved = new Map<string, ProductRecord>();
+    for (const id of ids) {
+      const product = productCache.get(id);
+      if (product) resolved.set(id, product);
+    }
+    return resolved;
+  };
+
+  const getProductCached = async (id: string): Promise<ProductRecord | null> => {
+    if (!productCache.has(id)) {
+      await getProductsBatch([id]);
+    }
+    return productCache.get(id) ?? null;
+  };
+
+  const getBundlesBatch = async (ids: string[]): Promise<Map<string, BundleRecord>> => {
+    const missing = Array.from(new Set(ids)).filter((id) => !bundleCache.has(id));
+    if (missing.length > 0) {
+      if (store.getBundlesByIds) {
+        const fetched = await store.getBundlesByIds(user.storeId, missing);
+        for (const id of missing) {
+          bundleCache.set(id, fetched.get(id) ?? null);
+        }
+      } else {
+        const fetched = await Promise.all(
+          missing.map((id) => store.getBundle(user.storeId, id)),
+        );
+        missing.forEach((id, idx) => {
+          bundleCache.set(id, fetched[idx] ?? null);
+        });
+      }
+    }
+    const resolved = new Map<string, BundleRecord>();
+    for (const id of ids) {
+      const bundle = bundleCache.get(id);
+      if (bundle) resolved.set(id, bundle);
+    }
+    return resolved;
+  };
+
+  const getBundleCached = async (id: string): Promise<BundleRecord | null> => {
+    if (!bundleCache.has(id)) {
+      await getBundlesBatch([id]);
+    }
+    return bundleCache.get(id) ?? null;
+  };
+
+  const getSettingsCached = async (): Promise<StoreSettingsRecord | null> => {
+    if (!settingsLoaded) {
+      cachedSettings = await store.getSettings(user.storeId);
+      settingsLoaded = true;
+    }
+    return cachedSettings;
+  };
+
+  // Prefetch sync_receipts sekali untuk seluruh item non-atomik yang lolos cek peran.
+  let knownReceipts: Set<string> | null = null;
+  if (store.getExistingReceipts) {
+    const receiptKeys = request.items
+      .filter(
+        (item) =>
+          !(isAdminOnlyEntity(item) && user.role !== 'admin') &&
+          item.entity_type !== 'transaction' &&
+          item.entity_type !== 'refund' &&
+          item.entity_type !== 'supplier_purchase',
+      )
+      .map((item) => item.idempotency_key);
+    knownReceipts =
+      receiptKeys.length > 0
+        ? await store.getExistingReceipts(user.storeId, receiptKeys)
+        : new Set<string>();
+  }
+
   for (const item of request.items) {
     const baseMeta = {
       outbox_id: item.outbox_id,
@@ -298,11 +394,14 @@ export async function processSyncPushBatch(
 
     // 2. Cek anti-duplikat melalui sync_receipts.
     // Transaksi/refund dicek di dalam transaksi database atomik (Fase 4).
-    const alreadyAccepted =
+    const isAtomicEntity =
       item.entity_type === 'transaction' ||
-        item.entity_type === 'refund' ||
-        item.entity_type === 'supplier_purchase'
-        ? false
+      item.entity_type === 'refund' ||
+      item.entity_type === 'supplier_purchase';
+    const alreadyAccepted = isAtomicEntity
+      ? false
+      : knownReceipts
+        ? knownReceipts.has(item.idempotency_key)
         : await store.hasReceipt(user.storeId, item.idempotency_key);
     if (alreadyAccepted) {
       results.push({
@@ -336,13 +435,14 @@ export async function processSyncPushBatch(
         }
 
         // Produk terkait wajib sudah diterima server lebih dulu (urutan bootstrap Fase 3),
-        // dan wajib milik toko pengguna yang terautentikasi.
+        // dan wajib milik toko pengguna yang terautentikasi. Diambil sekali secara batch.
+        const uniqueProductIds = Array.from(
+          new Set(parsed.data.items.map((itemRow) => itemRow.product_id)),
+        );
+        const serverProducts = await getProductsBatch(uniqueProductIds);
         let unknownProduct = false;
-        const serverProducts = new Map<string, ProductRecord>();
         for (const itemRow of parsed.data.items) {
-          const knownProduct = await store.getProduct(user.storeId, itemRow.product_id);
-          if (knownProduct) serverProducts.set(itemRow.product_id, knownProduct);
-          if (!knownProduct) {
+          if (!serverProducts.has(itemRow.product_id)) {
             results.push({
               ...baseMeta,
               status: 'rejected',
@@ -380,8 +480,12 @@ export async function processSyncPushBatch(
           lines.push(row);
           bundleLines.set(row.bundle_id, lines);
         }
+        const serverBundles =
+          bundleLines.size > 0
+            ? await getBundlesBatch(Array.from(bundleLines.keys()))
+            : new Map<string, BundleRecord>();
         for (const [bundleId, lines] of bundleLines.entries()) {
-          const bundle = await store.getBundle(user.storeId, bundleId);
+          const bundle = serverBundles.get(bundleId) ?? null;
           if (!bundle) {
             bundleInvalid =
               'Paket promo pada transaksi ini belum diterima server. Sinkronkan paket terlebih dahulu, lalu coba lagi.';
@@ -421,6 +525,14 @@ export async function processSyncPushBatch(
           rejectTx(bundleInvalid);
           continue;
         }
+        let txAlreadyOnServerCached: boolean | null = null;
+        const isTxAlreadyOnServer = async (): Promise<boolean> => {
+          if (txAlreadyOnServerCached === null) {
+            txAlreadyOnServerCached = await store.hasTransaction(user.storeId, tx.id);
+          }
+          return txAlreadyOnServerCached;
+        };
+
         // Potongan poin resmi diverifikasi server terhadap saldo member
         // dan aturan 1 poin = Rp100; ini pengecualian terdefinisi dari
         // aturan diskon Admin (seperti paket bundle), sehingga transaksi
@@ -441,8 +553,10 @@ export async function processSyncPushBatch(
             loyaltyInvalid = 'Data poin transaksi tanpa member tidak valid.';
           }
         } else {
-          const member = await store.getMember(user.storeId, tx.member_id);
-          const txAlreadyOnServer = await store.hasTransaction(user.storeId, tx.id);
+          const [member, txAlreadyOnServer] = await Promise.all([
+            store.getMember(user.storeId, tx.member_id),
+            isTxAlreadyOnServer(),
+          ]);
           if (!member && !txAlreadyOnServer) {
             loyaltyInvalid =
               'Member pada transaksi ini belum diterima server. Sinkronkan data member terlebih dahulu, lalu coba lagi.';
@@ -495,11 +609,10 @@ export async function processSyncPushBatch(
             creditInvalid = 'Data utang transaksi tidak lengkap.';
           }
         } else {
-          const creditCustomer = await store.getCreditCustomer(
-            user.storeId,
-            creditPayload.customer_id,
-          );
-          const txAlreadyOnServer = await store.hasTransaction(user.storeId, tx.id);
+          const [creditCustomer, txAlreadyOnServer] = await Promise.all([
+            store.getCreditCustomer(user.storeId, creditPayload.customer_id),
+            isTxAlreadyOnServer(),
+          ]);
           if (!creditCustomer && !txAlreadyOnServer) {
             creditInvalid =
               'Pelanggan utang pada transaksi ini belum diterima server. Sinkronkan data pelanggan terlebih dahulu, lalu coba lagi.';
@@ -520,8 +633,10 @@ export async function processSyncPushBatch(
         // kasir transaksi; buka shift disinkronkan mendahului transaksi.
         const shiftId = tx.shift_id ?? null;
         if (shiftId) {
-          const shift = await store.getCashierShift(user.storeId, shiftId);
-          const txAlreadyOnServer = await store.hasTransaction(user.storeId, tx.id);
+          const [shift, txAlreadyOnServer] = await Promise.all([
+            store.getCashierShift(user.storeId, shiftId),
+            isTxAlreadyOnServer(),
+          ]);
           if (!shift && !txAlreadyOnServer) {
             rejectTx(
               'Shift pada transaksi ini belum diterima server. Sinkronkan shift terlebih dahulu, lalu coba lagi.',
@@ -697,8 +812,8 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        // Pajak diperiksa terhadap pengaturan toko di server.
-        const serverSettings = await store.getSettings(user.storeId);
+        // Pajak diperiksa terhadap pengaturan toko di server (di-cache per batch).
+        const serverSettings = await getSettingsCached();
         if (serverSettings) {
           const taxableBase = tx.subtotal - (tx.discount_total - pointsDiscountAmount);
           const expectedTax =
@@ -835,7 +950,7 @@ export async function processSyncPushBatch(
           continue;
         }
 
-        const existing = await store.getProduct(user.storeId, parsed.data.id);
+        const existing = await getProductCached(parsed.data.id);
         const normalizedPackSize = parsed.data.pack_size ?? null;
         const normalizedBaseUnit = parsed.data.base_unit ?? existing?.base_unit ?? 'pcs';
         // Harga beli terakhir hanya berubah lewat pembelian supplier
@@ -922,6 +1037,7 @@ export async function processSyncPushBatch(
         }
 
         await store.upsertProduct(user.storeId, incoming);
+        productCache.set(incoming.id, { ...incoming });
       } else if (item.entity_type === 'category') {
         const parsed = categoryPayloadSchema.safeParse(item.payload);
         if (!parsed.success) {
@@ -965,15 +1081,13 @@ export async function processSyncPushBatch(
           continue;
         }
         const incoming: BundleRecord = parsed.data;
-        // Komponen paket wajib produk milik toko ini.
-        let unknownComponent = false;
-        for (const component of incoming.items) {
-          const known = await store.getProduct(user.storeId, component.product_id);
-          if (!known) {
-            unknownComponent = true;
-            break;
-          }
-        }
+        // Komponen paket wajib produk milik toko ini (diambil sekali secara batch).
+        const componentProducts = await getProductsBatch(
+          incoming.items.map((component) => component.product_id),
+        );
+        const unknownComponent = incoming.items.some(
+          (component) => !componentProducts.has(component.product_id),
+        );
         if (unknownComponent) {
           results.push({
             ...baseMeta,
@@ -982,7 +1096,7 @@ export async function processSyncPushBatch(
           });
           continue;
         }
-        const existing = await store.getBundle(user.storeId, incoming.id);
+        const existing = await getBundleCached(incoming.id);
         if (
           existing &&
           existing.version >= incoming.version &&
@@ -1009,6 +1123,7 @@ export async function processSyncPushBatch(
           continue;
         }
         await store.upsertBundle(user.storeId, incoming);
+        bundleCache.set(incoming.id, { ...incoming });
       } else if (item.entity_type === 'member') {
         // CRUD member khusus Admin (pemeriksaan peran di atas).
         const parsed = memberPayloadSchema.safeParse(item.payload);
@@ -1398,8 +1513,11 @@ export async function processSyncPushBatch(
         let movementsValid = movements.length === qtyByProduct.size;
         const seenMovementProducts = new Set<string>();
         if (movementsValid) {
+          const purchaseProducts = await getProductsBatch(
+            movements.map((movement) => movement.product_id),
+          );
           for (const movement of movements) {
-            const knownProduct = await store.getProduct(user.storeId, movement.product_id);
+            const knownProduct = purchaseProducts.get(movement.product_id);
             if (
               !knownProduct ||
               movement.purchase_id !== purchase.id ||
@@ -1444,6 +1562,10 @@ export async function processSyncPushBatch(
             : null,
         });
         if (atomicResult === 'accepted') {
+          // Pembelian memperbarui stok & harga beli terakhir produk di server; kosongkan cache terkait.
+          for (const movement of movements) {
+            productCache.delete(movement.product_id);
+          }
           await store.recordAuditLog({
             storeId: user.storeId,
             action: 'supplier_purchase_recorded',
@@ -1894,6 +2016,7 @@ export async function processSyncPushBatch(
             entityId: item.entity_id,
             actorId: user.id,
           });
+          knownReceipts?.add(item.idempotency_key);
           results.push({
             ...baseMeta,
             status: 'duplicate',
@@ -2063,7 +2186,7 @@ export async function processSyncPushBatch(
         }
 
         // Produk wajib milik toko pengguna; aktor Kasir wajib dirinya sendiri.
-        const knownProduct = await store.getProduct(user.storeId, parsed.data.product_id);
+        const knownProduct = await getProductCached(parsed.data.product_id);
         if (!knownProduct) {
           results.push({
             ...baseMeta,
@@ -2090,6 +2213,7 @@ export async function processSyncPushBatch(
             entityId: item.entity_id,
             actorId: user.id,
           });
+          knownReceipts?.add(item.idempotency_key);
           results.push({
             ...baseMeta,
             status: 'duplicate',
@@ -2334,7 +2458,7 @@ export async function processSyncPushBatch(
           ...parsed.data,
           feature_flags: normalizeFeatureFlags(parsed.data.feature_flags),
         };
-        const existing = await store.getSettings(user.storeId);
+        const existing = await getSettingsCached();
         // Kunci tutup buku hanya bergerak maju: pengaturan lama dari
         // perangkat lain tidak boleh membuka periode yang sudah dikunci.
         const lockedThrough = [existing?.accounting_locked_through, incoming.accounting_locked_through]
@@ -2369,6 +2493,8 @@ export async function processSyncPushBatch(
         }
 
         await store.upsertSettings(user.storeId, incoming);
+        cachedSettings = { ...incoming };
+        settingsLoaded = true;
       }
 
       await store.recordReceipt({
@@ -2378,6 +2504,7 @@ export async function processSyncPushBatch(
         entityId: item.entity_id,
         actorId: user.id,
       });
+      knownReceipts?.add(item.idempotency_key);
 
       results.push({
         ...baseMeta,
@@ -2403,9 +2530,10 @@ export async function processSyncPull(
   store: SyncPersistenceStore,
   user: VerifiedServerUser,
   cursor: string | null,
+  options?: { historyOnly?: boolean },
 ): Promise<SyncPullResponse> {
   const serverTime = new Date().toISOString();
-  const changes = await store.pullChangesSince(user.storeId, cursor);
+  const changes = await store.pullChangesSince(user.storeId, cursor, options);
   const { next_cursor, has_more, ...rest } = changes;
 
   return {

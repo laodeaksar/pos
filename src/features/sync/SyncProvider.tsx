@@ -13,7 +13,7 @@ import { syncStatusQueryOptions } from './sync.queries';
 import { useToast } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getPosDatabase } from '@/lib/db/database';
-import { getOutboxOverview, retryAllFailedOutbox } from '@/lib/db/sync.repo';
+import { getSyncBadgeCounts, retryAllFailedOutbox } from '@/lib/db/sync.repo';
 import { usePosLiveQueryState } from '@/lib/db/usePosLiveQuery';
 import { useOnlineStatus } from '@/lib/pwa';
 import {
@@ -61,7 +61,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
 
   const { data: localOverview } = usePosLiveQueryState(async () => {
     if (!dbReady) return null;
-    return getOutboxOverview(1, db);
+    return getSyncBadgeCounts(db);
   }, [dbReady]);
 
   const serverConfigured = serverStatusQuery.data?.configured ?? false;
@@ -83,7 +83,7 @@ export function SyncProvider({ dbReady, children }: { dbReady: boolean; children
       const transport = createHttpSyncTransport();
       return runFullSyncCycle({ transport, database: db });
     },
-    onSettled: () => {
+    onError: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
     },
   });
