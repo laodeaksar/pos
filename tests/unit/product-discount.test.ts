@@ -194,5 +194,22 @@ describe('Diskon pack, barcode di menu titik 3, & judul produk -> riwayat stok p
     // Kartu katalog kasir menampilkan diskon pada baris Pack (bukan mencoret harga pcs)
     expect(productCardSrc).toContain('resolvePackDiscountedPricing');
     expect(productCardSrc).toContain('u.line_through');
+
+    // Label harga cetak memakai harga akhir setelah diskon kemasan yang sama
+    // dengan Kasir: Rp100.000/pack diskon 10% -> Rp90.000, harga awal dicoret.
+    expect(
+      resolvePackDiscountedPricing({
+        price: 10000,
+        pack_size: 10,
+        pack_price: 100000,
+        discount_percent: 10,
+      }),
+    ).toMatchObject({ originalPackPrice: 100000, discountPercent: 10, finalPackPrice: 90000 });
+    const priceLabelsSrc = readProjectFile('src/features/products/PriceLabelsModal.tsx');
+    expect(priceLabelsSrc).toContain('resolvePackDiscountedPricing');
+    expect(priceLabelsSrc).toContain('packPricing.finalPackPrice');
+    expect(priceLabelsSrc).toContain('u.line_through');
+    expect(priceLabelsSrc).toContain('-{packPricing.discountPercent}%');
+    expect(priceLabelsSrc).not.toContain('resolvePackSalePrice');
   });
 });
